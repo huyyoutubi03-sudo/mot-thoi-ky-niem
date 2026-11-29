@@ -2402,8 +2402,8 @@ body.dt.dt-ngang .mn-head button { padding: 2px 5px; }
 body.dt.dt-ngang .mn th, body.dt.dt-ngang .mn td { padding: 1px 3px; }
 
 /* --- Màn DỌC (phạm vi body.dt:not(.dt-ngang) — không đụng màn ngang; bản dọc GIỮ theo lệnh Huy 13:37) --- */
-/* 1. Joystick gọn vào: sát góc trái, đáy vòng cách đáy vùng 48px để khỏi đè nút Chat (nút Chat ở đáy vùng, cao 28px) */
-body.dt:not(.dt-ngang) #dt .dt-can > b { left: 8px; top: auto; bottom: 48px; }
+/* 1. Joystick gọn vào: sát góc trái, đáy vòng cách đáy vùng 38px để khỏi đè nút Chat (nút Chat ở đáy vùng, cao 28px) — Huy 29/11/2026 (ảnh dọc: vòng đè nhãn Mộc nhân mép trái): nhích ra góc dưới-trái thêm 6px trái + 10px xuống so với cũ (left 8px, bottom 48px) */
+body.dt:not(.dt-ngang) #dt .dt-can > b { left: 2px; top: auto; bottom: 38px; }
 /* 2. Khung góc trái trên gọn: thấp 68 -> 60px, chân dung 46px, thanh 12px; hàng FPS/Mạng gọn + tên bãi + hàng trạng thái dời lên theo, khỏi đè nhau */
 body.dt:not(.dt-ngang) #dt .dt-tren { height: 60px; }
 body.dt:not(.dt-ngang) #dt .dt-chan { width: 46px; height: 46px; }
