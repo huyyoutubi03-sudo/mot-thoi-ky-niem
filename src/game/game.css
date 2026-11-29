@@ -452,6 +452,13 @@ body.dt .bc-chon > div > i { transform: scale(1.5); }
 #jxwin .jw-t { display: block; width: 100%; height: 100%; overflow: hidden; box-sizing: border-box; pointer-events: none; }
 #jxwin .jw-btn, #jxwin .jw-link { cursor: pointer; }
 #jxwin .jw-btn.dis { cursor: default; }
+/* nút Gợi ý cộng điểm tiềm năng (windows.js _status — góc trên-phải trang Thuộc tính, trên dãy nút +) */
+#jxwin .goi-y-tn { position: absolute; box-sizing: border-box; text-align: center; line-height: 14px; z-index: 2;
+  font: 13px/14px "VK Sans Serif 13", "IBM Plex Mono", monospace; color: #ffd54a; text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000;
+  background: linear-gradient(#3a3325, #241f16); border: 1px solid #8a7a4a; border-radius: 2px; }
+#jxwin .goi-y-tn:hover { filter: brightness(1.35); }
+#jxwin .goi-y-tn:active { filter: brightness(.85); }
+#jxwin .goi-y-tn.dis { opacity: .45; cursor: default; }
 /* khung giao dịch: nút Xác nhận khi 2 bên chưa cùng bấm Đồng ý (khóa) — tối đi (bấm vẫn được: báo câu) */
 #jxwin .jw-btn.gd-tat { filter: grayscale(.85) brightness(.7); }
 #jxwin .jw-slot:hover { outline: 1px solid rgba(255,217,78,.55); outline-offset: -1px; }
