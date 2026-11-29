@@ -213,7 +213,7 @@ function nhanThuong(h) {
 // công cụ thử (chỉ tài khoản quản trị): { viec: "mo" (tai?, mau?, ngay?, phut?) | "huy" | "xem" } — "moThu"/"dongThu": F10 Lịch hoạt động (Huy 22:18 27/11/2026)
 function quanTri(b) {
   if (b.viec === "moThu") return { s: mo({ thuThu: true, phut: 5 }), thu: 1 };
-  if (b.viec === "dongThu") { if (!D || !D.thuThu) N.loi("Không có phiên thử săn nhím nào."); if (!ketThuc(true)) N.loi("Không có đợt săn nhím nào."); return { s: null, dong: 1 }; }
+  if (b.viec === "dongThu") { if (!D || !D.thuThu) return { s: null, dong: 0, daHet: 1 }; if (!ketThuc(true)) N.loi("Không có đợt săn nhím nào."); return { s: null, dong: 1 }; } // đóng thử lũy tiến (29/11/2026): phiên đã tự kết thúc thì vẫn thành công để cờ xóa được
   if (b.viec === "mo") return { s: mo({ tai: b.tai, mau: b.mau, ngay: b.ngay, phut: b.phut }) };
   if (b.viec === "huy") { if (!ketThuc(true)) N.loi("Không có đợt săn nhím nào."); return { s: null }; }
   return { s: trangThai(""), lich: CF.gio, bat: !!CF.bat, phut: CF.phut, cho: Object.fromEntries(Object.entries(CHO).map(([k, L]) => [k, L.length])),
@@ -251,4 +251,8 @@ function dongThu(qt, b) { return quanTri({ viec: "dongThu" }); }
 // Bật ngay (F10 Lịch hoạt động — lich-hd.js): đợt THẬT, có thưởng — mo({}) dùng hết CF; đang có đợt thì mo() chặn sẵn.
 function batNgay(qt, b) { return quanTri({ viec: "mo" }); }
 
-module.exports = { mo, ketThuc, danh, trangThai, nhanThuong, quanTri, CF, dangCo: () => !!D, demNgay: (ten) => demCua(ten).n, moThu, dongThu, batNgay };
+// Phiên thử đang mở (F10 → Mở thử) — chỉ đọc, không đổi hành vi: đợt thử còn thì trả
+// {u, het} để dàn bot tự qua săn thử; không có đợt thử thì null.
+function thuDang() { return (D && D.thuThu) ? { u: D.u, het: D.het } : null; }
+
+module.exports = { mo, ketThuc, danh, trangThai, nhanThuong, quanTri, CF, dangCo: () => !!D, demNgay: (ten) => demCua(ten).n, moThu, dongThu, batNgay, thuDang };

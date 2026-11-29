@@ -112,4 +112,8 @@ function dongThu(qt, b) { return quanTri({ viec: "dongThu" }); }
 // Bật ngay (F10 Lịch hoạt động — lich-hd.js): ra rương THẬT, có thưởng — cộng dồn rương là đúng thiết kế (ra() không export trực tiếp nên qua quanTri).
 function batNgay(qt, b) { return quanTri({ viec: "ra", so: CF.so }); }
 
-module.exports = { mo, dong, quanTri, CF, moThu, dongThu, batNgay };
+// Phiên thử đang mở (F10 → Mở thử) — chỉ đọc, không đổi hành vi: còn rương thử thì trả
+// {n, het} để dàn bot tự qua mở thử; không còn rương thử thì null.
+function thuDang() { const L = ds.filter((r) => r.thu); return L.length ? { n: L.length, het: Math.max(...L.map((r) => r.het || 0)) } : null; }
+
+module.exports = { mo, dong, quanTri, CF, moThu, dongThu, batNgay, thuDang };

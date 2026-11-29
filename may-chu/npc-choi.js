@@ -767,6 +767,10 @@ function tickBot(bot) {
     hdChuyenSinh(bot); // Q6: bot cấp 200 thì đi chuỗi chuyển sinh (nhận/nộp/xác nhận); bước 1 + 3 chạy qua đúng gietQuai/ghiDau sẵn có
     if (bot.mode === "hd") { hdTick(bot); return; }
     if (bot.mode === "tap") { tapTick(bot); return; } // tập trung trước hoạt động (Huy lệnh 12:12 29/11/2026)
+    // Rally phiên thử (Huy lệnh 18:35–18:36 29/11/2026): bot train/bày sạp/nghỉ tự qua
+    // tham gia ngay khi có phiên thử mở — không chờ chu kỳ sạp/nghỉ, không vướng trần exp
+    // (phiên thử không thưởng). Dàn cảnh test vẫn chặn; đo lường (DO_MODE) tắt.
+    if ((bot.mode === "luyen" || bot.mode === "cho" || bot.mode === "nghi") && !DO_MODE && !dcDanh() && thuVao(bot)) { hdTick(bot); return; }
     // Chạm trần exp/ngày thì không vào hoạt động nữa (kể cả đang bày sạp) — về nghỉ ở thành.
     if ((bot.mode === "luyen" || bot.mode === "cho") && !DO_MODE && !hetTran(bot) && !dcDanh()) hdKiemTra(bot); // hoạt động có giờ: vào đúng cửa, hết thì về train/sạp
     if (bot.mode === "hd") { hdTick(bot); return; }
@@ -2911,6 +2915,8 @@ function tapTick(bot) { // mode "tap": chờ giờ xuất phát -> về điểm 
   try {
     if (DO_MODE) { delete bot.tap; bot.mode = "luyen"; capNhatBai(bot); veBaiTrain(bot); return; }
     hoiTheoNhip(bot);
+    // Rally phiên thử: đang chờ hoạt động theo lịch mà có phiên thử (kể cả hoạt động khác) mở thì qua tham gia ngay.
+    if (!dcDanh() && thuVao(bot)) { delete bot.tap; return; }
     const tap = bot.tap, T = tap && TAP_HD.find((x) => x.id === tap.id), now = Date.now();
     if (!tap || !T) { delete bot.tap; bot.mode = "luyen"; capNhatBai(bot); veBaiTrain(bot); return; }
     let mo = false;
@@ -2938,6 +2944,62 @@ function tapTick(bot) { // mode "tap": chờ giờ xuất phát -> về điểm 
     }
     if ((tickN + bot.idx) % 20 === 0) luu(bot);
   } catch (e) { log(`tập trung lỗi (${bot.h.name}):`, e.message); }
+}
+
+// ----- rally phiên thử (Huy lệnh 18:35–18:36 29/11/2026) -----
+// Bấm "Mở thử" ở F10 → Lịch hoạt động thì dàn bot tự qua tham gia phiên thử, không chỉ
+// trận theo lịch. Phiên thử chỉ sống vài phút và không có cửa sổ báo trước, nên đường
+// tập trung theo lịch (tapVao — chờ đúng giờ) không bao giờ bắt được nó; bot đang bày
+// sạp ("cho") / nghỉ chạm trần ("nghi") cũng không bao giờ tới được hdKiemTra. Rally này
+// chạy mỗi nhịp cho bot rảnh/bày sạp/nghỉ/tập trung, dùng đúng hàm vào sẵn có của từng
+// hoạt động (hdTkVao/hdPhVao/hdBtgVao/hdSnVao/hdRtbVao) + đúng cổng tham gia của nó
+// (cấp/phí/giới hạn idx/cụm — như hdKiemTra). Phiên thử vốn không thưởng/không tính
+// lượt (mỗi module tự chặn ở cửa trao thưởng), nên bot chạm trần vào thử cũng không
+// nhận thêm exp — an toàn khi bỏ qua cổng hetTran ở riêng đường này. Bot đang làm hoạt
+// động có giờ khác (mode "hd" loại btg/sn/rtb/ph/pld/tk) không bị cướp ngang; bot làm
+// việc dài (sat/dt/mc/va) vẫn nhường qua hdCoUuTien như cũ. Phong Lăng Độ là chuyến
+// riêng của từng nhân vật (không có phiên chung) và Phú Quý chỉ là quay xem trước
+// không trạng thái — hai hoạt động đó không có rally. Dàn cảnh test vẫn chặn như cũ.
+let thuCache = { tick: -1, ds: [] };
+const thuSong = new Map(); // khóa phiên thử -> đã báo rally (khỏi lặp log mỗi nhịp)
+function thuQuet() { // phiên thử đang mở, tính 1 lần mỗi nhịp cho cả dàn (như tapQuet)
+  if (thuCache.tick === tickN) return thuCache.ds;
+  const ds = [];
+  try { const L = TK().lich(); if (L && L.thu && (L.pha === "bd" || L.pha === "danh")) ds.push({ id: "tk", ten: "Tống Kim", key: `tk|${L.kc || 0}`, het: L.het || 0 }); } catch {}
+  try { const L = PH().lich(); if (L && L.thu && L.mo) ds.push({ id: "ph", ten: "Phong Hỏa", key: `ph|${L.u || 0}`, het: L.het || 0 }); } catch {}
+  try { const T = BTG().thuDang(); if (T) ds.push({ id: "btg", ten: "Boss Hoàng Kim", key: `btg|${T.u}`, het: T.het || 0 }); } catch {}
+  try { const T = SN().thuDang(); if (T) ds.push({ id: "sn", ten: "Săn Nhím", key: `sn|${T.u}`, het: T.het || 0 }); } catch {}
+  try { const T = RTB().thuDang(); if (T) ds.push({ id: "rtb", ten: "Rương Thần Bí", key: `rtb|${T.het || 0}`, het: T.het || 0 }); } catch {}
+  thuCache = { tick: tickN, ds };
+  return ds;
+}
+function thuDuDieuKien(bot, tr) { // cổng tham gia như hdKiemTra, chỉ đọc — chưa dịch chuyển/chạm trạng thái
+  try {
+    if (tr.id === "tk") return (bot.h.lvl | 0) >= (TK().CF.cap || 100) && (bot.h.gold | 0) >= (TK().CF.phi || 3000);
+    if (tr.id === "ph") return bot.idx < 40 && (bot.h.lvl | 0) >= (PH().CF.cap || 90) && (bot.h.gold | 0) >= (PH().CF.phi || 1000000);
+    if (tr.id === "btg") { const vai = cumVai(bot).vai; return (vai === "sanboss" || vai === "tat" || cumBuoc3(bot)) && duocDanhBtg(bot); }
+    if (tr.id === "sn") return cumVaoSan(bot, 30);
+    if (tr.id === "rtb") return cumVaoSan(bot, 10);
+  } catch { return false; }
+  return false;
+}
+function thuVao(bot) { // bot rảnh/bày sạp/nghỉ/tập trung thấy phiên thử -> vào ngay; false = không có phiên thử / không đủ điều kiện / vào hụt
+  const ds = thuQuet();
+  if (!ds.length) return false;
+  for (const tr of ds) {
+    if (!thuDuDieuKien(bot, tr)) continue;
+    // Đóng sạp an toàn như tapVao trước khi vào: nạp lại khỏi luu() ghi đè mất tiền/món đã bán.
+    if (bot.h.sap && bot.h.sap.mo) { try { napLai(bot); dongSap(bot); } catch {} }
+    bot.daMoSapNghi = false;
+    let ok = false;
+    try { ok = tr.id === "tk" ? hdTkVao(bot) : tr.id === "ph" ? hdPhVao(bot) : tr.id === "btg" ? hdBtgVao(bot) : tr.id === "sn" ? hdSnVao(bot) : hdRtbVao(bot); }
+    catch (e) { log(`phiên thử vào ${tr.id} lỗi (${bot.h.name}):`, e.message); }
+    if (ok) {
+      if (!thuSong.has(tr.key)) { thuSong.set(tr.key, 1); log(`phiên thử ${tr.ten}: dàn bot tự qua tham gia (rally thử)`); }
+      return true;
+    }
+  }
+  return false;
 }
 
 // ----- điều phối hoạt động: gọi mỗi nhịp khi bot rảnh (train/sạp) -----

@@ -97,7 +97,6 @@ function ungVien(B, t) {
   const ds = [];
   for (const p of TG().dsDangChoi()) {
     if (p.zone !== B.bai || !(p.hp > 0)) continue;
-    if (TG().an(p.tk)) continue; // tàng hình: boss không nhắm / đuổi người đang ẩn
     const d = Math.hypot(p.x - B.x, p.y - B.y), x = B.dmg.get(p.tk);
     if (d > CF.vung) continue;
     if (B.sk && !x) continue; // siêu boss (anh 18/11): chỉ đuổi / đánh người đã đánh nó — người đứng xem, treo máy, bày sạp không bị gì
@@ -268,7 +267,6 @@ function canhQt(B, ten, d) {
   try { TG().thongBaoTk(`Một đòn chết chưa có tác dụng với ${B.ten}. Mở khóa an toàn (biểu tượng ổ khóa cạnh bản đồ nhỏ) rồi đánh lại.`, ten, true); } catch {}
 }
 function danh(ten, u, d) {
-  if (TG().an(ten)) return false; // tàng hình: không gây sát thương cho boss
   const B = BS.find((x) => x.u === +u); if (!B || B.mau <= 0) return false;
   d = Math.floor(+d || 0); if (!(d > 0)) return false;
   B.nhan.set(ten, (B.nhan.get(ten) || 0) + d); doi = true;
@@ -367,5 +365,9 @@ function dongThu(qt, b) { return quanTri({ viec: "dongThu" }); }
 // Bật ngay (F10 Lịch hoạt động — lich-hd.js): gọi boss THẬT, có thưởng — goi({}) dùng CF.so; boss thật đang sống thì goi() chặn sẵn.
 function batNgay(qt, b) { return quanTri({ viec: "goi" }); }
 
+// Phiên thử đang mở (F10 → Mở thử) — chỉ đọc, không đổi hành vi: boss thử còn sống thì
+// trả {u, het} để dàn bot tự qua đánh thử; không có boss thử thì null.
+function thuDang() { const b = BS.find((x) => x.thuThu && x.mau > 0); return b ? { u: b.u, het: b.het } : null; }
+
 // roi(huy): mọi boss đang sống rời / bị gọi về (lịch hoạt động, công cụ cũ)
-module.exports = { goi, roi: (huy) => { const L = [...BS]; for (const b of L) roi(b, huy); return L.length ? true : null; }, danh, trangThai, dsTT, nhanThuong, quanTri, CF, dangCo: () => BS.length > 0, moThu, dongThu, batNgay };
+module.exports = { goi, roi: (huy) => { const L = [...BS]; for (const b of L) roi(b, huy); return L.length ? true : null; }, danh, trangThai, dsTT, nhanThuong, quanTri, CF, dangCo: () => BS.length > 0, moThu, dongThu, batNgay, thuDang };
