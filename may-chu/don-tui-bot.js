@@ -1,4 +1,7 @@
-// Dọn túi cho 24 bot bị đầy túi để nhập MAXPING đủ 170 bot (Huy lệnh 00:37 ngày 29/11/2026).
+// Dọn túi cho dàn bot để nhập MAXPING đủ 170 bot (Huy lệnh 00:37 ngày 29/11/2026;
+// mở rộng từ 24 lên đủ 170 bot ngày 29/11/2026 vì túi bot đầy rất nhanh trong lúc chơi:
+// lần kiểm 00:24 còn 146/170 đủ chỗ, tới 01:30 chỉ còn 42/170 — phải dọn HẾT 170 bot
+// trong cùng cửa sổ đóng băng với lúc nhập).
 //
 // CHỈ chạy khi máy chủ ĐÃ DỪNG (đóng băng bằng kill -STOP, KHÔNG kill thường — kill thường
 // làm chết cả instance Railway, xem CHAY-THAT-2811.md §4). Cách chạy (Railway console, sau khi eval mise):
@@ -9,8 +12,9 @@
 //   node may-chu/don-tui-bot.js khoi-phuc <thu-muc-sao-luu> --chay-that
 //
 // NGUYÊN TẮC AN TOÀN (đọc kỹ trước khi chạy):
-// - Chỉ đúng 24 tài khoản dưới đây (danh sách bot rớt cổng túi ở CHAY-THAT-2811.md §5) —
-//   bot khác không đọc cũng không ghi, kể cả 146 bot đã đủ chỗ.
+// - Đúng tập 170 tài khoản bot trong npc-choi-config.json — CÙNG NGUỒN với
+//   nhap-maxping-bot.js ((CFG.bots || []).map(b => b.acct)), không tự đoán tên, không
+//   danh sách cứng riêng. Bot ngoài tập này không đọc cũng không ghi.
 // - CHỈ bán đồ rác + đồ thừa theo đúng luật banRac/banThua (may-chu/bot-kinh-te.js). Luật phân
 //   loại TỰ CHỨA trong file này (chép đúng từ bot-kinh-te.js bản làm việc) vì banThua CHƯA có
 //   trên live — script không được giả định code kinh tế mới đã deploy. S1/S2 dùng đúng hàm thật
@@ -26,7 +30,7 @@
 // - Nếu rác + thừa không đủ 23 chỗ ở bot nào thì DỪNG TOÀN BỘ trước khi ghi file nào, báo rõ
 //   bot đó + số chỗ còn thiếu + món đang giữ chặn lại — KHÔNG tự xóa/cất món khác.
 // - Bắt buộc có bản sao lưu + manifest khớp md5 mới được chạy thật (mẫu migration-bot-chuyen-sinh-9.js).
-// - Không đụng acc test1/test2/test3/test4/test5 — chỉ đúng 24 tài khoản trong danh sách dưới đây.
+// - Không đụng acc test1/test2/test3/test4/test5 — chỉ đúng 170 tài khoản bot trong cấu hình.
 "use strict";
 const fs = require("fs");
 const path = require("path");
@@ -43,10 +47,10 @@ const CFG_PATH = process.env.VL_NPC_CHOI_CONFIG || path.join(__dirname, "npc-cho
 const CFG = JSON.parse(fs.readFileSync(CFG_PATH, "utf8"));
 const CHE_DO_THU = !!process.env.VL_NPC_CHOI_CONFIG; // cấu hình thử riêng -> mục tiêu = toàn bộ bot trong cấu hình đó
 
-// 24 bot rớt cổng túi ở lần chạy đóng băng 00:17–00:24 ngày 29/11/2026 (túi còn 4–22 chỗ, cần 23).
-const DANH_SACH_24 = ["npc006", "npc008", "npc013", "npc018", "npc024", "npc030", "npc031", "npc035",
-  "npc041", "npc045", "npc051", "npc056", "npc060", "npc065", "npc068", "npc071",
-  "npc075", "npc077", "npc078", "npc079", "npc091", "npc096", "npc102", "npc111"];
+// Tập bot: CÙNG NGUỒN với nhap-maxping-bot.js — toàn bộ CFG.bots (170 trên live).
+// Không danh sách cứng riêng: túi bot đầy rất nhanh trong lúc chơi nên phạm vi 24 bot
+// cũ là sai; dọn phải bao hết dàn bot trong cùng cửa sổ đóng băng với lúc nhập.
+const ACCTS = (CFG.bots || []).map((b) => b.acct);
 const MUC_TIEU = 23; // số ô trống cần có để nhập MAXPING (12 món phái + 2 chồng sách + 8–9 món HK)
 const S2_TOI_DA_MOI_BOT = 200; // trần mô phỏng S2 mỗi bot (vượt thì giữ món lại, báo rõ — không đoán)
 
@@ -249,8 +253,7 @@ function lapKeHoach(acc, h, cfgBot) {
 
 // ---------- kiểm tra / sao lưu (mẫu nhap-maxping-bot.js) ----------
 function mucTieuBot() {
-  if (CHE_DO_THU) return (CFG.bots || []).map((b) => b.acct);
-  return [...DANH_SACH_24];
+  return [...ACCTS];
 }
 function cfgCua(acct) { return (CFG.bots || []).find((b) => b.acct === acct) || null; }
 function nhanVat(acc, cfgBot) {
@@ -311,8 +314,8 @@ function thuMucMoiNhat(nhan) {
 }
 function kiemCauHinh() {
   const ds = mucTieuBot();
-  if (!ds.length) { console.error("DANH SÁCH RỖNG: không có bot nào — kiểm tra npc-choi-config.json."); process.exit(1); }
-  if (!CHE_DO_THU && ds.length !== 24) { console.error(`DANH SÁCH LỆCH: ${ds.length} bot (cần đúng 24) — dừng lại.`); process.exit(1); }
+  if (!ds.length) { console.error("CẤU HÌNH RỖNG: không có bot nào — kiểm tra npc-choi-config.json."); process.exit(1); }
+  if (!process.env.VL_NPC_CHOI_CONFIG && ds.length !== 170) { console.error(`CẤU HÌNH LỆCH: ${ds.length} bot (cần đúng 170) — dừng lại.`); process.exit(1); }
 }
 function kiemSaoLuu(dir) {
   if (!dir || !fs.existsSync(path.join(dir, "manifest.json"))) { console.error("KHÔNG THẤY bản sao lưu (manifest.json) — chạy sao-luu trước. Dừng lại."); process.exit(1); }
@@ -365,7 +368,7 @@ if (lenh === "sao-luu") {
   fs.mkdirSync(dir, { recursive: true });
   const ghi = [];
   for (const f of co) { fs.copyFileSync(f.file, path.join(dir, f.acct + ".json")); ghi.push({ acct: f.acct, bytes: f.bytes, md5: f.md5 }); }
-  fs.writeFileSync(path.join(dir, "manifest.json"), JSON.stringify({ ngay: new Date().toISOString(), root: ROOT, mucTieu: "don tui 24 bot -> du 23 o trong", files: ghi }, null, 1) + "\n");
+  fs.writeFileSync(path.join(dir, "manifest.json"), JSON.stringify({ ngay: new Date().toISOString(), root: ROOT, mucTieu: "don tui 170 bot -> du 23 o trong", files: ghi }, null, 1) + "\n");
   console.log("sao lưu riêng file bot ->", dir);
   const sl = D.saoLuu();
   console.log("sao lưu toàn bộ (D.saoLuu):", sl ? JSON.stringify(sl) : "(không trả về)");
