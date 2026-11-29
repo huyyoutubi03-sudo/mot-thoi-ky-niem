@@ -19,7 +19,7 @@
 <!-- đăng nhập máy chủ chung (chay-game.js + may-chu/; tài khoản do quản trị tạo: Tao_Tai_Khoan.bat) -->
 <section id="s-login" class="screen">
   <div class="vl-tieude" translate="no"><span class="vl-chien">Chiến</span><span class="vl-rest">- Võ Lâm Xưa</span></div>
-  <form class="box login" id="lg-form">
+  <form class="box login" id="lg-form" onsubmit="return false"><!-- onsubmit chặn gửi form mặc định từ lúc trang vừa hiện: bộ xử lý JS chỉ gắn sau khi boot xong, bấm Enter/bấm nút sớm là trình duyệt gửi GET kèm mật khẩu trên URL (29/11/2026); loginScreen() gán .onsubmit sau, thay luôn bộ xử lý này -->
     <h1>Võ Lâm Truyền Kỳ I</h1>
     <p class="lg-gioithieu">Bản Võ Lâm Truyền Kỳ I làm lại — Ba Lăng, 10 môn phái, luyện chiêu, Mộc nhân, Tống Kim. Mở link là chơi, khỏi tải.</p>
     <div class="lg-sv" id="lg-sv"></div>

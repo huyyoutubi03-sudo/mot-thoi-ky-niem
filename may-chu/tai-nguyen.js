@@ -67,7 +67,7 @@ async function moiNhat() {
 // gói tải trước: thư mục (cả nhánh con) + file lẻ
 const GOI = ["assets/ui/", "assets/web/icon/", "assets/data/", "assets/web/fx/", "assets/web/roi/", "assets/web/item/", "assets/web/skill/",
   "assets/web/sound/snd/", "assets/web/vocong/"];
-const BO = ["assets/ui/tao_nv/"]; // màn tạo nhân vật: đã qua rồi mới vào game
+const BO = ["assets/ui/tao_nv/", "assets/ui/loading/"]; // màn tạo nhân vật: đã qua rồi mới vào game; ảnh màn chờ: loading.js tải ảnh đang hiện + tải sẵn ảnh kế tiếp, không cần tải trước cả 8 ảnh (P2, 29/11/2026)
 const LE = ["assets/server.json", "assets/web/sound/sound.json", "assets/web/map/map.json", "assets/web/map/full/index.json",
   "assets/web/jxchar/jxchar.json", "assets/web/npc/npc.json"];
 function goi(T) {
