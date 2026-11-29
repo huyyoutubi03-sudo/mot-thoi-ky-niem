@@ -3291,13 +3291,17 @@ function fromClientCua(zone, X, Y) { const { reg, s } = vungCua(zone); return [(
 // Thần Hành Phù trong túi (link chat 28/11/2026): món Kỳ Trân Các có dung.loai "thanHanh", còn số lượng
 function thanHanhTrongTui() { return (hero.bag || []).find((b) => b.n > 0 && ((ItemDB.item(b.k) || {}).dung || {}).loai === "thanHanh") || null; }
 // bấm tọa độ trong chat / bảng boss / săn nhím (link chat 28/11/2026): cùng bãi -> đi bộ A* (Q6: bị đánh trúng đòn thật thì dừng — world.js _linkDich);
-// khác bãi -> Thần Hành Phù thẳng tới đúng tọa độ (luật di chuyển 28/11: Xa phu chỉ liên thành, đi map bắt buộc Thần Hành Phù)
+// khác bãi -> hỏi xác nhận rồi mới dùng Thần Hành Phù thẳng tới đúng tọa độ (29/11/2026: bấm tọa độ khác map phải hỏi trước khi tốn phù;
+// luật di chuyển 28/11: Xa phu chỉ liên thành, đi map bắt buộc Thần Hành Phù)
 let linkDichCho = null; // { z, x, y, t } — đích link đang chờ Thần Hành đưa tới (diPld nhận rồi đi đúng tọa độ)
-function diToaDoMo(z, x, y) {
+async function diToaDoMo(z, x, y) {
   if (!world || !Number.isFinite(z) || !Number.isFinite(x) || !Number.isFinite(y)) return;
   const lab = toaClientCua(z, x, y), hien = lab ? `${lab[0]}/${lab[1]}` : `${x}/${y}`;
   if (z === world.zone.id) {
-    if (world.map.walkable(x, y) || (world.map.grid && world.map.nearestCell(x, y, 30) >= 0)) { if (world.clickGround(x, y)) { world._linkDich = true; P.hud.msg(`Tìm đường tới ${hien}`); } }
+    if (world.map.walkable(x, y) || (world.map.grid && world.map.nearestCell(x, y, 30) >= 0)) {
+      if (world.clickGround(x, y)) { world._linkDich = true; P.hud.msg(`Tìm đường tới ${hien}`); }
+      else P.hud.msg(`Không tới được ${hien}`);
+    }
     else P.hud.msg(`Không tới được ${hien}`);
     return;
   }
@@ -3305,6 +3309,16 @@ function diToaDoMo(z, x, y) {
   if (!zone) return P.hud.msg("Bãi này chưa mở.");
   const phu = thanHanhTrongTui();
   if (!phu) return P.hud.canh("Muốn tới bãi khác thì cần Thần Hành Phù — mua ở Kỳ Trân Các (5 Xu).");
+  if (GW && typeof GW.hoi === "function") {
+    const dongY = await GW.hoi(`Tới ${zone.n} (${hien})? Tốn 1 Thần Hành Phù.`, "Đi ngay", "Hủy bỏ").catch(() => false);
+    if (!dongY) return; // hủy: không tốn phù, không dịch chuyển
+    const phuMoi = thanHanhTrongTui(); // đọc lại sau khi hộp mở (tránh đua khi phù đã dùng mất)
+    if (!phuMoi) return P.hud.canh("Muốn tới bãi khác thì cần Thần Hành Phù — mua ở Kỳ Trân Các (5 Xu).");
+    return dungPhuThanHanh(phuMoi, z, x, y);
+  }
+  return dungPhuThanHanh(phu, z, x, y);
+}
+function dungPhuThanHanh(phu, z, x, y) {
   linkDichCho = { z, x, y, t: Date.now() };
   Net.doItem(hero.slot | 0, { act: "dung", u: phu.u, chon: z }).then((j) => {
     if (!j) { linkDichCho = null; return; }
@@ -3349,6 +3363,25 @@ function nhiemVuHud() {
 // hằng ngày hơn" — bản trước có cả dòng "Gặp … nhận nhiệm vụ", "đã xong hôm nay"): [{ k ("dt" | "st" | "va" | "mc"), ten, phu, dong: [[[chữ, màu?, khóa
 // bấm?]…]…], icon (khóa món làm hình), hom: [đã xong hôm nay, tối đa], td: [có, cần] (tiến độ nhiệm vụ đang làm) | null, trang: "lam" đang làm | "tra" về
 // trả / chọn thưởng }]
+// Chỗ nhận nhiệm vụ hằng ngày (Huy 29/11/2026 — bảng nhiệm vụ hiện cả nhiệm vụ chưa nhận kèm tọa độ NPC cần đến): vị trí NPC lấy từ
+// dữ liệu đặt NPC của game (P.mapNpcs / P.npcThem — cùng nguồn dựng NPC trong thành, tọa độ gốc đổi sang tọa độ thế giới như zoneNpcs),
+// ưu tiên thành đang đứng, rồi Ba Lăng (53), rồi Biện Kinh (37). Không có dữ liệu thì trả null — bảng hiện không tọa độ, không bịa.
+function npcNhanNv(loai) {
+  const hop = loai === "dt" ? (n) => /seasonnpc\.lua$/i.test(n.script || "")
+    : loai === "mc" ? (n) => n.mc === "su"
+    : (n) => n.name === "Nhiếp Thí Trần" || !!n.sat;
+  for (const zid of [...new Set([world.zone.id, 53, 37])]) {
+    const zone = P.maps.zones.find((z) => z.id === zid);
+    if (!zone) continue;
+    const m = P.maps.maps[zone.map], c = m && m.client;
+    if (!c || !c.region) continue;
+    const s = P.maps.scale || 1;
+    const ds = [...((P.mapNpcs && P.mapNpcs.maps[c.id] && P.mapNpcs.maps[c.id].talk) || []), ...((P.npcThem && P.npcThem.maps[c.id]) || [])];
+    const n = ds.find(hop);
+    if (n) return { zone, x: (n.x - c.region[0] * 512) * s, y: ((n.y - c.region[1] * 1024) / 2) * s, ten: n.name };
+  }
+  return null;
+}
 function nhiemVuDs() {
   const ngay = [];
   // Dã Tẩu: đang làm (bước 1) / xong chờ chọn thưởng (bước 2) — chưa nhận, đã thưởng chờ nhận tiếp: không hiện (hoạt động hằng ngày — anh 03/11 lượt 18)
@@ -3414,6 +3447,26 @@ function nhiemVuDs() {
     const nx = ["giet", "thu", "hai"].filter((k) => xg[k]).length, tra = (gk && gk.n >= gk.can) || (th && th.da) || (hi && co >= hi.can);
     ngay.push({ k: "mc", ten: "Võ Lâm Minh Chủ", phu: `xong ${nx}/3`, dong, icon: "ms:2571", hom: [nx, 3], td: gk ? [gk.n, gk.can] : hi ? [co, hi.can] : null, trang: tra ? "tra" : "lam" });
   }
+  // Mục chưa nhận (Huy 29/11/2026 — bảng hiện cả nhiệm vụ hằng ngày chưa nhận, kèm NPC + tọa độ cần đến; bấm vào thì tới đó, khác
+  // thành tốn 1 Thần Hành Phù theo đường diToaDoMo): loại nào đã có mục đang làm ở trên thì không thêm mục này.
+  const coMuc = new Set(ngay.map((m) => m.k));
+  const mucNhan = (k, ten, icon, hom) => {
+    const g = npcNhanNv(k), dong = [];
+    if (g) {
+      const xy = toaClientCua(g.zone, g.x, g.y);
+      dong.push([["Gặp "], [`${g.ten} · ${g.zone.n}${xy ? ` (${xy[0]}/${xy[1]})` : ""}`, XANH, `nvdi:${k}`]]);
+    } else dong.push([[`Gặp ${k === "dt" ? "Dã Tẩu" : k === "mc" ? "Hắc Bạch Sứ Giả" : "Nhiếp Thí Trần"} nhận nhiệm vụ`]]);
+    if (hom) dong.push([[`Hôm nay ${hom[0]}/${hom[1]}`, XAM]]);
+    ngay.push({ k, ten, phu: "chưa nhận", dong, icon, hom, td: null, trang: "nhan" });
+  };
+  if (!coMuc.has("dt")) mucNhan("dt", "Dã Tẩu", "ms:206", D ? [D.xongNgay | 0, D.gioiHan || 40] : null);
+  if (!coMuc.has("st")) mucNhan("st", "Boss Sát thủ", "ms:399", S ? [S.dem | 0, toiDa] : null);
+  if (!coMuc.has("va")) mucNhan("va", "Vượt Ải", "ms:400:90", V ? [V.luot | 0, V.toiDa | 0] : null);
+  if (!coMuc.has("mc")) {
+    let nx0 = 0;
+    if (M) { const hom0 = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10), xg0 = (M.ngay === hom0 && M.xong) || {}; nx0 = ["giet", "thu", "hai"].filter((t) => xg0[t]).length; }
+    mucNhan("mc", "Võ Lâm Minh Chủ", "ms:2571", M ? [nx0, 3] : null);
+  }
   return ngay;
 }
 function bamNhiemVu(k) {
@@ -3421,6 +3474,17 @@ function bamNhiemVu(k) {
   const [loai, a, X, Y] = k.split(":");
   if (loai === "tt") return TD && TD.bam(a, X); // chỉ đường tân thủ (tanthu.js)
   if (loai === "dt") return a === "cho" ? moChoDt() : void denDaTau(); // Dã Tẩu (anh 11/11): "Mua ở: sạp Hệ thống" / "Đưa ta đến: …"
+  if (loai === "nvdi") { // mục chưa nhận trên bảng nhiệm vụ (Huy 29/11/2026): tới chỗ NPC nhận nhiệm vụ — cùng thành thì đi tới nói
+    // chuyện, khác thành thì diToaDoMo (hỏi xác nhận rồi mới tốn 1 Thần Hành Phù, đúng luật di chuyển đã chốt)
+    const g = npcNhanNv(a);
+    if (!g) return P.hud.msg("Chưa rõ chỗ nhận nhiệm vụ này đứng ở đâu — đi thành hỏi thử xem.");
+    if (g.zone.id === world.zone.id) {
+      const hop = a === "dt" ? (v) => v.script && /seasonnpc\.lua$/i.test(v.script) : a === "mc" ? (v) => v.mc === "su" : (v) => !!v.sat;
+      const n = world.npcs.find(hop);
+      if (n) { world.clickNpc(n); return P.hud.msg(`Tìm đường tới ${g.ten}`); }
+    }
+    return diToaDoMo(g.zone.id, Math.round(g.x), Math.round(g.y));
+  }
   // Võ Lâm Minh Chủ: Hắc Bạch Sứ Giả (Biện Kinh / Ba Lăng) -> đi tới nói chuyện; tên cây -> đi tới cây gần nhất cùng loại (đang ở thành có cây)
   if (loai === "npc" && a === "mc") {
     const n = world.npcs.find((v) => v.mc === "su");
