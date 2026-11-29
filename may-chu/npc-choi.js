@@ -635,7 +635,7 @@ function dongSap(bot) {
 // ĐX-1 (Huy duyệt 00:42 27/11/2026): rao lần đầu 5–15 giây sau khi mở sạp; còn ngồi bán thì rao lại mỗi ~100 giây (+ jitter).
 // Sạp trống thì không rao. Rao MUA không làm (xem báo cáo đợt việc): giao dịch cần 2 trình duyệt thẩm định
 // lẫn nhau, bot không có cơ chế an toàn để nhận mua đồ người chơi.
-const RAO_BAN_MS = 100 * 1000; // ĐX-1: còn ngồi bán thì rao lại mỗi ~100 giây (qua cửa chung nên cả bầy ≤ ~2 tin/phút)
+const RAO_BAN_MS = 1200 * 1000; // ĐX-1: còn ngồi bán thì rao lại mỗi ~1200 giây (qua cửa chung nên cả bầy ≤ ~2 tin/phút)
 const RAO_MAX = 100; // Huy chốt 01:15 27/11/2026: tin rao ≤100 ký tự (trần TIN_MAX ở the-gioi.js) — rút ở ranh giới từ, giữ nguyên tên + giá cả 2 món
 function rutTinRao(mon, monDau, tenThanh) {
   // Ưu tiên: giữ nguyên danh sách món → rút khẩu hiệu trước → rút đầu → cuối cùng chỉ còn món đầu (không bao giờ cắt giữa tên/giá)
