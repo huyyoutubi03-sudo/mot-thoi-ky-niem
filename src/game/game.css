@@ -456,8 +456,11 @@ body.dt .bc-chon > div > i { transform: scale(1.5); }
 #jxwin .jw-btn.gd-tat { filter: grayscale(.85) brightness(.7); }
 #jxwin .jw-slot:hover { outline: 1px solid rgba(255,217,78,.55); outline-offset: -1px; }
 #jxwin .jw-icon { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none; }
-/* hình đồ trong ô xem món (Huy 14:01 ngày 28/11/2026): thu nhỏ bằng đúng 1 ô túi (UNIT = 28 điểm), mọi nơi tooltip hiện — túi / rương / cửa hàng / sạp / giao dịch / ô trang bị + soi đồ / ô khảm. Ô chiêu KHÔNG đụng: icon chiêu 30–36 điểm, ô 36. */
-#jxwin .jw-it > .jw-icon, #jxwin .jw-slot[data-o] > .jw-icon, #jxwin .jw-slot[data-kham] > .jw-icon { max-width: 28px; max-height: 28px; }
+/* hình đồ thu nhỏ bằng đúng 1 ô túi (UNIT = 28 điểm) — Huy 14:01 ngày 28/11/2026 — túi / rương / cửa hàng / sạp / giao dịch / ô khảm.
+   Ô chiêu KHÔNG đụng: icon chiêu 30–36 điểm, ô 36. NGOẠI LỆ Huy 12:50 ngày 29/11/2026: món ĐANG MẶC trên thẻ Trang bị
+   (.jw-slot[data-o]) giữ KÍCH THƯỚC BÌNH THƯỜNG — chỉ khi bỏ vào ô hành trang mới nhỏ; chỉ chừa khung ô, không tràn ra ngoài. */
+#jxwin .jw-it > .jw-icon, #jxwin .jw-slot[data-kham] > .jw-icon { max-width: 28px; max-height: 28px; }
+#jxwin .jw-slot[data-o] > .jw-icon { max-width: 100%; max-height: 100%; }
 #jxwin .jw-box .jw-it, #jxwin .gd-xem .jw-it { position: absolute; cursor: pointer; }
 /* nền ô món trong túi như client (màu đo trên ảnh game thật 25/10): mặc được xanh, thiếu yêu cầu đỏ sậm — tô từng ô, chừa đường lưới;
    món đang cầm trên tay: ẩn. gd-xem: lưới món của đối phương trong khung giao dịch — chỉ xem, không phải chỗ thả món (windows.js _giaoDich) */
@@ -733,6 +736,9 @@ body.dt #jxwin .nvx .bam { display: inline-block; padding: 5px 2px; margin: -5px
 .jx-skpick > div > span { font-size: 10px; line-height: 11px; text-align: center; padding: 1px; }
 .jx-skpick > div > b { position: absolute; right: 1px; bottom: 0; font: 11px/11px var(--jx); color: rgb(255,217,78); text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000; }
 .jx-skpick > p { flex-basis: 100%; margin: 3px 0 0; color: #a9a38a; font-size: 11px; }
+/* lúc bảng chọn (chiêu / ô dùng nhanh / menu bật lên) đang mở: ô nhập chat không nhận chạm — chạm ngoài chỉ đóng bảng,
+   không focus ô chat mở bàn phím (Huy 29/11/2026: bấm xếp chiêu dính xuống chỗ chat). Lớp do hud.js popup() gắn/gỡ. */
+body.jx-pick-mo #dt .dt-go { pointer-events: none !important; }
 /* icon đang kéo (chiêu / ô dùng nhanh) */
 .jx-dragic { position: fixed; z-index: 30; width: 32px; height: 32px; pointer-events: none; opacity: .85; image-rendering: pixelated; }
 
