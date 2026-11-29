@@ -210,4 +210,8 @@ function quanTri(b) {
 // Mở thử (F10 Lịch hoạt động): quay xem trước — không tạo phiên, không cần đóng.
 function moThu(qt, b) { return quanTri({ viec: "quayThu" }); }
 
-module.exports = { hoi, chon, lam, bao, quanTri, tt, CF, quayThu, moThu };
+// Bật ngay (F10 Lịch hoạt động — lich-hd.js): quay THẬT đợt đang chờ (dotCu) ngay, có thưởng đầy đủ. Tuyệt đối không quay lại khi đợt đã có
+// số trúng — quay() ghi đè S.dot[R] sẽ làm lệch số người đã chọn. Dùng đúng helper loi sẵn có của file (N.loi).
+function batNgay(qt, b) { const x = quanTri({}); const R = x.dotCu; if (x.dot && x.dot[R]) loi("Đợt này đã quay số rồi — không quay lại được."); return quanTri({ viec: "quay", dot: R }); }
+
+module.exports = { hoi, chon, lam, bao, quanTri, tt, CF, quayThu, moThu, batNgay };

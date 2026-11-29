@@ -552,5 +552,7 @@ const dangTran = () => !!(D && !D.ket);
 // Mở thử / đóng thử (F10 Lịch hoạt động): điều phối qua quanTri để 1 đường duy nhất.
 function moThu(qt, b) { return quanTri({ viec: "moThu" }); }
 function dongThu(qt, b) { return quanTri({ viec: "dongThu" }); }
+// Bật ngay (F10 Lịch hoạt động — lich-hd.js): trận THẬT, có thưởng — báo danh 1 phút, đánh đủ CF.danh; đang có trận thì mo() chặn sẵn.
+function batNgay(qt, b) { return quanTri({ viec: "mo", baoDanh: 1, danh: CF.danh, chuSoai: CF.chuSoai }); }
 
-module.exports = { BAI, CF, mo, ketThuc, danh, nhanThuong, lam, quanTri, lich, dangTran, heSo, botVao, botRa, moThu, dongThu, _thu: { get D() { return D; } } };
+module.exports = { BAI, CF, mo, ketThuc, danh, nhanThuong, lam, quanTri, lich, dangTran, heSo, botVao, botRa, moThu, dongThu, batNgay, _thu: { get D() { return D; } } };

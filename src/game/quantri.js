@@ -123,7 +123,7 @@ export class QuanTri {
     el.className = "dv qt";
     // tiêu đề + ✕ 1 dòng, các thẻ ở lưới đều bên dưới (soát 17/11 — anh "xem lại bố cục kích thước các tab … tránh vỡ form": trước thẻ xuống hàng tự do, dòng dưới lẻ
     // 2 thẻ + ✕; game.css .qt-tabs: 6 cột, khung hẹp / điện thoại 4 cột)
-    el.innerHTML = `<div class="dv-head"><b>Quản trị máy chủ</b><button data-act="dong" title="Đóng (F10)">✕</button><div class="qt-tabs">${[["nguoi", "Người chơi"], ["nk", "Nhật ký"], ["tb", "Thông báo"], ["ma", "Quà & mã"], ["lich", "Lịch hoạt động"], ["bot", "Bot mẫu"], ["timmon", "Tìm món"], ["cauhinh", "Cấu hình"]]
+    el.innerHTML = `<div class="dv-head"><b>Quản trị máy chủ</b><button data-act="dong" title="Đóng (F10)">✕</button><div class="qt-tabs">${[["nguoi", "Người chơi"], ["nk", "Nhật ký"], ["tb", "Thông báo"], ["ma", "Quà & mã"], ["lich", "Lịch hoạt động"], ["dk", "Điều khiển"], ["bot", "Bot mẫu"], ["timmon", "Tìm món"], ["cauhinh", "Cấu hình"]]
       .map(([k, n]) => `<button class="dv-tab" data-tab="${k}">${n}</button>`).join("")}</div></div>
       <div class="qt-may dv-note"></div><div class="qt-bao"></div><div class="dv-body"></div>`;
     // ngay trước lớp cửa sổ client (#jxwin, cùng z-index): bảng nằm trên HUD nhưng dưới khung hỏi xác nhận / cửa sổ client
@@ -175,6 +175,7 @@ export class QuanTri {
     else if (this.tab === "nk") { body.innerHTML = this.tabNk(); this.veNk(); if (!this.nk.ds) this.xemNk(); }
     else if (this.tab === "ma") { body.innerHTML = this.tabMa(); this.veMa(); this.taiMa(); }
     else if (this.tab === "lich") { body.innerHTML = `<div class="dv-note">Đổi giờ áp dụng ngay, không cần khởi động lại máy chủ — khung Hướng dẫn hoạt động, chữ trong game và lệnh khởi động lại máy chủ đều theo lịch mới. Hoạt động đang diễn ra giữ giờ kết thúc cũ (lịch mới tính từ lần sau). Phú Quý: giờ quay / hạn nhận mới áp dụng từ ngày mai. Lịch lưu trên máy chủ (du-lieu/lich-hd.json) — gửi mã lên VPS không ghi đè.</div><div class="r"><button data-act="lhTai">Tải lại</button></div><div class="qt-lich">Đang tải…</div>`; this.taiLich(); }
+    else if (this.tab === "dk") { body.innerHTML = `<div class="dv-note">Bấm Bật ngay thì hoạt động chạy thật ngay, có thưởng như lượt theo lịch, không cần đúng giờ. Lượt ép chạy là lượt thêm, lịch thường không đổi. Nếu lượt ép còn chạy tới đúng giờ lịch thì lượt lịch đó có thể mất — xem cảnh báo sau khi bấm. Hoạt động đang tắt thì không bật ngay được (bật ở tab Lịch hoạt động trước). Bầu Cua, Đua Ngựa chưa có chức năng trong game nên không có ở đây. Bấm "Chi tiết" xem luật, điều kiện, thưởng từng mốc, lịch cứng và lịch sử từng sự kiện; "Test lịch cứng" chỉ kiểm tra khô theo giờ cố định trong code, không chạy hoạt động.</div><div class="r"><button data-act="dkTai">Tải lại</button></div><div class="qt-dk">Đang tải…</div>`; this.taiLich(); }
     else if (this.tab === "cauhinh") { if (!this.ch) this.ch = new CauHinhQt(this); this.ch.render(body); }
     else if (this.tab === "timmon") { if (!this.tm) this.tm = new TimMonQt(this); this.tm.render(body); } // anh 18/11 tối — src/game/qt-timmon.js
     else if (this.tab === "bot") { body.innerHTML = `<div class="dv-note">Bot Tống Kim mặc đồ và đánh theo nhân vật mẫu. Thêm mẫu: thẻ Người chơi → chọn tài khoản → nút Làm mẫu bot ở nhân vật đó (chụp đồ, kỹ năng lúc bấm; bấm lại để cập nhật). Mỗi phái tối đa 3 mẫu, bot phái đó bốc ngẫu nhiên. Phái chưa có mẫu thì bot tự sinh như cũ. Áp dụng từ trận sau.</div><div class="qt-mau"></div>`; this.taiMau(); }
@@ -216,7 +217,67 @@ export class QuanTri {
       <div class="qt-ds"></div><div class="qt-ct"></div>`;
   }
   // ---------- Lịch hoạt động (anh 05/11: "thêm vào trong quản lý server để anh tuỳ ý chỉnh thời gian của các hoạt động, GM chỉnh xong thì theo lịch đó")
-  async taiLich() { const j = await this.goi("lich-hd", { viec: "xem" }); if (j) { this.lich = j; this.veLich(); } }
+  async taiLich() { const j = await this.goi("lich-hd", { viec: "xem" }); if (j) { this.lich = j; this.dkCt = {}; this.veLich(); if (this.tab === "dk") this.veDk(); } }
+  // ---------- Bảng điều khiển hoạt động (tab Điều khiển): bật ngay 1 lượt thật ngoài lịch, có thưởng ----------
+  veDk() {
+    const box = this.el && this.el.querySelector(".qt-dk"); if (!box || !this.lich) return;
+    const now = this.lich.gio || Date.now();
+    const hm = (t) => { const d = new Date(t + 7 * 3600e3); return `${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())} ${p2(d.getUTCDate())}/${p2(d.getUTCMonth() + 1)}`; };
+    const con = (t) => { const p = Math.max(0, Math.ceil((t - now) / 60000)); return p >= 60 ? `${Math.floor(p / 60)} giờ ${p % 60} phút` : `${p} phút`; };
+    const tt = (x) => { const t = x.tt || {}; if (t.dang) return `<i class="qt-xanh">Đang diễn ra</i> — ${esc(t.chu || "")}${t.den ? ` (tới ${hm(t.den).slice(0, 5)})` : ""}`;
+      if (!x.bat) return `<i class="qt-do">Đang tạm dừng</i>`; return `${t.nghi ? `<i class="qt-do">Hôm nay nghỉ</i> · ` : ""}${t.toi ? `Lần tới: <b class="qt-vang">${hm(t.toi)}</b> (còn ${con(t.toi)})` : "—"}${t.chu && !t.dang ? " · " + esc(t.chu) : ""}`; };
+    box.innerHTML = (this.lich.ds || []).map((x) => {
+      const t = x.tt || {};
+      const ep = x.ep && x.ep.luc ? `<span class="dv-note qt-vang">Lượt ép chạy bởi ${esc(x.ep.ai)} lúc ${hm(x.ep.luc).slice(0, 5)}</span>` : "";
+      // rương cộng dồn + Phú Quý (máy chủ báo nếu đợt đã quay) luôn bấm được khi đang bật; còn lại đang diễn ra / đang tắt thì vô hiệu
+      const dang = !!t.dang && x.id !== "ruongTb" && x.id !== "phuQuy";
+      const nut = !x.bat ? `<button data-act="dkBat" data-id="${x.id}" disabled>Đang tắt</button>`
+        : dang ? `<button data-act="dkBat" data-id="${x.id}" disabled>Đang diễn ra</button>`
+        : `<button data-act="dkBat" data-id="${x.id}">Bật ngay</button>`;
+      const dai = t.dai ? `<span class="dv-note">chạy khoảng ${t.dai} phút</span>` : "";
+      const mo = !!(this.dkMo && this.dkMo.has(x.id));
+      const c = mo && this.dkCt ? this.dkCt[x.id] : null;
+      const ts = this.dkTest ? this.dkTest[x.id] : null;
+      const nutCt = `<button data-act="dkCt" data-id="${x.id}">${mo ? "Thu gọn" : "Chi tiết"}</button>`;
+      const nutTs = `<button data-act="dkTest" data-id="${x.id}" title="Chỉ kiểm tra khô theo lịch cứng: không chạy hoạt động, không thưởng, không thông báo">Test lịch cứng</button>`;
+      return `<div class="qt-lich-o${x.bat ? "" : " tat"}" data-id="${x.id}"><div class="r"><b class="qt-vang">${esc(x.ten)}</b><span>${tt(x)}</span>${ep}</div>` +
+        `<div class="r">${nut}${nutCt}${nutTs}${dai}</div>` +
+        (c ? this.veDkCt(x, c, hm) : "") + (ts ? this.veDkTest(x, ts, hm) : "") + `</div>`;
+    }).join("");
+  }
+  // Chi tiết đầy đủ một sự kiện (bổ sung 28/11/2026): luật, điều kiện, thưởng từng mốc, lịch cứng/đang chạy, lịch sử.
+  veDkCt(x, c, hm) {
+    const dong = (L) => (L || []).map((s) => `<div>• ${esc(s)}</div>`).join("");
+    const thuTen = (th) => !th ? "mọi ngày" : th.map((i) => ["Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"][+i] || i).join(", ");
+    const lichDong = (L, nhan) => `<div>${nhan}: <b>${esc(L.gio || "")}</b>${c.kieu === "pq" ? ` · hết nhận: <b>${esc(L.hetNhan || "")}</b>` : ""} · ngày: ${esc(thuTen(L.thu))}</div>`;
+    const khac = (c.khac || []).map((k) => { const ten = { gio: "giờ", quay: "giờ quay số", hetNhan: "hết nhận thưởng", thu: "ngày trong tuần" }[k.khoa] || k.khoa; return `<div><span class="qt-do">Khác lịch cứng</span> — ${ten}: ${esc(k.cung)} → ${esc(k.hien)}</div>`; }).join("");
+    const LS = c.lichSu || { ep: [], ketQua: [], suaLich: [], test: [] };
+    const ls = (L, ten) => `<div><b>${ten}:</b></div>` + (L.length ? L.map((o) => `<div>• ${hm(o.t)} — ${esc(o.tk || "")}${o.nv ? ` (${esc(o.nv)})` : ""}: ${esc(o.m)}</div>`).join("") : `<div class="dv-note">Chưa có.</div>`);
+    const tg = c.thamGia ? `<div>Đang tham gia lúc này: <b>${c.thamGia.n}</b> ${esc(c.thamGia.chu)}.</div>` : `<div class="dv-note">Số người tham gia lúc này: không ghi.</div>`;
+    return `<div style="padding:4px 0 2px 8px">` +
+      `<div><b class="qt-vang">Luật chơi</b></div>${dong(c.luat)}` +
+      `<div><b class="qt-vang">Điều kiện tham gia</b></div>${dong(c.dieuKien)}` +
+      `<div><b class="qt-vang">Thưởng</b></div>${dong(c.thuong)}` +
+      `<div><b class="qt-vang">Lịch</b></div>${lichDong(c.lichCung, "Lịch cứng")}${lichDong(c.lichHien, "Lịch đang chạy")}` +
+      (khac || `<div><span class="qt-xanh">Đúng lịch cứng.</span></div>`) +
+      `<div>Thời lượng lượt: ${c.dai > 0 ? c.dai + " phút" : "—"} · Trạng thái: ${c.tt && c.tt.dang ? "đang diễn ra" : "chờ lượt"}${c.tt && c.tt.chu ? " — " + esc(c.tt.chu) : ""}.</div>${tg}` +
+      `<div>Sửa lần cuối: ${c.sua ? `${esc(c.sua.ai)} lúc ${hm(c.sua.luc)}${c.sua.cung ? " (về lịch cứng)" : ""}` : "chưa sửa."}</div>` +
+      (c.testGanNhat ? `<div>Test lịch cứng gần nhất: ${esc(c.testGanNhat.ai)} lúc ${hm(c.testGanNhat.luc)} — ${c.testGanNhat.dat ? "ĐẠT" : "CHƯA ĐẠT"}.</div>` : "") +
+      `<div><b class="qt-vang">Lịch sử (7 ngày gần đây)</b></div>` +
+      ls(LS.ep, "Lượt ép chạy") + ls(LS.ketQua, "Kết quả đã ghi") + ls(LS.suaLich, "Sửa lịch") + ls(LS.test, "Test lịch cứng") +
+      (c.khac && c.khac.length ? `<div class="r"><button data-act="dkCung" data-id="${x.id}">Về lịch cứng</button></div>` : "") +
+      `</div>`;
+  }
+  // Kết quả test lịch cứng của một sự kiện (kiểm tra khô — không đổi trạng thái game).
+  veDkTest(x, ts, hm) {
+    const kiem = (ts.kiem || []).map((k) => `<div>${k.ok ? "✓" : "✗"} <b>${esc(k.ten)}</b> — ${esc(k.chiTiet)}</div>`).join("");
+    return `<div style="padding:4px 0 2px 8px">` +
+      `<div><b class="qt-vang">Kết quả test lịch cứng</b> — ${hm(ts.luc)} bởi ${esc(ts.ai)}: <span class="${ts.dat ? "qt-xanh" : "qt-do"}"><b>${ts.dat ? "ĐẠT" : "CHƯA ĐẠT"}</b></span> (kiểm tra khô, không đổi trạng thái).</div>` +
+      `<div>Lượt kế tiếp theo lịch cứng: <b>${ts.toiCung ? hm(ts.toiCung) : "không có"}</b>${ts.dangCung ? " (đang trong cửa sổ lịch cứng)" : ""} · theo lịch đang chạy: <b>${ts.toiHien ? hm(ts.toiHien) : "không có"}</b>.</div>` +
+      kiem +
+      (ts.khac && ts.khac.length ? `<div class="dv-note">Lịch đang chạy khác lịch cứng — mở Chi tiết để xem chênh lệch và đưa về lịch cứng.</div>` : "") +
+      `</div>`;
+  }
   veLich() {
     const box = this.el && this.el.querySelector(".qt-lich"); if (!box || !this.lich) return;
     const THU = [[1, "T2"], [2, "T3"], [3, "T4"], [4, "T5"], [5, "T6"], [6, "T7"], [0, "CN"]], now = this.lich.gio || Date.now();
@@ -680,6 +741,41 @@ export class QuanTri {
         this.dy = j.duyet; this.bao(j.msg); await this.taiDs(); if (ct && ct.ten === ten) await this.taiCt(ten); return this.render();
       }
       case "lhTai": this.bao(""); return this.taiLich();
+      case "dkTai": this.bao(""); return this.taiLich();
+      case "dkBat": {
+        const id = t.dataset.id, x = this.lich && this.lich.ds.find((d) => d.id === id); if (!x) return;
+        if (!(await api.hoi(`Bật ngay <color=yellow>${esc(x.ten)}<color> bây giờ?<enter>Lượt chạy thật, có thưởng như lượt theo lịch. Lịch thường không đổi.`, "Bật ngay", "Hủy bỏ"))) return;
+        const j = await this.goi("lich-hd", { viec: "batNgay", id }); if (!j) return;
+        this.lich = j; if (this.dkCt) delete this.dkCt[id]; if (this.tab === "dk") this.veDk();
+        return this.bao(`Đã bật ngay ${x.ten}.` + (j.batOk && j.batOk.canhBao ? " " + j.batOk.canhBao : ""));
+      }
+      case "dkCt": {
+        const id = t.dataset.id; if (!id) return;
+        this.dkMo = this.dkMo || new Set();
+        if (this.dkMo.has(id)) { this.dkMo.delete(id); if (this.tab === "dk") this.veDk(); return; }
+        const j = await this.goi("lich-hd", { viec: "chiTiet", id }); if (!j || j.id !== id) return;
+        this.dkCt = this.dkCt || {}; this.dkCt[id] = j; this.dkMo.add(id);
+        if (this.tab === "dk") this.veDk();
+        return;
+      }
+      case "dkTest": {
+        const id = t.dataset.id, x = this.lich && this.lich.ds.find((d) => d.id === id); if (!x) return;
+        const j = await this.goi("lich-hd", { viec: "testLich", id }); if (!j || !j.testOk) return;
+        this.lich = j;
+        this.dkTest = this.dkTest || {}; this.dkTest[id] = j.testOk;
+        if (this.tab === "dk") this.veDk();
+        return this.bao(`Test lịch cứng ${x.ten}: ${j.testOk.dat ? "ĐẠT" : "CHƯA ĐẠT"} — xem kết quả chi tiết dưới hàng.`);
+      }
+      case "dkCung": {
+        const id = t.dataset.id, x = this.lich && this.lich.ds.find((d) => d.id === id); if (!x) return;
+        if (!(await api.hoi(`Đưa lịch <color=yellow>${esc(x.ten)}<color> về đúng giờ cố định trong code (lịch cứng)?<enter>Chỉ đổi giờ/ngày chạy, không ép chạy hoạt động, các số khác giữ nguyên.`, "Về lịch cứng", "Hủy bỏ"))) return;
+        const j = await this.goi("lich-hd", { viec: "veLichCung", id }); if (!j) return;
+        this.lich = j;
+        if (this.dkCt) delete this.dkCt[id];
+        if (this.dkMo) this.dkMo.delete(id);
+        if (this.tab === "dk") this.veDk();
+        return this.bao(j.cungOk && j.cungOk.doi ? `Đã đưa lịch ${x.ten} về lịch cứng.` : `Lịch ${x.ten} đã đúng lịch cứng rồi.`);
+      }
       case "lhLuu": case "lhMac": {
         const id = t.dataset.id, x = this.lich && this.lich.ds.find((d) => d.id === id); if (!x) return;
         if (a === "lhMac") {

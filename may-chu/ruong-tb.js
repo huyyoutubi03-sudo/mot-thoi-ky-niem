@@ -102,5 +102,7 @@ setInterval(() => {
 // Mở thử / đóng thử (F10 Lịch hoạt động): điều phối qua quanTri để 1 đường duy nhất.
 function moThu(qt, b) { return quanTri({ viec: "moThu" }); }
 function dongThu(qt, b) { return quanTri({ viec: "dongThu" }); }
+// Bật ngay (F10 Lịch hoạt động — lich-hd.js): ra rương THẬT, có thưởng — cộng dồn rương là đúng thiết kế (ra() không export trực tiếp nên qua quanTri).
+function batNgay(qt, b) { return quanTri({ viec: "ra", so: CF.so }); }
 
-module.exports = { mo, dong, quanTri, CF, moThu, dongThu };
+module.exports = { mo, dong, quanTri, CF, moThu, dongThu, batNgay };

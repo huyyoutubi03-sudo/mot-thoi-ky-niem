@@ -29,10 +29,14 @@ const TEN = ["Thuyền phu Giáp", "Thuyền phu Ất", "Thuyền phu Bính"];
 const H = 3600e3, VN = 7 * H;
 // CHỈ ĐỂ THỬ: VL_PLD_LECH = số phút dời đồng hồ của lịch thuyền (máy chủ thử chạy tới giờ báo danh / giờ cập bờ không cần chờ giờ chẵn)
 const LECH = (+process.env.VL_PLD_LECH || 0) * 60000, bayGio = () => Date.now() + LECH;
+let EP = null; // chuyến ép chạy (Bật ngay — lich-hd.js): { chuyen, het } — chỉ bộ nhớ, máy chủ chạy lại là mất
 
 // ---------- lịch ----------
 // chuyến gần nhất: giờ chẵn (giờ Việt Nam) trong CF.gio đã qua -> { chuyen (ms), t (phút từ lúc mở báo danh) }
 function lich(now = bayGio()) {
+  // chuyến ép (Bật ngay) được ưu tiên trước cả kiểm tra CF.bat / CF.thu — quản trị đã ép chạy thì thuyền chạy bất kể lịch thường
+  if (EP && now >= EP.het) EP = null;
+  if (EP && now >= EP.chuyen && now < EP.het) return { chuyen: EP.chuyen, t: (now - EP.chuyen) / 60000, ep: 1 };
   const v = now + VN, ngay = v - (v % (24 * H)), gioNay = Math.floor((v - ngay) / H);
   const g = [...CF.gio].reverse().find((x) => x <= gioNay);
   const chuyen = g != null ? ngay + g * H - VN : ngay - 24 * H + Math.max(...CF.gio) * H - VN;
@@ -230,4 +234,13 @@ function dev(h, b) {
   return { ...r, lich: lichTin(h), dev: { chung: { gio: new Date(L.chuyen + VN).toISOString().slice(11, 16), t: L.t }, pld: h.pld || null } };
 }
 
-module.exports = { lam, dev, nhanGiet, heSoKn, camPhu, nhip, tomTat, lich, truyenTong, CF, BAC, NAM, THUYEN }; // truyenTong: anh 16/11 — Báo Đáp Ân Sư
+// Bật ngay (F10 Lịch hoạt động — lich-hd.js): mở 1 chuyến ép chạy THẬT ngay, dài CF.capBo phút — các hàm khác đọc lich() / h.pld.chuyen
+// nên tự đúng (báo danh, lên thuyền, Thủy tặc, cập bờ). Chuyến ép đang chạy thì chặn — chờ xong đã.
+function batNgay(qt, b) {
+  if (EP && Date.now() < EP.het) loi("Đang có chuyến Phong Lăng Độ ép chạy. Chờ chuyến này xong đã.");
+  const t = Date.now();
+  EP = { chuyen: t, het: t + CF.capBo * 60000 };
+  return { chuyen: EP.chuyen, het: EP.het };
+}
+
+module.exports = { lam, dev, nhanGiet, heSoKn, camPhu, nhip, tomTat, lich, truyenTong, CF, BAC, NAM, THUYEN, batNgay }; // truyenTong: anh 16/11 — Báo Đáp Ân Sư

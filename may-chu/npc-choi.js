@@ -1527,6 +1527,7 @@ function ghiLuyenGiet(bot) { // luyện chiêu kết liễu: ~6 đòn trúng / c
   if (fin) bot.luyenDem[fin] = (bot.luyenDem[fin] | 0) + 6;
 }
 function ketThucHd(bot, lyDo) { // dọn móc hiện diện, về bãi train, ghi log
+  delete bot.lenhNgoai; // lệnh ngoài (bảng điều khiển bot) không dính sang hoạt động / ngày sau
   const hd = bot.hd; bot.hd = null;
   // Bỏ chuyến thuyền giữa chừng (hết giờ/nhường): xóa trạng thái thuyền kẻo kẹt ở bờ Bắc chuyến sau.
   if (hd && hd.loai === "pld" && bot.h && bot.h.pld) { try { delete bot.h.pld; } catch {} }
@@ -2660,6 +2661,17 @@ function hdKiemTra(bot) {
   if (bot.hdNgay.ngay !== ngayVN()) bot.hdNgay = { ngay: ngayVN() };
   if (hdVaThanhVien(bot)) return;
   try {
+    // Lệnh ngoài từ bảng điều khiển bot (F10 — bot-dieu-khien.js, lenhNgoai): ưu tiên Dã Tẩu ở lần điều phối tới.
+    // Chỉ khi bot rảnh — đang làm hoạt động khác (mode "hd") thì lệnh chờ nhịp sau, không cướp ngang.
+    if (bot.lenhNgoai && bot.lenhNgoai.loai === "dt") {
+      if (bot.mode === "hd" || bot.hd) return;
+      let xong = bot.hdNgay.dt === ngayVN(); // đã kết thúc Dã Tẩu hôm nay (het/dung/tui/quá giờ)
+      if (!xong) { try { const ct = DT().chiTiet(bot.h); if (ct && (ct.xongNgay | 0) >= (ct.gioiHan | 0 || 40)) xong = true; } catch {} }
+      if (xong) delete bot.lenhNgoai; // đã xong thật: bỏ lệnh, rơi xuống chuỗi thường
+      else if (hdDtVao(bot)) { delete bot.lenhNgoai; return; } // đã vào Dã Tẩu: xóa cờ, khỏi làm lại
+      // hdDtVao false (đang nghỉ / mở khóa hụt): giữ cờ, rơi xuống chuỗi thường — nhịp sau thử lại,
+      // ketThucHd sẽ xóa cờ khi hoạt động khác kết thúc.
+    }
     // Giới hạn theo idx đã đủ (30 Nhím / 10 Rương / 40 Phong Hỏa); Boss xoay 20 suất/phiên
     // (duocDanhBtg) — không bọc thêm theo tổng số bot, khỏi làm đợt kiểm ít bot mất hoạt động giờ.
     if (duocDanhBtg(bot) && hdBtgVao(bot)) return;
@@ -2796,14 +2808,19 @@ function phuQuyTown(bot) { // mua hộp ở Thần Tài + dùng + nhận thưở
 // Mua bình bằng lượng farm được (đúng đường mua ở tiệm của người chơi — DO.lam "mua"):
 // mua tới 20 bình mỗi loại, chỉ mua đủ tiền, thiếu tiền thì mua ít / không mua, không cấp bù.
 // (Sửa lỗ hổng P2: trước đây nạp đầy 20+20 bằng themChong không trừ tiền.)
+// Giữ dự trữ (Huy lệnh 23:53 28/11/2026): chỉ tiêu phần vàng trên mức dự trữ duTru (tiền thuốc
+// 1 chuyến × 1,5) để còn sửa đồ/nâng cấp — không mua tới sạch tiền; sắp hết bình (< 6) thì mua
+// khẩn cấp tới 6, vẫn chừa 50 lượng.
 function muaBinh(bot) {
   const h = bot.h, [kHp, kMp] = thuocCap(bot);
+  const duTruMua = KT.duTru(bot);
   for (const k of [kHp, kMp]) {
     const x = BY.get(k); if (!x) continue;
     const co = soThuoc(bot, k), can = Math.max(0, 20 - co);
     if (can <= 0) continue;
     const gia1 = x.gia | 0; if (!(gia1 > 0)) continue;
-    const n = Math.min(can, Math.floor((h.gold || 0) / gia1));
+    let n = Math.min(can, Math.floor(Math.max(0, (h.gold | 0) - duTruMua) / gia1));
+    if (n < 1 && co < 6) n = Math.min(can, Math.floor(Math.max(0, (h.gold | 0) - 50) / gia1));
     if (n < 1) continue;
     try {
       const truoc = h.gold | 0;
@@ -2918,13 +2935,18 @@ function viecThanh(bot) { // chạy 1 lần mỗi lần về thành, trước kh
   try { ONL().lam(bot.h, bot.key, { viec: "nhan" }); } catch {}
   try { PD().lam(bot.h, bot.key, { viec: "nhan" }); } catch {}
   nhanThuongDangNhap(bot); dungLaHan(bot);
-  dongBoCap(bot); suaDo(bot); muaBinh(bot); macDoRoi(bot); muaNgua(bot); hocSach(bot);
-  // Kinh tế bot (Huy chốt 00:36 27/11/2026): mặc đồ hơn theo S2, bán rác cho NPC (lệnh 01:49 27/11/2026),
-  // quét sạp người khác mua món nâng cấp/sách.
+  dongBoCap(bot); suaDo(bot); macDoRoi(bot);
+  // Kinh tế bot (Huy chốt 00:36 27/11/2026): mặc đồ hơn theo S2, bán rác + bán thừa cho NPC
+  // (lệnh 01:49 27/11/2026 + 23:53 28/11/2026), mua bình giữ dự trữ, quét sạp người khác mua
+  // món nâng cấp/sách. Thứ tự: mặc trước -> bán sau -> mua bình bằng tiền vừa bán ngay trong
+  // chuyến này -> mua ngựa/học sách -> quét sạp bằng phần còn lại.
   // Lỗi kinh tế không được kẹt chuyến về thành: bắt riêng từng bước.
   let doiKT = 0;
   try { doiKT += KT.quyetDinh(bot); } catch (e) { log(`quyết định kinh tế lỗi (${bot.h.name}):`, e.message); }
   try { KT.banRac(bot); } catch (e) { log(`bán rác lỗi (${bot.h.name}):`, e.message); }
+  try { KT.banThua(bot); } catch (e) { log(`bán thừa lỗi (${bot.h.name}):`, e.message); }
+  try { muaBinh(bot); } catch (e) { log(`mua bình lỗi (${bot.h.name}):`, e.message); }
+  muaNgua(bot); hocSach(bot);
   try { doiKT += KT.quetSapMua(bot); } catch (e) { log(`quét sạp mua lỗi (${bot.h.name}):`, e.message); }
   if (doiKT) { try { DO.chuan(bot.h); tinhChiSo(bot); } catch (e) { log(`làm mới chỉ số lỗi (${bot.h.name}):`, e.message); } }
   boSungChieu(bot); nopLuyen(bot); phuQuyTown(bot);
@@ -3059,10 +3081,49 @@ function tuDong() {
 
 const B0 = () => bots[0] || null;
 const TAB0 = () => BC.bangChieu(0, 2);
+// ----- Bảng điều khiển bot (F10 — may-chu/bot-dieu-khien.js): snapshot chỉ đọc + lệnh ngoài -----
+// tomTatBot: CHỈ ĐỌC — dựng object từ trạng thái trong bộ nhớ, không gọi ghi tệp, không đổi h.
+function tomTatBot(bot) {
+  if (!bot || !bot.h) return null;
+  const h = bot.h, D = h.daTau || {};
+  let ct = null; try { ct = DT().chiTiet(h); } catch {}
+  const daTau = ct
+    ? { xongNgay: ct.xongNgay | 0, nhanNgay: ct.nhanNgay | 0, thu: ct.thu | 0, buoc: ct.buoc | 0, tienDo: ct.tienDo || null }
+    : { xongNgay: 0, nhanNgay: 0, thu: 0, buoc: D.buoc | 0, tienDo: null };
+  let tl = null; try { tl = TLAM().tomTat(h); } catch {}
+  const tuLam = tl ? { dt: tl.dt | 0, st: tl.st | 0 } : { dt: 0, st: 0 };
+  let oTrong = 0; try { oTrong = N.oTrong(h); } catch {}
+  // Trường CỘNG THÊM cho tầng tổ đội / chi tiết bot (28/11/2026, lệnh tổ đội): không đổi trường đã có.
+  // Bang KHÔNG nằm trong h — bang-hoi.js lưu ở bảng DL.bang[].tv (khóa tk+ô 0), đọc qua idCua/bangTheoId
+  // (chỉ đọc, O(1)); chưa vào bang nào thì bang = null (client hiện "—"). bangDuKien là quy tắc chia của
+  // npc-choi.js (bangCuaBot: nửa đầu Đại Tống, nửa sau Đại Kim) — dùng để chia tổ đội khi bang thật chưa có.
+  let bang = null; try { const id = BH().idCua(bot.cfg.acct, 0); const B = id != null ? BH().bangTheoId(id) : null; bang = B ? B.ten : null; } catch {}
+  const ng = bot.hdNghi || {};
+  return { acct: bot.cfg.acct, idx: bot.idx | 0, ten: h.name, phai: FAC_TEN[bot.cfg.facKey], lvl: h.lvl | 0, xu: h.xu | 0,
+    gold: h.gold | 0, mode: bot.mode, act: bot.act || null, hdLoai: bot.hd ? bot.hd.loai : null, hdDem: bot.hd ? (bot.hd.dem | 0) : 0,
+    daTau, tuLam, nghiDen: ng.dt || 0, nghi: { sat: ng.sat || 0, dt: ng.dt || 0, mc: ng.mc || 0, va: ng.va || 0 }, oTrong,
+    lenh: bot.lenhNgoai ? bot.lenhNgoai.loai : null,
+    bang, bangDuKien: bangCuaBot(bot.idx), bangOk: !!bot._bangOk,
+    zone: bot.zone | 0, x: Math.round(bot.x || 0), y: Math.round(bot.y || 0), zoneGoc: bot.cfg.zone | 0,
+    facKey: bot.cfg.facKey, series: bot.cfg.series, eqt: bot.cfg.eqt, he: TEN_NHANH[bot.cfg.eqt] || null };
+}
+const layTatBot = () => bots; // chỉ đọc — mảng bots theo định nghĩa chỉ chứa bot, không có tài khoản người chơi
+const layBotTheoIdx = (i) => { const n = Number(i); return Number.isInteger(n) && n >= 0 ? (bots[n] || null) : null; };
+// Đặt / xóa lệnh ngoài trên bot (lenh = {loai, luc} | null để xóa). Tìm trong bots[] — ngoài dàn bot thì trả null.
+function raLenhBot(acctHoacIdx, lenh) {
+  let bot = null;
+  if (typeof acctHoacIdx === "string")
+    bot = bots.find((b) => b.cfg.acct === acctHoacIdx || (b.tk && b.tk.ten === acctHoacIdx)) || null;
+  if (!bot && (typeof acctHoacIdx === "number" || /^\d+$/.test(String(acctHoacIdx)))) bot = bots[+acctHoacIdx] || null;
+  if (!bot) return null;
+  if (lenh == null) delete bot.lenhNgoai; else bot.lenhNgoai = lenh;
+  return bot;
+}
 module.exports = {
   batDau, dung, trangThai, tuDong, nhanDon, nhanBaoDon, layDanhCho,
   soBot: () => bots.length, // số bot đang chạy (nhẹ, không dựng object trạng thái) — đếm online (Huy chốt 16:21 28/11/2026: bot như người chơi thật, tính bot luôn)
   layBotTheoTen: (ten, tenNv) => bots.find((b) => b.tk && b.tk.ten === ten && b.h && b.h.name === tenNv) || null,
+  layTatBot, layBotTheoIdx, tomTatBot, raLenhBot, // bảng điều khiển bot (chỉ đọc + lệnh ngoài; không phơi batDau/dung)
   ACCT: ACCT0, TEN: TEN0,
   _test: {
     layS: () => B0(),

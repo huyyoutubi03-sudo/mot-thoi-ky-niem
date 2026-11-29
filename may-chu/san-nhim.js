@@ -248,5 +248,7 @@ setInterval(() => {
 // Mở thử / đóng thử (F10 Lịch hoạt động): điều phối qua quanTri để 1 đường duy nhất.
 function moThu(qt, b) { return quanTri({ viec: "moThu" }); }
 function dongThu(qt, b) { return quanTri({ viec: "dongThu" }); }
+// Bật ngay (F10 Lịch hoạt động — lich-hd.js): đợt THẬT, có thưởng — mo({}) dùng hết CF; đang có đợt thì mo() chặn sẵn.
+function batNgay(qt, b) { return quanTri({ viec: "mo" }); }
 
-module.exports = { mo, ketThuc, danh, trangThai, nhanThuong, quanTri, CF, dangCo: () => !!D, demNgay: (ten) => demCua(ten).n, moThu, dongThu };
+module.exports = { mo, ketThuc, danh, trangThai, nhanThuong, quanTri, CF, dangCo: () => !!D, demNgay: (ten) => demCua(ten).n, moThu, dongThu, batNgay };

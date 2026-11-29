@@ -353,6 +353,8 @@ setInterval(() => {
 // Mở thử / đóng thử (F10 Lịch hoạt động): điều phối qua quanTri để 1 đường duy nhất.
 function moThu(qt, b) { return quanTri({ viec: "moThu" }); }
 function dongThu(qt, b) { return quanTri({ viec: "dongThu" }); }
+// Bật ngay (F10 Lịch hoạt động — lich-hd.js): gọi boss THẬT, có thưởng — goi({}) dùng CF.so; boss thật đang sống thì goi() chặn sẵn.
+function batNgay(qt, b) { return quanTri({ viec: "goi" }); }
 
 // roi(huy): mọi boss đang sống rời / bị gọi về (lịch hoạt động, công cụ cũ)
-module.exports = { goi, roi: (huy) => { const L = [...BS]; for (const b of L) roi(b, huy); return L.length ? true : null; }, danh, trangThai, dsTT, nhanThuong, quanTri, CF, dangCo: () => BS.length > 0, moThu, dongThu };
+module.exports = { goi, roi: (huy) => { const L = [...BS]; for (const b of L) roi(b, huy); return L.length ? true : null; }, danh, trangThai, dsTT, nhanThuong, quanTri, CF, dangCo: () => BS.length > 0, moThu, dongThu, batNgay };

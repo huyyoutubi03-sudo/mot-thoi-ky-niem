@@ -36,6 +36,7 @@ const BAN_RAC_BAT = process.env.VL_NPC_CHOI_BAN_RAC !== "0"; // bán đồ rác 
 const NGON_DONG_KT = Math.max(1, +process.env.VL_NPC_CHOI_DONG || 3); // cùng ngưỡng moSap (npc-choi.js)
 const NGON_CHAT_KT = Math.min(1, Math.max(0, +process.env.VL_NPC_CHOI_CHAT || 0.7));
 const BAN_RAC_S2_TOI_DA = 12; // mô phỏng S2 tối đa mỗi chuyến trong banRac (như quyetDinh)
+const BAN_THUA_S2_TOI_DA = 12; // mô phỏng S2 tối đa mỗi chuyến trong banThua (như banRac)
 
 const log = (...a) => console.log("[bot-kinh-te]", ...a);
 const ngayVN = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
@@ -484,5 +485,90 @@ function banRac(bot) {
   return ban;
 }
 
+// ---------- bán đồ THỪA cho NPC (Huy lệnh 23:53 28/11/2026: "thừa ra tự bán shop") ----------
+// Thừa = trang bị NGON (đủ ngưỡng bày sạp) nhưng bot này không bao giờ xài được, hoặc đã ế
+// sau khi bày sạp. Khác banRac (chỉ rác dưới ngưỡng ngon): đồ thừa vẫn có giá sạp nên chỉ bán
+// shop khi chắc chắn thừa, khỏi mất tiền sạp oan. Chạy SAU banRac, TRƯỚC muaBinh trong viecThanh
+// (tiền bán thừa mua được bình ngay trong chuyến này).
+// Giữ tuyệt đối: đồ đang mặc (không nằm túi nên không xét), đồ nhiệm vụ/khóa/Hoàng Kim/ngựa,
+// món bị khóa cấp (lớn lên sẽ mặc được), món ô đang trống (để quyetDinh mặc trước),
+// món ngang/better hơn đồ đang mặc (hàng bày sạp, không phải thừa).
+function laDoHKMon(it) { return !!it.hk || String(it.k || "").startsWith("hk:"); }
+function laThuaBanDuoc(h, it, bot) {
+  if (!laTrangBi(it)) return { thua: false };
+  if ((it.n | 0) > 1) return { thua: false }; // chồng nhiều món: "ban" bán cả chồng 1 giá — để nguyên cho chắc (như banRac)
+  if (it.dt || it.vv || it.tk) return { thua: false };
+  if (laDoHKMon(it)) return { thua: false };
+  const x = BY.get(it.k);
+  if (!x || x.t === 10) return { thua: false }; // ngựa (ô Horse): TUYỆT ĐỐI không bán
+  if (!slotsCua(h, it).length) return { thua: false };
+  let gb = 0;
+  try { gb = DO.giaBan(it) | 0; } catch { gb = 0; }
+  if (gb <= 0) return { thua: false };
+  // (A) Không bao giờ xài được: sai giới / sai nhánh vũ khí -> bán ngay, khỏi chờ sạp.
+  const gate = macDuoc(h, bot.cfg.eqt, it);
+  if (!gate.ok) {
+    if (gate.why === "sai-gioi" || gate.why === "sai-nhanh-vu-khi") return { thua: true, lyDo: "khong-xai-duoc", gia: gb };
+    return { thua: false }; // thiếu cấp / thiếu điểm: lớn lên sẽ mặc được -> giữ
+  }
+  // (B) Kém hẳn đồ đang mặc: cần ô đang có đồ + S1 < 80% + S2 thua (S2 chạy ở banThua).
+  const slots = slotsCua(h, it);
+  const cur = slots.map((s) => h.equip[s]).find(Boolean);
+  if (!cur) return { thua: false }; // ô trống: để quyetDinh chuyến sau mặc
+  if (chamDiem(h, it) >= chamDiem(h, cur) * 0.8) return { thua: false };
+  return { thua: true, lyDo: "kem-do-dang-mac", gia: gb, canS2: true };
+}
+function banThua(bot) {
+  const h = bot.h;
+  const T = bot.baiTrain || { zone: bot.cfg.zone, mobs: bot.cfg.mobs, mobLv: bot.cfg.mobLv };
+  const mob = mobMau(T.zone, (T.mobs || [])[0], T.mobLv);
+  bot._thuaThay = bot._thuaThay || {};
+  // Dọn dấu vết món đã khỏi túi (bán/mặc/vứt) khỏi bộ nhớ gặp-lại.
+  const conTrongTui = new Set((h.bag || []).map((o) => o.u));
+  for (const u of Object.keys(bot._thuaThay)) if (!conTrongTui.has(+u)) delete bot._thuaThay[u];
+  const gap = (h.lvl | 0) < 80; // dưới cấp 80 không bày sạp được (Q6): thừa thì bán thẳng
+  const chat = N.oTrong(h) < 6; // túi sắp đầy: thừa thì bán thẳng, khỏi chờ ế
+  let s2 = 0, ban = 0, tien = 0;
+  const ds = [];
+  for (const it of [...(h.bag || [])]) {
+    if (!h.bag.includes(it)) continue;
+    const kq = laThuaBanDuoc(h, it, bot);
+    if (!kq.thua) continue;
+    let banNgay = false, lyDo = kq.lyDo;
+    if (kq.lyDo === "khong-xai-duoc" || gap || chat) banNgay = true;
+    else if (it.u == null) continue; // không có u thì không đếm gặp-lại được: giữ cho chắc
+    else {
+      // Đã ế: gặp lại lần 2 trong túi sau 1 chuyến bày sạp -> bán. Lần đầu chỉ ghi dấu.
+      const dem = (bot._thuaThay[it.u] | 0) + 1;
+      bot._thuaThay[it.u] = dem;
+      if (dem < 2) continue;
+      banNgay = true; lyDo = "e-sap";
+    }
+    if (!banNgay) continue;
+    if (kq.canS2) {
+      if (s2 >= BAN_THUA_S2_TOI_DA) continue; // hết lượt mô phỏng: để lại cho chắc
+      s2++;
+      let r;
+      try { r = s2Thang(h, it, mob); } catch { continue; }
+      if (r.thang) continue;
+    }
+    let p = 0;
+    try { p = DO.giaBan(it) | 0; } catch { p = 0; }
+    if (p <= 0) continue;
+    try { DO.lam(h, { act: "ban", u: it.u }, bot.key, bot.fakeTk); }
+    catch (e) { log(`bán thừa hỏng (${h.name} ${DO.tenMon(it)}):`, e.message); continue; }
+    delete bot._thuaThay[it.u];
+    ban++; tien += p; ds.push(it);
+    bot.stats.ktBanThua = (bot.stats.ktBanThua | 0) + 1;
+    bot.stats.ktBanThuaTien = (bot.stats.ktBanThuaTien | 0) + p;
+    log(`bán thừa (${lyDo}): ${h.name} bán ${DO.tenMon(it)} +${p} lượng`);
+  }
+  if (ban) {
+    log(`bán thừa: ${h.name} bán ${ban} món +${tien} lượng (trống túi ${N.oTrong(h)} ô)`);
+    ghiNK(bot, `Kinh tế bot: bán ${ban} món thừa cho cửa hàng +${tien} lượng`, ds[0]);
+  }
+  return ban;
+}
+
 module.exports = { chamDiem, chatTB, giaChat, macDuoc, s2Thang, quyetDinh, quetSapMua, duTru, sachDuoc,
-  giaThiTruongSach, banRac, MUA_BAT, MUA_NGAY, MUA_TIEN, TRA_TOI_DA };
+  giaThiTruongSach, banRac, banThua, MUA_BAT, MUA_NGAY, MUA_TIEN, TRA_TOI_DA };
