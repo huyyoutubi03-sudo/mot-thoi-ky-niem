@@ -197,11 +197,29 @@ export class GameMap {
     if (I.im.complete && I.im.naturalWidth) ctx.drawImage(I.im, o.x, o.y);
   }
 
+  // Lót ngoài biên map: kéo dãn điểm ảnh mép của ảnh lót (mini.jpg / ảnh bản đồ) ra cho kín khung nhìn — camera không
+  // còn kẹp ở biên nên khung nhìn có thể thò ra ngoài biên map; chỗ đó thấy mép ảnh kéo dãn thay vì nền đen.
+  lotBien(ctx, img, iw, ih, cam, vw, vh) {
+    const w = +this.w, h = +this.h;
+    const x0 = Math.round(-cam.x), y0 = Math.round(-cam.y), x1 = x0 + w, y1 = y0 + h;
+    const band = (sx, sy, sw, sh, dx, dy, dw, dh) => { if (dw > 0 && dh > 0) ctx.drawImage(img, sx, sy, sw, sh, Math.round(dx), Math.round(dy), Math.round(dw), Math.round(dh)); };
+    band(0, 0, 1, ih, 0, y0, x0, h); // trái
+    band(iw - 1, 0, 1, ih, x1, y0, vw - x1, h); // phải
+    band(0, 0, iw, 1, x0, 0, w, y0); // trên
+    band(0, ih - 1, iw, 1, x0, y1, w, vh - y1); // dưới
+    band(0, 0, 1, 1, 0, 0, x0, y0); // 4 góc
+    band(iw - 1, 0, 1, 1, x1, 0, vw - x1, y0);
+    band(0, ih - 1, 1, 1, 0, y1, x0, vh - y1);
+    band(iw - 1, ih - 1, 1, 1, x1, y1, vw - x1, vh - y1);
+  }
+
   // nền trong khung nhìn (cam = góc trên-trái, vw × vh px bản đồ)
   drawBg(ctx, cam, vw, vh) {
     if (!this.tiles) {
       const sx = Math.max(0, cam.x), sy = Math.max(0, cam.y), sw = Math.min(vw, this.w - sx), sh = Math.min(vh, this.h - sy);
       if (sw > 0 && sh > 0) ctx.drawImage(this.img, sx, sy, sw, sh, sx - cam.x, sy - cam.y, sw, sh);
+      const im = this.img;
+      if (im.complete && im.naturalWidth) this.lotBien(ctx, im, im.naturalWidth, im.naturalHeight, cam, vw, vh);
       return;
     }
     const T = this.tiles, S = T.size, C = T.cache;
@@ -218,7 +236,7 @@ export class GameMap {
     if (mini) {
       let im = this._miniIm;
       if (!im) { im = new Image(); im.src = T.base + mini.file; this._miniIm = im; }
-      if (im.complete && im.naturalWidth) ctx.drawImage(im, 0, 0, im.naturalWidth, im.naturalHeight, Math.round(-cam.x), Math.round(-cam.y), this.w, this.h);
+      if (im.complete && im.naturalWidth) { ctx.drawImage(im, 0, 0, im.naturalWidth, im.naturalHeight, Math.round(-cam.x), Math.round(-cam.y), this.w, this.h); this.lotBien(ctx, im, im.naturalWidth, im.naturalHeight, cam, vw, vh); }
     }
     for (let ty = ty0 - 1; ty <= ty1 + 1; ty++) for (let tx = tx0 - 1; tx <= tx1 + 1; tx++) {
       const im = get(tx, ty);

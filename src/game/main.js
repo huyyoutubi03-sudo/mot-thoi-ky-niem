@@ -5197,10 +5197,13 @@ addEventListener("resize", resize); resize();
 // khung nhìn theo px bản đồ: phóng cảnh (phím + / -) thì khung nhỏ lại. Khóa theo nhân vật như client, tính từ vị trí đã làm tròn
 // và làm tròn tới điểm ảnh (người / quái / ô nền cũng vẽ ở điểm tròn) — trước là camera đuổi dần (10 % mỗi khung): dừng lại thì bản
 // đồ còn trôi ~1 s và nhích từng điểm thưa dần (anh thấy khó chịu 23/10)
+// cuối map (anh 29/11): KHÔNG kẹp camera ở biên nữa — camera vẫn lia theo để nhân vật luôn ở giữa màn hình kể cả khi đứng
+// cuối map; vùng ngoài biên do map.drawBg lót mép ảnh nền cho kín khung nhìn, không còn nền đen. Chỉ khi bản đồ nhỏ hơn khung
+// nhìn thì vẫn căn giữa bản đồ như cũ.
 function camTarget() {
   const p = world.player, m = world.map, W = vw / zoom, H = vh / zoom, px = Math.round(p.x), py = Math.round(p.y);
-  const cx = m.w <= W ? (m.w - W) / 2 : Math.max(0, Math.min(m.w - W, px - W / 2));
-  const cy = m.h <= H ? (m.h - H) / 2 : Math.max(0, Math.min(m.h - H, py - H * (DT ? DT.neoY() : 0.55))); // điện thoại dọc: giữa phần cảnh còn thấy
+  const cx = m.w <= W ? (m.w - W) / 2 : px - W / 2;
+  const cy = m.h <= H ? (m.h - H) / 2 : py - H * (DT ? DT.neoY() : 0.55); // điện thoại dọc: giữa phần cảnh còn thấy
   return [Math.round(cx), Math.round(cy)];
 }
 function snapCam() { [cam.x, cam.y] = camTarget(); }
