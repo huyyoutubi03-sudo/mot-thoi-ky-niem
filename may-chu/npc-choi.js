@@ -1675,11 +1675,27 @@ function batDauHd(bot, loai, them = {}) { // vào mode hoạt động (đóng s�
 }
 
 // ----- Tống Kim: phe ổn định = chỉ số bot % 2 (0 Tống / 1 Kim); đăng ký phe ít người hơn nếu phe ưu tiên đầy -----
+// Lựa chọn đội vào Tống Kim (Huy đính chính 00:10 ngày 30/11/2026): KHÔNG bỏ
+// bot nào — 170 con vẫn chạy hết bình thường (train, nhiệm vụ, bán đồ); chỉ 8
+// party đầu mỗi bên (party 0–7 Đại Tống, 13–20 Đại Kim, đúng 8 người/party)
+// được qua cổng báo danh vào trận (cả trận thật lẫn phiên thử). Party còn lại
+// vẫn hoạt động bình thường ngoài trận, không vào. Cổng đặt ở hdTkVao — mọi
+// đường vào (lịch, rally phiên thử, điều phối hoạt động) đều qua đây; chặn
+// trước dichChuyen để bot ngoài không bị kéo về Điểm báo danh rồi kẹt.
+// VL_TK_PARTY_VAO: số party mỗi bên được vào trận (mặc định 8).
+const TK_PARTY_VAO = Math.max(1, +process.env.VL_TK_PARTY_VAO || 8);
+const tkDuocVao = (bot) => {
+  const p = bot && bot.party;
+  if (p == null) return true; // không rõ party: cho qua, khỏi kẹt bot lạ
+  const g = p < 13 ? 0 : 1;
+  return (p - g * 13) < TK_PARTY_VAO;
+};
 function hdTkVao(bot) {
   const L = TK().lich();
   if (!L || (L.pha !== "bd" && L.pha !== "danh") || Date.now() >= (L.het || 0)) return false;
   const key = `${L.gio || ""}|${L.kc || 0}`;
   if (bot.hdNgay.tk === key) return false;
+  if (!tkDuocVao(bot)) return false; // party ngoài 8 party đầu mỗi bên: không vào trận, vẫn làm việc khác bình thường
   // Chưa đủ cấp/phí thì đừng dịch chuyển về thành rồi báo danh hụt mỗi nhịp (bot lv thấp kẹt ở thành).
   if ((bot.h.lvl | 0) < (TK().CF.cap || 100) || (bot.h.gold | 0) < (TK().CF.phi || 3000)) return false;
   const pheUu = bot.idx % 2;
@@ -1709,8 +1725,8 @@ function hdTkVao(bot) {
 // Tản ra trong Tống Kim (27/11/2026): trước đây mọi bot áp sát đúng điểm mục tiêu nên chồng lên nhau (đo thật: 148/170 bot trong vòng R=300, khoảng cách gần nhất ~0).
 // Mỗi bot giữ 1 góc + bán kính riêng quanh mục tiêu + bị đẩy khỏi bot cùng phe gần đó. Sát thương không đổi (botDanh/botBiDanh không xét khoảng cách).
 function gocTan(bot) { let h = 0; const s = String((bot.cfg && bot.cfg.acct) || ""); for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; }
-function diemTan(bot, x, y, phe, keyMuc) {
-  const h = gocTan(bot), g = (h % 360) * Math.PI / 180, R = 120 + (h % 60);
+function diemTan(bot, x, y, phe, keyMuc, R0) {
+  const h = gocTan(bot), g = (h % 360) * Math.PI / 180, R = R0 > 0 ? R0 : 120 + (h % 60);
   let nx = x + R * Math.cos(g), ny = y + (R / 2) * Math.sin(g);
   const day = (ox, oy) => {
     const d = Math.hypot(ox - nx, (oy - ny) * 2);
@@ -2220,7 +2236,9 @@ function diemDoanh(bot, D, phe) {
 function neoTam(bot, neoL, phe) {
   const hd = bot.hd;
   if (!hd.tkNeo || hd.tkNeo.khoa !== neoL.khoa) {
-    const p = diemTan(bot, neoL.neo[0], neoL.neo[1], phe, "neo" + neoL.khoa);
+    // Đội giữ cổng cánh (giuTan): neo đã là điểm riêng trên hàng thủ — chỉ
+    // tản nhẹ quanh điểm đó, không vẽ vòng lớn 120–179 như neo chung.
+    const p = diemTan(bot, neoL.neo[0], neoL.neo[1], phe, "neo" + neoL.khoa, neoL.giuTan ? 48 : 0);
     hd.tkNeo = p ? { khoa: neoL.khoa, sx: p[0], sy: p[1] } : { khoa: neoL.khoa, sx: neoL.neo[0], sy: neoL.neo[1] };
   }
   return hd.tkNeo;

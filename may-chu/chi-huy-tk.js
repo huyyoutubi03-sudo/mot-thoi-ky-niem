@@ -1,12 +1,13 @@
 // Bảng chỉ huy tổ đội Tống Kim (Huy lệnh 22:09/22:11/22:13/22:21 ngày 27/11/2026).
 //   - Mỗi phe 13 đội × 8 acc bot, hỗn hợp đủ phái, chia rắn theo phái + sức để 2 phe điều nhau.
-//   - Chiến thuật cổng (Huy lệnh 13:09 ngày 29/11/2026): 3 cổng mỗi phe lấy
-//     từ dữ liệu chiến trường thật (phe.cong.bay — cụm bẫy cổng đại doanh).
-//     6 đội THỦ (2 đội/cổng, giữ cổng phe mình); 7 đội CÔNG xuất phát từ
-//     cổng giữa phe mình rồi đánh ra tiền tuyến/cổng địch. Đội công bị đánh
-//     chết hết thì đổi vai về thủ, đội thủ ra đánh — xoay tua để đội nào
-//     cũng được đánh. Cổng nào bị công mạnh (nhiều địch áp sát) thì có 1 đội
-//     qua ứng cứu. GIỮ NGUYÊN "đánh tới chết, không rút lui" (29/11/2026):
+//   - Chiến thuật cổng (Huy lệnh 13:09 ngày 29/11/2026; sửa 00:07 30/11/2026):
+//     3 cổng mỗi phe lấy từ dữ liệu chiến trường thật (phe.cong.bay — cụm bẫy
+//     cổng đại doanh). 2 cổng CÁNH mỗi cổng 1 đội THỦ đứng TẢN RA thành hàng
+//     ngang trước cổng (không chụm 1 điểm); tất cả đội còn lại CÔNG cổng giữa
+//     địch (xuất phát từ cổng giữa phe mình 45 giây đầu rồi đánh ra). Đội công
+//     bị đánh chết hết thì đổi vai về thủ, đội thủ ra đánh — xoay tua để đội
+//     nào cũng được đánh. Cổng nào bị công mạnh (nhiều địch áp sát) thì có 1
+//     đội qua ứng cứu. GIỮ NGUYÊN "đánh tới chết, không rút lui" (29/11/2026):
 //     không còn lệnh "rut" tự động — "rut" chỉ còn từ lệnh tay quản trị.
 //   - Đội là nhóm chỉ huy (chiaDoi), KHÔNG phải tổ đội thật trong game
 //     (vào trận bot rời tổ đội — tong-kim.js roiDoi). Bot mẫu (themBot) do
@@ -68,9 +69,12 @@ const facCua = (m, PHAI) => {
 // sắp xếp cụm theo x rồi y để ổn định giữa các lần tính. Cổng giữa = cụm
 // gần đường thẳng nối 2 tâm đại doanh nhất (trục chính giữa 2 phe).
 // Không đủ 3 cụm -> null: giáo án dự phòng (neo cũ) chạy thay, không bịa tọa độ.
+// congCua giữ thêm diem = điểm bẫy từng cụm (cùng thứ tự với cong) để đội thủ tản ra.
 const ldist = (ax, ay, bx, by) => Math.hypot(ax - bx, (ay - by) * 2);
 let CONG_CACHE = { mo: -1, data: null };
-function cumCong(bay) {
+// Gom cụm điểm bẫy cổng: trả từng cụm (mảng điểm), lọc cụm < CONG_TOI_THIEU,
+// sắp xếp theo tâm cụm để ổn định giữa các lần tính. cumCong chỉ lấy tâm cụm.
+function cumCum(bay) {
   const pts = (Array.isArray(bay) ? bay : []).filter((v) => Array.isArray(v) && Number.isFinite(+v[0]) && Number.isFinite(+v[1]))
     .map((v) => [Math.round(+v[0]), Math.round(+v[1])]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   const cum = [];
@@ -79,10 +83,11 @@ function cumCong(bay) {
     for (const c of cum) { if (c.some((q) => ldist(p[0], p[1], q[0], q[1]) < CONG_GAP)) { g = c; break; } }
     if (g) g.push(p); else cum.push([p]);
   }
-  return cum.filter((c) => c.length >= CONG_TOI_THIEU).map((c) => {
-    const x = Math.round(c.reduce((t, p) => t + p[0], 0) / c.length), y = Math.round(c.reduce((t, p) => t + p[1], 0) / c.length);
-    return [x, y];
-  }).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const tam = (c) => [Math.round(c.reduce((t, p) => t + p[0], 0) / c.length), Math.round(c.reduce((t, p) => t + p[1], 0) / c.length)];
+  return cum.filter((c) => c.length >= CONG_TOI_THIEU).sort((a, b) => { const A = tam(a), B = tam(b); return A[0] - B[0] || A[1] - B[1]; });
+}
+function cumCong(bay) {
+  return cumCum(bay).map((c) => [Math.round(c.reduce((t, p) => t + p[0], 0) / c.length), Math.round(c.reduce((t, p) => t + p[1], 0) / c.length)]);
 }
 function congCua(D) {
   if (!D) return null;
@@ -97,7 +102,7 @@ function congCua(D) {
     if (tam[0] && tam[1]) {
       const cum = [0, 1].map((p) => {
         const T = td.phe[p] || {};
-        return cumCong((T.cong || {}).bay);
+        return cumCum((T.cong || {}).bay);
       });
       if (cum[0].length === 3 && cum[1].length === 3) {
         // Khoảng cách vuông góc (không gian ldist: y nhân đôi) từ cụm tới trục 2 tâm đại doanh.
@@ -105,9 +110,10 @@ function congCua(D) {
         const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1;
         const kcTruc = (c) => { const px = c[0], py = c[1] * 2; return Math.abs(dy * px - dx * py + bx * ay - by * ax) / Math.sqrt(L2); };
         data = [0, 1].map((p) => {
-          const cs = cum[p];
+          const tamCua = (c) => [Math.round(c.reduce((t, q) => t + q[0], 0) / c.length), Math.round(c.reduce((t, q) => t + q[1], 0) / c.length)];
+          const cs = cum[p].map(tamCua);
           let giua = 0; for (let i = 1; i < 3; i++) if (kcTruc(cs[i]) < kcTruc(cs[giua])) giua = i;
-          return { cong: cs, giua };
+          return { cong: cs, diem: cum[p], giua };
         });
       }
     }
@@ -139,22 +145,20 @@ function viTri(neo, phe, D) {
   return p;
 }
 
-// Giáo án chiến thuật cổng: 6 đội thủ (2 đội/cổng phe mình) + 7 đội công
-// (3 đội cổng giữa địch, 2 đội tiền tuyến địch, 1 đội mỗi cổng biên địch).
-// Không đọc được cụm cổng thì dùng giáo án dự phòng (neo cũ), đủ 13 đội.
+// Giáo án chiến thuật cổng (Huy lệnh 00:07 ngày 30/11/2026): 2 cổng cánh mỗi
+// cổng 1 đội THỦ đứng tản ra; tất cả đội còn lại CÔNG cổng giữa địch. Cổng
+// giữa phe mình không còn đội thủ thường trực — cổng bị công mạnh thì cơ chế
+// ứng cứu (cuuCong) vẫn điều đội qua. Không đọc được cụm cổng thì dùng giáo
+// án dự phòng (neo cũ), đủ 13 đội.
 function giaoAn(D, phe) {
   const g = congCua(D);
   if (!g) return GIAO_AN_CU.map((v) => ({ ...v }));
-  const giu = [];
-  for (let i = 1; i <= 3; i++) { giu.push({ cheDo: "giu", neo: "congTa" + i }, { cheDo: "giu", neo: "congTa" + i }); }
-  const giuaD = g[1 - phe].giua + 1, bien = [1, 2, 3].filter((i) => i !== giuaD);
-  return [
-    { cheDo: "cong", neo: "congDich" + giuaD }, { cheDo: "cong", neo: "congDich" + giuaD },
-    { cheDo: "cong", neo: "congDich" + giuaD },
-    { cheDo: "cong", neo: "tienDich" }, { cheDo: "cong", neo: "tienDich" },
-    { cheDo: "cong", neo: "congDich" + bien[0] }, { cheDo: "cong", neo: "congDich" + bien[1] },
-    ...giu,
-  ];
+  const giuaD = g[1 - phe].giua + 1, bienTa = [1, 2, 3].filter((i) => i !== g[phe].giua + 1);
+  const ga = [];
+  for (let i = 0; i < SO_DOI; i++) ga.push({ cheDo: "cong", neo: "congDich" + giuaD });
+  ga[SO_DOI - 2] = { cheDo: "giu", neo: "congTa" + bienTa[0] };
+  ga[SO_DOI - 1] = { cheDo: "giu", neo: "congTa" + bienTa[1] };
+  return ga;
 }
 
 function taoDoi(phe, tv, D) {
@@ -454,6 +458,37 @@ function capNhat(D, t, buoc) {
 }
 
 // Lệnh cho 1 bot (npc-choi gọi mỗi nhịp): tra cứu O(1). Trả null khi không có phòng/không thuộc đội nào.
+// Điểm đứng thủ TẢN RA ở cổng cánh (Huy lệnh 00:07 ngày 30/11/2026): đội giữ
+// cổng cánh không chụm 1 điểm tâm cổng nữa — mỗi bot 1 điểm trên hàng ngang
+// trước cổng, dọc phương vuông góc trục 2 đại doanh, lùi về phía doanh mình.
+// Điểm theo thứ tự bot trong đội, ổn định qua các nhịp (không random) — chỉ
+// tính lại khi đổi lệnh (khoa). Cổng giữa trả null: đội công tập trung như cũ,
+// đội cứu giữ tâm cổng như cũ.
+const THU_LUI = 120;   // lùi về phía doanh mình (ldist — y nhân đôi như mọi khoảng cách trong game)
+const THU_BUOC = 90;   // cách nhau giữa 2 bot kề trên hàng thủ (ldist)
+function diemThu(D, phe, neo, acct, sq) {
+  const m = /^congTa([123])$/.exec(String(neo || ""));
+  if (!m) return null;
+  const g = congCua(D);
+  if (!g || !g[phe] || !Array.isArray(g[phe].diem)) return null;
+  const gi = +m[1] - 1;
+  if (gi === g[phe].giua) return null;
+  const C = g[phe].cong[gi];
+  if (!C) return null;
+  const td = D && D.td, T0 = td && Array.isArray(td.phe) ? td.phe[phe] || {} : {}, T1 = td && Array.isArray(td.phe) ? td.phe[1 - phe] || {} : {};
+  const tam0 = (T0.dai || {}).tam, tam1 = (T1.dai || {}).tam;
+  let ax, ay, bx, by;
+  if (Array.isArray(tam0) && Array.isArray(tam1)) { ax = +tam0[0]; ay = +tam0[1] * 2; bx = +tam1[0]; by = +tam1[1] * 2; }
+  else if (D && Array.isArray(D.trai[phe]) && Array.isArray(D.trai[1 - phe])) { ax = D.trai[phe][0]; ay = D.trai[phe][1] * 2; bx = D.trai[1 - phe][0]; by = D.trai[1 - phe][1] * 2; }
+  else return null;
+  const dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, vx = -uy, vy = ux;
+  const k = sq && Array.isArray(sq.tv) ? sq.tv.indexOf(acct) : -1;
+  if (k < 0) return null;
+  const n = sq.tv.length || 1, t = (k - (n - 1) / 2) * THU_BUOC;
+  const sx = C[0] + vx * t - ux * THU_LUI, sy2 = C[1] * 2 + vy * t - uy * THU_LUI;
+  return [Math.round(sx), Math.round(sy2 / 2)];
+}
+
 function lenCho(acct, D, phe) {
   if (!D || D.loai !== "tran" || D.ket) return null;
   const st = damBao(D);
@@ -462,7 +497,12 @@ function lenCho(acct, D, phe) {
   if (!sq) return null;
   // Bot chưa khai chiến: đứng chờ theo chỗ riêng của worker khác (không lệnh đội).
   if (!D.batDau) return null;
-  return { doi: sq.id, cheDo: sq.cheDo, neo: viTri(sq.neo, phe, D), bk: BK[sq.cheDo] || 400, khoa: sq.khoa };
+  // Đội giữ cổng cánh: neo riêng từng bot trên hàng thủ tản ra (giuTan) thay
+  // vì chung 1 tâm cổng; đội khác: neo chung như cũ.
+  let neo = null, giuTan = false;
+  if (sq.cheDo === "giu") { neo = diemThu(D, phe, sq.neo, acct, sq); if (neo) giuTan = true; }
+  if (!neo) neo = viTri(sq.neo, phe, D);
+  return { doi: sq.id, cheDo: sq.cheDo, neo, bk: BK[sq.cheDo] || 400, khoa: sq.khoa, giuTan };
 }
 
 function xem() {
