@@ -319,7 +319,10 @@ export class TroThu {
   // ---------- Đánh quái: thẻ con Quái thường (tự đánh + bãi treo máy + tổ đội) / Boss Hoàng Kim / Phong Hỏa ----------
   _danh(A, h) {
     const [con, i] = this._con(["Quái thường", "Boss Hoàng Kim", "Phong Hỏa"]);
-    return [con, ...(i === 2 ? this._ph(A, h) : i ? this._boss(A, h) : this._quai(A, h))];
+    // Huy 29/11/2026: nút AUTO nổi đã bỏ — lối vào bảng Auto nhanh còn lại ở đây (Trợ Thủ → thẻ Đánh quái): ẩn Trợ Thủ rồi mở bảng nhanh
+    // (2 bảng nhường chỗ nhau như cũ; bảng nhanh có nút về lại Trợ Thủ đầy đủ)
+    const nhanh = this._row(this._b("Mở bảng Auto nhanh", () => { this.w.hide(); if (this.api.moAutoNhanh) this.api.moAutoNhanh(); }));
+    return [nhanh, con, ...(i === 2 ? this._ph(A, h) : i ? this._boss(A, h) : this._quai(A, h))];
   }
   // Phong Hỏa Liên Thành (anh 04/11 — "có thể cho 1 tùy chọn để auto train k bị ảnh hưởng đến quá trình phong hỏa liên thành"; Trợ Thủ không tự đi,
   // người chơi tự vào ở Vệ binh thành môn Biện Kinh): ở lại trận (ph.o — main.js onRested / phMuaTick)

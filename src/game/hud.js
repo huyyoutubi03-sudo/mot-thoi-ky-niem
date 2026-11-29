@@ -1210,10 +1210,28 @@ function grad([r, g, b]) {
   return `linear-gradient(${k(1.18)} 0%, ${k(1)} 45%, ${k(0.72)} 100%)`;
 }
 
-// Đặt menu bật lên cạnh 1 phần tử ("up": bên trên, "down": bên dưới); bấm ra ngoài thì đóng
+// Đặt menu bật lên cạnh 1 phần tử ("up": bên trên, "down": bên dưới); bấm ra ngoài thì đóng.
+// Sửa 29/11/2026 (Huy: bấm xếp chiêu dính xuống chỗ chat): bảng không được đè lên ô nhập chat (.dt-go) —
+// đẩy lên trên ô, không đủ chỗ thì thu hẹp + cuộn trong bảng; lúc bảng mở, ô chat không nhận chạm
+// (chạm ngoài chỉ đóng bảng, không focus ô chat mở bàn phím); xoay/đổi cỡ màn thì đóng bảng (neo cũ sai chỗ).
 export function popup(m, anchor, dir = "up") {
   document.body.appendChild(m);
   m.style.left = Math.max(4, Math.min(innerWidth - m.offsetWidth - 4, anchor.left)) + "px";
   m.style.top = (dir === "up" ? anchor.top - m.offsetHeight - 4 : anchor.bottom + 4) + "px";
+  const go = document.querySelector("#dt .dt-go");
+  if (go && getComputedStyle(go).display !== "none") {
+    const g = go.getBoundingClientRect(), r = m.getBoundingClientRect();
+    if (r.bottom > g.top && r.top < g.bottom && r.right > g.left && r.left < g.right) {
+      const topMoi = g.top - m.offsetHeight - 4;
+      if (topMoi >= 4) m.style.top = topMoi + "px";
+      else { m.style.top = "4px"; m.style.maxHeight = Math.max(40, g.top - 8) + "px"; m.style.overflowY = "auto"; }
+    }
+  }
+  document.body.classList.add("jx-pick-mo");
+  const mo = new MutationObserver(() => {
+    if (!m.isConnected && !document.querySelector(".jx-skpick")) { document.body.classList.remove("jx-pick-mo"); mo.disconnect(); }
+  });
+  mo.observe(document.body, { childList: true });
+  addEventListener("resize", function rz() { m.remove(); }, { once: true });
   setTimeout(() => addEventListener("pointerdown", function off(e) { if (!m.contains(e.target)) { m.remove(); removeEventListener("pointerdown", off); } }), 0);
 }

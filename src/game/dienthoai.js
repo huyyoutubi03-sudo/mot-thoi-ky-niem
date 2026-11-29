@@ -54,14 +54,18 @@ const NGANG_CAO = 500; // xoay ngang mà bề cao ≤ chừng này = điện tho
 const MT_RONG = 800; // máy tính: cửa sổ dựng dọc hẹp hơn chừng này -> giao diện điện thoại (giao diện máy tính 1024 phải thu dưới ~78%)
 const RAY = 72; // màn ngang: cột thẻ bên trái của trang chức năng
 // màn ngang — vòng kỹ năng góc phải dưới (tâm cách góc 62 điểm): [chọn ô, cỡ, vòng (0 giữa · 1 trong · 2 ngoài), góc (180 = bên trái tâm, 90 = trên)]
-const O_VONG = [['.jx-skill[data-skill="left"]', 70, 0, 0], ['.jx-skill[data-skill="right"]', 52, 1, 180], ['.jx-slot[data-slot="2"]', 46, 1, 135],
-  ['.jx-slot[data-slot="3"]', 46, 1, 90], ['.jx-slot[data-slot="0"]', 42, 2, 172], ['.jx-slot[data-slot="1"]', 42, 2, 150],
-  ['.jx-slot[data-slot="4"]', 42, 2, 106], ['.jx-slot[data-slot="5"]', 42, 2, 84]];
+// Huy 29/11/2026 (ảnh tham chiếu màn ngang — chỉ gom cụm, giữ nguyên mọi nút/chức năng; bố cục tham chiếu còn lại — chat giữa-dưới,
+// joystick góc trái dưới, Zalo/khóa dưới bản đồ nhỏ, khung trái trên gọn — đã làm 26/11, giữ nguyên): vòng kỹ năng gom gọn góc phải dưới —
+// khay 1–4 (slot 0–3) ôm sát nút đánh to ở vòng trong, chiêu/vật phẩm còn lại ở vòng ngoài; bán kính vòng ngoài 150 -> 130, vòng trong 88 -> 80;
+// góc đã tính để không cặp ô nào chồng nhau (khe tối thiểu giữa 2 tâm > nửa tổng cỡ). Màn thấp: co cả 2 vòng, giữ khe 50 giữa 2 vòng.
+const O_VONG = [['.jx-skill[data-skill="left"]', 70, 0, 0], ['.jx-skill[data-skill="right"]', 52, 2, 176], ['.jx-slot[data-slot="0"]', 42, 1, 174],
+  ['.jx-slot[data-slot="1"]', 42, 1, 138], ['.jx-slot[data-slot="2"]', 46, 1, 102], ['.jx-slot[data-slot="3"]', 46, 1, 66],
+  ['.jx-slot[data-slot="4"]', 42, 2, 152], ['.jx-slot[data-slot="5"]', 42, 2, 90]];
 // nút Lên / xuống ngựa (anh 10/11: "đưa nút lên xuống ngựa, thu nhỏ xíu ra màn hình chính để tiện thao tác trên mobile ngang dọc"): màn ngang = ô
 // tròn vòng ngoài, chỗ nút Tự đánh cũ (Tự đánh lên thanh dưới tên bãi như màn dọc — anh: "chỗ bật/tắt tự đánh chưa có trên màn hình chính");
 // màn dọc = bên trái nút khóa ô kỹ năng (--dt-ngr / --dt-ngt — _xepO). Chỉ hiện khi nhân vật đang mặc ngựa
-const NGUA_VONG = [40, 2, 128];
-const OK_VONG = [36, 2, 194]; // nút khóa ô kỹ năng (datOKhoa): vòng ngoài, dưới ô 1
+const NGUA_VONG = [40, 2, 118]; // Huy 29/11/2026: góc 128 -> 118 (vòng ngoài co 150 -> 130, giữ khe với slot 4/5)
+const OK_VONG = [36, 2, 198]; // nút khóa ô kỹ năng (datOKhoa): vòng ngoài, dưới ô 1 — góc 194 -> 198 (giữ khe với chiêu phải, khỏi chạm mép dưới)
 // ổ khóa của nút khóa ô kỹ năng: quai đóng (.k — khóa: chỉ dùng) / quai nhấc, chân trái ra khỏi thân (.m — mở: chỉ gắn); game.css .dt-okhoa
 const KHOA_SVG = '<svg viewBox="0 0 20 20" width="20" height="20"><path class="k" d="M6.5 9V6.5a3.5 3.5 0 0 1 7 0V9"/><path class="m" d="M13.5 9V4.5a3.5 3.5 0 0 0-7 0V6"/><rect x="4" y="9" width="12" height="8.5" rx="1.5"/><rect class="lo" x="9" y="11.5" width="2" height="3.5" rx="1"/></svg>';
 // cỡ giao diện điện thoại (Trợ Thủ → Khác — nhớ ở máy): 1 = như cũ; CO_MD = mặc định khi chưa chọn (anh 30/10 chọn 80% — ảnh so
@@ -238,7 +242,6 @@ export class DienThoai {
 <div class="dt-noi" data-a="noi"><i></i><span><b></b><em></em></span></div>
 <div class="dt-sap" data-a="sap"><i style="background-image:url('${A}ui/hud/cursor/8.png')"></i><span><b>Xem sạp</b><em></em></span></div>
 <div class="dt-nhat" data-a="nhat"><i style="background-image:url('${A}ui/hud/cursor/3.png')"></i><span><b></b><em></em></span></div>
-<div class="dt-auto" data-a="autonhanh">AUTO</div>
 <div class="dt-zalo" data-a="zalo" title="Nhóm Zalo"><i style="background-image:url('${A}ui/hud/btn/zalo.png')"></i></div>
 <div class="dt-mo" data-a="hang"><i></i></div>
 <div class="dt-bdl"><div class="dt-bdl-dau"><span></span><em></em><i data-a="thegioi">Thế giới</i><i data-a="sondong">Sơn động</i><b data-a="bdl">✕</b></div><div class="dt-bdl-cv"><canvas></canvas></div></div>
@@ -743,11 +746,12 @@ export class DienThoai {
     B.setProperty("--dt-ngr", LE + vat + GI + K + 6 + "px"); B.setProperty("--dt-ngt", DAY + (I + 36) / 2 + "px"); // nút ngựa: trái nút khóa, giữa hàng vật phẩm
   }
   // màn ngang: chỗ các ô của vòng kỹ năng (--ng-r / --ng-b = cách mép phải / mép dưới, --ng-s = cỡ) quanh tâm cách góc phải dưới 62 điểm; vòng
-  // ngoài co lại khi màn thấp (thanh trình duyệt) cho khỏi đè tên bãi dưới bản đồ nhỏ
+  // ngoài co lại khi màn thấp (thanh trình duyệt) cho khỏi đè tên bãi dưới bản đồ nhỏ; vòng trong co theo để giữ khe 50 giữa 2 vòng
   _vong(H) {
-    const R = [0, 88, Math.max(130, Math.min(150, H - 209))];
+    const R2 = Math.max(118, Math.min(130, H - 230)), R1 = R2 >= 128 ? 80 : R2 - 50, R = [0, R1, R2];
     const dat = (el, s, vong, g) => {
       if (!el) return;
+      if (vong === 1 && R1 < 80) g = 120 + (g - 120) * 1.111; // màn thấp, vòng trong co: dãn góc (36 -> 40 độ) cho 4 ô khay khỏi chạm nhau
       const a = (g * Math.PI) / 180, dx = R[vong] * Math.cos(a), dy = R[vong] * Math.sin(a);
       el.style.setProperty("--ng-r", Math.round(62 - dx - s / 2) + "px"); el.style.setProperty("--ng-b", Math.round(62 + dy - s / 2) + "px"); el.style.setProperty("--ng-s", s + "px");
     };
