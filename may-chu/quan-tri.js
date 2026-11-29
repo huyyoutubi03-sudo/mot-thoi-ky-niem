@@ -565,9 +565,10 @@ function lam(viec, qt, b, ctx) {
     case "loi-dai": return require("./loi-dai.js").quanTri(qt, b); // F10 → Lôi đài (anh 15/11 — may-chu/loi-dai.js): { lam: "ds" } sân đang dùng | { lam: "huy", so, ly? } hủy sân + hoàn phí
     case "kham-nam": return require("./kham-nam.js").quanTri(qt, b); // F10 → Khảm nạm (anh 17/11): { lam: "xem" | "bat" | "tat" } — bật / tắt riêng máy này (theoMay)
     case "dua-ngua": return require("./dua-ngua.js").quanTri(qt, b); // F10 → Đua ngựa (anh 16/11 — may-chu/dua-ngua.js): { lam: "xem" | "mo" | "batDau" | "ket" | "huy", u? }
+    case "bot-dieu-khien": return require("./bot-dieu-khien").quanTri(qt, b);
     case "dan-canh": return require("./dan-canh-test").quanTri(qt, b); // F10 → Điều khiển → Dàn cảnh test (29/11 — may-chu/dan-canh-test.js): { viec: "xem" | "tap-hop" | "chay" | "thoi" }
   }
   loi("Không có việc quản trị này", 404);
 }
 
-module.exports = { lam, khoaCon, cauKhoa, cauDa, ghimNay, VIEC: /^\/api\/quan-tri\/(ds|tk|soi|xu-ly|qua|qua-tat|mon|tim-mon|ma-qua|thong-bao|ghim|nhat-ky|bao-tri|duyet|loat|lich-hd|cau-hinh|so-hoat-dong|ung-ho|bang-hoi|khu-bang|loi-dai|dua-ngua|kham-nam|dan-canh)$/ };
+module.exports = { lam, khoaCon, cauKhoa, cauDa, ghimNay, VIEC: /^\/api\/quan-tri\/(ds|tk|soi|xu-ly|qua|qua-tat|mon|tim-mon|ma-qua|thong-bao|ghim|nhat-ky|bao-tri|duyet|loat|lich-hd|cau-hinh|so-hoat-dong|ung-ho|bang-hoi|khu-bang|loi-dai|dua-ngua|kham-nam|bot-dieu-khien|dan-canh)$/ };
