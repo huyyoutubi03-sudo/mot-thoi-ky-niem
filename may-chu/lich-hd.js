@@ -28,10 +28,10 @@ const MOD = {
 // so: [khóa, nhãn, nhỏ nhất, lớn nhất] — ô số chỉnh được ở F10
 const HD = [
   { id: "phongHoa", ten: "Phong Hỏa Liên Thành", kieu: "mot", so: [["baoTruoc", "Báo trước (phút)", 0, 30], ["baoDanh", "Báo danh (phút)", 1, 30], ["danh", "Đánh (phút)", 5, 120], ["chuSoai", "Chủ soái ra ở phút", 1, 119]] },
-  { id: "bossTg", ten: "Boss Hoàng Kim", kieu: "ds", so: [["song", "Boss sống (phút)", 10, 240], ["so", "Số boss mỗi khung giờ", 1, 6]] }, // so: anh 13/11 lượt 86
+  { id: "bossTg", ten: "Boss Hoàng Kim", kieu: "ds", so: [["baoTruoc", "Báo trước (phút)", 0, 30], ["song", "Boss sống (phút)", 10, 240], ["so", "Số boss mỗi khung giờ", 1, 6]] }, // so: anh 13/11 lượt 86
   { id: "sanNhim", ten: "Săn Nhím Béo Phì", kieu: "ds", so: [["phut", "Mỗi đợt (phút)", 5, 60], ["baoTruoc", "Báo trước (phút)", 0, 30]] },
-  { id: "ruongTb", ten: "Rương Thần Bí", kieu: "mot", so: [["song", "Rương còn (phút)", 10, 240]] },
-  { id: "pld", ten: "Phong Lăng Độ", kieu: "gio", so: [] },
+  { id: "ruongTb", ten: "Rương Thần Bí", kieu: "mot", so: [["baoTruoc", "Báo trước (phút)", 0, 30], ["song", "Rương còn (phút)", 10, 240]] },
+  { id: "pld", ten: "Phong Lăng Độ", kieu: "gio", so: [["baoTruoc", "Báo trước (phút)", 0, 30]] },
   { id: "phuQuy", ten: "Phú Quý Cẩm Hạp", kieu: "pq", so: [] },
   { id: "tongKim", ten: "Tống Kim", kieu: "ds", so: [["baoTruoc", "Báo trước (phút)", 0, 30], ["baoDanh", "Báo danh (phút)", 1, 30], ["danh", "Đánh (phút)", 10, 120],
     ["soai1", "Nguyên soái phe ít điểm (phút)", 1, 119], ["soai2", "Nguyên soái phe kia (phút)", 1, 119],

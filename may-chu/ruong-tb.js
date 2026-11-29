@@ -20,7 +20,7 @@ const NK = () => require("./nhat-ky.js");
 const N = DO.NOI, loi = N.loi;
 const CHO = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, "..", "assets/data/ruong-tb.json"), "utf8")).cho || {}; } catch { return {}; } })();
 const CF = {
-  bat: true, gio: "20:10", so: 3, capMo: 120, song: 120, gan: 300, vuaCap: true,
+  bat: true, gio: "20:10", baoTruoc: 5, so: 3, capMo: 120, song: 120, gan: 300, vuaCap: true,
   thuong: [["kn", 10000000, 20], ["kn", 15000000, 15], ["kn", 20000000, 10], ["kn", 30000000, 5], ["mon", "ms:11", 10], ["mon", "ms:20", 10], ["mon", "ms:15", 3],
     ["mon", ["ms:122", "ms:123", "ms:124"], 10], ["mon", "ms:71", 7], ["mon", "ms:125", 7], ["xu", 10, 2.5], ["xu", 25, 0.5]],
   ...(N.CFG.ruongThanBi || {}),
@@ -28,6 +28,8 @@ const CF = {
 let ds = [], seq = 0;          // rương đang có: { id, bai, x, y, X, Y, luc }
 const daGoi = new Set();       // ngày đã ra rương theo lịch
 const tenBai = (z) => (N.ZONES.get(+z) || {}).n || `bãi ${z}`;
+// "HH:MM" lùi p phút (mẫu của san-nhim.js — báo trước giờ bắt đầu)
+const lui = (g, p) => { const [h, m] = String(g).split(":").map(Number), x = (((h * 60 + m - p) % 1440) + 1440) % 1440; return `${String(Math.floor(x / 60)).padStart(2, "0")}:${String(x % 60).padStart(2, "0")}`; };
 const so = (n) => Math.round(n).toLocaleString("vi-VN");
 const dong = () => ds.map((r) => [r.id, r.bai, r.x, r.y]);
 function phat() { WS.moi((kn) => kn.gui({ t: "rtb", ds: dong() })); }
@@ -96,6 +98,11 @@ setInterval(() => {
   if (ds.some((r) => t > het(r))) { ds = ds.filter((r) => t <= het(r)); phat(); }
   if (!CF.bat) return;
   const vn = new Date(t + 7 * 3600e3).toISOString(), ngay = vn.slice(0, 10);
+  // Báo trước (Huy lệnh 12:12 29/11/2026 — mẫu lui() của san-nhim.js).
+  if (CF.baoTruoc > 0 && vn.slice(11, 16) === lui(CF.gio, CF.baoTruoc) && !daGoi.has(`${ngay} b${CF.gio}`) && GV.thuOk(CF, t + CF.baoTruoc * 60000)) {
+    daGoi.add(`${ngay} b${CF.gio}`);
+    try { TG().thongBao(`${CF.baoTruoc} phút nữa Rương Thần Bí xuất hiện ở các bãi từ cấp 90 trở lên — mau đi tìm!`); } catch {}
+  }
   if (vn.slice(11, 16) === CF.gio && !daGoi.has(`${ngay} ${CF.gio}`) && GV.thuOk(CF, t)) { daGoi.add(`${ngay} ${CF.gio}`); try { ra(CF.so); } catch (e) { console.error("Rương Thần Bí:", e.message); } }
 }, 5000).unref();
 

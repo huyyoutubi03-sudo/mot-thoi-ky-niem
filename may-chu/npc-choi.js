@@ -52,6 +52,7 @@ const CHO = require("./cho-troi");
 const NK = require("./nhat-ky");
 const BC = require("./npc-bang-chieu");
 const KT = require("./bot-kinh-te"); // vòng kinh tế bot (Huy chốt 00:36 27/11/2026): chấm điểm / giá theo chất / mua ở sạp
+const GV = require("./gio-vn.js"); // giờ Việt Nam cho cửa sổ báo trước của tập trung hoạt động
 const AIQL = require("./ai-quan-ly"); // AI quản lý trả lời khi được hỏi (Huy chốt 00:11 27/11/2026): chỉ chạy khi có khóa + VL_AI_QUAN_LY_BAT=1, không thì traLoi dùng câu mẫu như cũ
 // Hoạt động (lệnh Huy 12:29 26/11): nạp lười như các module khác để khỏi vòng require
 const BTG = () => require("./boss-tg");
@@ -85,7 +86,7 @@ function thanhCua(bot) { // thành/thôn bot về bày sạp: có stalls53 trong
   return { zone: Z_TOWN, stalls: bot.cfg.stalls, ten: TEN_THANH[Z_TOWN] };
 }
 const ZONES = CFG.zones || {};
-const SO_TOI_DA = Math.max(1, Math.min(CFG.bots.length, +process.env.VL_NPC_CHOI_SO || 170));
+const SO_TOI_DA = Math.max(1, Math.min(CFG.bots.length, +process.env.VL_NPC_CHOI_SO || CFG.bots.length)); // mặc định theo đúng số trong config (170 -> 200 khi thêm bot; VL_NPC_CHOI_SO vẫn đè được)
 const HIEN_MS = Math.max(500, +process.env.VL_NPC_CHOI_HIEN || 1500);
 const LAT = Math.max(1, Math.min(12, Math.round(HIEN_MS / 500))); // lát hiện diện: mỗi 500ms 1 lát
 const EXP_MAXPING = 22566772100, TIEN_MAXPING = 50000000, XU_MAXPING = 100; // tổng exp 1→200 sau kẹp Q2 (bảng char.json kẹp 300M, Huy quyết 13:49 ngày 27/11/2026; gốc 97.566.772.100) — CHỈ dùng ở đường tạo cũ (CAP1=0) + công thức T(h), không cấp phát cho bot mới
@@ -674,10 +675,12 @@ function dcDanh() {
 function tickBot(bot) {
   try {
     if (dcTieu(bot)) return; // dàn cảnh test: tập hợp/đứng yên/chạy vòng ở Ba Lăng
+    if (bot.mode !== "tap" && bot.tap) delete bot.tap; // trạng thái tập trung chỉ sống trong mode "tap" (chết / vào hoạt động / dàn cảnh đều xóa)
     try { ONL().dem(bot.h, bot.key, false); } catch {} // online tích lũy theo nhịp thật (≤90 giây mới tính)
     lamMoiTab(bot); // lên cấp thì bảng chiêu theo kịp (chiêu/tiềm năng mới chỉ áp ở thành — như người chơi cộng điểm)
     hdChuyenSinh(bot); // Q6: bot cấp 200 thì đi chuỗi chuyển sinh (nhận/nộp/xác nhận); bước 1 + 3 chạy qua đúng gietQuai/ghiDau sẵn có
     if (bot.mode === "hd") { hdTick(bot); return; }
+    if (bot.mode === "tap") { tapTick(bot); return; } // tập trung trước hoạt động (Huy lệnh 12:12 29/11/2026)
     // Chạm trần exp/ngày thì không vào hoạt động nữa (kể cả đang bày sạp) — về nghỉ ở thành.
     if ((bot.mode === "luyen" || bot.mode === "cho") && !DO_MODE && !hetTran(bot) && !dcDanh()) hdKiemTra(bot); // hoạt động có giờ: vào đúng cửa, hết thì về train/sạp
     if (bot.mode === "hd") { hdTick(bot); return; }
@@ -2679,6 +2682,167 @@ function hdVaTick(bot) {
   if (dmg > 0) { try { VAI().danhP(bot.cfg.acct, { s: ++bot.hdSeq, d: [[muc.uid, dmg]] }); } catch {} }
 }
 
+// ----- tập trung trước hoạt động (Huy lệnh 12:12 29/11/2026) -----
+// Cửa sổ báo trước CF.baoTruoc phút: bot rảnh dừng việc, về điểm tập trung của hoạt động đó,
+// đứng chờ; cửa mở thì vào bằng đúng hàm hdXxxVao sẵn có. Chỉ dùng luật sẵn có của từng hoạt
+// động (cấp/phí/giới hạn idx) — không bịa luật mới, không tạo thêm bản sao/template bot.
+// Bot đang trong hoạt động khác (mode "hd") không bị kéo ra giữa chừng; bot chạm trần exp/ngày
+// không tập trung (luật hetTran như cũ); dàn cảnh test vẫn chặn (dcDanh); đo lường (DO_MODE) tắt.
+// Điểm tập trung: Biện Kinh (TK/PH/RTB), bãi Boss 225 (BTG), Ba Lăng/Biện Kinh (SN), bến bờ Nam (PLD).
+// Điểm boss đọc đúng dữ liệu boss-tg.json như boss-tg.js; bến đọc đúng phong-lang-do.json.
+const TAP_BTG_CHO = (() => { try { const d = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "assets/data/boss-tg.json"), "utf8")); const L = (d.cho || []).filter((c) => Number.isFinite(+c.x) && Number.isFinite(+c.y)); return L.length ? L.map((c) => [+c.x, +c.y]) : null; } catch { return null; } })() || [[2556, 1794], [1764, 1326], [1116, 882]];
+const TAP_PLD_BEN = (() => { try { const d = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "assets/data/phong-lang-do.json"), "utf8")); const L = d.ben && d.ben.nam; return Array.isArray(L) && L.length ? L.map((p) => [+p[0], +p[1]]) : null; } catch { return null; } })() || [[3128, 7904], [6215, 6457], [12449, 5326]];
+const TAP_53 = (() => { const L = []; for (const b of (CFG.bots || [])) for (const p of (b.stalls53 || [])) if (Array.isArray(p)) L.push([+p[0], +p[1]]); return L; })(); // điểm Ba Lăng (mẫu dan-canh-test.js)
+// Giờ bắt đầu gần nhất (> now, hôm nay/ngày mai) của lịch "HH:MM", tôn trọng ngày bật + CF.bat.
+function tapGioTiep(gios, CF, now) {
+  const L = (Array.isArray(gios) ? gios : [gios]).filter(GV.hopLe).sort();
+  if (!L.length || !CF || CF.bat === false) return null;
+  const hom = GV.vn(now).ngay;
+  for (let d = 0; d <= 1; d++) {
+    const ngay = GV.sangNgay(hom, d);
+    for (const g of L) {
+      const tu = GV.lucCua(ngay, g);
+      if (tu <= now) continue;
+      if (!GV.thuOk(CF, tu)) continue;
+      return tu;
+    }
+  }
+  return null;
+}
+const TAP_HD = [
+  { id: "btg", ten: "Boss Hoàng Kim", tenMap: "bãi Boss",
+    cf: () => BTG().CF, gio: () => BTG().CF.gio,
+    dk: (bot) => duocDanhBtg(bot),
+    diem: (bot) => { const s = TAP_BTG_CHO[bot.idx % TAP_BTG_CHO.length]; return [225, s[0], s[1]]; },
+    vao: (bot) => hdBtgVao(bot),
+    mo: () => { try { return BTG().dangCo(); } catch { return false; } } },
+  { id: "sn", ten: "Săn Nhím", tenMap: "Ba Lăng / Biện Kinh",
+    cf: () => SN().CF, gio: () => SN().CF.gio,
+    dk: (bot) => bot.idx < 30 && (SN().demNgay(bot.h.name) | 0) < 10,
+    diem: (bot) => {
+      if (bot.idx % 2 === 1 && TAP_53.length) { const p = TAP_53[bot.idx % TAP_53.length]; return [53, p[0], p[1]]; }
+      const s = bot.cfg.stalls[0]; return [37, s[0], s[1]];
+    },
+    vao: (bot) => hdSnVao(bot),
+    mo: () => { try { return SN().dangCo(); } catch { return false; } } },
+  { id: "rtb", ten: "Rương Thần Bí", tenMap: "Biện Kinh",
+    cf: () => RTB().CF, gio: () => [RTB().CF.gio],
+    dk: (bot) => bot.idx < 10 && (bot.h.lvl | 0) >= (RTB().CF.capMo || 120),
+    diem: (bot) => { const s = bot.cfg.stalls[0]; return [37, s[0], s[1]]; },
+    vao: (bot) => hdRtbVao(bot),
+    mo: () => { try { return RTB().dong().length > 0; } catch { return false; } } },
+  { id: "ph", ten: "Phong Hỏa", tenMap: "Biện Kinh",
+    cf: () => PH().CF, gio: () => [PH().CF.gio],
+    dk: (bot) => (bot.h.lvl | 0) >= (PH().CF.cap || 90) && (bot.h.gold | 0) >= (PH().CF.phi || 1000000),
+    diem: (bot) => { const s = bot.cfg.stalls[0]; return [37, s[0], s[1]]; },
+    vao: (bot) => hdPhVao(bot),
+    mo: () => { try { const L = PH().lich(); return !!(L && L.mo); } catch { return false; } } },
+  { id: "tk", ten: "Tống Kim", tenMap: "Biện Kinh",
+    cf: () => TK().CF, gio: () => TK().CF.gio,
+    dk: (bot) => (bot.h.lvl | 0) >= (TK().CF.cap || 100) && (bot.h.gold | 0) >= (TK().CF.phi || 3000),
+    diem: (bot) => { const s = bot.cfg.stalls[0]; return [37, s[0], s[1]]; },
+    vao: (bot) => hdTkVao(bot),
+    mo: () => { try { const L = TK().lich(); return !!(L && (L.pha === "bd" || L.pha === "danh") && Date.now() < (L.het || 0)); } catch { return false; } } },
+  { id: "pld", ten: "Phong Lăng Độ", tenMap: "bến bờ Nam",
+    cf: () => PLD().CF, gio: () => (PLD().CF.gio || []).map((g) => `${String(g | 0).padStart(2, "0")}:00`),
+    dk: (bot) => bot.idx < 20 && bot.h.fac != null,
+    diem: (bot) => { const p = TAP_PLD_BEN[bot.idx % TAP_PLD_BEN.length]; return [336, p[0], p[1]]; },
+    vao: (bot) => hdPldVao(bot),
+    mo: () => { try { const L = PLD().lich(); if (!L || L.nghi) return false; const t = L.t | 0; return t >= 0 && t < ((PLD().CF && PLD().CF.baoDanh) || 10); } catch { return false; } } },
+];
+let tapCache = { tick: -1, ds: [] };
+const tapSong = new Map(); // "id|den" -> đã báo sóng tập trung
+function tapQuet() { // tính 1 lần mỗi nhịp cho cả dàn (lịch + trạng thái mở), khỏi 200 bot cùng tính
+  if (tapCache.tick === tickN) return tapCache.ds;
+  const now = Date.now(), ds = [];
+  for (const T of TAP_HD) {
+    let den = null, bt = 0, mo = false;
+    try { bt = Math.max(0, +T.cf().baoTruoc || 0); if (bt > 0) den = tapGioTiep(T.gio(), T.cf(), now); } catch {}
+    try { mo = T.mo(); } catch {}
+    ds.push({ T, den, bt, mo });
+  }
+  tapCache = { tick: tickN, ds };
+  return ds;
+}
+function tapTim(bot) { // hoạt động sắp diễn ra mà bot đủ điều kiện — theo đúng thứ tự hdKiemTra
+  const now = Date.now();
+  for (const e of tapQuet()) {
+    if (!e.den || e.bt <= 0) continue;
+    if ((e.den - now) / 60000 > e.bt) continue; // chưa tới cửa sổ báo trước
+    if (now > e.den + 120000 && !e.mo) continue; // quá giờ + đã đóng: hết cửa sổ
+    let ok = false;
+    try { ok = e.T.dk(bot); } catch { ok = false; }
+    if (ok) return e;
+  }
+  return null;
+}
+function tapDiem(bot, T) { // điểm tập trung: cụm theo party quanh tâm (đi được thật, mẫu diemTan)
+  const [zone, cx, cy] = T.diem(bot);
+  // Tâm cụm của party: 13 cụm quanh điểm tập trung, thành viên rải trong cụm của mình.
+  const p = (bot.party == null ? 0 : bot.party) % 13, ag = (p / 13) * Math.PI * 2;
+  const ccx = cx + 220 * Math.cos(ag), ccy = cy + 110 * Math.sin(ag);
+  const h = tkHash(`tap|${bot.cfg.acct}|${T.id}`), g = (h % 360) * Math.PI / 180, R = 60 + (h % 80);
+  let nx = ccx + R * Math.cos(g), ny = ccy + (R / 2) * Math.sin(g);
+  if (!tkDiDuoc(zone, nx, ny)) {
+    let tim = false;
+    for (let r = 24; r <= 360 && !tim; r += 24) for (let k = 0; k < 8; k++) {
+      const a = (k * Math.PI) / 4, px = ccx + r * Math.cos(a), py = ccy + (r / 2) * Math.sin(a);
+      if (tkDiDuoc(zone, px, py)) { nx = px; ny = py; tim = true; break; }
+    }
+    if (!tim) { nx = cx; ny = cy; }
+  }
+  return [zone, nx, ny];
+}
+function tapVao(bot) { // bot rảnh thấy cửa sổ báo trước -> dừng việc, hẹn giờ về điểm tập trung
+  const e = tapTim(bot);
+  if (!e) return false;
+  // Đóng sạp an toàn như batDauHd: đồ trên sạp giữ nguyên danh sách, tiền bán đã ghi thẳng tệp
+  // (cho-troi.js "mua" ghi ngay + choTin); nạp lại trước khi đóng khỏi bị luu() ghi đè mất.
+  if (bot.h.sap && bot.h.sap.mo) { try { napLai(bot); dongSap(bot); } catch {} }
+  boMucTieu(bot);
+  // Xuất phát theo sóng party: 13 sóng/bang, mỗi sóng 5 giây, trong sóng rải theo idx —
+  // cả party đi cùng nhau, tổng < 70 giây (rút kinh nghiệm vụ đồng bộ sau khởi động).
+  const song = ((bot.party == null ? 0 : bot.party) % 13) * 5000 + ((bot.idx * 7919) % 5000);
+  bot.tap = { id: e.T.id, den: e.den, di: Date.now() + song, daToi: false, thatBaiTu: 0 };
+  bot.mode = "tap"; bot.mucTieu = null; bot.act = "stand";
+  const k = `${e.T.id}|${e.den}`;
+  if (!tapSong.has(k)) { tapSong.set(k, 1); log(`tập trung ${e.T.ten}: cửa sổ ${e.bt} phút — dàn bot dừng việc, về ${e.T.tenMap} (26 party, sóng 5 giây/party)`); }
+  hienDien(bot); luu(bot);
+  return true;
+}
+function tapTick(bot) { // mode "tap": chờ giờ xuất phát -> về điểm tập trung -> cửa mở thì vào
+  try {
+    if (DO_MODE) { delete bot.tap; bot.mode = "luyen"; capNhatBai(bot); veBaiTrain(bot); return; }
+    hoiTheoNhip(bot);
+    const tap = bot.tap, T = tap && TAP_HD.find((x) => x.id === tap.id), now = Date.now();
+    if (!tap || !T) { delete bot.tap; bot.mode = "luyen"; capNhatBai(bot); veBaiTrain(bot); return; }
+    let mo = false;
+    try { mo = T.mo(); } catch {}
+    if (now > tap.den + 120000 && !mo) { delete bot.tap; bot.mode = "luyen"; capNhatBai(bot); veBaiTrain(bot); bot.act = "run"; hienDien(bot); luu(bot); return; } // hết cửa sổ + đã đóng
+    if (now < tap.di) { bot.act = "stand"; return; } // chưa tới giờ xuất phát (rải 90 giây): đứng chờ tại chỗ
+    if (!tap.daToi) {
+      const [zone, x, y] = tapDiem(bot, T);
+      dichChuyen(bot, zone, x, y);
+      tap.daToi = true; tap.cx = x; tap.cy = y;
+      hienDien(bot);
+    }
+    let vao = false;
+    try { vao = T.vao(bot); } catch (e) { log(`tập trung vào ${T.id} lỗi (${bot.h.name}):`, e.message); }
+    if (vao) { delete bot.tap; return; } // batDauHd đã đặt mode "hd"
+    // Mở rồi mà vào không được 60 giây liền: thả về train, khỏi đứng chờ hết hoạt động.
+    if (mo) {
+      if (!tap.thatBaiTu) tap.thatBaiTu = now;
+      else if (now - tap.thatBaiTu > 60000) { delete bot.tap; bot.mode = "luyen"; capNhatBai(bot); veBaiTrain(bot); bot.act = "run"; hienDien(bot); luu(bot); return; }
+    } else tap.thatBaiTu = 0;
+    bot.act = "stand"; // đứng chờ ở điểm tập trung: ngó quanh / nhích nhẹ cho giống người chờ
+    if ((tickN + bot.idx) % 10 === 0 && tap.cx != null) {
+      bot.dir = (bot.dir + 1) % 8;
+      buocToi(bot, tap.cx + ((bot.idx * 37) % 80) - 40, tap.cy + ((bot.idx * 53) % 60) - 30, 60);
+    }
+    if ((tickN + bot.idx) % 20 === 0) luu(bot);
+  } catch (e) { log(`tập trung lỗi (${bot.h.name}):`, e.message); }
+}
+
 // ----- điều phối hoạt động: gọi mỗi nhịp khi bot rảnh (train/sạp) -----
 function hdKiemTra(bot) {
   if (bot.hdNgay.ngay !== ngayVN()) bot.hdNgay = { ngay: ngayVN() };
@@ -2703,6 +2867,7 @@ function hdKiemTra(bot) {
     if (bot.idx < 40 && hdPhVao(bot)) return;
     if (hdTkVao(bot)) return;
     if (bot.idx < 20 && hdPldVao(bot)) return;
+    if (tapVao(bot)) return; // cửa sổ báo trước 5 phút: tập trung về map hoạt động, khỏi bắt việc dài mới
     if (hdSatVao(bot)) return;
     if (hdDtVao(bot)) return;
     if (hdMcVao(bot)) return;
@@ -2977,17 +3142,38 @@ function viecThanh(bot) { // chạy 1 lần mỗi lần về thành, trước kh
 
 // ---------- bang hội (Huy lệnh 16:08–16:09 28/11/2026) ----------
 // Bot như người chơi thật trong hệ bang hội: nửa đầu dàn bot vào Đại Tống (phe Chánh), nửa sau
-// vào Đại Kim (phe Tà). Đổi quy tắc chia chỉ cần sửa 1 chỗ: BANG_BOT / NUA_BOT ở dưới.
+// vào Đại Kim (phe Tà). Đổi quy tắc chia chỉ cần sửa 1 chỗ: BANG_BOT / RANH_BANG_CU ở dưới.
 // Bang chủ vẫn là người chơi thật (TYT1/TNT1); bot chỉ làm thành viên (cv "de" — bang-hoi.js
 // vaoBangBot). Nhãn bang, danh sách thành viên, đếm online, chat bang đều đi đường chung của
 // người chơi (the-gioi.js nhip/chat/dangChoi, bang-hoi.js nhan/xemCua) nên tự hiện như người chơi.
 const BANG_BOT = ["Đại Tống", "Đại Kim"];
-const NUA_BOT = Math.ceil((CFG.bots || []).length / 2); // 170 bot -> 85/85
-const bangCuaBot = (idx) => BANG_BOT[idx < NUA_BOT ? 0 : 1];
+// Ranh bang của 170 bot GỐC (85/85) — đóng băng: bot mới PHẢI ghi cfg.bang, không thì ranh
+// nửa-dàn theo số bot hiện tại sẽ xô bot cũ idx 85-99 sang Đại Tống (máy chủ thử đã thấy
+// 115/85). Trên live bot cũ giữ bang cũ nhờ vaoBangBot daCo; ranh này để bangDuKien +
+// chia party đúng 104/104 cả ở scratch lẫn live.
+const RANH_BANG_CU = 85;
+const bangCuaCfg = (cfg, idx) => {
+  const bang = cfg ? cfg.bang : null;
+  if (bang === 0 || bang === 1) return bang;
+  return idx < RANH_BANG_CU ? 0 : 1;
+};
+// Bang của bot: cfg.bang (0/1) nếu ghi rõ trong config; không ghi thì theo ranh 85 gốc.
+const bangCuaBot = (bot) => BANG_BOT[bangCuaCfg(bot && bot.cfg, bot && bot.idx)];
+// 26 party điều phối (Huy chốt 29/11/2026: mỗi bang 104 acc = 13 team, mỗi team đúng 8
+// người — trần tổ đội to-doi.js: MAX_TEAM_MEMBER 7 đội viên + đội trưởng = 8). Party 0-12
+// Đại Tống, 13-25 Đại Kim; trong bang xếp theo idx, 8 người/party, không party lẻ.
+// Chỉ là nhóm điều phối cho tập trung/điều đội — KHÔNG lập party thật (to-doi): party thật
+// cần đội trưởng đủ cấp thống soái, và Vượt Ải vẫn lập đội 3 theo idx%3 (đừng phá).
+const PARTY_CUA = (() => {
+  const m = new Map(), dem = [0, 0];
+  (CFG.bots || []).forEach((c, i) => { const g = bangCuaCfg(c, i); m.set(c.acct, g * 13 + Math.floor(dem[g]++ / 8)); });
+  return m;
+})();
+const partyCuaBot = (acct) => PARTY_CUA.get(acct);
 function vaoBang(bot) {
   if (bot._bangOk) return;
   try {
-    const r = BH().vaoBangBot(bot.cfg.acct, 0, bot.h.name, bangCuaBot(bot.idx));
+    const r = BH().vaoBangBot(bot.cfg.acct, 0, bot.h.name, bangCuaBot(bot));
     if (r.vao || r.daCo) bot._bangOk = true;
   } catch (e) { log(`vào bang lỗi (${bot.h.name}):`, e.message); }
 }
@@ -3001,7 +3187,7 @@ function khoiTaoBot(cfg, idx, nameSet) {
   // CAP1 (mặc định): tạo mới từ cấp 1, không cấp phát. CAP1=0: đường cũ MAXPING cấp 200 (chỉ hồi quy/rollback).
   const { tk, h, moi } = CAP1 ? taoBotCap1(cfg, nameSet) : taoBot(cfg, BC.bangChieu(cfg.fac, cfg.eqt), nameSet);
   const tab = BC.bangChieu(cfg.fac, cfg.eqt, h.lvl, new Set(h.books || []));
-  const bot = { cfg, tab, tk, h, idx, fakeTk: { ten: cfg.acct, admin: false, nv: [h] }, key: cfg.acct + "|0",
+  const bot = { cfg, tab, tk, h, idx, party: partyCuaBot(cfg.acct), fakeTk: { ten: cfg.acct, admin: false, nv: [h] }, key: cfg.acct + "|0",
     zone: cfg.zone, x: cfg.cx, y: cfg.cy, dir: 2, act: "stand", mode: "luyen", kills: 0, cd: {}, mucTieu: null,
     vongChieu: 0, danhBatDau: 0, danhTuChoi: 0, gocX: cfg.cx, gocY: cfg.cy, chetLuc: 0, lastTin: null, atkN: 0, px: cfg.cx, py: cfg.cy,
     traLoiDen: 0, traLoiChung: 0, stallDen: 0, stallSpot: null, lastDanhNguoi: null, potHp: null, potMp: null,
@@ -3040,7 +3226,7 @@ function batDau() {
   // thử lại mỗi 60 giây cho bot nào chưa vào được (bang chưa lập, đang chờ rời bang...).
   for (const b of bots) vaoBang(b);
   const vao = bots.filter((b) => b._bangOk);
-  log(`vào bang: ${vao.length}/${bots.length} bot đã ở bang (${BANG_BOT.map((t) => `${t}: ${vao.filter((b) => bangCuaBot(b.idx) === t).length}`).join(", ")})`);
+  log(`vào bang: ${vao.length}/${bots.length} bot đã ở bang (${BANG_BOT.map((t) => `${t}: ${vao.filter((b) => bangCuaBot(b) === t).length}`).join(", ")})`);
   timerBang = setInterval(() => { for (const b of bots) vaoBang(b); }, 60000);
   // Nhịp chung 1500ms cho tất cả bot (giết quái + trạng thái); hiện diện chia lát theo VL_NPC_CHOI_HIEN.
   timer = setInterval(() => { tickN++; for (const b of bots) tickBot(b); }, 1500);
@@ -3119,14 +3305,15 @@ function tomTatBot(bot) {
   // Trường CỘNG THÊM cho tầng tổ đội / chi tiết bot (28/11/2026, lệnh tổ đội): không đổi trường đã có.
   // Bang KHÔNG nằm trong h — bang-hoi.js lưu ở bảng DL.bang[].tv (khóa tk+ô 0), đọc qua idCua/bangTheoId
   // (chỉ đọc, O(1)); chưa vào bang nào thì bang = null (client hiện "—"). bangDuKien là quy tắc chia của
-  // npc-choi.js (bangCuaBot: nửa đầu Đại Tống, nửa sau Đại Kim) — dùng để chia tổ đội khi bang thật chưa có.
+  // npc-choi.js (bangCuaBot: cfg.bang, không thì ranh 85 gốc) — dùng để chia tổ đội khi bang thật chưa có.
+  // party: nhóm điều phối 26 party (0-12 Đại Tống, 13-25 Đại Kim, 8 người/party) cho tập trung/điều đội.
   let bang = null; try { const id = BH().idCua(bot.cfg.acct, 0); const B = id != null ? BH().bangTheoId(id) : null; bang = B ? B.ten : null; } catch {}
   const ng = bot.hdNghi || {};
   return { acct: bot.cfg.acct, idx: bot.idx | 0, ten: h.name, phai: FAC_TEN[bot.cfg.facKey], lvl: h.lvl | 0, xu: h.xu | 0,
     gold: h.gold | 0, mode: bot.mode, act: bot.act || null, hdLoai: bot.hd ? bot.hd.loai : null, hdDem: bot.hd ? (bot.hd.dem | 0) : 0,
     daTau, tuLam, nghiDen: ng.dt || 0, nghi: { sat: ng.sat || 0, dt: ng.dt || 0, mc: ng.mc || 0, va: ng.va || 0 }, oTrong,
     lenh: bot.lenhNgoai ? bot.lenhNgoai.loai : null,
-    bang, bangDuKien: bangCuaBot(bot.idx), bangOk: !!bot._bangOk,
+    bang, bangDuKien: bangCuaBot(bot), bangOk: !!bot._bangOk, party: bot.party == null ? null : bot.party,
     zone: bot.zone | 0, x: Math.round(bot.x || 0), y: Math.round(bot.y || 0), zoneGoc: bot.cfg.zone | 0,
     facKey: bot.cfg.facKey, series: bot.cfg.series, eqt: bot.cfg.eqt, he: TEN_NHANH[bot.cfg.eqt] || null };
 }

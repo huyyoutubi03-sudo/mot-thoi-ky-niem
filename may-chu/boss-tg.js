@@ -43,7 +43,7 @@ const BTG = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname
 // boss là võ công 90 nội / ngoại của phái nó (anh 13/11 — phái theo Skill1–4 mẫu client, bosstg.js BOSS_PHAI); boss miễn choáng. Thưởng tham gia thamGia (2) Bảo rương đồ xanh + xuTl % (3) được 1 Xu. Tin hệ
 // thống như Săn Nhím: boss bị phát hiện bởi người đánh đầu tiên, ai kích sát, người tham gia nào may mắn nhận 1 Xu
 const CF = {
-  bat: true, gio: ["12:30", "20:30"], song: 120, mau: 50000000, stGiay: 50000, kn: 30000000, knIt: 2000000, nguong: 1,
+  bat: true, gio: ["12:30", "20:30"], baoTruoc: 5, song: 120, mau: 50000000, stGiay: 50000, kn: 30000000, knIt: 2000000, nguong: 1,
   hiem: [["qk:238", 1, 20], ["qk:239", 1, 20], ["qk:240", 1, 20], ["qk:353", 1, 20], ["ms:26", 1, 5], ["ms:22", 1, 5], ["biKip", 1, 3], ["ms:23", 1, 30]],
   danhMa: 3, hang: [{ den: 1, mon: [["ms:1181", 1]], hiem: 1 }, { den: 2, mon: [["ms:71", 3]], mot: [["ms:73", 1], ["ms:125", 1]], hiem: 1 }],
   kich: { kn: 5000000, hiem: 1, ma: 1 }, nhin: 450, duoi: 600, vung: 900,
@@ -54,6 +54,8 @@ const CF = {
   vong: { r: 500, hs: 0.5, nhip: [[10, 0.5], [25, 1], [50, 2], [100, 3]] }, ...(N.CFG.bossTheGioi || {}),
 };
 const NUA = 6000; // nhiệt (sát thương gần đây của mỗi người — chọn mục tiêu) giảm một nửa sau 6 giây
+// "HH:MM" lùi p phút (mẫu của san-nhim.js — báo trước giờ bắt đầu)
+const lui = (g, p) => { const [h, m] = String(g).split(":").map(Number), x = (((h * 60 + m - p) % 1440) + 1440) % 1440; return `${String(Math.floor(x / 60)).padStart(2, "0")}:${String(x % 60).padStart(2, "0")}`; };
 // Mã bài danh mã của Kỳ Trân Các (ngựa 30 ngày): Xích Thố, Đích Lô, Tuyệt Ảnh, Ô Vân Đạp Tuyết, Chiếu Dạ Ngọc Sư Tử
 const DANH_MA = ["ms:2328", "ms:2329", "ms:2330", "ms:2331", "ms:2332"];
 const XONG_GIU = 15000, THUONG_GIU = 30 * 60000; // boss vừa chết / rời: báo 15 giây; thưởng chờ tối đa 30 phút
@@ -344,6 +346,13 @@ setInterval(() => {
   if (XONG.some((b) => t - b.luc > XONG_GIU)) { XONG = XONG.filter((b) => t - b.luc <= XONG_GIU); doi = true; }
   if (!BS.some((b) => !b.sk && !b.thuThu) && CF.bat && Array.isArray(CF.gio)) {
     const vn = new Date(t + 7 * 3600000).toISOString(), hm = vn.slice(11, 16), k = vn.slice(0, 10) + " " + hm;
+    // Báo trước (Huy lệnh 12:12 29/11/2026 — như Săn Nhím / Tống Kim).
+    for (const g of CF.gio) {
+      if (CF.baoTruoc > 0 && hm === lui(g, CF.baoTruoc) && !daGoi.has(`${vn.slice(0, 10)} b${g}`) && GV.thuOk(CF, t + CF.baoTruoc * 60000)) {
+        daGoi.add(`${vn.slice(0, 10)} b${g}`);
+        try { TG().thongBao(`${CF.baoTruoc} phút nữa Boss Hoàng Kim xuất hiện — chuẩn bị đi đánh!`); } catch {}
+      }
+    }
     if (CF.gio.includes(hm) && !daGoi.has(k) && GV.thuOk(CF, t)) { daGoi.add(k); try { goi({}); } catch (e) { console.error("Boss thế giới:", e.message); } }
   }
   // siêu boss sự kiện (anh 18/11): đúng giây gio (giờ Việt Nam), mỗi ngày 1 lần, trong 60 giây đầu (máy chủ chạy lại muộn hơn thì thôi hôm đó)

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "ghiChu": "170 NPC chơi như người thật — sinh bởi gen-config-170.mjs 26/11/2026. Bảng chiêu suy lúc chạy bằng npc-bang-chieu.js, không chép cứng ở đây.",
+  "ghiChu": "208 NPC chơi như người thật — 170 gốc (sinh bởi gen-config-170.mjs 26/11/2026) + 38 mới npc171-npc208 (Huy chốt 29/11/2026: 104/bên, 13 team x 8 người, chia 2 bang 104/104 qua cfg.bang). Bảng chiêu suy lúc chạy bằng npc-bang-chieu.js, không chép cứng ở đây.",
   "zones": {
     "201": {
       "ten": "Băng Hà động",
@@ -6327,6 +6327,1440 @@
           11694
         ]
       ]
+    },
+    {
+      "acct": "npc171",
+      "ten": "Pháp Định",
+      "tenDuPhong": [
+        "Pháp Nhẫn",
+        "Pháp Tính"
+      ],
+      "fac": 0,
+      "facKey": "shaolin",
+      "series": 0,
+      "eqt": 2,
+      "sex": "m",
+      "zone": 205,
+      "mobLv": 195,
+      "mobs": [
+        159,
+        169
+      ],
+      "cx": 1059,
+      "cy": 154,
+      "r": 320,
+      "stalls": [
+        [
+          18681,
+          7488
+        ],
+        [
+          19452,
+          9079
+        ],
+        [
+          18308,
+          9987
+        ]
+      ],
+      "bang": 0
+    },
+    {
+      "acct": "npc172",
+      "ten": "Pháp Giới",
+      "tenDuPhong": [
+        "Pháp Nhẫn",
+        "Pháp Tính"
+      ],
+      "fac": 0,
+      "facKey": "shaolin",
+      "series": 0,
+      "eqt": -1,
+      "sex": "m",
+      "zone": 205,
+      "mobLv": 195,
+      "mobs": [
+        159,
+        169
+      ],
+      "cx": 1060,
+      "cy": 156,
+      "r": 320,
+      "stalls": [
+        [
+          18685,
+          7442
+        ],
+        [
+          19511,
+          9082
+        ],
+        [
+          18336,
+          9943
+        ]
+      ],
+      "bang": 0
+    },
+    {
+      "acct": "npc173",
+      "ten": "Pháp Vân",
+      "tenDuPhong": [
+        "Pháp Nhẫn",
+        "Pháp Tính"
+      ],
+      "fac": 0,
+      "facKey": "shaolin",
+      "series": 0,
+      "eqt": 1,
+      "sex": "m",
+      "zone": 201,
+      "mobLv": 185,
+      "mobs": [
+        169,
+        159
+      ],
+      "cx": 893,
+      "cy": 304,
+      "r": 320,
+      "stalls": [
+        [
+          19155,
+          7759
+        ],
+        [
+          14871,
+          9154
+        ],
+        [
+          14549,
+          10011
+        ]
+      ],
+      "bang": 0
+    },
+    {
+      "acct": "npc174",
+      "ten": "Pháp Hoa",
+      "tenDuPhong": [
+        "Pháp Nhẫn",
+        "Pháp Tính"
+      ],
+      "fac": 0,
+      "facKey": "shaolin",
+      "series": 0,
+      "eqt": 2,
+      "sex": "m",
+      "zone": 340,
+      "mobLv": 175,
+      "mobs": [
+        704,
+        703,
+        705
+      ],
+      "cx": 1774,
+      "cy": 75,
+      "r": 320,
+      "stalls": [
+        [
+          18341,
+          7885
+        ],
+        [
+          16404,
+          9070
+        ],
+        [
+          15728,
+          10004
+        ]
+      ],
+      "bang": 0,
+      "stalls53": [
+        [
+          7242,
+          4357
+        ],
+        [
+          6726,
+          4461
+        ],
+        [
+          6877,
+          4395
+        ]
+      ]
+    },
+    {
+      "acct": "npc175",
+      "ten": "Thiên Uy",
+      "tenDuPhong": [
+        "Định Hải",
+        "Hoành Đao"
+      ],
+      "fac": 1,
+      "facKey": "tianwang",
+      "series": 0,
+      "eqt": 1,
+      "sex": "m",
+      "zone": 205,
+      "mobLv": 195,
+      "mobs": [
+        159,
+        169
+      ],
+      "cx": 1044,
+      "cy": 130,
+      "r": 320,
+      "stalls": [
+        [
+          18662,
+          7418
+        ],
+        [
+          19418,
+          9022
+        ],
+        [
+          18309,
+          9918
+        ]
+      ],
+      "bang": 0
+    },
+    {
+      "acct": "npc176",
+      "ten": "Thiên Cương",
+      "tenDuPhong": [
+        "Định Hải",
+        "Hoành Đao"
+      ],
+      "fac": 1,
+      "facKey": "tianwang",
+      "series": 0,
+      "eqt": 3,
+      "sex": "m",
+      "zone": 205,
+      "mobLv": 195,
+      "mobs": [
+        159,
+        169
+      ],
+      "cx": 1005,
+      "cy": 118,
+      "r": 320,
+      "stalls": [
+        [
+          18704,
+          7485
+        ],
+        [
+          19430,
+          8975
+        ],
+        [
+          18339,
+          9986
+        ]
+      ],
+      "bang": 0
+    },
+    {
+      "acct": "npc177",
+      "ten": "Thiên Lôi",
+      "tenDuPhong": [
+        "Định Hải",
+        "Hoành Đao"
+      ],
+      "fac": 1,
+      "facKey": "tianwang",
+      "series": 0,
+      "eqt": 4,
+      "sex": "m",
+      "zone": 201,
+      "mobLv": 185,
+      "mobs": [
+        169,
+        159
+      ],
+      "cx": 909,
+      "cy": 264,
+      "r": 320,
+      "stalls": [
+        [
+          19242,
+          7706
+        ],
+        [
+          14873,
+          9058
+        ],
+        [
+          14485,
+          9980
+        ]
+      ],
+      "bang": 0
+    },
+    {
+      "acct": "npc178",
+      "ten": "Trấn Nhạc",
+      "tenDuPhong": [
+        "Định Hải",
+        "Hoành Đao"
+      ],
+      "fac": 1,
+      "facKey": "tianwang",
+      "series": 0,
+      "eqt": 1,
+      "sex": "m",
+      "zone": 205,
+      "mobLv": 195,
+      "mobs": [
+        159,
+        169
+      ],
+      "cx": 1020,
+      "cy": 82,
+      "r": 320,
+      "stalls": [
+        [
+          18656,
+          7483
+        ],
+        [
+          19497,
+          8997
+        ],
+        [
+          18267,
+          9946
+        ]
+      ],
+      "bang": 0
+    },
+    {
+      "acct": "npc179",
+      "ten": "Vô Tình",
+      "tenDuPhong": [
+        "Truy Phong",
+        "Đoạt Hồn"
+      ],
+      "fac": 2,
+      "facKey": "tangmen",
+      "series": 1,
+      "eqt": 100,
+      "sex": "m",
+      "zone": 205,
+      "mobLv": 195,
+      "mobs": [
+        159,
+        169
+      ],
+      "cx": 1005,
+      "cy": 114,
+      "r": 320,
+      "stalls": [
+        [
+          18736,
+          7496
+        ],
+        [
+          19505,
+          9001
+        ],
+        [
+          18263,
+          9920
+        ]
+      ],
+      "bang": 0
+    },
+    {
+      "acct": "npc180",
+      "ten": "Vô Tâm",
+      "tenDuPhong": [
+        "Truy Phong",
+        "Đoạt Hồn"
+      ],
+      "fac": 2,
+      "facKey": "tangmen",
+      "series": 1,
+      "eqt": 101,
+      "sex": "f",
+      "zone": 201,
+      "mobLv": 185,
+      "mobs": [
+        169,
+        159
+      ],
+      "cx": 889,
+      "cy": 254,
+      "r": 320,
+      "stalls": [
+        [
+          19263,
+          7685
+        ],
+        [
+          14932,
+          9039
+        ],
+        [
+          14554,
+          9948
+        ]
+      ],
+      "bang": 0
+    },
+    {
+      "acct": "npc181",
+      "ten": "Vô Niệm",
+      "tenDuPhong": [
+        "Truy Phong",
+        "Đoạt Hồn"
+      ],
+      "fac": 2,
+      "facKey": "tangmen",
+      "series": 1,
+      "eqt": 102,
+      "sex": "m",
+      "zone": 336,
+      "mobLv": 165,
+      "mobs": [
+        707
+      ],
+      "cx": 2362,
+      "cy": 55,
+      "r": 320,
+      "stalls": [
+        [
+          18566,
+          7887
+        ],
+        [
+          18851,
+          9054
+        ],
+        [
+          17027,
+          9945
+        ]
+      ],
+      "bang": 0
+    },
+    {
+      "acct": "npc182",
+      "ten": "Truy Mệnh",
+      "tenDuPhong": [
+        "Truy Phong",
+        "Đoạt Hồn"
+      ],
+      "fac": 2,
+      "facKey": "tangmen",
+      "series": 1,
+      "eqt": 100,
+      "sex": "f",
+      "zone": 205,
+      "mobLv": 195,
+      "mobs": [
+        159,
+        169
+      ],
+      "cx": 1065,
+      "cy": 81,
+      "r": 320,
+      "stalls": [
+        [
+          18733,
+          7443
+        ],
+        [
+          19475,
+          9076
+        ],
+        [
+          18294,
+          9991
+        ]
+      ],
+      "bang": 0
+    },
+    {
+      "acct": "npc183",
+      "ten": "Kiếm Tâm",
+      "tenDuPhong": [
+        "Lăng Vân",
+        "Thiên Kiếm"
+      ],
+      "fac": 9,
+      "facKey": "kunlun",
+      "series": 4,
+      "eqt": 0,
+      "sex": "m",
+      "zone": 205,
+      "mobLv": 195,
+      "mobs": [
+        159,
+        169
+      ],
+      "cx": 1023,
+      "cy": 95,
+      "r": 320,
+      "stalls": [
+        [
+          18687,
+          7491
+        ],
+        [
+          19478,
+          8998
+        ],
+        [
+          18312,
+          9896
+        ]
+      ],
+      "bang": 0
+    },
+    {
+      "acct": "npc184",
+      "ten": "Kiếm Ý",
+      "tenDuPhong": [
+        "Lăng Vân",
+        "Thiên Kiếm"
+      ],
+      "fac": 9,
+      "facKey": "kunlun",
+      "series": 4,
+      "eqt": 1,
+      "sex": "f",
+      "zone": 201,
+      "mobLv": 185,
+      "mobs": [
+        169,
+        159
+      ],
+      "cx": 925,
+      "cy": 257,
+      "r": 320,
+      "stalls": [
+        [
+          19176,
+          7728
+        ],
+        [
+          14881,
+          9085
+        ],
+        [
+          14547,
+          9992
+        ]
+      ],
+      "bang": 0
+    },
+    {
+      "acct": "npc185",
+      "ten": "Ngự Phong",
+      "tenDuPhong": [
+        "Lăng Vân",
+        "Thiên Kiếm"
+      ],
+      "fac": 9,
+      "facKey": "kunlun",
+      "series": 4,
+      "eqt": 0,
+      "sex": "m",
+      "zone": 205,
+      "mobLv": 195,
+      "mobs": [
+        159,
+        169
+      ],
+      "cx": 1049,
+      "cy": 130,
+      "r": 320,
+      "stalls": [
+        [
+          18678,
+          7523
+        ],
+        [
+          19499,
+          9006
+        ],
+        [
+          18289,
+          9952
+        ]
+      ],
+      "bang": 0
+    },
+    {
+      "acct": "npc186",
+      "ten": "Phi Hồng",
+      "tenDuPhong": [
+        "Lăng Vân",
+        "Thiên Kiếm"
+      ],
+      "fac": 9,
+      "facKey": "kunlun",
+      "series": 4,
+      "eqt": 1,
+      "sex": "f",
+      "zone": 205,
+      "mobLv": 195,
+      "mobs": [
+        159,
+        169
+      ],
+      "cx": 1043,
+      "cy": 116,
+      "r": 320,
+      "stalls": [
+        [
+          18643,
+          7414
+        ],
+        [
+          19482,
+          8997
+        ],
+        [
+          18335,
+          9985
+        ]
+      ],
+      "bang": 0
+    },
+    {
+      "acct": "npc187",
+      "ten": "Độc Cô",
+      "tenDuPhong": [
+        "Vạn Độc",
+        "Thiên Tằm"
+      ],
+      "fac": 3,
+      "facKey": "wudu",
+      "series": 1,
+      "eqt": 1,
+      "sex": "m",
+      "zone": 201,
+      "mobLv": 185,
+      "mobs": [
+        169,
+        159
+      ],
+      "cx": 876,
+      "cy": 301,
+      "r": 320,
+      "stalls": [
+        [
+          19158,
+          7773
+        ],
+        [
+          14910,
+          9084
+        ],
+        [
+          14571,
+          9978
+        ]
+      ],
+      "bang": 0
+    },
+    {
+      "acct": "npc188",
+      "ten": "Độc Hành",
+      "tenDuPhong": [
+        "Vạn Độc",
+        "Thiên Tằm"
+      ],
+      "fac": 3,
+      "facKey": "wudu",
+      "series": 1,
+      "eqt": 1,
+      "sex": "f",
+      "zone": 336,
+      "mobLv": 165,
+      "mobs": [
+        707
+      ],
+      "cx": 2427,
+      "cy": -5,
+      "r": 320,
+      "stalls": [
+        [
+          18571,
+          7908
+        ],
+        [
+          18797,
+          9103
+        ],
+        [
+          16987,
+          10018
+        ]
+      ],
+      "bang": 0
+    },
+    {
+      "acct": "npc189",
+      "ten": "Xích Huyết",
+      "tenDuPhong": [
+        "Vạn Độc",
+        "Thiên Tằm"
+      ],
+      "fac": 3,
+      "facKey": "wudu",
+      "series": 1,
+      "eqt": 1,
+      "sex": "m",
+      "zone": 205,
+      "mobLv": 195,
+      "mobs": [
+        159,
+        169
+      ],
+      "cx": 1034,
+      "cy": 134,
+      "r": 320,
+      "stalls": [
+        [
+          18705,
+          7496
+        ],
+        [
+          19422,
+          9007
+        ],
+        [
+          18346,
+          9911
+        ]
+      ],
+      "bang": 0
+    },
+    {
+      "acct": "npc190",
+      "ten": "Huyết Cổ",
+      "tenDuPhong": [
+        "Vạn Độc",
+        "Thiên Tằm"
+      ],
+      "fac": 3,
+      "facKey": "wudu",
+      "series": 1,
+      "eqt": 1,
+      "sex": "f",
+      "zone": 201,
+      "mobLv": 185,
+      "mobs": [
+        169,
+        159
+      ],
+      "cx": 893,
+      "cy": 285,
+      "r": 320,
+      "stalls": [
+        [
+          19251,
+          7730
+        ],
+        [
+          14955,
+          9108
+        ],
+        [
+          14522,
+          10019
+        ]
+      ],
+      "bang": 1
+    },
+    {
+      "acct": "npc191",
+      "ten": "Diệu Pháp",
+      "tenDuPhong": [
+        "Từ Vân",
+        "Tĩnh Nguyệt"
+      ],
+      "fac": 4,
+      "facKey": "emei",
+      "series": 2,
+      "eqt": 0,
+      "sex": "f",
+      "zone": 340,
+      "mobLv": 175,
+      "mobs": [
+        704,
+        703,
+        705
+      ],
+      "cx": 1807,
+      "cy": 34,
+      "r": 320,
+      "stalls": [
+        [
+          18302,
+          7828
+        ],
+        [
+          16402,
+          9096
+        ],
+        [
+          15655,
+          10035
+        ]
+      ],
+      "bang": 1
+    },
+    {
+      "acct": "npc192",
+      "ten": "Diệu Nghiêm",
+      "tenDuPhong": [
+        "Từ Vân",
+        "Tĩnh Nguyệt"
+      ],
+      "fac": 4,
+      "facKey": "emei",
+      "series": 2,
+      "eqt": 0,
+      "sex": "f",
+      "zone": 205,
+      "mobLv": 195,
+      "mobs": [
+        159,
+        169
+      ],
+      "cx": 1008,
+      "cy": 152,
+      "r": 320,
+      "stalls": [
+        [
+          18726,
+          7479
+        ],
+        [
+          19425,
+          9087
+        ],
+        [
+          18251,
+          9924
+        ]
+      ],
+      "bang": 1,
+      "stalls53": [
+        [
+          7228,
+          4362
+        ],
+        [
+          6699,
+          4410
+        ],
+        [
+          6924,
+          4364
+        ]
+      ]
+    },
+    {
+      "acct": "npc193",
+      "ten": "Diệu Huyền",
+      "tenDuPhong": [
+        "Từ Vân",
+        "Tĩnh Nguyệt"
+      ],
+      "fac": 4,
+      "facKey": "emei",
+      "series": 2,
+      "eqt": 0,
+      "sex": "f",
+      "zone": 205,
+      "mobLv": 195,
+      "mobs": [
+        159,
+        169
+      ],
+      "cx": 1073,
+      "cy": 154,
+      "r": 320,
+      "stalls": [
+        [
+          18728,
+          7476
+        ],
+        [
+          19499,
+          8974
+        ],
+        [
+          18279,
+          9921
+        ]
+      ],
+      "bang": 1
+    },
+    {
+      "acct": "npc194",
+      "ten": "Từ Bi",
+      "tenDuPhong": [
+        "Từ Vân",
+        "Tĩnh Nguyệt"
+      ],
+      "fac": 4,
+      "facKey": "emei",
+      "series": 2,
+      "eqt": 0,
+      "sex": "f",
+      "zone": 201,
+      "mobLv": 185,
+      "mobs": [
+        169,
+        159
+      ],
+      "cx": 866,
+      "cy": 308,
+      "r": 320,
+      "stalls": [
+        [
+          19227,
+          7716
+        ],
+        [
+          14943,
+          9125
+        ],
+        [
+          14575,
+          10027
+        ]
+      ],
+      "bang": 1
+    },
+    {
+      "acct": "npc195",
+      "ten": "Lãnh Tuyết",
+      "tenDuPhong": [
+        "Thu Sương",
+        "Hàn Mai"
+      ],
+      "fac": 5,
+      "facKey": "cuiyan",
+      "series": 2,
+      "eqt": 1,
+      "sex": "f",
+      "zone": 336,
+      "mobLv": 165,
+      "mobs": [
+        707
+      ],
+      "cx": 2409,
+      "cy": -6,
+      "r": 320,
+      "stalls": [
+        [
+          18528,
+          7846
+        ],
+        [
+          18760,
+          9066
+        ],
+        [
+          16977,
+          9998
+        ]
+      ],
+      "bang": 1
+    },
+    {
+      "acct": "npc196",
+      "ten": "Lãnh Hương",
+      "tenDuPhong": [
+        "Thu Sương",
+        "Hàn Mai"
+      ],
+      "fac": 5,
+      "facKey": "cuiyan",
+      "series": 2,
+      "eqt": 1,
+      "sex": "f",
+      "zone": 205,
+      "mobLv": 195,
+      "mobs": [
+        159,
+        169
+      ],
+      "cx": 1024,
+      "cy": 144,
+      "r": 320,
+      "stalls": [
+        [
+          18680,
+          7428
+        ],
+        [
+          19445,
+          9046
+        ],
+        [
+          18345,
+          9948
+        ]
+      ],
+      "bang": 1
+    },
+    {
+      "acct": "npc197",
+      "ten": "Lãnh Sương",
+      "tenDuPhong": [
+        "Thu Sương",
+        "Hàn Mai"
+      ],
+      "fac": 5,
+      "facKey": "cuiyan",
+      "series": 2,
+      "eqt": 1,
+      "sex": "f",
+      "zone": 201,
+      "mobLv": 185,
+      "mobs": [
+        169,
+        159
+      ],
+      "cx": 895,
+      "cy": 302,
+      "r": 320,
+      "stalls": [
+        [
+          19207,
+          7779
+        ],
+        [
+          14861,
+          9078
+        ],
+        [
+          14543,
+          10036
+        ]
+      ],
+      "bang": 1
+    },
+    {
+      "acct": "npc198",
+      "ten": "Thu Nguyệt",
+      "tenDuPhong": [
+        "Thu Sương",
+        "Hàn Mai"
+      ],
+      "fac": 5,
+      "facKey": "cuiyan",
+      "series": 2,
+      "eqt": 1,
+      "sex": "f",
+      "zone": 340,
+      "mobLv": 175,
+      "mobs": [
+        704,
+        703,
+        705
+      ],
+      "cx": 1758,
+      "cy": 80,
+      "r": 320,
+      "stalls": [
+        [
+          18262,
+          7912
+        ],
+        [
+          16342,
+          9058
+        ],
+        [
+          15741,
+          10052
+        ]
+      ],
+      "bang": 1
+    },
+    {
+      "acct": "npc199",
+      "ten": "Tiêu Sái",
+      "tenDuPhong": [
+        "Lãng Du",
+        "Túy Kiếm"
+      ],
+      "fac": 6,
+      "facKey": "gaibang",
+      "series": 3,
+      "eqt": 2,
+      "sex": "m",
+      "zone": 205,
+      "mobLv": 195,
+      "mobs": [
+        159,
+        169
+      ],
+      "cx": 1006,
+      "cy": 82,
+      "r": 320,
+      "stalls": [
+        [
+          18725,
+          7429
+        ],
+        [
+          19473,
+          9066
+        ],
+        [
+          18285,
+          9895
+        ]
+      ],
+      "bang": 1
+    },
+    {
+      "acct": "npc200",
+      "ten": "Túy Tiên",
+      "tenDuPhong": [
+        "Lãng Du",
+        "Túy Kiếm"
+      ],
+      "fac": 6,
+      "facKey": "gaibang",
+      "series": 3,
+      "eqt": 2,
+      "sex": "f",
+      "zone": 205,
+      "mobLv": 195,
+      "mobs": [
+        159,
+        169
+      ],
+      "cx": 1066,
+      "cy": 116,
+      "r": 320,
+      "stalls": [
+        [
+          18635,
+          7522
+        ],
+        [
+          19496,
+          8971
+        ],
+        [
+          18345,
+          9942
+        ]
+      ],
+      "bang": 1
+    },
+    {
+      "acct": "npc201",
+      "ten": "Túy Nguyệt",
+      "tenDuPhong": [
+        "Lãng Du",
+        "Túy Kiếm"
+      ],
+      "fac": 6,
+      "facKey": "gaibang",
+      "series": 3,
+      "eqt": 2,
+      "sex": "m",
+      "zone": 201,
+      "mobLv": 185,
+      "mobs": [
+        169,
+        159
+      ],
+      "cx": 886,
+      "cy": 289,
+      "r": 320,
+      "stalls": [
+        [
+          19225,
+          7723
+        ],
+        [
+          14904,
+          9044
+        ],
+        [
+          14523,
+          9946
+        ]
+      ],
+      "bang": 1
+    },
+    {
+      "acct": "npc202",
+      "ten": "Phong Lưu",
+      "tenDuPhong": [
+        "Lãng Du",
+        "Túy Kiếm"
+      ],
+      "fac": 6,
+      "facKey": "gaibang",
+      "series": 3,
+      "eqt": 2,
+      "sex": "f",
+      "zone": 336,
+      "mobLv": 165,
+      "mobs": [
+        707
+      ],
+      "cx": 2393,
+      "cy": -3,
+      "r": 320,
+      "stalls": [
+        [
+          18543,
+          7878
+        ],
+        [
+          18775,
+          9091
+        ],
+        [
+          16993,
+          9991
+        ]
+      ],
+      "bang": 1
+    },
+    {
+      "acct": "npc203",
+      "ten": "Hỏa Diệm",
+      "tenDuPhong": [
+        "Liệt Dương",
+        "Phần Vân"
+      ],
+      "fac": 7,
+      "facKey": "tianren",
+      "series": 3,
+      "eqt": 3,
+      "sex": "m",
+      "zone": 205,
+      "mobLv": 195,
+      "mobs": [
+        159,
+        169
+      ],
+      "cx": 1053,
+      "cy": 109,
+      "r": 320,
+      "stalls": [
+        [
+          18660,
+          7456
+        ],
+        [
+          19521,
+          9070
+        ],
+        [
+          18347,
+          9960
+        ]
+      ],
+      "bang": 1
+    },
+    {
+      "acct": "npc204",
+      "ten": "Viêm Vũ",
+      "tenDuPhong": [
+        "Liệt Dương",
+        "Phần Vân"
+      ],
+      "fac": 7,
+      "facKey": "tianren",
+      "series": 3,
+      "eqt": 3,
+      "sex": "f",
+      "zone": 201,
+      "mobLv": 185,
+      "mobs": [
+        169,
+        159
+      ],
+      "cx": 900,
+      "cy": 324,
+      "r": 320,
+      "stalls": [
+        [
+          19227,
+          7751
+        ],
+        [
+          14950,
+          9057
+        ],
+        [
+          14519,
+          10012
+        ]
+      ],
+      "bang": 1
+    },
+    {
+      "acct": "npc205",
+      "ten": "Viêm Liệt",
+      "tenDuPhong": [
+        "Liệt Dương",
+        "Phần Vân"
+      ],
+      "fac": 7,
+      "facKey": "tianren",
+      "series": 3,
+      "eqt": 3,
+      "sex": "m",
+      "zone": 340,
+      "mobLv": 175,
+      "mobs": [
+        704,
+        703,
+        705
+      ],
+      "cx": 1810,
+      "cy": 101,
+      "r": 320,
+      "stalls": [
+        [
+          18290,
+          7896
+        ],
+        [
+          16288,
+          9131
+        ],
+        [
+          15734,
+          10058
+        ]
+      ],
+      "bang": 1
+    },
+    {
+      "acct": "npc206",
+      "ten": "Thanh Huyền",
+      "tenDuPhong": [
+        "Thái Hư",
+        "Linh Tiêu"
+      ],
+      "fac": 8,
+      "facKey": "wudang",
+      "series": 4,
+      "eqt": 0,
+      "sex": "m",
+      "zone": 205,
+      "mobLv": 195,
+      "mobs": [
+        159,
+        169
+      ],
+      "cx": 1027,
+      "cy": 107,
+      "r": 320,
+      "stalls": [
+        [
+          18727,
+          7463
+        ],
+        [
+          19443,
+          9016
+        ],
+        [
+          18253,
+          9932
+        ]
+      ],
+      "bang": 1
+    },
+    {
+      "acct": "npc207",
+      "ten": "Vô Vi",
+      "tenDuPhong": [
+        "Thái Hư",
+        "Linh Tiêu"
+      ],
+      "fac": 8,
+      "facKey": "wudang",
+      "series": 4,
+      "eqt": 0,
+      "sex": "f",
+      "zone": 205,
+      "mobLv": 195,
+      "mobs": [
+        159,
+        169
+      ],
+      "cx": 1034,
+      "cy": 133,
+      "r": 320,
+      "stalls": [
+        [
+          18727,
+          7435
+        ],
+        [
+          19435,
+          9005
+        ],
+        [
+          18349,
+          9969
+        ]
+      ],
+      "bang": 1
+    },
+    {
+      "acct": "npc208",
+      "ten": "Thái Huyền",
+      "tenDuPhong": [
+        "Thái Hư",
+        "Linh Tiêu"
+      ],
+      "fac": 8,
+      "facKey": "wudang",
+      "series": 4,
+      "eqt": 0,
+      "sex": "m",
+      "zone": 201,
+      "mobLv": 185,
+      "mobs": [
+        169,
+        159
+      ],
+      "cx": 927,
+      "cy": 285,
+      "r": 320,
+      "stalls": [
+        [
+          19195,
+          7687
+        ],
+        [
+          14919,
+          9045
+        ],
+        [
+          14578,
+          9991
+        ]
+      ],
+      "bang": 1
     }
   ]
 }

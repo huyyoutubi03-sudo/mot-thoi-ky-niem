@@ -22,7 +22,7 @@ const BHO = () => require("./bang-hoi.js"); // bang hội đợt 2: cống hiế
 
 const N = DO.NOI, loi = N.loi;
 const PL = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, "..", "assets/data/phong-lang-do.json"), "utf8")); } catch { return null; } })();
-const CF = { gio: [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22], baoDanh: 10, dauLinh: [25, 30, 35], capBo: 39, toiDa: 100, thuyTac: 30, dotThuyTac: [10], songToiDa: 45,
+const CF = { gio: [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22], baoTruoc: 5, baoDanh: 10, dauLinh: [25, 30, 35], capBo: 39, toiDa: 100, thuyTac: 30, dotThuyTac: [10], songToiDa: 45,
   bacKinhNghiem: 1.2, thuongDauLinh: 150000, veNamGia: 200, lenhBai: "qk:489", matDo: "ms:196", matDoCan: 200, ...(N.CFG.phongLangDo || {}) };
 const NAM = PL ? PL.nam : 336, BAC = PL ? PL.bac : 3360, THUYEN = PL ? PL.thuyenBai : [337, 338, 339];
 const TEN = ["Thuyền phu Giáp", "Thuyền phu Ất", "Thuyền phu Bính"];
@@ -242,5 +242,31 @@ function batNgay(qt, b) {
   EP = { chuyen: t, het: t + CF.capBo * 60000 };
   return { chuyen: EP.chuyen, het: EP.het };
 }
+
+// Báo trước (Huy lệnh 12:12 29/11/2026 — như các hoạt động có lịch khác): chuyến tới mở báo
+// danh trong CF.baoTruoc phút nữa thì báo 1 lần. Vòng lặp riêng vì module này trước đây không
+// có timer lịch (chỉ tính lúc có người hỏi). Nạp TG lười để khỏi vòng require.
+const daBaoTruoc = new Set();
+setInterval(() => {
+  try {
+    const bt = Math.max(0, +CF.baoTruoc || 0);
+    if (!bt || CF.bat === false) return;
+    const now = bayGio();
+    let den = null;
+    for (let d = 0; d <= 1 && !den; d++) {
+      const v = now + VN + d * 24 * H, ngay = v - (v % (24 * H));
+      for (const g of [...CF.gio].sort((a, b) => a - b)) {
+        const t = ngay + g * H - VN;
+        if (t > now) { den = t; break; }
+      }
+    }
+    if (!den || !GV.thuOk(CF, den)) return;
+    const con = (den - now) / 60000;
+    if (con <= bt && con > 0 && !daBaoTruoc.has(den)) {
+      daBaoTruoc.add(den);
+      try { require("./the-gioi.js").thongBao(`${bt} phút nữa thuyền Phong Lăng Độ mở báo danh ở bến bờ Nam — chuẩn bị lên thuyền!`); } catch {}
+    }
+  } catch (e) { console.error("Phong Lăng Độ báo trước:", e.message); }
+}, 10000).unref();
 
 module.exports = { lam, dev, nhanGiet, heSoKn, camPhu, nhip, tomTat, lich, truyenTong, CF, BAC, NAM, THUYEN, batNgay }; // truyenTong: anh 16/11 — Báo Đáp Ân Sư
