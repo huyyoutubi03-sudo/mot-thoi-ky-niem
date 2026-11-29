@@ -13,7 +13,9 @@ export const TEN_DUOC_CHI_HUY = new Set(["test1", "test2"]);
 
 const NEO = [
   ["soaiDich", "Nguyên Soái địch"], ["traiDich", "Hậu doanh địch"], ["tienDich", "Tiền tuyến địch"],
+  ["congDich1", "Cổng 1 địch"], ["congDich2", "Cổng 2 địch"], ["congDich3", "Cổng 3 địch"],
   ["soaiTa", "Nguyên Soái ta"], ["traiTa", "Hậu doanh ta"], ["tienTa", "Tiền tuyến ta"],
+  ["congTa1", "Cổng 1 ta"], ["congTa2", "Cổng 2 ta"], ["congTa3", "Cổng 3 ta"],
 ];
 const CHE_DO = { cong: "CÔNG", giu: "THỦ", rut: "RÚT", ungCuu: "ỨNG CỨU" };
 
@@ -44,7 +46,8 @@ export function taoChiHuy(api) {
         const neoOpt = NEO.map(([v, t]) => `<option value="${v}"${v === sq.neo ? " selected" : ""}>${t}</option>`).join("");
         const nhap = sq.trang === "cuu" && sq.nhap != null ? ` · nhập đội ${sq.nhap + 1}` : "";
         const truy = sq.trang === "truy" && sq.duoi != null ? ` · truy kích đội địch ${sq.duoi + 1}` : "";
-        return `<div class="ch-doi"><div class="ch-doi-dau"><b>Đội ${sq.id + 1}</b> — ${sq.song}/${sq.tong} sống — <b>${CHE_DO[sq.cheDo] || sq.cheDo}</b> · ${sq.neoTen}${sq.tay ? " (tay)" : ""}${nhap}${truy} · ${sq.danhPhut} phút đánh</div>` +
+        const cuuCong = sq.trang === "cuuCong" && sq.cuuCong ? ` · ứng cứu cổng ${String(sq.cuuCong).split("|")[1]}` : "";
+        return `<div class="ch-doi"><div class="ch-doi-dau"><b>Đội ${sq.id + 1}</b> — ${sq.song}/${sq.tong} sống — <b>${CHE_DO[sq.cheDo] || sq.cheDo}</b> · ${sq.neoTen}${sq.tay ? " (tay)" : ""}${nhap}${truy}${cuuCong} · ${sq.danhPhut} phút đánh</div>` +
           `<div class="ch-lenh"><select data-ch-neo="${phe}:${sq.id}">${neoOpt}</select>` +
           `<button type="button" data-ch-lenh="cong" data-ch-doi="${phe}:${sq.id}">Công</button>` +
           `<button type="button" data-ch-lenh="giu" data-ch-doi="${phe}:${sq.id}">Thủ</button>` +

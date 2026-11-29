@@ -57,7 +57,7 @@ const MD = {
   tuLam: { daTau: { xu: 10 }, satThu: { xu: 5 } },
   tayTuy: { capToiThieu: 50, mienPhi: 1, bt: 6 },
   choTroi: { thue: 20, cap: 10, qc: 16 },
-  tongKim: { bat: true, gio: ["10:50", "12:50", "16:50", "22:00"], baoTruoc: 5, baoDanh: 5, danh: 30, soai1: 15, soai2: 20, vaoMuon: 15, vaoTuDo: true, cap: 100, phi: 3000, hoiSinh: 8,
+  tongKim: { bat: true, gio: ["10:50", "12:50", "16:50", "22:00"], baoTruoc: 5, baoDanh: 5, danh: 30, soai1: 15, soai2: 20, vaoMuon: 15, vaoTuDo: true, cap: 100, phi: 3000, hoiSinh: 5,
     pk: 75, lienTram: [3, 150], chuc: [1000, 3000, 6000, 10000], chucMau: [0, 20, 30, 40, 50], chucThu: [0, 0, 5, 10, 15], diemBinh: [5, 30, 150, 250, 500, 1000],
     thuong: { diemMin: 100, thang: 1200, thua: 600, ht: [2, 0], htMoc: 3000, htThem: 1, htSoai: 2, htMon: "qk:507", knHs: 1.4, knToiDa: 20000000, hcMon: "ms:1773",
       hcDiem: 1000, hcNgay: 2, hcKn: [[2000000, 30], [3000000, 40], [5000000, 30]] }, thienTu: { thu: [2, 4, 6], heSo: 2 }, duc: { can: 100, mon: "qk:195" },

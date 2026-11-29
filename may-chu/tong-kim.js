@@ -76,7 +76,7 @@ function bdMon(nguon, x) {
 const N = DO.NOI, MS = DO.mobStats;
 const CFT = N.CFG.tongKim || {};
 // bãi thử (đợt 1) + trận theo lịch (đợt 2 — dac-ta-dot2 §0; số của S1 ở cau-hinh.json tongKim, giải thích _tongKim)
-const CF = { bat: true, soBot: 20, soBotMax: 60, tri: 3, lechCap: 10, hoiSinh: 8, hoanGiay: 180, stGiay: 600000, stBot: 300000, stBinh: 2000000, hoiGiay: 0.35, R: 220, pk: 75,
+const CF = { bat: true, soBot: 20, soBotMax: 60, tri: 3, lechCap: 10, hoiSinh: 5, hoanGiay: 180, stGiay: 600000, stBot: 300000, stBinh: 2000000, hoiGiay: 0.35, R: 220, pk: 75,
   lienTram: [3, 150], chuc: [1000, 3000, 6000, 10000], heSoSt: 0.4, giaThuoc: 0.5, giaThuocCo: 1, vaoTuDo: true, mauSoai: 20000000,
   gio: ["10:50", "12:50", "16:50", "22:00"], baoTruoc: 5, baoDanh: 5, danh: 30, soai1: 15, soai2: 20, vaoMuon: 15, cap: 100, phi: 3000, giuKq: 120, raSau: 30,
   diemBinh: [5, 30, 150, 250, 500, 1000], chucMau: [0, 20, 30, 40, 50], chucThu: [0, 0, 5, 10, 15],

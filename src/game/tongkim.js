@@ -36,7 +36,7 @@ import { kindOf, isHeal } from "./vocong.js";
 import { CHUC_TK, KHANG_5 } from "./tkbot.js";
 import { khangThat } from "./rules.js";
 
-const GUI_MS = 80, VT_MS = 100, DU_MS = 1000, SONG_MS = 2000, HOI_SINH = 8, XA = 1200, DUNG_MOI = 3, NHOM = 4;
+const GUI_MS = 80, VT_MS = 100, DU_MS = 1000, SONG_MS = 2000, HOI_SINH = 5, XA = 1200, DUNG_MOI = 3, NHOM = 4;
 const DON_MS = 30; // chủ trận báo bot vừa vung đòn cách nhau ≥ 30 ms (ngoài nhịp 100 ms — guiViTri don)
 const PHE = ["Tống", "Kim"], MAU = ["#ffa85e", "#ff92ff"], CHUC = ["Binh sĩ", "Hiệu úy", "Thống lĩnh", "Phó tướng", "Đại tướng"];
 const LS_MOC = [[2, "Song sát"], [3, "Tam sát"], [4, "Tứ sát"], [5, "Ngũ sát"], [8, "Đại sát tứ phương"], [12, "Thiên hạ vô địch"], [20, "Độc Cô Cầu Bại"]]; // mốc liên sát: [mạng, tên]
