@@ -89,6 +89,32 @@ const bhVang = (s) => `<color=yellow>${bhTen(s)}<color>`;
 const bhSo = (v) => { const n = v == null || v === "" ? -1 : Math.floor(+v); return Number.isFinite(n) ? n : -1; }; // mục menu chiêu mộ: số từ 0, -1 = chưa chọn
 const KBH_DAT = "Món khóa bảo hiểm thì đừng hòng đặt vào đây!"; // client G_STR_NO_BINDITEM — món khóa bảo hiểm (anh 05/11) vào khung giao dịch / sạp
 const STATUS_TABS = { BtnAttribPage: "attr", BtnEquipPage: "equip", BtnJudgePage: "judge", BtnMeridianPage: "meridian" };
+// Gợi ý cộng điểm tiềm năng theo phái (anh 29/11: nút Gợi ý ở trang Thuộc tính, bấm -> hiện phương án -> xác nhận thì tự phân phối hết điểm dư).
+// Tỉ lệ theo 3 kiểu cộng phổ biến của do-toc-do.js (DIEM: ngoại .45/.25/.30, xa .15/.35/.50, nội .30/.50/.20), chỉnh nhẹ theo hướng đánh từng phái;
+// căn cứ engine: ngoại cận chiến lấy Sức mạnh / 5 vào sát thương, ám khí lấy Thân pháp / 5, nội công lấy Nội công × %, Sinh khí lấy máu (rules.js heroStats).
+const GOI_Y_TN = {
+  shaolin: { ti: { str: 0.45, vit: 0.35, dex: 0.2, eng: 0 }, lyDo: "Ngoại công cận chiến, chịu đòn tuyến đầu: Sức mạnh lấy sát thương, Sinh khí lấy máu." },
+  tianwang: { ti: { str: 0.5, vit: 0.3, dex: 0.2, eng: 0 }, lyDo: "Thương ngoại công xông trận: Sức mạnh là chính, Sinh khí giữ mạng." },
+  tangmen: { ti: { str: 0.15, vit: 0.35, dex: 0.5, eng: 0 }, lyDo: "Phi đao tầm xa: Thân pháp vừa tăng sát thương ám khí vừa tăng chính xác, né tránh." },
+  wudu: { ti: { str: 0, vit: 0.45, dex: 0.2, eng: 0.35 }, lyDo: "Chưởng độc nội công: Nội công tăng sát thương độc, Sinh khí giữ mạng cho độc ngấm." },
+  emei: { ti: { str: 0, vit: 0.5, dex: 0.2, eng: 0.3 }, lyDo: "Chưởng nội kiêm hồi máu: Nội công lấy nội lực, Sinh khí lấy máu trụ lâu." },
+  cuiyan: { ti: { str: 0, vit: 0.4, dex: 0.25, eng: 0.35 }, lyDo: "Băng nội công: Nội công lấy sát thương, Thân pháp thêm chính xác, né tránh." },
+  gaibang: { ti: { str: 0, vit: 0.4, dex: 0.25, eng: 0.35 }, lyDo: "Chưởng nội cận chiến: Nội công lấy sát thương, Sinh khí + Thân pháp trụ và né." },
+  tianren: { ti: { str: 0, vit: 0.4, dex: 0.2, eng: 0.4 }, lyDo: "Ma công nội: Nội công lấy sát thương lớn, Sinh khí giữ mạng." },
+  wudang: { ti: { str: 0, vit: 0.4, dex: 0.2, eng: 0.4 }, lyDo: "Khí nội công: Nội công lấy sát thương, Sinh khí giữ mạng." },
+  kunlun: { ti: { str: 0, vit: 0.4, dex: 0.2, eng: 0.4 }, lyDo: "Sét nội công: Nội công lấy sát thương, Sinh khí giữ mạng." },
+  none: { ti: { str: 0.45, vit: 0.3, dex: 0.25, eng: 0 }, lyDo: "Chưa vào phái, đánh đòn thường: Sức mạnh lấy sát thương, Sinh khí giữ mạng." },
+};
+// chia n điểm theo tỉ lệ (phần lẻ lớn nhất hưởng điểm thừa — tổng đúng n)
+const chiaDiem = (n, ti) => {
+  const ks = ["str", "vit", "dex", "eng"], out = {}, du = [];
+  let tong = 0;
+  for (const k of ks) { const v = n * (ti[k] || 0); out[k] = Math.floor(v); du.push([v - out[k], ti[k] || 0, k]); tong += out[k]; }
+  du.sort((a, b) => b[0] - a[0] || b[1] - a[1]);
+  for (let i = 0; tong < n && i < du.length; i++) { out[du[i][2]]++; tong++; }
+  if (tong < n) out.vit += n - tong;
+  return out;
+};
 const EQUIP_SLOTS = ["Cap", "Weapon", "Necklace", "Mask", "Bangle", "Cloth", "Sash", "Ring1", "Ring2", "Pendant", "Shoes", "Horse", "Mantle", "Signet", "Shipin"];
 const UNIT = 28; // 1 ô túi đồ = 28 px (ItemBox 168×280 / HUnits 6 × VUnits 10)
 // cửa hàng bán bằng điểm (openShop(id, tiền)): pd — phúc duyên (Thần bí Thương Nhân Liễu Ất, Sale 93); tk — điểm Tống Kim (Quân Nhu quan Biện Kinh, anh 06/11 —
@@ -184,6 +210,37 @@ export class GameWindows {
     for (const [b, k] of [["AddStrength", "str"], ["AddVitality", "vit"], ["AddDexterity", "dex"], ["AddEnergy", "eng"]]) {
       w.on(b, (_, e) => { const n = api.world().addPoint(k, e && e.ctrlKey ? 10 : 1); if (n) { api.P.audio.ui("click"); api.save(); this.refresh(true); } }, A);
     }
+    // nút Gợi ý cộng điểm tiềm năng (anh 29/11 — chỗ khoanh đỏ: góc trên-phải trang Thuộc tính, trên dãy nút +, ngang dòng Thuộc tính):
+    // đặt theo tọa độ nút AddStrength trong win.json (trang Thuộc tính không có mục này sẵn) — bấm -> hiện phương án của phái -> xác nhận thì tự phân phối hết điểm dư
+    if (!this._goiYBtn) {
+      const pg = w.pages[A] && w.pages[A].el, add = (w.def.pages[A] || {}).sec && w.def.pages[A].sec.AddStrength;
+      if (pg && add) {
+        const b = document.createElement("div");
+        b.className = "jw-btn goi-y-tn";
+        const BW = 60, BH = 16;
+        Object.assign(b.style, { left: (add.x + (add.w || 14) - 11 - BW) + "px", top: (add.y - 9 - BH) + "px", width: BW + "px", height: BH + "px" });
+        b.textContent = "Gợi ý";
+        b.title = "Gợi ý cộng điểm tiềm năng theo phái";
+        b.onclick = async (e) => {
+          e.stopPropagation();
+          if (b.classList.contains("dis")) return;
+          const h = api.hero(), wd = api.world();
+          if (!h || !wd) return;
+          const con = h.pts | 0;
+          if (con < 1) return api.msg("Hết điểm tiềm năng rồi. Đừng cộng nữa.");
+          const f = h.fac == null ? null : api.P.factions.find((x) => x.id === h.fac);
+          const g = GOI_Y_TN[(f && f.key) || "none"];
+          const phan = chiaDiem(con, g.ti), ten = (f && f.n) || "Vô Môn Phái";
+          const dong = [["Sức mạnh", "str"], ["Sinh khí", "vit"], ["Thân pháp", "dex"], ["Nội công", "eng"]].filter(([, k]) => phan[k] > 0).map(([t, k]) => `${t} +${phan[k]}`).join(" · ");
+          if (!(await this.hoi(`Gợi ý ${ten} (${con} điểm):<enter><color=yellow>${dong}<color><enter>${g.lyDo}<enter>Cộng theo gợi ý? Cộng rồi thì đừng đòi trả lại (trừ Tẩy Tủy).`))) return;
+          let tong = 0;
+          for (const k of ["str", "vit", "dex", "eng"]) if (phan[k] > 0) tong += wd.addPoint(k, phan[k]) || 0;
+          if (tong > 0) { api.P.audio.ui("click"); api.save(); this.refresh(true); }
+        };
+        pg.appendChild(b);
+        this._goiYBtn = b;
+      }
+    }
     // cộng nhiều điểm 1 lần (anh 30/10 lần 2: "bấm vào chỉ số để tăng nhanh bằng cách nhập và có thêm bước xác nhận"): bấm số Sức mạnh / Sinh
     // khí / Thân pháp / Nội công -> khung số lượng của client (tối đa = điểm tiềm năng còn) -> khung hỏi xác nhận -> cộng
     for (const [o, k, ten] of [["Strength", "str", "Sức mạnh"], ["Vitality", "vit", "Sinh khí"], ["Dexterity", "dex", "Thân pháp"], ["Energy", "eng", "Nội công"]]) {
@@ -232,6 +289,7 @@ export class GameWindows {
     w.set("Life", `${fmt(p.hp)}/${fmt(p.hpMax)}`, A).set("Mana", `${fmt(p.mp)}/${fmt(p.mpMax)}`, A).set("Stamina", `${fmt(p.st)}/${fmt(p.stMax)}`, A).set("Status", SERIES[h.series] ?? "", A);
     w.set("Strength", p.str, A).set("Vitality", p.vit, A).set("Dexterity", p.dex, A).set("Energy", p.eng, A);
     for (const b of ["AddStrength", "AddVitality", "AddDexterity", "AddEnergy"]) w.disable(b, !(h.pts > 0), A);
+    if (this._goiYBtn) this._goiYBtn.classList.toggle("dis", !(h.pts > 0));
     w.set("Exp", `${fmt(h.exp || 0)}/${fmt(need)}`, A);
     // lực tay trái / phải = sát thương chiêu ở ô T / P (World.handDamage — engine GetEchoDamage); chưa có võ công: lực vũ khí
     const O = h.oChieu || {}, hand = (id) => { const d = wd.handDamage ? wd.handDamage(id) : p.dmg; return d ? `${d[0]} - ${d[1]}` : ""; };
@@ -3171,7 +3229,7 @@ export class GameWindows {
     const sig = JSON.stringify(ds) + "|" + this.nvChon;
     if (!ep && sig === this._nvSig) return;
     this._nvSig = sig;
-    const TRANG = { lam: ["Đang làm", "#5ee05e"], tra: ["Về trả", "#ffd84a"] };
+    const TRANG = { lam: ["Đang làm", "#5ee05e"], tra: ["Về trả", "#ffd84a"], nhan: ["Chưa nhận", "#c9bfa5"] };
     const doan = ([t, mau, k]) => `<span${k ? ` class="bam" data-k="${esc(k)}"` : ""}${mau ? ` style="color:rgb(${mau.join(",")})"` : ""}>${esc(t)}</span>`;
     // dòng "Hôm nay a/b" và "Tiến độ: a/b" của bảng góc trái -> thanh tiến độ (bỏ khỏi chữ)
     const dong = (m) => m.dong.filter((d) => !(d.length === 1 && /^Hôm nay \d+\/\d+/.test(d[0][0])) && !(m.td && /^Tiến độ: /.test(d[0][0]))).map((d) => `<div class="nvx-d">${d.map(doan).join("")}</div>`).join("");
@@ -3184,7 +3242,7 @@ export class GameWindows {
     if (!ds.length) { box.innerHTML = `<div class="nvx-trong">Chưa nhận nhiệm vụ nào cả</div>`; return; }
     // ô nhiệm vụ như client: 2 hàng × 7 ô của nền khung (mỗi nhiệm vụ 1 ô: hình + chấm trạng thái), bấm ô xem chi tiết ở khung dưới (ô hình lớn của nền +
     // tên, trạng thái, thanh tiến độ, các dòng); mặc định nhiệm vụ cần làm nhất (về trả trước đang làm)
-    const uu = { tra: 0, lam: 1 }, chon = ds.find((m) => m.k === this.nvChon) || [...ds].sort((a, b) => uu[a.trang] - uu[b.trang])[0];
+    const uu = { tra: 0, lam: 1, nhan: 2 }, chon = ds.find((m) => m.k === this.nvChon) || [...ds].sort((a, b) => uu[a.trang] - uu[b.trang])[0];
     const o = ds.slice(0, 14).map((m, i) => `<div class="nvx-o${m === chon ? " on" : ""}" data-o="${esc(m.k)}" style="left:${9 + (i % 7) * 54.5}px;top:${2 + Math.floor(i / 7) * 55}px" title="${esc(m.ten)}">${hinh(m.icon)}<s class="${m.trang}"></s></div>`).join("");
     box.innerHTML = o + `<div class="nvx-hinh lon">${hinh(chon.icon)}</div><div class="nvx-dau1"><div class="nvx-ten">${esc(chon.ten)}${phu(chon)}${chip(chon)}</div>${thanhs(chon)}</div><div class="nvx-ct">${dong(chon)}</div>`;
   }
@@ -3399,7 +3457,8 @@ export class GameWindows {
     // đang mặc cùng loại, tên thêm "(đã trang bị)"; nhẫn: nhẫn trên, không có thì nhẫn dưới) — ô thứ 2 bên trái con trỏ. Dòng ẩn của món
     // đang mặc theo kích thật (engine để 0 — xám hết — thì khó so)
     const ss = ((this.api.hero() || {}).auto || {}).soSanh !== 0; // Trợ Thủ → Khác → So sánh trang bị (lượt 88)
-    const o = slot || !ss ? null : this._oSoSanh(h, it), eq = o && h.equip[o];
+    // Huy 29/11/2026 12:35 (2 ảnh khoanh đỏ): điện thoại đứng + ngang BỎ HẲN ô món đang mặc (so sánh) — chỉ hiện 1 ô xem món; máy tính giữ nguyên 2 ô.
+    const o = slot || !ss || document.body.classList.contains("dt") ? null : this._oSoSanh(h, it), eq = o && h.equip[o];
     if (!eq || eq === it) { if (this.itTip2) { this.itTip2.style.display = "none"; this.itTip2.dataset.k = ""; } return; }
     const t2 = this.itTip2 = this.itTip2 || this._tipFrame(T, false), k2 = soKich(h, o, eq);
     const key2 = `${eq.u || 0}|${eq.k}|${eq.kbh || 0}:${gioMoKhoa(eq)}|${JSON.stringify(eq.d || [])}|${eq.ben ?? ""}|${h.lvl}|${JSON.stringify(h.attr || {})}|${k2}|${o}`;

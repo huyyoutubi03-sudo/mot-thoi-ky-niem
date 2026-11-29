@@ -154,7 +154,6 @@ export function itemTipHtml(T, it, hero, opt = {}) {
   if (XEM_NGUON && it.g) { // nguồn gốc (chỉ quản trị): nơi sinh ra, giờ + người có đầu tiên, 4 bước đường đi gần nhất, mã món
     const l0 = Array.isArray(it.ng) ? it.ng[0] : "";
     line("");
-    line(span(`Nguồn gốc: ${cauNguon(it.ng)}`, l0 === "?" ? "Red" : l0 === "qt" ? "Gold" : "Cyan"));
     if (Array.isArray(it.ng) && +it.ng[2] > 0) line(span(`${gioNguon(it.ng[2])}${it.ng[3] ? ` · có đầu tiên: ${it.ng[3]}` : ""}`, "DBlue"));
     for (const [t, , c] of (Array.isArray(it.di) ? it.di : []).slice(-4)) line(span(`${gioNguon(t)} — ${c}`, "White"));
     line(span(`Mã món: ${it.g}`, "DBlue"));
