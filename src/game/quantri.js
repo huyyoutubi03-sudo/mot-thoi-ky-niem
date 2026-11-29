@@ -253,12 +253,13 @@ export class QuanTri {
     const hm = (t) => { const dd = new Date(t + 7 * 3600e3); return `${p2(dd.getUTCHours())}:${p2(dd.getUTCMinutes())}`; };
     const tt = !d.cheDo ? `<i class="qt-do">Chưa dàn cảnh</i> — bot chạy AI thường`
       : d.cheDo === "giu" ? `<i class="qt-xanh">Đang đứng yên ở Ba Lăng</i>`
+      : d.cheDo === "danh" ? `<i class="qt-xanh">Đang đánh quái quanh Ba Lăng</i>`
       : `<i class="qt-xanh">Đang chạy vòng ở Ba Lăng</i>`;
     const luc = d.luc && d.aiBam ? ` · ${esc(d.aiBam)} lúc ${hm(d.luc)}` : "";
     const dem = d.soBot != null ? `${d.oBaLang}/${d.soBot} bot ở Ba Lăng` : "";
     box.innerHTML = `<div class="r"><b class="qt-vang">Dàn cảnh test</b><span>${tt}</span><span class="dv-note">${dem}${luc}</span></div>` +
-      `<div class="r"><button data-act="dcTapHop"${d.cheDo === "giu" ? " disabled" : ""}>Tập hợp + đứng yên</button><button data-act="dcChay"${d.cheDo === "chay" ? " disabled" : ""}>Chạy vòng Ba Lăng</button><button data-act="dcThoi"${!d.cheDo ? " disabled" : ""}>Thôi, về bình thường</button><button data-act="dcTai">Tải lại</button></div>` +
-      `<div class="dv-note">Đang dàn cảnh thì bot không train, không bày sạp, không vào hoạt động — bấm "Thôi" trước giờ Tống Kim (10:50 / 12:50 / 16:50 / 22:00). Bấm theo thứ tự: Tập hợp + đứng yên trước, rồi Chạy vòng.</div>`;
+      `<div class="r"><button data-act="dcTapHop"${d.cheDo === "giu" ? " disabled" : ""}>Tập hợp + đứng yên</button><button data-act="dcChay"${d.cheDo === "chay" ? " disabled" : ""}>Chạy vòng Ba Lăng</button><button data-act="dcDanh"${d.cheDo === "danh" ? " disabled" : ""}>Đánh quái quanh Ba Lăng</button><button data-act="dcThoi"${!d.cheDo ? " disabled" : ""}>Thôi, về bình thường</button><button data-act="dcTai">Tải lại</button></div>` +
+      `<div class="dv-note">Đang dàn cảnh thì bot không train, không bày sạp, không vào hoạt động — bấm "Thôi" trước giờ Tống Kim (10:50 / 12:50 / 16:50 / 22:00). Bấm theo thứ tự: Tập hợp + đứng yên trước, rồi Chạy vòng / Đánh quái.</div>`;
   }
   // Chi tiết đầy đủ một sự kiện (bổ sung 28/11/2026): luật, điều kiện, thưởng từng mốc, lịch cứng/đang chạy, lịch sử.
   veDkCt(x, c, hm) {
@@ -769,6 +770,12 @@ export class QuanTri {
         const j = await this.goi("dan-canh", { viec: "chay" }); if (!j) return;
         this.dc = j; if (this.tab === "dk") this.veDc();
         return this.bao(j.msg || "Đang chạy vòng.");
+      }
+      case "dcDanh": {
+        if (!(await api.hoi(`Cho cả dàn bot đánh quái quanh Ba Lăng?<enter>Bot sẽ đánh quái thật ở vùng quái quanh thành bằng đúng đường train thường (di chuyển, ra chiêu, nhặt, về thành); bot đang trong Tống Kim thì bỏ qua.`, "Đánh quái", "Hủy bỏ"))) return;
+        const j = await this.goi("dan-canh", { viec: "danh" }); if (!j) return;
+        this.dc = j; if (this.tab === "dk") this.veDc();
+        return this.bao(j.msg || "Đang đánh quái.");
       }
       case "dcThoi": {
         if (!(await api.hoi(`Thôi dàn cảnh, bot về AI thường?<enter>Bot train sẽ về đúng bãi train; tiến độ ngày không mất.`, "Thôi", "Hủy bỏ"))) return;

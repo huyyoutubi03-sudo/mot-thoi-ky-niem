@@ -663,6 +663,14 @@ function dcTieu(bot) {
   if (!_dcThu) { _dcThu = true; try { _dcMod = require("./dan-canh-test"); } catch { _dcMod = null; } }
   return !!(_dcMod && _dcMod.tieuTick(bot));
 }
+// Chế độ "danh" (29/11/2026): hook trả false để AI thường chạy, nên cửa vào hoạt động có
+// giờ (hdKiemTra) phải chặn riêng ở đây — không còn cách nào khác (hook không chặn được
+// lệnh gọi sau nó trong cùng nhịp). Đúng lời hứa "đang dàn cảnh thì không vào hoạt động"
+// như giu/chay. Không dàn cảnh thì chỉ thêm 1 đọc cờ mỗi nhịp.
+function dcDanh() {
+  if (!_dcThu) { _dcThu = true; try { _dcMod = require("./dan-canh-test"); } catch { _dcMod = null; } }
+  return !!(_dcMod && _dcMod._test && _dcMod._test.cheDo() === "danh");
+}
 function tickBot(bot) {
   try {
     if (dcTieu(bot)) return; // dàn cảnh test: tập hợp/đứng yên/chạy vòng ở Ba Lăng
@@ -671,7 +679,7 @@ function tickBot(bot) {
     hdChuyenSinh(bot); // Q6: bot cấp 200 thì đi chuỗi chuyển sinh (nhận/nộp/xác nhận); bước 1 + 3 chạy qua đúng gietQuai/ghiDau sẵn có
     if (bot.mode === "hd") { hdTick(bot); return; }
     // Chạm trần exp/ngày thì không vào hoạt động nữa (kể cả đang bày sạp) — về nghỉ ở thành.
-    if ((bot.mode === "luyen" || bot.mode === "cho") && !DO_MODE && !hetTran(bot)) hdKiemTra(bot); // hoạt động có giờ: vào đúng cửa, hết thì về train/sạp
+    if ((bot.mode === "luyen" || bot.mode === "cho") && !DO_MODE && !hetTran(bot) && !dcDanh()) hdKiemTra(bot); // hoạt động có giờ: vào đúng cửa, hết thì về train/sạp
     if (bot.mode === "hd") { hdTick(bot); return; }
     if (bot.mode === "luyen") {
       // Chạm trần: dừng giết, về thành nghỉ (bày sạp/ngồi chơi) tới ngày mới — không nhận thêm exp.
