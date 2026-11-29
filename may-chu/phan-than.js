@@ -85,7 +85,7 @@ function chup(h) {
   const a = h.auto && h.auto.danh ? h.auto.danh : {};
   return JSON.parse(JSON.stringify({
     name: h.name, lvl: h.lvl | 0, sex: h.sex, series: h.series, fac: h.fac ?? null, start: h.start || null, attr: h.attr || {}, equip: h.equip || {},
-    skills: h.skills || {}, looks: h.looks || {}, oChieu: h.oChieu || {},
+    skills: h.skills || {}, looks: h.looks || {}, oChieu: h.oChieu || {}, reborn: h.reborn | 0, vongKieu: h.vongKieu || "long", // vòng chuyển sinh hiện trong trận (Huy lệnh 29/11/2026 — trước đây bản chụp thiếu, vòng không hiện ở khung phân thân/trận)
     danh: { chieu: a.chieu | 0, bua: a.bua || [], vong: a.vong | 0, xoay: a.xoay || [], hoi: a.hoi || null, hoiDoi: a.hoiDoi || null },
   }));
 }

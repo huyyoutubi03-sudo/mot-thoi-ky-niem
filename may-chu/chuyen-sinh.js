@@ -67,10 +67,24 @@ function botMienPhi(key, vong) {
 const HON = "qk:1001"; // Linh Hồn Chiến (assets/data/ky-tran-cac.json — món mới của đợt này, dung: null, xếp chồng như Kỳ Trân Các)
 const BANG_HON = { [HON]: 0.4 }; // 40%/con — 1 lượt roiDacBiet, tối đa 1 hồn/con (Huy chốt 40% lúc 06:59 ngày 27/11/2026, từ 20%)
 const THUONG_PCT = 5, TIEM_NANG = 10; // mỗi lần: +5% sinh lực/nội lực/sát thương (world.js bonus), +10 tiềm năng tự do (tiemNangThem)
-// 4 kiểu vòng Tứ Linh — chọn lúc xác nhận chuyển sinh (Huy chốt 16:16 ngày 27/11/2026): mỗi lần được chọn lại;
-// lưu h.vongKieu (mặc định "long"), client vẽ theo VONG_KIEU (world.js), người khác xem qua p.vk (the-gioi.js).
-const KIEU_VONG = [["Long (lam)", "long"], ["Lân (vàng)", "lan"], ["Quy (xanh lục)", "quy"], ["Phụng (đỏ tím)", "phung"]];
+// 10 kiểu vòng — 4 kiểu Tứ Linh cũ (Huy chốt 15:58 ngày 27/11/2026) + 6 màu mới (Huy lệnh 29/11/2026: khác rõ 4 màu cũ,
+// nhìn phân biệt được dưới chân). Chọn lúc xác nhận chuyển sinh (xacNhan) hoặc đổi ở NPC Thần Long (vong-chan.js);
+// lưu h.vongKieu (mặc định "long"), client vẽ theo VONG_KIEU (world.js), người khác xem qua p.vongKieu (the-gioi.js).
+const KIEU_VONG = [["Long (lam)", "long"], ["Lân (vàng)", "lan"], ["Quy (xanh lục)", "quy"], ["Phụng (đỏ tím)", "phung"],
+  ["Hỏa (đỏ)", "do"], ["Dương (cam)", "cam"], ["Chanh (vàng chanh)", "chanh"], ["Ngọc (lục lam)", "ngoc"], ["Tím (tím)", "tim"], ["Ngân (bạc)", "bac"]];
 const KIEU_HOP_LE = (k) => (KIEU_VONG.some(([, ma]) => ma === k) ? k : "long");
+const MA_VONG = KIEU_VONG.map(([, ma]) => ma);
+// Bot chuyển sinh 10: tự nhận 1 kiểu NGẪU NHIÊN trong 10 kiểu, ổn định theo từng bot (Huy lệnh 29/11/2026).
+// Kiểu đã gán đánh dấu h.vongKieuRd = 1 (bền theo nhân vật) để khởi động lại không random lại; gán lại chỉ khi chưa có dấu.
+const vongNgauNhien = () => MA_VONG[Math.floor(Math.random() * MA_VONG.length)];
+// Chia đều cho cả dàn: xáo trộn bộ bài đủ n lá (mỗi kiểu ~n/10 lá) — khởi động gán 1 lượt cho bot chưa có dấu.
+const tronVong = (n) => {
+  const bai = [];
+  for (let i = 0; i < n; i++) bai.push(MA_VONG[i % MA_VONG.length]);
+  for (let i = bai.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [bai[i], bai[j]] = [bai[j], bai[i]]; }
+  return bai;
+};
+const laBot = (key) => { const ten = String(key || "").split("|")[0]; return !!ten && tapBotAcct().has(ten); };
 
 // Đọc trạng thái, KHÔNG tạo mới (giết quái của người chưa nhận nhiệm vụ không được làm phình nhân vật).
 const lay = (h) => (h && h.cs && typeof h.cs === "object" ? h.cs : null);
@@ -234,7 +248,10 @@ function xacNhan(h, kieu, key) {
   const phi = botMienPhi(key, D.vong) ? 0 : M.phi; // Huy chốt 15:44 28/11/2026: vòng 10 miễn phí cho bot
   if ((h.gold | 0) < phi) loi(`Thiếu tiền rồi. Cần ${N.tien(phi)}, ngươi chỉ có ${N.tien(h.gold | 0)} — đi kiếm đủ rồi hãy quay lại.`);
   if (phi) h.gold -= phi;
-  h.vongKieu = KIEU_HOP_LE(kieu); // kiểu vòng lần này — bền theo nhân vật (api.js giữ trường, nvCua đồng bộ client)
+  const lanTruoc = Math.min(TOI_DA, (h.reborn | 0) + 1);
+  if (!kieu && lanTruoc === TOI_DA && laBot(key)) { // bot lên ×10 (hdChuyenSinh gọi không kèm kiểu): random 1 kiểu, đánh dấu để giữ bền
+    h.vongKieu = vongNgauNhien(); h.vongKieuRd = 1;
+  } else h.vongKieu = KIEU_HOP_LE(kieu); // người chơi chọn lúc xác nhận — bền theo nhân vật (api.js giữ trường, nvCua đồng bộ client)
   const lan = lamChuyenSinh(h, D);
   const mp = DO.myPhamChuyenSinh(h, lan); // mỹ phẩm P4 (điểm móc 4.5): lần 1 bộ theo phái, lần 2 vòng sáng, lần 3 vũ khí sáng
   return { ...khung(h, `Xong. Từ nay ngươi quay về cấp 90, nhưng mang dấu ${Y("×" + lan)} trên đầu.`),
@@ -277,4 +294,4 @@ const tomTat = (h) => {
 
 // muc/lamChuyenSinh xuất thêm CHỈ cho migration/test (migration-bot-chuyen-sinh-9.js, harness Q6) —
 // game không gọi trực tiếp; mọi chuyển sinh thật vẫn đi qua lam()/xacNhan() + trần ngày + phí.
-module.exports = { lam, tomTat, demGiet, ghiDau, muc, lamChuyenSinh, botMienPhi, HON, BANG_HON, VONG, TOI_DA, THUONG_PCT, TIEM_NANG, KIEU_VONG };
+module.exports = { lam, tomTat, demGiet, ghiDau, muc, lamChuyenSinh, botMienPhi, laBot, vongNgauNhien, tronVong, HON, BANG_HON, VONG, TOI_DA, THUONG_PCT, TIEM_NANG, KIEU_VONG, KIEU_HOP_LE };

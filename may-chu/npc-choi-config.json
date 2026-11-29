@@ -1,6 +1,14 @@
 {
   "version": 1,
   "ghiChu": "208 NPC chơi như người thật — 170 gốc (sinh bởi gen-config-170.mjs 26/11/2026) + 38 mới npc171-npc208 (Huy chốt 29/11/2026: 104/bên, 13 team x 8 người, chia 2 bang 104/104 qua cfg.bang). Bảng chiêu suy lúc chạy bằng npc-bang-chieu.js, không chép cứng ở đây.",
+  "cum": {
+    "bat": true,
+    "caGio": 8,
+    "chatTam": true,
+    "chatTamGiay": 60,
+    "chatTamBotPhut": 30,
+    "_ghiChu": "Phan cum bot lam viec (Huy lenh 16:41 29/11/2026): 3 nhom party A 0-7 / B 8-15 / C 16-25, xoay 3 vai train/nhiemvu/sanboss theo ca 8 gio; chatTam = chat tam kenh the gioi khi ranh het. Env de: VL_NPC_CHOI_CUM=0 tat cum, VL_NPC_CHOI_CUM_CHAT=0 tat chat tam, VL_NPC_CHOI_CUM_CA=0|1|2 ep ca (drill)."
+  },
   "zones": {
     "201": {
       "ten": "Băng Hà động",

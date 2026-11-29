@@ -158,6 +158,8 @@ export const Net = {
   // khảm nạm Thủy tinh (anh 17/11 — may-chu/kham-nam.js): { viec: tt | kham (u, da, oKham) | muaHl (n) } -> { ok?, loai?, u?, msg?, tin?, daiCat?, khamNam } + nv, tui
   khamNam(o, b, opt) { return this.call("POST", "kham-nam", { o, ...b }, opt); },
   phuQuy(o, b) { return this.call("POST", "phu-quy", { o, ...b }); }, // Phú Quý Cẩm Hạp — Thần Tài (may-chu/phu-quy.js): { viec, n? }
+  // Thần Long đổi hiệu ứng vòng dưới chân (Huy lệnh 29/11/2026 — may-chu/vong-chan.js): { viec: "mo" | "doi:<mã>" } -> { say?: { text, opts: [[nhãn, viec | null]] }, msg?, vongKieu?, nv }
+  vongChan(o, b) { return this.call("POST", "vong-chan", { o, ...b }); },
   bauCua(o, b) { return this.call("POST", "bau-cua", { o, ...b }); }, // Bầu Cua — Chủ sòng bạc (may-chu/bau-cua.js): { viec: "mo" | "luat" | "xem" | "dat" (cua, n) }
   tayTuy(o, b) { return this.call("POST", "tay-tuy", { o, ...b }); }, // đảo Tẩy Tủy — Xa phu / Thích Minh (may-chu/tay-tuy.js): { viec }
   vuotAi(o, b) { return this.call("POST", "vuot-ai", { o, ...b }); }, // Vượt Ải trong ải (may-chu/vuot-ai.js): { viec: "ra" | "chet" | "xem" }
