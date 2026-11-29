@@ -194,6 +194,25 @@ export class GameMap {
   drawObj(ctx, o) {
     const I = this.oImgs[o.i];
     if (!I.im) { I.im = new Image(); I.im.src = I.src; }
+    // Bóng tiếp đất (nền liền mạch 29/11/2026): ellipse mềm tại chân vật, vẽ TRƯỚC
+    // sprite để vật "đứng" trên đất thay vì dán lên. Chỉ vật điểm rộng >= 48px;
+    // vật đoạn thẳng (tường/rào) bỏ qua. Cache theo cỡ bóng, chạy được cả Node (guard document).
+    if (!o.line && o.w >= 48 && typeof document !== "undefined") {
+      const sw = Math.min(260, Math.round(o.w * 0.8)), sh = Math.max(6, Math.round(sw * 0.28));
+      const key = sw + "x" + sh;
+      this._bongCache = this._bongCache || {};
+      let b = this._bongCache[key];
+      if (!b) {
+        b = document.createElement("canvas"); b.width = sw; b.height = sh;
+        const c = b.getContext("2d");
+        c.save(); c.translate(sw / 2, sh / 2); c.scale(1, sh / sw);
+        const g = c.createRadialGradient(0, 0, 0, 0, 0, sw / 2);
+        g.addColorStop(0, "rgba(0,0,0,0.45)"); g.addColorStop(0.7, "rgba(0,0,0,0.18)"); g.addColorStop(1, "rgba(0,0,0,0)");
+        c.fillStyle = g; c.beginPath(); c.arc(0, 0, sw / 2, 0, Math.PI * 2); c.fill(); c.restore();
+        this._bongCache[key] = b;
+      }
+      ctx.drawImage(b, Math.round(o.ax - sw / 2), Math.round(o.ay - sh / 2));
+    }
     if (I.im.complete && I.im.naturalWidth) ctx.drawImage(I.im, o.x, o.y);
   }
 
