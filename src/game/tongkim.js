@@ -888,21 +888,34 @@ export const TongKim = {
         for (const s of [".dt-tudanh", ".dt-auto", ".dt-zalo", ".dt-kat", ".dt-mm", ".dt-nutt"]) { const e = document.querySelector("#dt " + s); if (!e) continue; const b = e.getBoundingClientRect(); if (b.height) cot = Math.max(cot, b.bottom); }
         this._ttTopMo = Math.max(this._ttTopGon, cot ? Math.round(cot) + 4 : this._ttTopGon);
         if (ngang) { // màn NGANG: bảng đầy đủ thu nhỏ, neo ngay dưới bản đồ nhỏ + tên bãi, sát trái cụm nút phải (Huy 23:56 27/11/2026 — không để giữa màn)
-          let duoi = 0, trai = 0;
+          let duoi = 0, trai = 0, phaiCot = 0;
           for (const s of [".dt-mm", ".dt-bd"]) { const e = document.querySelector("#dt " + s); if (!e) continue; const b = e.getBoundingClientRect(); if (b.height) duoi = Math.max(duoi, b.bottom); }
-          for (const s of [".dt-tudanh", ".dt-auto", ".dt-zalo", ".dt-kat"]) { const e = document.querySelector("#dt " + s); if (!e) continue; const b = e.getBoundingClientRect(); if (b.height && b.width) trai = trai ? Math.min(trai, b.left) : b.left; }
+          for (const s of [".dt-tudanh", ".dt-auto", ".dt-zalo", ".dt-kat"]) { const e = document.querySelector("#dt " + s); if (!e) continue; const b = e.getBoundingClientRect(); if (b.height && b.width) { trai = trai ? Math.min(trai, b.left) : b.left; phaiCot = Math.max(phaiCot, b.right); } }
           this._ttTopMoNgang = duoi ? Math.round(duoi) + 4 : this._ttTopMo;
           // mép phải: sát trái cụm nút phải, nhưng không đè ô chiêu trên của vòng chiêu (ô trên có thể lấn trái hơn cụm nút)
           let traiO = 0;
           for (const o of document.querySelectorAll("#jxhud .jx-bot > .dt-o")) { const b = o.getBoundingClientRect(); if (b.height && b.width && b.top < 320) traiO = traiO ? Math.min(traiO, b.left) : b.left; }
           const mePhai = Math.min(trai || Infinity, traiO || Infinity);
           this._ttRightNgang = mePhai !== Infinity ? Math.max(0, Math.round(window.innerWidth - mePhai) + 4) : 106;
+          // dải gọn sát mép phải (Huy 11:06 29/11/2026) CHỈ khi đủ chỗ thật: cụm nút phải đã dời khỏi mép (màn thấp, cao <= 420px) để còn khe đặt dải gọn,
+          // và không có ô chiêu nào chồm vào dải y của dải gọn + nút Chiến báo (cho chạm tối đa 2px) — màn cao cụm nút ôm mép thì dải gọn giữ neo cũ, khỏi đè nút Tự đánh/AUTO/Zalo
+          if (gon) { this._ttRongGon = Math.round(this.el.getBoundingClientRect().width) || this._ttRongGon || 118; this._ttCaoGon = Math.round(this.el.getBoundingClientRect().height) || this._ttCaoGon || 23; }
+          const rongGon = this._ttRongGon || 118;
+          let dinhO = Infinity;
+          for (const o of document.querySelectorAll("#jxhud .jx-bot > .dt-o")) { const b = o.getBoundingClientRect(); if (b.height && b.width && b.top < 320 && b.right > window.innerWidth - 6 - rongGon && b.left < window.innerWidth - 6) dinhO = Math.min(dinhO, b.top); }
+          const dinhDay = this._ttTopMoNgang + (this._ttCaoGon || 23) + 2 + 26;
+          this._ttGonSatPhai = !!(phaiCot > 0 && phaiCot + 4 <= window.innerWidth - 6 - rongGon && dinhO >= dinhDay - 2);
         }
       }
       // màn ngang: cả dải điểm lẫn bảng đầy đủ đều neo dưới bản đồ nhỏ (dọc: gọn neo dưới khung trạng thái, đầy đủ neo dưới cột nút phải)
       const top = ((gon && !ngang) ? this._ttTopGon : (ngang ? (this._ttTopMoNgang || this._ttTopMo) : this._ttTopMo)) + "px";
       if (this.el.style.top !== top) this.el.style.top = top;
-      if (ngang) { const rg = this._ttRightNgang + "px"; if (this.el.style.right !== rg) this.el.style.right = rg; }
+      if (ngang) {
+        // dải gọn: sát mép phải màn hình như bản đồ nhỏ (Huy 11:06 29/11/2026) CHỈ khi đo được đủ chỗ (_ttGonSatPhai) — dải y của nó không có ô chiêu nào nên không đè gì;
+        // bảng đầy đủ giữ neo cũ (sát trái cụm nút / ô chiêu) cho khỏi đè vòng chiêu lúc mở rộng; ghi neo đầy đủ ra dataset để nút BXH (tkchienbao.js) bám theo
+        this.el.dataset.rfull = String(this._ttRightNgang || 0);
+        const rg = (gon && this._ttGonSatPhai ? 6 : this._ttRightNgang) + "px"; if (this.el.style.right !== rg) this.el.style.right = rg;
+      }
       else if (this.el.style.right) this.el.style.right = "";
     }
   },

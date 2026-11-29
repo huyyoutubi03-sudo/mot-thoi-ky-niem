@@ -352,7 +352,10 @@ export const ChienBao = {
       avTop = mr && mr.height ? Math.round(mr.bottom) + 6 : 100;
       if (avTop + 48 > innerHeight - 4) avTop = Math.max(4, innerHeight - 52);
     }
-    av.style.top = avTop + "px"; av.style.right = phai;
+    av.style.top = avTop + "px";
+    // avatar BXH: bám neo của bảng ĐẦY ĐỦ (dataset.rfull do tongkim.js ghi, chỉ khi đang màn ngang điện thoại), không chạy theo dải gọn sát mép — ở màn ngang thấp, chạy theo dải gọn sẽ đè ô chiêu / nút Zalo-khóa (Huy 11:06 29/11/2026); lúc bảng mở rộng thì neo này trùng mép phải bảng nên không đổi
+    const rFull = (tt && document.body.classList.contains("dt-ngang")) ? (+(tt.dataset && tt.dataset.rfull) || 0) : 0;
+    av.style.right = Math.max(parseFloat(phai) || 0, rFull) + "px";
     if (av.style.display === "none") av.style.display = "";
     this._avtMo();
   },
