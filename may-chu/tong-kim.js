@@ -204,7 +204,7 @@ function trong(t = Date.now()) {
 function chonChu(on) {
   const hang = (tk) => (D.nguoi.get(tk).an ? 2 : on.get(tk).tkDt ? 1 : 0);
   const ds = [...D.nguoi.keys()].filter((tk) => on.has(tk) && !BOT.has(tk)), tot = Math.min(3, ...ds.map(hang));
-  const moi = on.has(D.chu) && hang(D.chu) === tot ? D.chu : ds.find((tk) => hang(tk) === tot) || null;
+  const moi = on.has(D.chu) && hang(D.chu) === tot && Date.now() - (D.chuTk || 0) <= 2000 ? D.chu : ds.find((tk) => hang(tk) === tot) || null;
   if (moi !== D.chu) { D.chu = moi; D.doi = true; }
 }
 const tenChu = () => (D.chu && D.nguoi.has(D.chu) ? D.nguoi.get(D.chu).ten : "");
@@ -536,7 +536,7 @@ const VIEC = {
   // chủ trận báo vị trí bot / quân (10 lần / giây) -> giữ (người vào sau nhận trong vt) + chuyển ngay người khác trong phòng; mục tiêu là người -> ganDanh
   tkh(kn, tin, m) {
     if (D.chu !== kn.ten || !Array.isArray(tin.q)) return;
-    const q = [], t = Date.now();
+    const q = [], t = Date.now(); D.chuTk = t;
     for (const r of tin.q.slice(0, D.loai === "tran" ? 400 : 160)) {
       const id = Array.isArray(r) ? idCua(r[0]) : NaN, b = D.bot.get(id) || D.binh.get(id); if (!b) continue;
       const x = nguyen(r[1], -1e5, 1e5, 0), y = nguyen(r[2], -1e5, 1e5, 0), tgt = typeof r[8] === "string" ? r[8].slice(0, 40) : "";
@@ -674,6 +674,7 @@ const VIEC = {
   // cũng được
   tkMau(kn, tin) {
     if ((D.chu && D.chu !== kn.ten) || !Array.isArray(tin.m)) return;
+    D.chuTk = Date.now();
     for (const r of tin.m.slice(0, 160)) {
       const b = Array.isArray(r) ? D.bot.get(idCua(r[0])) : null, v = Array.isArray(r) ? Math.floor(+r[1]) : NaN;
       if (!b || !Number.isFinite(v)) continue;
@@ -835,7 +836,7 @@ function moTran(opt = {}) {
   const hau = (p) => { const L = ds2((((td.phe[p] || {}).hau) || {}).diem); return L.length ? [Math.round(+L[0][0]), Math.round(+L[0][1])] : [0, 0]; };
   D = { mauBot: MAU_BOT.slice(), loai: "tran", bai, mo: moCuoi, td, gio, u, kc, het, s1: Math.round(s1 * 60000), s2: Math.round(s2 * 60000), vm: Math.round(vm * 60000), tl: dn / DANH_GOC, x2, thu: !!opt.thu,
     trai: [hau(0), hau(1)], R: CF.R, tri: Math.max(1, Math.min(3, CF.tri | 0)), hs: Math.max(HS[0], Math.min(HS[1], +CF.heSoSt || 1)), soBot, cap: 0, moi: 1, chung: 0,
-    sv: 1, snSv: 1, snVer: new Map(), ngDLuc: 0, bsv: 1, hv: 0, nguoi: new Map(), tenNg: new Map(), bot: new Map(), vt: new Map(), binh: new Map(), dk: new Map(), chu: null, diem: [0, 0],
+    sv: 1, snSv: 1, snVer: new Map(), ngDLuc: 0, bsv: 1, hv: 0, nguoi: new Map(), tenNg: new Map(), bot: new Map(), vt: new Map(), binh: new Map(), dk: new Map(), chu: null, chuTk: 0, diem: [0, 0],
     kk: [], doi: true, guiLuc: 0, han: new Map(), hanHoi: new Map(), hanC: new Map(), seq: 0, bseq: 99999, phai: [tron(PHAI), tron(PHAI)],
     ten: { nam: [], nu: [], chung: [] }, thatTen: new Set(), batDau: false, ket: null, ketLuc: 0, raLuc: 0, thang: null, soaiLuc: null, soaiRa: [0, 0],
     soaiSt: [new Map(), new Map()], dot: [], tin: [], tinId: 0, baoLuc: t, bao3: false, bao1: false, doiCho: new Map() };
@@ -1065,7 +1066,7 @@ function mo(b, tk) {
   const kq = tk && WS.cua(tk.ten), chung = kq && kq.zone === bai && kq.chung ? 1 : 0, moi = b.moi === 1 || b.moi === true || b.moi === "1" ? 1 : 0; // bản quái của người mở chỉ khi đứng đúng bãi
   moCuoi = Math.max(Date.now(), moCuoi + 1);
   D = { mauBot: MAU_BOT.slice(), loai: "thu", bai, mo: moCuoi, trai: b.trai.map((p) => [Math.round(p[0]), Math.round(p[1])]), R: CF.R, tri, hs, soBot, cap, moi, chung, sv: 1, snSv: 1, snVer: new Map(), ngDLuc: 0,
-    bsv: 1, hv: 0, nguoi: new Map(), tenNg: new Map(), bot: new Map(), vt: new Map(), binh: new Map(), dk: new Map(), chu: null, diem: [0, 0], kk: [], doi: true,
+    bsv: 1, hv: 0, nguoi: new Map(), tenNg: new Map(), bot: new Map(), vt: new Map(), binh: new Map(), dk: new Map(), chu: null, chuTk: 0, diem: [0, 0], kk: [], doi: true,
     guiLuc: 0, han: new Map(), hanHoi: new Map(), hanC: new Map(), seq: 0, bseq: 99999, phai: [tron(PHAI), tron(PHAI)], ten: docTen(), thatTen: tenThat(),
     kc: 0, het: 0, s1: 0, s2: 0, thang: null, soaiLuc: null, soaiRa: [0, 0], soaiSt: [new Map(), new Map()], ket: null, tin: [], tinId: 0, doiCho: new Map() };
   for (const phe of [0, 1]) for (let i = 0; i < soBot; i++) themBot(phe);
