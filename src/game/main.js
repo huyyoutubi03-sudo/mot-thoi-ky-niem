@@ -1291,6 +1291,7 @@ function mountHud() {
   // ô chữ góc trái dải trên: tên máy chủ của nhân vật, số người trực tuyến, ping tới máy chủ game
   NPCD = new NpcDialog(P.win, P.npcDlg, npcApi());
   TT = new TroThu(P.win, { P, net: Net, hoi: (...a) => GW.hoi(...a), hero: () => hero, world: () => world, save, saveSettings, msg: (t) => P.hud.msg(t), doItem, farmZones: () => P.maps.zones.filter((z) => FARM_KINDS.has(z.kind) && !z.chiThuyen).sort((a, b) => a.lo - b.lo || (a.kind === "chính" ? -1 : 1)), moBai: (z) => moBai(z), capVao, coChung: (z) => laQc(z), qcPct, treo: treoStart, uyThac: moUyThac, shown: (o) => P.hud.setTroThu(o),
+    moAutoNhanh: () => { if (QA) QA.open(); }, // Huy 29/11/2026: nút AUTO nổi đã bỏ — Trợ Thủ → thẻ Đánh quái mở bảng Auto nhanh qua đây
     doi: () => doiTt, boCuc, dangKeo: () => !!P.hud.dangKeo, dt: () => DT, hz: () => rafHz, khungNen: () => khungNen, datKhungNen,
     skills: skillsUsable, skillsChanged: () => { if (world) world.refreshStats(false); skillHud(); },
     // anh 03/11: thẻ con Boss Hoàng Kim (trạng thái boss), Về thành (thành có bản đồ), Tiện ích → Nhiệm vụ ngày (tulam.js — mở khóa bằng Xu)
@@ -1527,6 +1528,7 @@ const fmtSo = (n) => Math.round(n).toLocaleString("vi-VN");
 // World.hit lên người chơi (Lưỡng Nghi Chân Khí, nội lực hộ thân, hao đồ, trọng thương) — không tự trừ máu.
 function npcDanhNhan(ds) {
   if (!world || !world.player || world.player.hp <= 0 || !Array.isArray(ds)) return;
+  if (world.player.voHinh) return; // tàng hình: đòn đánh trả của bot không dính gì
   const bot = world._npcChoi;
   if (!bot || !world.others.has(bot.name)) return;
   for (const d of ds) {
