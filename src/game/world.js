@@ -47,6 +47,15 @@ const DUR = { run: 14 * TICK, stand: { m: 25 * TICK, f: 45 * TICK }, attack: 18 
 // 2 bot Tống Kim cùng phe giãn tối thiểu (separate — anh 06/11 "đứng chụm vào hết"; tkbot.js GIAN cho chỗ đứng đánh). Anh 06/11 lần 2 "hay đẩy nhau":
 // chỉ nắn con đang chạy (đẩy nhẹ), con đứng / đang đánh không bao giờ bị đẩy trượt — giãn nhờ chỗ đứng (tkbot.js tkChoDanh, vòng quanh con đầu nhóm)
 const BOT_GIAN = 44;
+const RL_THANLONG = { R: 85, TOC: 16, GAN: 170, LUA_LEN: 0.78, LUA_MS: 0.13, BUOC: 26 }; // Thần Long: bán kính đi lại, tốc độ px/s, khoảng dừng khi có người gần, độ dài + nhịp 1 lượt phun lửa, độ dài 1 bước chân (nhịp bước gắn theo quãng đường như nhân vật người)
+// Lửa phun bằng code (Huy lệnh 19:41 29/11/2026 — khung SPR chỉ giữ thân sạch A/B, không vẽ lửa chết):
+// cột lửa Thiên Nhẫn sẵn có (6 khung, khung 5 rỗng, khung 0 chỉ có đĩa đất nên không dùng), vẽ trực tiếp
+// bằng VoCongPack.draw trong veThanLong để tia kế thừa thở/lắc/lật và bị vật che như thân. Neo đo từ
+// khung-A 202×206 (neo [120,206], ox=19): miệng (mép dưới) offset +1/−134, đỉnh ngọc +1/−84 so với chân.
+const RL_LUA_SPR = "150-thiennhan-ma-am-cot-lua"; // assets/web/vocong/spr/150-thiennhan-ma-am-cot-lua.spr, cx 80/cy 230, blend alpha
+const RL_LUA_KHUNG = [1, 2, 3, 4, 3, 2]; // 6 pha × 0,13 s = 0,78 s: to dần rồi nhỏ lại như nhịp khung lửa cũ 18–23
+const RL_LUA_TO = 0.33; // tỉ lệ thu nhỏ (VC.draw nhân thêm scale kho 0,75): tia rộng ~28 px, vừa khe miệng–ngọc 50 px
+const RL_LUA_X = 1, RL_LUA_Y = -87; // neo (cx,cy) của cột lửa đặt vào điểm này so với chân vẽ (x,y)
 // Tống Kim (anh 06/11 "20 bot giật tưng bừng, 3–9 fps"): nhuộm màu choáng / chậm / độc bằng ctx.filter rất nặng (mỗi lần vẽ 1 lớp riêng, card đồ họa
 // gánh) — bot / quân chỉ nhuộm con mình đang nhắm + tối đa TK_NHUOM con gần mình (≤ 260) mỗi khung (tkNhuom)
 const TK_NHUOM = 4;
@@ -940,7 +949,7 @@ export class World {
     if (this.respawnT == null) this.respawnT = 0;
     const alive = this.mobs.filter((m) => m.alive && !m.boss).length;
     if (alive < this.cap && !this.dev.noSpawn && !this.suKien && this.zone.m && this.zone.m.length) { this.respawnT -= dt; if (this.respawnT <= 0) { this.spawnMob(false); this.respawnT = rnd(...RESPAWN) / Math.max(1, this.cap - alive); } }
-    for (const n of this.npcs) n.t += dt;
+    for (const n of this.npcs) { n.t += dt; if (n.type === "thanlong") this.tickThanLong(n, dt); }
     for (const e of this.others.values()) this.updateOther(e, dt);
     for (const e of this.ptKhac.values()) this.updateOther(e, dt);
     if (this.phanThan.length) this.capNhatPhanThan(dt);
@@ -2336,7 +2345,89 @@ export class World {
   // NPC: động tác đứng của kho NPC, tên trên đầu (TẠM màu vàng nhạt — client chưa tìm được màu tên NPC hội thoại)
   drawNpcBody(ctx, n) {
     if (n.obj) { const top = this.P.roi ? this.P.roi.draw(ctx, n.obj, n.t, n.x, n.y) : null; n.top = top ?? n.y - 70; return; } // vật bản đồ: hình lặp của kho vật
+    if (n.type === "thanlong") return this.veThanLong(ctx, n); // Thần Long: chuyển động như sinh vật thật (Huy lệnh 17:40 29/11/2026)
     const r = this.P.npc.draw(ctx, n.type, { act: "stand1", dir: n.dir, t: n.t, x: n.x, y: n.y });
+    n.top = r ? Math.max(n.y - 220, r.top) : n.y - 90;
+  }
+  // Thần Long NHƯ 1 NPC NGƯỜI mà hình rồng (Huy lệnh 18:18 ngày 29/11/2026): hành vi theo pipeline nhân
+  // vật người — dir 8 hướng, quay mặt theo hướng đi / về phía người tới nói chuyện, bước gắn theo quãng
+  // đường, đứng chờ như NPC. SPR chỉ có 1 hướng nên hướng thể hiện bằng lật ngang mềm (qua 0 như quay
+  // người). CHỈ phía hiển thị, không đụng máy chủ / hội thoại / đổi vòng; neo tương đối như trước.
+  tickThanLong(n, dt) {
+    const s = n._rl || (n._rl = { hx: n.x, hy: n.y, che: "nghi", nghiT: rnd(2, 5), tx: n.x, ty: n.y, diT: 0, luaDen: n.t + rnd(4, 8), luaT: -1, flip: 1, buoc: 0, quayT: rnd(6, 12) });
+    const p = this.player, gan = !!(p && ldist(p.x, p.y, n.x, n.y) < RL_THANLONG.GAN);
+    const dangNoi = !!(p && p.talkTo === n); // người chơi đang đi tới bấm rồng: quay mặt chờ sẵn
+    if (s.luaT >= 0) { // đang phun lửa: chạy hết 6 khung rồi hẹn lượt sau
+      s.luaT += dt;
+      if (s.luaT >= RL_THANLONG.LUA_LEN) { s.luaT = -1; s.luaDen = n.t + rnd(9, 16); }
+    } else if (!gan && !dangNoi && n.t >= s.luaDen) s.luaT = 0;
+    if (gan || dangNoi) { // có người tới gần / đang tới nói chuyện: đứng lại, quay mặt về phía người chơi (như nhân vật người đứng nói chuyện), dời lịch phun lửa
+      if (p) n.dir = dirOf(p.x - n.x, (p.y - n.y) * 2);
+      if (s.che === "di") s.che = "nghi";
+      s.nghiT = Math.max(s.nghiT, 1.2);
+      if (s.luaT < 0) s.luaDen = Math.max(s.luaDen, n.t + 3);
+    } else if (s.che === "nghi") {
+      s.nghiT -= dt;
+      if (s.nghiT <= 0) {
+        let dat = false;
+        for (let k = 0; k < 8; k++) { // đích mới trong vòng R quanh nhà, ô đi được, đường tới không vướng
+          const a = rand() * Math.PI * 2, r = 30 + rand() * (RL_THANLONG.R - 30);
+          const tx = s.hx + Math.cos(a) * r, ty = s.hy + Math.sin(a) * r * 0.6;
+          if (this.map.walkable(tx, ty) && this.map.clear(n.x, n.y, tx, ty)) { s.tx = tx; s.ty = ty; s.che = "di"; s.diT = 0; dat = true; break; }
+        }
+        s.nghiT = dat ? 0 : rnd(4, 8); // quanh nhà toàn ô chặn: nghỉ rồi thử lại
+      }
+      // đứng chờ: thỉnh thoảng đảo mắt nhìn quanh như NPC (đổi hướng đứng, lật mềm ở veThanLong)
+      s.quayT -= dt;
+      if (s.quayT <= 0) { n.dir = Math.floor(rand() * 8); s.quayT = rnd(8, 20); }
+    } else { // đang đi: quay mặt theo hướng đi như nhân vật người
+      const dx = s.tx - n.x, dy = s.ty - n.y, d = Math.hypot(dx, dy);
+      if (d < 2) { n.x = s.tx; n.y = s.ty; s.che = "nghi"; s.nghiT = rnd(6, 14); }
+      else {
+        n.dir = dirOf(dx, dy * 2);
+        s.diT += dt;
+        const buoc = Math.min(d, RL_THANLONG.TOC * Math.min(1, s.diT / 0.8) * Math.min(1, d / 25) * dt);
+        const nx = n.x + (dx / d) * buoc, ny = n.y + (dy / d) * buoc;
+        // vật cản giữa đường / NPC khác chắn: không xuyên — dừng, chọn đích khác lượt sau
+        const vuong = !this.map.walkable(nx, ny) || !this.map.clear(n.x, n.y, nx, ny)
+          || this.npcs.some((m) => m !== n && !m.obj && ldist(nx, ny, m.x, m.y) < 36);
+        if (vuong) { s.che = "nghi"; s.nghiT = rnd(2, 5); }
+        else { n.x = nx; n.y = ny; s.buoc += buoc; }
+      }
+    }
+    // lật ngang mềm về phía hướng đang nhìn: hướng 1–3 (nửa trái) lật, 5–7 (nửa phải) không lật,
+    // hướng 0/4 (thẳng xuống/lên) giữ phía đang nhìn — nới dần qua 0 nên nhìn như quay người, không nhảy hình
+    const muc = n.dir >= 1 && n.dir <= 3 ? -1 : n.dir >= 5 && n.dir <= 7 ? 1 : s.flip;
+    s.flip += Math.max(-4 * dt, Math.min(4 * dt, muc - s.flip));
+  }
+  veThanLong(ctx, n) {
+    const t = n.t, s = n._rl, dangDi = !!(s && s.che === "di"), dangLua = !!(s && s.luaT >= 0);
+    // thở: chậm, không đều máy móc — tổng 2 sóng sin lệch pha; lúc phun lửa phình thêm một chút
+    const tho = Math.sin(t * Math.PI * 2 / 4.6) * 0.016 + Math.sin(t * Math.PI * 2 / 1.9 + 1.7) * 0.007;
+    const scale = 1 + tho + (dangLua ? 0.02 : 0);
+    // bước đi gắn theo quãng đường (không trượt chân như chạy theo giờ): nhún theo nửa bước, đổi tư thế A/B mỗi nửa bước
+    const buoc = s ? s.buoc : 0, phaBuoc = (buoc / RL_THANLONG.BUOC) % 2;
+    const bobY = -2.0 * Math.sin(t * Math.PI * 2 / 4.6) - (dangDi ? Math.abs(Math.sin(phaBuoc * Math.PI)) * 1.8 : 0);
+    const lacX = 2.2 * Math.sin(t * Math.PI * 2 / 7.1 + 0.6); // đảo đầu / lắc thân rất nhẹ
+    const nghieng = 0.018 * Math.sin(t * Math.PI * 2 / 5.7 + 2.1) + (dangDi ? 0.012 : 0);
+    // khung: phun lửa 18–23; lúc đi: tư thế B (khung 10) ở nửa bước sau, A (khung 0) ở nửa bước đầu;
+    // lúc nghỉ: tư thế B ở đỉnh hít vào, còn lại tư thế A
+    const frame = dangLua ? 18 + Math.min(5, Math.floor(s.luaT / RL_THANLONG.LUA_MS))
+      : dangDi ? (phaBuoc >= 1 ? 10 : 0) : (Math.sin(t * Math.PI * 2 / 4.6) > 0.55 ? 10 : 0);
+    const x = n.x + lacX, y = n.y + bobY, flip = s ? s.flip : 1;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(nghieng); ctx.scale(flip, 1); ctx.translate(-x, -y);
+    const r = this.P.npc.draw(ctx, n.type, { act: "stand1", dir: n.dir, frame, x, y, scale });
+    // Lửa bằng code: chỉ trong nhịp phun (dangLua), sau thân, trong cùng save/restore nên thở/lắc/lật
+    // cùng thân; ngoài nhịp phun thì không vẽ gì. Nạp trước sprite (spr() chỉ fetch 1 lần, trả null
+    // tới khi tải xong thì draw() tự bỏ qua) để lượt phun đầu đã có lửa; không có gói võ công thì bỏ.
+    if (this.P.vc) {
+      this.P.vc.spr(RL_LUA_SPR);
+      if (dangLua) {
+        const phaLua = Math.min(5, Math.floor(s.luaT / RL_THANLONG.LUA_MS));
+        this.P.vc.draw(ctx, RL_LUA_SPR, RL_LUA_KHUNG[phaLua], x + RL_LUA_X, y + RL_LUA_Y, 0, 1, RL_LUA_TO * scale);
+      }
+    }
+    ctx.restore();
     n.top = r ? Math.max(n.y - 220, r.top) : n.y - 90;
   }
   // tên vật bản đồ: màu tên vật client (ObjNameColor 0 — trắng)
