@@ -2005,7 +2005,32 @@ export class World {
   // (nhân vật đứng). Cánh + nụ xoay chậm đều 1 vòng/30 giây. Vẽ trước thân như vòng sáng mỹ phẩm.
   // Lớp cánh: mỗi kiểu 1 HÌNH CÁNH khác nhau (Huy đính chính 29/11/2026: khác hình dáng, không chỉ khác màu —
   // nhìn là phân biệt ngay cả khi cùng màu). dang = hình cánh; số cánh = số lần chuyển sinh n. Vẽ 1 cánh hướng -y (ra ngoài).
+  // Giảm nhẹ lag 29/11/2026: cánh vẽ 1 lần vào sprite cache theo (mẫu, kiểu màu, cỡ);
+  // mỗi khung chỉ còn 1 drawImage thay cho 1 gradient + nhiều đường bezier. Cánh "lua"
+  // nhấp nháy theo thời gian nên vẫn vẽ trực tiếp như cũ. Hình/màu/cỡ cánh không đổi.
   _veCanhVong(ctx, dang, K, L, W, t, i) {
+    if (dang !== "lua") {
+      const sp = this._canhVongSprite(dang, K, L, W);
+      if (sp) { ctx.drawImage(sp.cv, -sp.hw, -sp.hh); return; }
+    }
+    this._veCanhVongThan(ctx, dang, K, L, W, t, i);
+  }
+  _canhVongSprite(dang, K, L, W) {
+    if (typeof document === "undefined") return null;
+    const cache = K._vongCanh || (K._vongCanh = new Map());
+    const key = dang + "|" + L + "|" + W;
+    let sp = cache.get(key);
+    if (sp) return sp;
+    const PAD = 4, cw = Math.ceil(W) + PAD * 2, ch = Math.ceil(L) + PAD * 2;
+    const cv = document.createElement("canvas"); cv.width = cw; cv.height = ch;
+    const c = cv.getContext("2d");
+    c.translate(cw / 2, ch / 2);
+    this._veCanhVongThan(c, dang, K, L, W, 0, 0);
+    sp = { cv, hw: cw / 2, hh: ch / 2 };
+    cache.set(key, sp);
+    return sp;
+  }
+  _veCanhVongThan(ctx, dang, K, L, W, t, i) {
     const g = ctx.createLinearGradient(0, L / 2, 0, -L / 2);
     g.addColorStop(0, K.canh[0]); g.addColorStop(0.45, K.canh[1]); g.addColorStop(1, K.canh[2]);
     const fillStroke = () => { ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = K.vien; ctx.lineWidth = 1.2; ctx.stroke(); };
@@ -2163,11 +2188,43 @@ export class World {
     const n = Math.max(0, Math.min(10, other ? (p.rb | 0) : (this.hero ? (this.hero.reborn | 0) : 0)));
     if (!n) return;
     const K = VONG_KIEU[other ? p.vongKieu : (this.hero && this.hero.vongKieu)] || VONG_KIEU.long;
-    const x = p.x, y = p.y - kcZ, rx = 56, ry = 28; // ellipse mặt đất 2:1
-    const rot = this.time * (Math.PI * 2 / 30); // 1 vòng/30 giây — cánh + nền VL2 cùng xoay
+    const x = p.x, y = p.y - kcZ;
+    // Giảm nhẹ lag 29/11/2026 — người khác/bot: ghép sẵn cả vòng vào canvas riêng,
+    // vẽ lại cách khung (luân phiên theo thực thể), khung còn lại vẽ lại ảnh cũ tại vị trí mới:
+    // vòng xoay chậm (1 vòng/30 giây) nên mắt thường không thấy khựng, không nhấp nháy, không mất vòng.
+    if (other && typeof document !== "undefined") {
+      let vc = p._vongCv;
+      if (!vc || vc.K !== K || vc.n !== n) {
+        const cv = document.createElement("canvas"); cv.width = 124; cv.height = 78;
+        vc = p._vongCv = { cv, K, n, le: ((this._vongDem = (this._vongDem || 0) + 1) % 2) === 0 };
+      }
+      vc.le = !vc.le;
+      if (vc.le) {
+        const c = vc.cv.getContext("2d");
+        c.save(); c.clearRect(0, 0, 124, 78); c.translate(62, 39); c.globalAlpha = 0.92;
+        this._veVongSenThan(c, 0, 0, other, K, n);
+        c.restore();
+      }
+      ctx.drawImage(vc.cv, Math.round(x - 62), Math.round(y - 39));
+      return;
+    }
     ctx.save();
     ctx.globalAlpha = 0.92;
+    this._veVongSenThan(ctx, x, y, other, K, n);
+    ctx.restore();
+  }
+  // Thân vòng chuyển sinh: vẽ tại (x, y), alpha ngoài 0.92 do nơi gọi đặt sẵn.
+  // Lớp tĩnh lấy từ sprite cache theo K; cung năng lượng + vạch phù văn + cánh vẫn vẽ
+  // trực tiếp để giữ xoay đúng thời gian, mẫu/màu/số cánh/tốc độ xoay không đổi.
+  _veVongSenThan(ctx, x, y, other, K, n) {
+    const rx = 56, ry = 28; // ellipse mặt đất 2:1
+    const rot = this.time * (Math.PI * 2 / 30); // 1 vòng/30 giây — cánh + nền VL2 cùng xoay
     // quầng sáng mờ ở tâm (giữa trống, chỉ sáng nhẹ quanh chân)
+    const sp = this._vongSenTinhSprite(K);
+    if (sp) {
+      ctx.drawImage(sp.cv, x - sp.cx, y - sp.cy);
+    } else {
+      // Không có document (Node): vẽ trực tiếp như cũ.
     ctx.fillStyle = K.quau;
     ctx.beginPath(); ctx.ellipse(x, y, rx * 0.44, ry * 0.44, 0, 0, Math.PI * 2); ctx.fill();
     // VIỀN NGOÀI ĐỨNG YÊN: vòng mảnh đôi + 10 chấm ngọc sáng cố định
@@ -2187,6 +2244,7 @@ export class World {
     ctx.strokeStyle = K.vong; ctx.globalAlpha = 0.55; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.ellipse(x, y, rx * 0.44, ry * 0.44, 0, 0, Math.PI * 2); ctx.stroke();
     ctx.globalAlpha = 0.92;
+    }
     // LỚP DƯỚI — nền chuyển sinh VL2 (vòng tròn ma pháp phát sáng, xoay cùng cánh; chỉ vẽ ở vành 0,44–1,0 rx, giữa trống):
     // 2 vòng đồng tâm + 3 cung năng lượng xoáy + 12 vạch phù văn nhỏ
     ctx.strokeStyle = K.nenMo; ctx.lineWidth = 1.2;
@@ -2224,7 +2282,39 @@ export class World {
       else { ctx.scale(0.45, 0.45); this._veCanhVong(ctx, dang, K, 30, 13, this.time, d.i); } // cánh nhỏ: cùng hình, thu nhỏ
       ctx.restore();
     }
-    ctx.restore();
+  }
+  // Sprite lớp tĩnh của vòng chuyển sinh theo K (quầng tâm, viền, ngọc, vòng trong; 2 vòng
+  // đồng tâm vẫn vẽ trực tiếp trong thân vòng). Vẽ ở alpha 1.0 để lớp ngoài 0.92 phủ đúng 1 lần lúc blit, như bản gốc.
+  _vongSenTinhSprite(K) {
+    if (typeof document === "undefined") return null;
+    let sp = K._vongTinh;
+    if (sp) return sp;
+    const rx = 56, ry = 28, cx = 63, cy = 33;
+    const cv = document.createElement("canvas"); cv.width = cx * 2; cv.height = cy * 2;
+    const ctx = cv.getContext("2d");
+    ctx.translate(cx, cy);
+    const x = 0, y = 0;
+    ctx.fillStyle = K.quau;
+    ctx.beginPath(); ctx.ellipse(x, y, rx * 0.44, ry * 0.44, 0, 0, Math.PI * 2); ctx.fill();
+    // VIỀN NGOÀI ĐỨNG YÊN: vòng mảnh đôi + 10 chấm ngọc sáng cố định
+    ctx.strokeStyle = K.vong; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = K.vongMo; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.ellipse(x, y, rx * 1.07, ry * 1.07, 0, 0, Math.PI * 2); ctx.stroke();
+    for (let i = 0; i < 10; i++) {
+      const a = (i + 0.5) * Math.PI * 2 / 10;
+      const gx = x + Math.cos(a) * rx * 1.07, gy = y + Math.sin(a) * ry * 1.07;
+      ctx.fillStyle = K.ngoc;
+      ctx.beginPath(); ctx.arc(gx, gy, 1.8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+      ctx.beginPath(); ctx.arc(gx - 0.5, gy - 0.5, 0.7, 0, Math.PI * 2); ctx.fill();
+    }
+    // vòng trong mảnh quanh vùng trống (đứng yên)
+    ctx.strokeStyle = K.vong; ctx.globalAlpha = 0.55; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.ellipse(x, y, rx * 0.44, ry * 0.44, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.globalAlpha = 1;
+    sp = K._vongTinh = { cv, cx, cy };
+    return sp;
   }
   // Mỹ phẩm P4 — vòng sáng thường trực dưới chân (vẽ TRƯỚC thân: nhãn tên vẽ sau nên không bị đè).
   // t lặp theo tocDo của món; fx chưa tải xong / chưa có dữ liệu thì không vẽ gì.
