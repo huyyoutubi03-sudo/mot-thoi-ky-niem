@@ -633,7 +633,7 @@ export const TongKim = {
       if (ldist(goc.x, goc.y, w.player.x, w.player.y) > XA) continue;
       const pt = [px - x + goc.x, py - y + goc.y], s = db[sk], k = w.P.vc && w.P.vc.sk(sk); if (!s || !k) continue;
       const kind = kindOf(s, db);
-      if (kind === "buff") { if (k.pre && goc.tkb) w.vfxAt(k.pre, null, goc, 0); continue; } // bot dùng bùa lợi (tkbot.js tkBua — anh 06/11): chỉ hình vận công
+      if (kind === "buff") { if (k.pre) w.vfxAt(k.pre, null, goc, 0); continue; } // 7-hieu-ung-chieu: hinh van cong cua bua loi cho MOI nguoi ra chieu, khong chi bot mau (ban cu: nguoi that dung bua thi may khac khong thay gi)
       if (kind !== "attack" && kind !== "curse") continue;
       // người phe kia mang cờ pv (bản mới — anh 12/11): máy họ đã tự tính trúng mình và gửi "tkt" -> ở đây chỉ vẽ (máy chủ trận: mang tkA ao để bot thấy vùng chiêu mà né)
       if (phe !== st.phe && pv === 1 && src[0] !== "#") {

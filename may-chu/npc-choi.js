@@ -2862,7 +2862,8 @@ const TAP_HD = [
     mo: () => { try { const L = PH().lich(); return !!(L && L.mo); } catch { return false; } } },
   { id: "tk", ten: "Tống Kim", tenMap: "Biện Kinh",
     cf: () => TK().CF, gio: () => TK().CF.gio,
-    dk: (bot) => (bot.h.lvl | 0) >= (TK().CF.cap || 100) && (bot.h.gold | 0) >= (TK().CF.phi || 3000),
+    // Chỉ party được vào trận (tkDuocVao, Hunk B) mới tập trung: party ngoài khỏi đóng sạp/di chuyển vô ích rồi bị chặn ở hdTkVao.
+    dk: (bot) => tkDuocVao(bot) && (bot.h.lvl | 0) >= (TK().CF.cap || 100) && (bot.h.gold | 0) >= (TK().CF.phi || 3000),
     diem: (bot) => { const s = bot.cfg.stalls[0]; return [37, s[0], s[1]]; },
     vao: (bot) => hdTkVao(bot),
     mo: () => { try { const L = TK().lich(); return !!(L && (L.pha === "bd" || L.pha === "danh") && Date.now() < (L.het || 0)); } catch { return false; } } },
@@ -2997,7 +2998,7 @@ function thuQuet() { // phiên thử đang mở, tính 1 lần mỗi nhịp cho 
 }
 function thuDuDieuKien(bot, tr) { // cổng tham gia như hdKiemTra, chỉ đọc — chưa dịch chuyển/chạm trạng thái
   try {
-    if (tr.id === "tk") return (bot.h.lvl | 0) >= (TK().CF.cap || 100) && (bot.h.gold | 0) >= (TK().CF.phi || 3000);
+    if (tr.id === "tk") return tkDuocVao(bot) && (bot.h.lvl | 0) >= (TK().CF.cap || 100) && (bot.h.gold | 0) >= (TK().CF.phi || 3000); // party ngoài: khỏi rally (thuVao đóng sạp trước khi hdTkVao chặn)
     if (tr.id === "ph") return bot.idx < 40 && (bot.h.lvl | 0) >= (PH().CF.cap || 90) && (bot.h.gold | 0) >= (PH().CF.phi || 1000000);
     if (tr.id === "btg") { const vai = cumVai(bot).vai; return (vai === "sanboss" || vai === "tat" || cumBuoc3(bot)) && duocDanhBtg(bot); }
     if (tr.id === "sn") return cumVaoSan(bot, 30);
@@ -3091,7 +3092,7 @@ function hdCoUuTien(bot) { // rẻ, không tác dụng phụ: có hoạt động
     }
     {
       const L = TK().lich();
-      if (L && (L.pha === "bd" || L.pha === "danh") && Date.now() < (L.het || 0) && bot.hdNgay.tk !== `${L.gio || ""}|${L.kc || 0}` && bot.hdNhuong !== "tk" + L.kc) return "tk" + L.kc;
+      if (L && tkDuocVao(bot) && (L.pha === "bd" || L.pha === "danh") && Date.now() < (L.het || 0) && bot.hdNgay.tk !== `${L.gio || ""}|${L.kc || 0}` && bot.hdNhuong !== "tk" + L.kc) return "tk" + L.kc; // party ngoài: khỏi nhường việc dài cho trận không được vào
     }
     if (bot.idx < 20) {
       const L = PLD().lich();

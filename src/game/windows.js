@@ -1417,6 +1417,7 @@ export class GameWindows {
     else if (D.loai === "satThuGian") L.push(`Mở ra ${D.so} Sát Thủ Giản theo cấp nhân vật`, "Chuột phải: mở");
     else if (D.loai === "shxt") L.push(`+${D.so} mảnh bản đồ Sơn Hà Xã Tắc (đang có ${h.shxt | 0})`, "Chuột phải: dùng");
     else if (D.loai === "pldBac") L.push("Đưa thẳng tới bờ Bắc Phong Lăng Độ", "Dùng ở thành thị / thôn trấn hoặc bờ Nam, cần có môn phái", "Chuột phải: dùng");
+    else if (D.loai === "thanHanh") L.push("Chuột phải: chọn nơi đến — mọi thành / bãi luyện công", "Không tới được Điểm báo danh Tống Kim — đi bằng Xa phu"); // Thần Hành Phù (ms:30192): khác Thổ Địa Phù (về thành, không chọn đích) — soát 30/11
     else if (D.loai === "kinhNghiem") L.push(`+${fmt(D.kn || 0)} điểm kinh nghiệm`, "Chuột phải: dùng");
     else if (D.loai === "kyNang") L.push(`Mọi kỹ năng đã học +${D.cap} cấp trong ${D.ngay} ngày`, `Cộng dồn tối đa +3 (đang +${ccCong(h)}) — hạn trôi cả lúc rời mạng`,
       ...(D.capNv ? [`Cần cấp ${D.capNv}${(h.lvl | 0) < D.capNv ? " (chưa đủ)" : ""}`] : []), "Chuột phải: dùng");

@@ -636,7 +636,7 @@ async function xuLyApi(req, res, p) {
     if (chBM) return loi(res, 403, chBM.msg, chBM.ma);
     // đứng gần NPC (may-chu/npc-gan.js — anh 13/11 công cụ gọi Dã Tẩu / Nhiếp Thí Trần / Hắc Bạch Sứ Giả từ bãi train): sai bản đồ / xa -> ném 400 ma "xa-npc"
     // (đã ghi cờ); cửa hàng, rương chứa đồ, Trợ Thủ ở thành, Tự làm kẹt: chỉ ghi
-    NG.chan(tk, p, m, body);
+    await NG.chan(tk, p, m, body); // npc-gan.js chan async (chờ nhịp khi sai bản đồ — soát 30/11)
     if (p === "/api/toi" && m === "GET") return guiJson(res, 200, thongTin(tk));
     if (p === "/api/nhip" && m === "POST") return nhip(res, tk, body, trang);
     if (p === "/api/chat" && m === "POST") return guiJson(res, 200, TG.chat(tk, body));

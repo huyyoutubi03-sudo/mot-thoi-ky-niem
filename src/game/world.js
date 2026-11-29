@@ -66,6 +66,9 @@ const PK_LUI_CHO = 10, PK_LUI_TOI = 90;
 // số khung 1 vòng chạy = RunFrame × RunSpeed / CurrentRunSpeed (CurrentRunSpeed = RunSpeed × (100 + % tốc độ) / 100, ít nhất 10), số nguyên
 const RUN_FRAME = 14, RUN_SPEED = 10;
 const runDur = (ms) => Math.max(1, Math.floor((RUN_FRAME * RUN_SPEED) / Math.max(10, Math.floor((RUN_SPEED * (100 + (ms || 0))) / 100)))) * TICK;
+// Bước chân người khác / bot vẽ theo mốc (lướt Tống Kim 30/11): pha chạy gắn theo QUÃNG ĐƯỜNG ĐÃ VẼ (ldist), không theo giờ thật —
+// như Thần Long (RL_THANLONG.BUOC) và như nhân vật mình (runDur theo tốc chạy). 1 vòng chạy ở tốc chuẩn RUN đi đúng RUN × DUR.run ≈ 105 px;
+// chạy nhanh hơn (ngựa / Phi Tốc hoàn) thì chân nhanh theo, chạy chậm / bị kẹp VE_CAP thì chân chậm theo, đứng yên thì chân đứng yên.
 // lên / xuống ngựa cách nhau ít nhất NGUA_CHO giây (anh 28/10 — client MSG_CANT_SWITCH_HORSE "Bạn quá mệt rồi không thể tiếp tục lên hoặc xuống
 // ngựa."): lần đổi gần nhất (performance.now — đổi bản đồ không đếm lại)
 const NGUA_CHO = 3;
@@ -694,7 +697,7 @@ export class World {
     for (const n of this.npcs) {
       if (n.role === "dummy" || (!coSap && n.sap) || (coSap === "chi" && !n.sap) || (n.sap && this.P.settings.anSap)) continue; // anSap: sạp đang ẩn (Trợ Thủ → Khác)
       // vật bản đồ: khung theo hình đã vẽ (đống rương rộng ~80 điểm)
-      const hit = n.obj ? Math.abs(x - n.x) < 40 && y < n.y + 14 && y > (n.top ?? n.y - 70) : Math.abs(x - n.x) < 28 && y < n.y + 12 && y > n.y - 95;
+      const hit = n.obj ? Math.abs(x - n.x) < 40 && y < n.y + 14 && y > (n.top ?? n.y - 70) : Math.abs(x - n.x) < 28 && y < n.y + 12 && y > (n.top ?? n.y - 95); // khung bắt theo hình đã vẽ (drawNpcBody đặt n.top) như quái ở dưới — hình cao (rồng, xe ngựa) bấm phần trên vẫn trúng
       // sạp trông hộ đứng sát NPC (anh 10/11 — "sạp hàng nằm cùng Dã Tẩu, bấm toàn bị nhầm"): xét cả chiều ngang, sạp kém NPC thật 1 khoảng (bản cũ chỉ so chiều dọc)
       if (hit) { const d = Math.abs(x - n.x) + Math.abs(y - (n.y - 45)) * 0.35 + (n.sap ? 14 : 0); if (d < bd) { bd = d; best = n; } }
     }
@@ -890,7 +893,7 @@ export class World {
   // đánh). Đòn mới (atkN đổi) đánh lại từ khung đầu, đánh hết đòn mới đổi động tác khác.
   updateOther(e, dt) {
     e.t += dt;
-    const xCu = e.x, yCu = e.y, vtCu = e.vt; // kẹp tốc độ vẽ (độ mượt bước 2): vị trí + đồng hồ trước bước này
+    const xCu = e.x, yCu = e.y, vtCu = e.vt, datMoi = !!e.vuaDat; // kẹp tốc độ vẽ (độ mượt bước 2): vị trí + đồng hồ trước bước này
     const B = e.buf; if (!B.length) return;
     // thời điểm vẽ (đồng hồ người đó): bám êm thời điểm nên vẽ (buocVe — không nhảy lùi khi tin tới muộn, không nhảy tới khi tin tới lại)
     // người đó đang đứng yên (2 mốc cuối trùng chỗ — độ mượt bước 1, 13/11 tối): đồng hồ vẽ chạy theo thời gian thật, không dừng ở mốc cuối (lúc đứng yên mốc chỉ tới
@@ -911,6 +914,10 @@ export class World {
     } else { e.x = a.x; e.y = a.y; }
     // Kẹp tốc độ vẽ (độ mượt bước 2, 29/11): vị trí vẽ nhảy quá VE_CAP trong 1 bước thì giữ lại ở VE_CAP và lùi đồng hồ vẽ theo tỉ lệ để đuổi êm ở bước sau; bot Tống Kim (đồng hồ riêng _veBot) và mốc mới sau reset thì không kẹp.
     if (!e.tkb && !e.vuaDat && vtCu != null) { const dd = Math.hypot(e.x - xCu, e.y - yCu); if (dd > VE_CAP) { const kk = VE_CAP / dd; e.x = xCu + (e.x - xCu) * kk; e.y = yCu + (e.y - yCu) * kk; e.vt = vtCu + (e.vt - vtCu) * kk; } } else e.vuaDat = 0;
+    // Pha chạy theo quãng đường THẬT SỰ ĐÃ VẼ trong bước này (sau kẹp VE_CAP): e.t vẫn chạy theo giờ thật cho đòn / nhảy / đứng,
+    // còn e.tChay chỉ nhích theo ldist đã vẽ — chân không chạy tại chỗ lúc bị kẹp / chờ mốc, không reset về khung 0 mỗi lần
+    // chạy -> đứng -> chạy (setAct vẫn reset e.t như cũ). Mốc mới sau reset thì pha về 0, khỏi nhảy khung.
+    if (datMoi) e.tChay = 0; else e.tChay = (((e.tChay || 0) + ldist(xCu, yCu, e.x, e.y) / RUN) % DUR.run + DUR.run) % DUR.run;
     e.fight = a.fight;
     if (a.act === "attack" && a.atkN !== e.atkN) { e.atkN = a.atkN; e.attack = a.atk; e.dir = a.dir; e.act = "attack"; e.t = 0; return; }
     if (e.act === "attack" && e.t < (e.tkb && e.atkDur ? e.atkDur : DUR.attack)) return; // bot Tống Kim: độ dài đòn theo tốc đánh của bot (tkbot.js tkTaoBot)
@@ -1941,7 +1948,7 @@ export class World {
       }
       for (const e of list) if (left.has(e)) body(e);
     } else for (const e of list) body(e);
-    if (vc && !AN.fx) this.vcDraw(ctx); // đạn võ công đang bay + hình vận công / trúng / tan
+    if (vc && !AN.fx) this.vcDraw(ctx, cam, vw, vh); // 7-hieu-ung-chieu: dua khung nhin cho tkFxBo chi dem hinh trong man hinh
     if (!this.hero.auto || this.hero.auto.hien.tenVat) for (const d of drops) if (d.top != null) this.label(ctx, d.x, d.top - 4, d.name, d.color);
     if (!AN.ten) for (const e of list) e.kind === "hero" || e.kind === "other" || (e.tkb && !e.tkq) ? this.drawHeroLabel(ctx, e) : e.kind === "npc" ? this.drawNpcLabel(ctx, e) : this.drawMobLabel(ctx, e);
     if (this.chiDan) this.veChiDan(ctx, this.chiDan); // chỉ đường tân thủ (tanthu.js)
@@ -2009,13 +2016,19 @@ export class World {
   // mỗi khung chỉ còn 1 drawImage thay cho 1 gradient + nhiều đường bezier. Cánh "lua"
   // nhấp nháy theo thời gian nên vẫn vẽ trực tiếp như cũ. Hình/màu/cỡ cánh không đổi.
   _veCanhVong(ctx, dang, K, L, W, t, i) {
-    if (dang !== "lua") {
+    if (dang === "lua") {
+      // Độ mượt 30/11/2026 (P3): cánh lửa nhấp nháy theo sin(t*6 + i*1.7) — lượng tử hóa thành 8 pha, mỗi pha 1 sprite như các dạng cánh khác
+      // (bước pha 0,13 giây, dài cánh lệch tối đa ~1,1 px so với vẽ liên tục — mắt thường không phân biệt). Hình/màu/cỡ không đổi.
+      const PHA = 8, BUOC = (Math.PI * 2) / PHA, goc = ((t * 6 + i * 1.7) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2), ph = Math.floor(goc / BUOC);
+      const sp = this._canhVongSprite("lua|" + ph, K, L, W, (ph + 0.5) * BUOC / 6);
+      if (sp) { ctx.drawImage(sp.cv, -sp.hw, -sp.hh); return; }
+    } else {
       const sp = this._canhVongSprite(dang, K, L, W);
       if (sp) { ctx.drawImage(sp.cv, -sp.hw, -sp.hh); return; }
     }
     this._veCanhVongThan(ctx, dang, K, L, W, t, i);
   }
-  _canhVongSprite(dang, K, L, W) {
+  _canhVongSprite(dang, K, L, W, tVe = 0) {
     if (typeof document === "undefined") return null;
     const cache = K._vongCanh || (K._vongCanh = new Map());
     const key = dang + "|" + L + "|" + W;
@@ -2025,7 +2038,7 @@ export class World {
     const cv = document.createElement("canvas"); cv.width = cw; cv.height = ch;
     const c = cv.getContext("2d");
     c.translate(cw / 2, ch / 2);
-    this._veCanhVongThan(c, dang, K, L, W, 0, 0);
+    this._veCanhVongThan(c, dang.split("|")[0], K, L, W, tVe, 0);
     sp = { cv, hw: cw / 2, hh: ch / 2 };
     cache.set(key, sp);
     return sp;
@@ -2190,16 +2203,17 @@ export class World {
     const K = VONG_KIEU[other ? p.vongKieu : (this.hero && this.hero.vongKieu)] || VONG_KIEU.long;
     const x = p.x, y = p.y - kcZ;
     // Giảm nhẹ lag 29/11/2026 — người khác/bot: ghép sẵn cả vòng vào canvas riêng,
-    // vẽ lại cách khung (luân phiên theo thực thể), khung còn lại vẽ lại ảnh cũ tại vị trí mới:
+    // vẽ lại cách khung (luân phiên theo thực thể, P2: 1/3 khung), khung còn lại vẽ lại ảnh cũ tại vị trí mới:
     // vòng xoay chậm (1 vòng/30 giây) nên mắt thường không thấy khựng, không nhấp nháy, không mất vòng.
     if (other && typeof document !== "undefined") {
       let vc = p._vongCv;
       if (!vc || vc.K !== K || vc.n !== n) {
         const cv = document.createElement("canvas"); cv.width = 124; cv.height = 78;
-        vc = p._vongCv = { cv, K, n, le: ((this._vongDem = (this._vongDem || 0) + 1) % 2) === 0 };
+        vc = p._vongCv = { cv, K, n, dem: (this._vongDem = (this._vongDem || 0) + 1) % 3 };
       }
-      vc.le = !vc.le;
-      if (vc.le) {
+      // Độ mượt 30/11/2026 (P2): vẽ lại 1/3 khung thay vì 1/2 — vòng xoay 1 vòng/30 giây nên bước xoay chỉ từ 0,8° lên 1,2° mỗi lần vẽ lại, mắt thường không phân biệt; luân phiên lệch nhau theo thực thể như cũ.
+      vc.dem = (vc.dem + 1) % 3;
+      if (vc.dem === 0) {
         const c = vc.cv.getContext("2d");
         c.save(); c.clearRect(0, 0, 124, 78); c.translate(62, 39); c.globalAlpha = 0.92;
         this._veVongSenThan(c, 0, 0, other, K, n);
@@ -2365,6 +2379,8 @@ export class World {
     const dur = { stand: DUR.stand[sex], run: other ? DUR.run : runDur(p.moveSpeed), attack: other ? p.atkDur || DUR.attack : p.cast ? p.castDur : p.atkDur, hurt: other ? DUR.hurt : p.hurtDur ?? DUR.hurt, die: 1.2, sit: undefined, jump: (kcN || 18) / 18 }[p.act];
     // võ công đánh nhiều đòn (Thiên Vương…): động tác đánh lặp lại mỗi đòn (p.swing giây)
     const sw = !other && p.act === "attack" && p.cast && p.swing;
+    // người khác / bot vẽ theo mốc: lúc chạy thì khung chân lấy theo quãng đường (e.tChay — updateOther), không lấy p.t theo giờ thật
+    const tVe = sw ? p.t % p.swing : (p.act === "run" && other ? (p.tChay ?? p.t) : p.t);
     // bóng mờ khi vung chiêu (BLUR_* ở đầu tệp): chụp hình đang vẽ mỗi BLUR_GAP, vẽ các bản cũ mờ dần dưới thân
     if (!other) {
       const tt = sw ? p.t % p.swing : p.t, dd = sw ? p.swing : dur, B = p.blurs || (p.blurs = []);
@@ -2386,10 +2402,10 @@ export class World {
     const tint = nTT ? nTT.tint : (!other || p.tkb) && this.quaiVC && this.tkNhuom(p) ? this.mobTint(p) : ""; // bot Tống Kim: nhuộm choáng / chậm / độc như quái (giới hạn — tkNhuom)
     this._veVongSen(ctx, p, other, kcZ); // vòng rồng lam chuyển sinh: số cánh = số lần, xoay 1 vòng/30 giây (Huy chốt mẫu 15:52 ngày 27/11/2026)
     this._veVongSang(ctx, p, other, kcZ); // P4: vòng sáng dưới chân, trước thân
-    let r = jx.draw(ctx, p.look, { act: A, dir: p.dir, t: sw ? p.t % p.swing : p.t, duration: sw ? p.swing : dur, x: p.x, y: p.y - kcZ, alpha: hid ? HIDE_ALPHA : 1, ...(tint ? { loc: tint } : {}) });
-    if (!r && kcN) r = jx.draw(ctx, p.look, { act: fight ? "FightRun" : "NormalRun", dir: p.dir, t: p.t, duration: DUR.run, x: p.x, y: p.y - kcZ, alpha: hid ? HIDE_ALPHA : 1, shadow: false }); // hình nhảy đang tải: tạm hình chạy, không biến mất
-    this._veVkSang(ctx, p, other, jx, A, p.dir, sw ? p.t % p.swing : p.t, sw ? p.swing : dur, kcZ);
-    this._veSangVuKhi(ctx, p, other, jx, A, p.dir, sw ? p.t % p.swing : p.t, sw ? p.swing : dur, kcZ, hid); // phát sáng vũ khí mặc định theo hệ (Huy lệnh 29/11/2026)
+    let r = jx.draw(ctx, p.look, { act: A, dir: p.dir, t: tVe, duration: sw ? p.swing : dur, x: p.x, y: p.y - kcZ, alpha: hid ? HIDE_ALPHA : 1, ...(tint ? { loc: tint } : {}) });
+    if (!r && kcN) r = jx.draw(ctx, p.look, { act: fight ? "FightRun" : "NormalRun", dir: p.dir, t: tVe, duration: DUR.run, x: p.x, y: p.y - kcZ, alpha: hid ? HIDE_ALPHA : 1, shadow: false }); // hình nhảy đang tải: tạm hình chạy, không biến mất
+    this._veVkSang(ctx, p, other, jx, A, p.dir, tVe, sw ? p.swing : dur, kcZ);
+    this._veSangVuKhi(ctx, p, other, jx, A, p.dir, tVe, sw ? p.swing : dur, kcZ, hid); // phát sáng vũ khí mặc định theo hệ (Huy lệnh 29/11/2026)
     p.top = p.y - kcZ + (r ? Math.max(-150, r.top) : -90);
   }
   drawHeroLabel(ctx, p) {
@@ -2432,7 +2448,9 @@ export class World {
   mobDrawOpt(m) {
     const act = { stand: m.aggro ? "fightStand" : "stand1", walk: "walk", run: "run", attack: m.atkAct || "attack1", hurt: "hurt", die: "die" }[m.act];
     // quái bản chung đánh nhanh hơn (m.tocDanh — quaichung.js): hình vung đòn chạy nhanh theo, vừa khít atkDur đã rút
-    return { act, dir: m.dir, t: m.act === "attack" && m.tocDanh ? m.t * m.tocDanh : m.t, x: m.x, y: m.y, alpha: m.alive ? 1 : Math.max(0, 1 - Math.max(0, m.deadT - 1.2) / 1.3) };
+    // quân Tống Kim vẽ theo mốc ở máy không chạy não (m.ngoai — tkCapNhatBinh -> updateOther): lúc chạy thì khung chân theo quãng đường (m.tChay) như người khác
+    const tMob = m.act === "run" && m.tkb && m.ngoai ? (m.tChay ?? m.t) : (m.act === "attack" && m.tocDanh ? m.t * m.tocDanh : m.t);
+    return { act, dir: m.dir, t: tMob, x: m.x, y: m.y, alpha: m.alive ? 1 : Math.max(0, 1 - Math.max(0, m.deadT - 1.2) / 1.3) };
   }
 
   // NPC: động tác đứng của kho NPC, tên trên đầu (TẠM màu vàng nhạt — client chưa tìm được màu tên NPC hội thoại)

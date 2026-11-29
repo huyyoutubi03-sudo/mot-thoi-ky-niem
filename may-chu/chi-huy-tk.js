@@ -1,5 +1,7 @@
 // Bảng chỉ huy tổ đội Tống Kim (Huy lệnh 22:09/22:11/22:13/22:21 ngày 27/11/2026).
-//   - Mỗi phe 13 đội × 8 acc bot, hỗn hợp đủ phái, chia rắn theo phái + sức để 2 phe điều nhau.
+//   - Mỗi phe 8 đội × 8 acc bot, hỗn hợp đủ phái, chia rắn theo phái + sức để 2 phe điều nhau.
+//     (Huy chốt 30/11/2026: khớp 8 party vào trận của Hunk B
+//     npc-choi.js tkDuocVao; 13 đội cũ đúng cho 104 bot/bên, nay chỉ 64 bot/bên vào trận.)
 //   - Chiến thuật cổng (Huy lệnh 13:09 ngày 29/11/2026; sửa 00:07 30/11/2026):
 //     3 cổng mỗi phe lấy từ dữ liệu chiến trường thật (phe.cong.bay — cụm bẫy
 //     cổng đại doanh). 2 cổng CÁNH mỗi cổng 1 đội THỦ đứng TẢN RA thành hàng
@@ -21,17 +23,15 @@ const TK = () => require("./tong-kim");
 const NK = () => require("./nhat-ky");
 
 const DUOC = new Set(["test1", "test2"]);
-const SO_DOI = 13;
+const SO_DOI = 8; // khớp 8 party vào trận (Hunk B) — xem ghi chú đầu file
 const NEO_TEN = { soaiTa: "Nguyên Soái ta", traiTa: "Hậu doanh ta", tienTa: "Tiền tuyến ta", soaiDich: "Nguyên Soái địch", traiDich: "Hậu doanh địch", tienDich: "Tiền tuyến địch",
   congTa1: "Cổng 1 ta", congTa2: "Cổng 2 ta", congTa3: "Cổng 3 ta", congDich1: "Cổng 1 địch", congDich2: "Cổng 2 địch", congDich3: "Cổng 3 địch" };
 const BK = { giu: 400, cong: 600, ungCuu: 600, rut: 300 }; // bán kính giao chiến quanh neo
-// Giáo án dự phòng khi không đọc được cụm cổng (thiếu/hỏng dữ liệu cong.bay): neo cũ, đủ 13 đội.
+// Giáo án dự phòng khi không đọc được cụm cổng (thiếu/hỏng dữ liệu cong.bay): neo cũ, đủ 8 đội (6 công + 2 thủ).
 const GIAO_AN_CU = [
   { cheDo: "cong", neo: "tienDich" }, { cheDo: "cong", neo: "tienDich" }, { cheDo: "cong", neo: "soaiDich" },
   { cheDo: "cong", neo: "traiDich" }, { cheDo: "cong", neo: "tienDich" }, { cheDo: "cong", neo: "soaiDich" },
-  { cheDo: "cong", neo: "traiDich" },
-  { cheDo: "giu", neo: "traiTa" }, { cheDo: "giu", neo: "traiTa" }, { cheDo: "giu", neo: "tienTa" },
-  { cheDo: "giu", neo: "tienTa" }, { cheDo: "giu", neo: "soaiTa" }, { cheDo: "giu", neo: "soaiTa" },
+  { cheDo: "giu", neo: "traiTa" }, { cheDo: "giu", neo: "tienTa" },
 ];
 const XUAT_MS = 45000;      // đội công tập trung ở cổng giữa phe mình trong 45 giây đầu trận rồi mới đánh ra
 const CONG_BK = 700;        // bán kính tính áp lực địch quanh 1 cổng (ldist — dy nhân đôi như mọi khoảng cách trong game)
@@ -145,11 +145,11 @@ function viTri(neo, phe, D) {
   return p;
 }
 
-// Giáo án chiến thuật cổng (Huy lệnh 00:07 ngày 30/11/2026): 2 cổng cánh mỗi
+// Giáo án chiến thuật cổng (Huy lệnh 00:07 ngày 30/11/2026; SO_DOI = 8: 6 công + 2 thủ): 2 cổng cánh mỗi
 // cổng 1 đội THỦ đứng tản ra; tất cả đội còn lại CÔNG cổng giữa địch. Cổng
 // giữa phe mình không còn đội thủ thường trực — cổng bị công mạnh thì cơ chế
 // ứng cứu (cuuCong) vẫn điều đội qua. Không đọc được cụm cổng thì dùng giáo
-// án dự phòng (neo cũ), đủ 13 đội.
+// án dự phòng (neo cũ), đủ 8 đội (6 công + 2 thủ).
 function giaoAn(D, phe) {
   const g = congCua(D);
   if (!g) return GIAO_AN_CU.map((v) => ({ ...v }));
@@ -182,7 +182,8 @@ function chiaDoi(D) {
     });
     const ds = Array.from({ length: SO_DOI }, () => []);
     // Rắn cân bằng: dãy dài 2*SO_DOI, mỗi đội xuất hiện đúng 2 lần/chu kỳ
-    // (đầu/cuối lặp) để 104 bot chia đúng 8/đội, 52 bot chia đúng 4/đội.
+    // (đầu/cuối lặp) để 64 bot chia đúng 8/đội. 104 bot/bên (cổng party mở hết)
+    // chia 13/đội — vượt trần tổ đội 8, khi đó phải xem lại SO_DOI.
     const day = []; for (let i = 0; i < SO_DOI; i++) day.push(i); for (let i = SO_DOI - 1; i >= 0; i--) day.push(i);
     let k = 0;
     for (const f of thuTu) {

@@ -51,7 +51,7 @@ const DOC_TOI_DA = 1080; // độc lên mình tối đa 1080 khung (60 giây —
 // bùa / vòng sáng bot xa > 420 không vẽ
 // anh 06/11 lần 6 ("có thể ẩn những skill ở xa người chơi quá, cái này không vấn đề" — 10 bot / phe, muốn ổn định 50–60): hình chiêu của bot / quân / người khác
 // xa mình hơn TK_FX_XA không vẽ
-const TK_FX = 20, TK_BUA_XA = 420, TK_FX_XA = 650;
+const TK_FX = 40, TK_BUA_XA = 420, TK_FX_XA = 650; // TK_FX 20 -> 40 (7-hieu-ung-chieu, staging): tran dong 208 bot + nguoi that, 20 hinh/khung khong du cho cum trong man hinh (video 01:40 30/11). Cap van co, chi hieu ung TRONG khung nhin moi tinh (tkFxBo) — can Huy kiem mat + fps tran that, neu lag thi tra ve 20 (1 hang nay).
 const vungO = (dmgR) => { const r = Math.max(1, dmgR || 1); return Math.max(Math.floor(r / 2), Math.min(r, VUNG_MAX)); };
 const inVung = (x, y, e, n) => { const h = (n + 0.5) * CELL + (e.radius || 0); return Math.abs(e.x - x) <= h && Math.abs(e.y - y) * 2 <= h; };
 const SLOW_T = 18, SLOW_K = 0.5;         // băng sát: chậm 50 % trong 18 vòng (1 giây) × (1 + coldenhance %) — TẠM (quái có võ công bật: khungCham như engine)
@@ -137,7 +137,7 @@ export class VoCongPack {
     if (!e) {
       e = { o: null, fr: [] }; this.files.set(k, e);
       fetch(this.base + "spr/" + k + ".spr").then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status))))
-        .then((ab) => { e.o = openSpr(ab); }).catch(() => { e.bad = true; });
+        .then((ab) => { e.o = openSpr(ab); }).catch((err) => { e.bad = true; if (!e._daBao) { e._daBao = true; console.warn("[vocong] khong tai / mo duoc SPR", k, this.base + "spr/" + k + ".spr", err && err.message); } }); // 7-hieu-ung-chieu: truoc day loi tai SPR im lang (bad=true, khong log) nen hieu ung mat ma console sach — bao 1 lan / khoa de Huy thay trong tran that
     }
     return e.o ? e : null;
   }
@@ -1447,17 +1447,21 @@ export function installVoCong(World) {
     // Tống Kim (anh 06/11 "20 bot giật tưng bừng, 3–9 fps"): 40 bot + quân xả chiêu 90 cùng lúc — hình đạn / trúng phủ kín màn, card đồ họa gánh không
     // nổi. Vẽ tối đa TK_FX hình của bot / quân / người khác mỗi khung (gần mình trước); đạn của mình hoặc nhắm vào mình luôn vẽ. Chỉ bớt vẽ — đạn vẫn bay,
     // vẫn trúng như cũ
-    tkFxBo() {
+    tkFxBo(view) {
       if (!this.tk) return null;
       const p = this.player, L = [], bo = new Set();
-      const them = (x, d) => { if (d > TK_FX_XA) bo.add(x); else L.push([x, d]); }; // xa quá: bỏ luôn
-      for (const m of this.mis || []) { if (m.t < 0) continue; const s = m.src || {}; if ((!s.ptA && !s.ao) || m.tgt === p) continue; them(m, ldist(m.x, m.y, p.x, p.y)); }
-      for (const f of this.vfx || []) { if (!f.e || f.e === p) continue; them(f, ldist(f.e.x, f.e.y, p.x, p.y)); }
+      // 7-hieu-ung-chieu: chi tinh hinh TRONG khung nhin vao cap TK_FX. Ban cu dem ca hinh ngoai man hinh (ban kinh 650 quanh nguoi choi ~3 lan
+      // dien tich man hinh 854x480) nen hinh ngoai man hinh chiem het 20 suat, hinh trong man hinh bi bo ve. Hinh ngoai man hinh van bi bo ve
+      // (vo hinh tren canvas) nhung khong chiem suat nua; dan van bay / trung nhu cu (vcUpdate khong dung bo nay).
+      const M = 200, inView = view && view.cam ? (x, y) => x > view.cam.x - M && x < view.cam.x + view.vw + M && y > view.cam.y - M && y < view.cam.y + view.vh + M : null;
+      const them = (x, d, xv, yv) => { if (d > TK_FX_XA) { bo.add(x); return; } if (inView && !inView(xv, yv)) { bo.add(x); return; } L.push([x, d]); }; // xa quá / ngoài màn hình: bỏ luôn
+      for (const m of this.mis || []) { if (m.t < 0) continue; const s = m.src || {}; if ((!s.ptA && !s.ao) || m.tgt === p) continue; them(m, ldist(m.x, m.y, p.x, p.y), m.x, m.y); }
+      for (const f of this.vfx || []) { if (!f.e || f.e === p) continue; them(f, ldist(f.e.x, f.e.y, p.x, p.y), f.e.x, f.e.y); }
       if (L.length > TK_FX) { L.sort((a, b) => a[1] - b[1]); for (const [x] of L.slice(TK_FX)) bo.add(x); }
       return bo.size ? bo : null;
     },
-    vcDraw(ctx) {
-      const VC = this.P.vc, bo = this.tkFxBo();
+    vcDraw(ctx, cam, vw, vh) {
+      const VC = this.P.vc, bo = this.tkFxBo(cam ? { cam, vw, vh } : null); // khong co cam (goi cu): ve nhu ban cu, chi theo ban kinh
       for (const m of this.mis || []) {
         if (m.t < 0 || (bo && bo.has(m))) continue;
         const d = m.d;

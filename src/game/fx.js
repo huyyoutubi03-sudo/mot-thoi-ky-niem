@@ -15,7 +15,7 @@ export class FxPack {
     const r = await fetch(base + "fx.json");
     if (!r.ok) throw new Error("Không đọc được fx.json");
     const meta = await r.json(), imgs = {}, flyImgs = {};
-    const img = (file, to, id) => new Promise((ok) => { const im = new Image(); im.onload = im.onerror = ok; im.src = base + file; to[id] = im; });
+    const img = (file, to, id) => new Promise((ok) => { const im = new Image(); im.onload = ok; im.onerror = () => { console.warn("[fx] khong tai duoc hinh hieu ung trung don", id, base + file); ok(); }; im.src = base + file; to[id] = im; }); // 7-hieu-ung-chieu: truoc day loi tai im lang, hieu ung trung don (63-65) mat ma console sach
     await Promise.all(Object.entries(meta.fx).flatMap(([id, f]) => [img(f.file, imgs, id), f.fly ? img(f.fly.file, flyImgs, id) : null]));
     return new FxPack(meta, imgs, flyImgs);
   }

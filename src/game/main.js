@@ -5508,17 +5508,19 @@ function loop(now) {
   const t0 = performance.now();
   world.draw(ctx, cam, vw / zoom, vh / zoom);
   fpsTick(now, performance.now() - t0);
+  const t1 = performance.now(); // P4: đo phần còn lại của khung ngoài world.draw
   hud();
   const p = world.player;
   P.hud.drawMinimap({ player: p, mobs: world.mobs, npcs: world.npcs.filter((n) => n.name && n.role !== "dummy" && !(P.settings.anSap && n.sap) && (n.key || n.ld || n.tk || n.bh || n.viec || n.sat || n.pq || n.bc || n.vd || n.mc || n.dn || n.pld || n.tay || n.ldRa || (typeof n.script === "string" && /(路人_礼官|驿站车夫对话)\.lua$/.test(n.script)))), others: [...world.others.values()].filter((e) => !e.an || world.thayAn(e)), /* ẩn thân: không hiện chấm (anh 12/11) */ path: p.path, dong: world.dongMinh, tk: TongKim.laTo() && TongKim.st ? { phe: TongKim.st.phe, pheNguoi: TongKim.pheNguoi } : LoiDai.mm(), diem: DuaNgua.mm() }); // Tống Kim: màu chấm theo phe (hud.js); lôi đài: tuyển thủ còn sống — bên kia đỏ, bên mình xanh lá (loidai.js mm); đường đua: hộp vàng, đích xanh lá (duangua.js mm)
   if (DT) DT.tick();
+  fps.khac += performance.now() - t1; // P4
   requestAnimationFrame(loop);
 }
 // bộ đo FPS góc trái trên (anh muốn 23/10): khung hình / giây, thời gian 1 khung, thời gian vẽ cảnh, số quái đang sống
 const fpsEl = document.createElement("div");
 fpsEl.id = "fps";
 document.body.appendChild(fpsEl);
-const fps = { n: 0, at: 0, draw: 0, logic: 0 };
+const fps = { n: 0, at: 0, draw: 0, logic: 0, khac: 0 }; // khac: hud + bản đồ nhỏ + DT.tick sau world.draw (đo 30/11/2026, P4 — ngoài cột "vẽ")
 let fpsLast = 0;
 function fpsTick(now, drawMs) {
   fps.n++; fps.draw += drawMs;
@@ -5528,11 +5530,11 @@ function fpsTick(now, drawMs) {
   fpsLast = Math.round(f); // điện thoại: dòng FPS + mạng dưới thanh nhân vật (dienthoai.js _mang)
   // + vì sao ít khung (anh 03/11): cửa sổ không dùng (khungNen) / trình duyệt chỉ gọi vẽ ít lần (rafHz — Edge / Windows hãm, không phải game)
   rsTick(f, (fps.logic + fps.draw) / fps.n);
-  fpsEl.textContent = `FPS ${Math.round(f)} · ${(1000 / f).toFixed(1)} ms · logic ${(fps.logic / fps.n).toFixed(1)} ms · vẽ ${(fps.draw / fps.n).toFixed(1)} ms · quái ${world.mobs.filter((m) => m.alive).length}`
+  fpsEl.textContent = `FPS ${Math.round(f)} · ${(1000 / f).toFixed(1)} ms · logic ${(fps.logic / fps.n).toFixed(1)} ms · vẽ ${(fps.draw / fps.n).toFixed(1)} ms · khác ${(fps.khac / fps.n).toFixed(1)} ms · quái ${world.mobs.filter((m) => m.alive).length}`
     + (rs < 1 ? ` · nét ${Math.round(rs * 100)}%` : "")
     + (khungNenNay() ? ` · cửa sổ không dùng: tối đa ${khungNen}` : "") + (rafHz && rafHz < 30 ? ` · trình duyệt chỉ cho ${rafHz} lần / giây` : "");
   fpsEl.classList.toggle("low", f < 30);
-  fps.n = 0; fps.draw = 0; fps.logic = 0; fps.at = now;
+  fps.n = 0; fps.draw = 0; fps.logic = 0; fps.khac = 0; fps.at = now;
   datFps();
 }
 // dải trên rộng 1024 nằm giữa màn hình: cửa sổ không phóng to (anh 29/10 — rộng chừng 1100–1600 px) thì đầu dải lấn vào chỗ bộ đo, chữ

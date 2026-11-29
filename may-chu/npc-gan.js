@@ -154,9 +154,23 @@ function cau(k, vai) {
 // phải đứng gần: không thì 400 + cờ — khác bản đồ: "xa-npc" (mạnh — công cụ gọi từ bãi train); cùng bản đồ mà xa: "xa-npc-gan" (yếu — người thật để khung
 // thoại mở rồi đi xa); chưa rõ chỗ đứng: "npc-vi-tri" (yếu — máy chủ vừa khởi động lại, lỡ nhịp)
 const MA_LY = { "sai-ban-do": "xa-npc", xa: "xa-npc-gan", "chua-vi-tri": "npc-vi-tri" };
-function phaiGan(tk, h, vai, viec, R = R_NPC) {
-  const k = kiemGan(tk.ten, h, vai, R);
+// Chờ nhịp mới khi sai bản đồ (đổi bản đồ vừa xong, nhịp bản đồ mới chưa tới — soát 30/11: Xa phu thả xuống Điểm báo danh 325, bấm ngay Mộ binh quan thì
+// nhịp cũ vẫn ở bãi trước nên bị chặn oan): chờ tối đa CHO_MS, mỗi CHO_BUOC kiểm lại; qua thì làm như bình thường, hết chờ vẫn sai thì chặn như cũ.
+// Chỉ hoãn lỗi sai-ban-do, không bỏ kiểm — công cụ gọi từ bãi khác vẫn bị chặn (chậm ~1,5 giây) và vẫn ghi cờ; "xa" / "chua-vi-tri" chặn ngay như cũ.
+const CHO_MS = 1500, CHO_BUOC = 150;
+const cho = (ms) => new Promise((r) => setTimeout(r, ms));
+async function phaiGan(tk, h, vai, viec, R = R_NPC) {
+  let k = kiemGan(tk.ten, h, vai, R);
   if (k.ok) return k;
+  if (k.ly === "sai-ban-do") {
+    const t0 = Date.now();
+    while (Date.now() - t0 < CHO_MS) {
+      await cho(CHO_BUOC);
+      k = kiemGan(tk.ten, h, vai, R);
+      if (k.ok) return k;
+      if (k.ly !== "sai-ban-do") break;
+    }
+  }
   if (k.ly === "sai-ban-do") choXac(tk, h, k, vai, viec, R); // cờ đỏ chờ 2 nhịp sau xác nhận
   else NT.ghi(tk, h, MA_LY[k.ly] || "npc-vi-tri", `${viec}: ${moTa(k, vai, R)} — đã chặn`);
   throw loiXa(cau(k, vai));
@@ -212,7 +226,7 @@ const TK_NPC = { mo: "moBinh", luat: "moBinh", qn: "quanNhu", shop: "quanNhu", d
 const PLD_NPC = new Set(["mo", "len", "lenhBai", "matDo", "veNam"]);
 // /api/phong-hoa (anh 23/11): mo / vao -> Vệ binh Thành môn (veBinh, 37); huy / ket miễn
 const PH_NPC = new Set(["mo", "vao"]);
-function chan(tk, p, m, b) {
+async function chan(tk, p, m, b) {
   if (m !== "POST" || !CHAN_P.has(p) || !tk || !Array.isArray(tk.nv) || !b || typeof b !== "object") return;
   const o = b.o | 0, h = o >= 0 && o < tk.nv.length ? tk.nv[o] : null;
   if (!h) return; // ô không có nhân vật: API tự báo
@@ -222,23 +236,23 @@ function chan(tk, p, m, b) {
       if (DT_MIEN.has(viec)) return;
       const D = h.daTau || {};
       if (viec === "chon" && D.lenhChon && D.buoc === 2) return; // chọn thưởng ngay sau khi dùng Lệnh bài (khung chọn thưởng hiện tại chỗ)
-      return void phaiGan(tk, h, "daTau", ten);
+      return await phaiGan(tk, h, "daTau", ten);
     }
-    case "/api/sat-thu": return void phaiGan(tk, h, "satThu", ten);
-    case "/api/minh-chu": if (SU_GIA.has(viec)) phaiGan(tk, h, "suGia", ten); else if (viec === "nguoi" || viec === "traoThu") phaiGan(tk, h, "thu", ten); return; // nguoi / traoThu: Người nhận thư (Tiểu Chiêu 337 / Phụng Phụng 464); hai / haiBat giữ kiểm cũ trong lam
-    case "/api/phu-quy": return void phaiGan(tk, h, "thanTai", ten); // Phú Quý Cẩm Hạp: mọi việc ở Thần Tài Biện Kinh
-    case "/api/tay-tuy": if (TT_NPC.has(viec)) phaiGan(tk, h, "tayTuy", ten); else if (TT_XA.has(viec)) phaiGan(tk, h, "xaPhu", ten); return; // đảo Tẩy Tủy: Thích Minh / Xa phu
-    case "/api/tong-kim": if (Object.prototype.hasOwnProperty.call(TK_NPC, viec)) phaiGan(tk, h, TK_NPC[viec], ten); return; // điểm báo danh Tống Kim 325: Mộ binh quan / Quân Nhu quan
-    case "/api/pld": if (PLD_NPC.has(viec)) phaiGan(tk, h, "thuyenPhu", ten); return; // Phong Lăng Độ: Thuyền phu bắc / nam
-    case "/api/phong-hoa": if (PH_NPC.has(viec)) phaiGan(tk, h, "veBinh", ten); return; // Phong Hỏa Liên Thành: Vệ binh Thành môn Biện Kinh
-    case "/api/vong-chan": return void phaiGan(tk, h, "thanLong", ten); // Thần Long đổi vòng dưới chân: mọi việc phải đứng gần (Huy lệnh 29/11/2026)
+    case "/api/sat-thu": return await phaiGan(tk, h, "satThu", ten);
+    case "/api/minh-chu": if (SU_GIA.has(viec)) await phaiGan(tk, h, "suGia", ten); else if (viec === "nguoi" || viec === "traoThu") await phaiGan(tk, h, "thu", ten); return; // nguoi / traoThu: Người nhận thư (Tiểu Chiêu 337 / Phụng Phụng 464); hai / haiBat giữ kiểm cũ trong lam
+    case "/api/phu-quy": return await phaiGan(tk, h, "thanTai", ten); // Phú Quý Cẩm Hạp: mọi việc ở Thần Tài Biện Kinh
+    case "/api/tay-tuy": if (TT_NPC.has(viec)) await phaiGan(tk, h, "tayTuy", ten); else if (TT_XA.has(viec)) await phaiGan(tk, h, "xaPhu", ten); return; // đảo Tẩy Tủy: Thích Minh / Xa phu
+    case "/api/tong-kim": if (Object.prototype.hasOwnProperty.call(TK_NPC, viec)) await phaiGan(tk, h, TK_NPC[viec], ten); return; // điểm báo danh Tống Kim 325: Mộ binh quan / Quân Nhu quan
+    case "/api/pld": if (PLD_NPC.has(viec)) await phaiGan(tk, h, "thuyenPhu", ten); return; // Phong Lăng Độ: Thuyền phu bắc / nam
+    case "/api/phong-hoa": if (PH_NPC.has(viec)) await phaiGan(tk, h, "veBinh", ten); return; // Phong Hỏa Liên Thành: Vệ binh Thành môn Biện Kinh
+    case "/api/vong-chan": return await phaiGan(tk, h, "thanLong", ten); // Thần Long đổi vòng dưới chân: mọi việc phải đứng gần (Huy lệnh 29/11/2026)
     // bang hội (anh 14/11 — THIET-KE-BANG-HOI.md 1.1): chỉ lập bang phải đứng gần Người hướng dẫn bang hội (Ba Lăng / Biện Kinh); việc khác làm ở khung Bang phái, không chặn
-    case "/api/bang-hoi": if (viec === "lap") phaiGan(tk, h, "bangHoi", ten); return;
-    case "/api/khu-bang": if (viec === "xaPhu") phaiGan(tk, h, "xaPhuBang", ten); return; // khu vực bang (đợt 4): Xa phu khu (lộ phí về thành) phải đứng gần
-    case "/api/loi-dai": if (LD_NPC.has((viec || "mo").split(":")[0])) phaiGan(tk, h, "loiDai", ten); return; // Lôi Đài: hội thoại Công Bình Tử
-    case "/api/dua-ngua": if (DN_NPC.has(viec || "mo")) phaiGan(tk, h, "duaNgua", ten); return; // đua ngựa: hội thoại Truy Phong Sứ Giả
-    case "/api/bao-dap-an-su": if (Object.prototype.hasOwnProperty.call(BDAS_NPC, viec)) phaiGan(tk, h, BDAS_NPC[viec], ten); return; // Báo Đáp Ân Sư: Võ sư / Chưởng Đăng Cung Nữ
-    case "/api/kham-nam": if (viec === "kham" || viec === "hoanHinh" || viec === "hoanTinh") phaiGan(tk, h, "thoRen", ten); else if (viec === "muaHl" || viec === "muaDb") phaiGan(tk, h, "thuongNhan", ten); return; // khảm nạm (anh 17/11): Thợ rèn Ba Lăng / Biện Kinh, Hoán Linh Thạch ở Thương nhân thần bí; tt miễn
+    case "/api/bang-hoi": if (viec === "lap") await phaiGan(tk, h, "bangHoi", ten); return;
+    case "/api/khu-bang": if (viec === "xaPhu") await phaiGan(tk, h, "xaPhuBang", ten); return; // khu vực bang (đợt 4): Xa phu khu (lộ phí về thành) phải đứng gần
+    case "/api/loi-dai": if (LD_NPC.has((viec || "mo").split(":")[0])) await phaiGan(tk, h, "loiDai", ten); return; // Lôi Đài: hội thoại Công Bình Tử
+    case "/api/dua-ngua": if (DN_NPC.has(viec || "mo")) await phaiGan(tk, h, "duaNgua", ten); return; // đua ngựa: hội thoại Truy Phong Sứ Giả
+    case "/api/bao-dap-an-su": if (Object.prototype.hasOwnProperty.call(BDAS_NPC, viec)) await phaiGan(tk, h, BDAS_NPC[viec], ten); return; // Báo Đáp Ân Sư: Võ sư / Chưởng Đăng Cung Nữ
+    case "/api/kham-nam": if (viec === "kham" || viec === "hoanHinh" || viec === "hoanTinh") await phaiGan(tk, h, "thoRen", ten); else if (viec === "muaHl" || viec === "muaDb") await phaiGan(tk, h, "thuongNhan", ten); return; // khảm nạm (anh 17/11): Thợ rèn Ba Lăng / Biện Kinh, Hoán Linh Thạch ở Thương nhân thần bí; tt miễn
     case "/api/vuot-ai":
       if (VA_CAM.has(viec)) {
         NT.ghi(tk, h, "xa-npc", `${ten}: gọi thẳng /api/vuot-ai (vào ải chỉ qua hội thoại Nhiếp Thí Trần — /api/sat-thu) — đã chặn`);
@@ -256,7 +270,7 @@ function chan(tk, p, m, b) {
     }
     case "/api/do": {
       const act = String(b.act || ""), t2 = `do ${act}`;
-      if (ACT_SHOP.has(act)) return void phaiGan(tk, h, "shop", t2, R_SHOP); // mua / sửa / mua lại: chặn khi xa cửa hàng (> R_SHOP 400) — trước chỉ ghi "xa-npc-log" (anh 23/11)
+      if (ACT_SHOP.has(act)) return await phaiGan(tk, h, "shop", t2, R_SHOP); // mua / sửa / mua lại: chặn khi xa cửa hàng (> R_SHOP 400) — trước chỉ ghi "xa-npc-log" (anh 23/11)
       if (ACT_RUONG.has(act) && dungRuong(b)) return void ghiXa(tk, h, "ruong", t2, R_RUONG);
       if (act === "thanh" || act === "catDo") return void ghiThanh(tk, h, act, b);
       return;

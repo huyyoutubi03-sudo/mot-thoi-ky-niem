@@ -257,7 +257,11 @@ export class GameMap {
       return im;
     };
     // mini.jpg (bản đồ thu nhỏ, cùng tỉ lệ khung): vẽ lót dưới các ô — ô chưa tải kịp thì thấy hình bản đồ thay vì nền đen (trận 28/11/2026: nền đen thui khi ô chưa về, HUD vẫn hiện); ô đã tải thì đè kín lên trên, không đổi hình
-    const mini = this.info && this.info.mini;
+    // Độ mượt 30/11/2026 (P1): khung nhìn nằm gọn trong bản đồ mà mọi ô trong khung đều đã tải đủ thì mini không còn điểm ảnh nào lộ ra — khỏi vẽ
+    // (tiết kiệm 1 lần tô toàn màn hình đã phóng to mỗi khung); ô thiếu / khung thò ra ngoài biên thì vẫn vẽ lót như cũ. Chỉ xem trộm bộ đệm, không đụng thứ tự LRU.
+    let duO = cam.x >= 0 && cam.y >= 0 && cam.x + vw <= this.w && cam.y + vh <= this.h;
+    if (duO) for (let ty = ty0; ty <= ty1 && duO; ty++) for (let tx = tx0; tx <= tx1; tx++) { const im = C.get(tx + "_" + ty); if (!im || !im.complete || !im.naturalWidth) { duO = false; break; } }
+    const mini = duO ? null : this.info && this.info.mini;
     if (mini) {
       let im = this._miniIm;
       if (!im) { im = new Image(); im.src = T.base + mini.file; this._miniIm = im; }
