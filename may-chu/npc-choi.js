@@ -460,10 +460,15 @@ function snapshot(bot) {
   const doiMap = bot._pxZone != null && bot._pxZone !== bot.zone;
   bot.px = bot.x; bot.py = bot.y; bot._pxZone = bot.zone; bot._pxT = t;
   const act = bot.mucTieu ? "attack" : bot.act;
+  // Ngồi (bày sạp/nghỉ) mà look còn ngựa thì client tra bảng cưỡi ngựa, cột SitDown = -1
+  // với cả 256 hàng vũ khí -> jx.draw trả rỗng, mất hẳn thân người (chỉ còn bảng/tên/vòng).
+  // Luật client: ngồi = đã xuống ngựa (người thật ngồi khi cưỡi ngựa bị chặn). Chỉ mốc sit
+  // bỏ ngựa khỏi look gửi đi; bot.look gốc không đổi, train/đánh vẫn cưỡi ngựa như cũ.
+  const look = act === "sit" ? { ...bot.look, horse: 0 } : { ...bot.look };
   const dx = bot.x - px, dy = bot.y - py, dy2 = dy * 2, dai = Math.hypot(dx, dy2);
   if (dai > 20) bot.dir = _dirCua(dx, dy2); // hướng đứng = hướng vừa đi (trước gần như hằng số 2)
   const mocCu = (f) => [t - Math.round((1 - f) * 1000), Math.round(px + dx * f), Math.round(py + dy * f), bot.dir, act, bot.atkN | 0, 1, bot.mucTieu ? 1 : 0];
-  if (doiMap || dai > 600) return { zone: bot.zone, lvl: bot.h.lvl | 0, npc: 1, look: { ...bot.look }, tr: [mocCu(1 / 3), mocCu(2 / 3), mocCu(1)], hp, mp };
+  if (doiMap || dai > 600) return { zone: bot.zone, lvl: bot.h.lvl | 0, npc: 1, look, tr: [mocCu(1 / 3), mocCu(2 / 3), mocCu(1)], hp, mp };
   // Bo cong theo góc cua với bước trước (không gian nhìn: y nhân 2; dấu cua theo cross).
   let cx = (px + bot.x) / 2, cyv = py + bot.y; // điểm điều khiển Bézier (cyv ở không gian nhìn: (2py+2y)/2)
   const vx0 = bot._vx || 0, vy0 = bot._vy || 0, f0 = Math.hypot(vx0, vy0);
@@ -484,7 +489,7 @@ function snapshot(bot) {
     const qyv = u * u * (py * 2) + 2 * u * e * cyv + e * e * (bot.y * 2);
     return [t - Math.round((1 - f) * span), Math.round(qx), Math.round(qyv / 2), bot.dir, act, bot.atkN | 0, 1, bot.mucTieu ? 1 : 0];
   };
-  return { zone: bot.zone, lvl: bot.h.lvl | 0, npc: 1, look: { ...bot.look }, tr: [moc(0), moc(1 / 3), moc(2 / 3), moc(1)], hp, mp };
+  return { zone: bot.zone, lvl: bot.h.lvl | 0, npc: 1, look, tr: [moc(0), moc(1 / 3), moc(2 / 3), moc(1)], hp, mp };
 }
 
 function hienDien(bot) {
