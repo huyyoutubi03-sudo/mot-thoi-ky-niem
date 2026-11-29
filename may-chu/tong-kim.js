@@ -1102,7 +1102,8 @@ function quanTri(b, tk) {
 
 // Mở/đóng thử qua F10 Lịch hoạt động (may-chu/lich-hd.js gọi thẳng export này — như phong-hoa.js).
 function moThu(qt, b) { return quanTri({ viec: "moThu" }); }
-function dongThu(qt, b) { if (!D || !D.thu) loi("Không có phiên thử Tống Kim nào."); huyTran("thu"); return { dong: 1, l: lich() }; }
+// Đóng thử lũy tiến (Huy 29/11/2026): phiên đã tự kết thúc, phòng D đã mất thì vẫn thành công (dong: 0) để cờ "Đang mở thử" xóa được; trận thật (thu falsy) không đụng tới.
+function dongThu(qt, b) { if (!D || !D.thu) return { dong: 0, daHet: 1, l: lich() }; huyTran("thu"); return { dong: 1, l: lich() }; }
 // Bật ngay (F10 Lịch hoạt động — lich-hd.js): trận THẬT, có thưởng — báo danh 1 phút, đánh đủ CF.danh; soai1/soai2/vaoMuon/soBot để
 // undefined → moTran tự lấy CF đã co giãn; trận đang chạy thì moTran() chặn sẵn.
 function batNgay(qt, b) { return quanTri({ viec: "moTran", baoDanh: 1, danh: CF.danh }); }

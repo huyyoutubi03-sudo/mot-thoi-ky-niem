@@ -539,7 +539,7 @@ function lam(h, b, tk) {
 // quản trị thử: { viec: "mo" (baoDanh?, danh?, chuSoai? phút) | "huy" | "ket" (thang) | "xem" } — "moThu"/"dongThu": F10 Lịch hoạt động (Huy 22:18 27/11/2026)
 function quanTri(b) {
   if (b.viec === "moThu") { if (D && D.ket) D = null; return { s: mo({ thu: true, baoDanh: 1, danh: 3 }), thu: 1 }; }
-  if (b.viec === "dongThu") { if (!D || !D.thu) N.loi("Không có phiên thử Phong Hỏa nào."); if (!huy("thu")) N.loi("Không có trận nào."); return { s: lich(), dong: 1 }; }
+  if (b.viec === "dongThu") { if (!D || !D.thu) return { s: lich(), dong: 0, daHet: 1 }; if (!huy("thu")) N.loi("Không có trận nào."); return { s: lich(), dong: 1 }; } // đóng thử lũy tiến (29/11/2026): phiên đã tự kết thúc thì vẫn thành công để cờ xóa được
   if (b.viec === "mo") { if (D && D.ket) D = null; return { s: mo({ baoDanh: b.baoDanh, danh: b.danh, chuSoai: b.chuSoai }) }; }
   if (b.viec === "huy") { if (!huy()) N.loi("Không có trận nào."); return { s: lich() }; }
   if (b.viec === "ket") { if (!D || D.ket) N.loi("Không có trận nào đang đánh."); ketThuc(!!b.thang, "Quản trị kết thúc trận"); return { s: lich() }; }

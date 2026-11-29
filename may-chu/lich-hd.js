@@ -609,7 +609,9 @@ function dongThu(qt, b) {
   if (!THU_DANG.has(H.id)) loi(`${H.ten}: không có phiên thử nào đang mở.`);
   const M = MOD[H.id]();
   if (typeof M.dongThu !== "function") loi(`${H.ten}: phiên thử tự kết thúc, không cần đóng.`);
-  const r = M.dongThu(qt, b);
+  // Đóng thử lũy tiến (Huy 29/11/2026): module báo "không còn phiên" (phiên đã tự kết thúc, phòng đã mất) thì vẫn xóa cờ và thành công; lỗi thật khác vẫn ném lên, cờ giữ nguyên.
+  let r;
+  try { r = M.dongThu(qt, b); } catch (e) { if (e && typeof e.message === "string" && /^Không có phiên thử/.test(e.message)) r = { dong: 0, daHet: 1 }; else throw e; }
   THU_DANG.delete(H.id);
   NK().ghi("qt", qt.ten, null, `Lịch hoạt động — Đóng thử ${H.ten}`);
   return { ...xem(), thuOk: { id: H.id, ten: H.ten, dong: 1, r: r == null ? null : r } };
