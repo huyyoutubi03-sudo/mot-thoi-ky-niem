@@ -205,6 +205,8 @@ export const VE_NHANH = 1.08, VE_CHAM = 0.85, VE_BAM = 2, VE_SAP_HET = 0.06, VE_
 // anh 06/11 ("quái đánh … không có tính đều đặn"): lệch dưới VE_LUOI giây thì đồng hồ vẽ chạy đúng nhịp (× 1) — không nhanh / chậm theo từng chút đổi
 // của độ chậm mạng (nhịp vung đòn, bước chạy đều hơn); lệch hơn thì bám như cũ phần vượt
 const VE_LUOI = 0.03;
+// Kẹp tốc độ vẽ người khác (độ mượt bước 2, 29/11): vị trí vẽ không nhảy quá VE_CAP px trong 1 bước logic (1/30 giây) — đứng yên rồi vọt / mốc thưa tới muộn thì đuổi êm thay vì nhảy 1 bước; tele / đổi map / tải lại trang (mốc mới sau reset) không kẹp.
+const VE_CAP = 20;
 // bot Tống Kim (World._mocBot — 1 đồng hồ cả trận): độ chậm quên chậm hơn (× BOT_NHO mỗi 0,1 giây), dư BOT_DU — máy chủ trận chạy não 20 bot hay hụt
 // khung (tin cách 120–220 ms), đo thử: hết mốc 1,2 % -> 0,3 % khung, trễ thêm ~40 ms. Soát lần 2 06/11: trước đó quên theo từng dòng bot (nhanh hơn
 // nhiều); sửa quên theo thời gian, đo lại (kt-tkm, 10 bot / phe, trễ giả): hết mốc 1,6 % -> 0 %, trễ vẽ trung vị ~280 -> ~370 ms
@@ -748,7 +750,7 @@ export class World {
       const dangDi = !!last && (last.act === "run" || last.act === "jump");
       if (dangDi && (act === "run" || act === "jump") && x === last.x && y === last.y && ts - last.ts < 0.6) continue;
       // mới thấy / người đó tải lại trang (đồng hồ chạy lại từ 0) / mất tin lâu: bắt đầu lại
-      if (!last || ts <= last.ts - 10 || ts - last.ts > 10) { e.buf = []; e.off = now - ts; }
+      if (!last || ts <= last.ts - 10 || ts - last.ts > 10) { e.buf = []; e.off = now - ts; e.vuaDat = 1; }
       // nghỉ rồi chạy tiếp: chèn mốc "còn ở chỗ cũ" ngay trước mốc mới — chỉ khi mốc trước là lúc đứng (đứng / đánh / ngồi…); mốc trước đang chạy mà mốc thưa
       // (tab ẩn 4 mốc / giây, máy yếu) thì nội suy liền — trước chèn cả lúc này: đứng 0,2 giây rồi vọt 0,05 giây (nhảy cóc, anh 14/11)
       else if (ts - last.ts > (dangDi ? Math.max(0.6, e.gap * 3) : Math.max(0.15, e.gap * 2))) { if (last.x !== x || last.y !== y) e.buf.push({ ...last, ts: ts - Math.min(0.1, Math.max(0.03, e.gap)) }); }
@@ -811,6 +813,7 @@ export class World {
   // đánh). Đòn mới (atkN đổi) đánh lại từ khung đầu, đánh hết đòn mới đổi động tác khác.
   updateOther(e, dt) {
     e.t += dt;
+    const xCu = e.x, yCu = e.y, vtCu = e.vt; // kẹp tốc độ vẽ (độ mượt bước 2): vị trí + đồng hồ trước bước này
     const B = e.buf; if (!B.length) return;
     // thời điểm vẽ (đồng hồ người đó): bám êm thời điểm nên vẽ (buocVe — không nhảy lùi khi tin tới muộn, không nhảy tới khi tin tới lại)
     // người đó đang đứng yên (2 mốc cuối trùng chỗ — độ mượt bước 1, 13/11 tối): đồng hồ vẽ chạy theo thời gian thật, không dừng ở mốc cuối (lúc đứng yên mốc chỉ tới
@@ -829,6 +832,8 @@ export class World {
       if (moving) e.chayLuc = this.time;
       if (moving) e.dir = dirOf(b.x - a.x, (b.y - a.y) * 2);
     } else { e.x = a.x; e.y = a.y; }
+    // Kẹp tốc độ vẽ (độ mượt bước 2, 29/11): vị trí vẽ nhảy quá VE_CAP trong 1 bước thì giữ lại ở VE_CAP và lùi đồng hồ vẽ theo tỉ lệ để đuổi êm ở bước sau; bot Tống Kim (đồng hồ riêng _veBot) và mốc mới sau reset thì không kẹp.
+    if (!e.tkb && !e.vuaDat && vtCu != null) { const dd = Math.hypot(e.x - xCu, e.y - yCu); if (dd > VE_CAP) { const kk = VE_CAP / dd; e.x = xCu + (e.x - xCu) * kk; e.y = yCu + (e.y - yCu) * kk; e.vt = vtCu + (e.vt - vtCu) * kk; } } else e.vuaDat = 0;
     e.fight = a.fight;
     if (a.act === "attack" && a.atkN !== e.atkN) { e.atkN = a.atkN; e.attack = a.atk; e.dir = a.dir; e.act = "attack"; e.t = 0; return; }
     if (e.act === "attack" && e.t < (e.tkb && e.atkDur ? e.atkDur : DUR.attack)) return; // bot Tống Kim: độ dài đòn theo tốc đánh của bot (tkbot.js tkTaoBot)

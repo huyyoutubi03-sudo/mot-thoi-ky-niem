@@ -1,8 +1,9 @@
 // Bảng chỉ huy tổ đội Tống Kim (Huy lệnh 22:09/22:11/22:13/22:21 ngày 27/11/2026).
 //   - Mỗi phe 5 đội × 17 acc bot, hỗn hợp đủ phái, chia rắn theo phái + sức để 2 phe điều nhau.
 //   - Mỗi đội trấn giữ đúng 1 vị trí (neo); công/thủ rõ ràng theo lệnh; đổi lệnh thì cả đội chuyển cùng nhau.
-//   - Giáo án tự động 3 công/2 thủ, thua dồn 4 công, thắng cuối trận 4 thủ; đội công thua -> đội thủ ứng cứu,
-//     người sống sót rút về tập trung đúng vị trí thủ của đội ứng cứu; xoay tua để đội nào cũng được đánh.
+//   - Giáo án tự động 3 công/2 thủ, thua dồn 4 công, thắng cuối trận 4 thủ; đội công thua -> đội thủ ứng cứu
+//     TẠI CHỖ (Huy lệnh 29/11/2026 "đánh tới chết, không rút lui": đội thua giữ lệnh công, ở lại neo đánh
+//     tiếp, không còn lệnh "rut" tự động — "rut" chỉ còn từ lệnh tay quản trị); xoay tua để đội nào cũng được đánh.
 //   - Cổng: đúng tên test1/test2 như camera (thuong-de.js TEN_DUOC_CAMERA) + tàng hình (tang-hinh.js DUOC_TANG_HINH).
 //     test2 không phải admin nên KHÔNG đi qua đường tk.admin.
 //   - Logic chỉ huy đặt ở đây; móc tối thiểu vào tong-kim.js (export vị trí + cờ thu) và npc-choi.js (1 điểm
@@ -147,7 +148,10 @@ function capNhat(D, t, buoc) {
     if (song / tong >= 0.5 && (sq.cheDo === "cong" || sq.cheDo === "ungCuu")) sq.daDanh = true;
     if (sq.cheDo === "cong" || sq.cheDo === "ungCuu") sq.danhGiay += dt;
   }
-  // Tái lập: đội đang rút mà sống lại đủ 70% -> về giáo án; đội ứng cứu về vai mặc định.
+  // Tái lập (29/11/2026 — Huy lệnh "đánh tới chết, không rút lui"): đội thua
+  // KHÔNG rút nữa nên không còn trạng thái "cuu". Đội ứng cứu về vai khi đội
+  // được cứu sống lại đủ 70%; đội từng chờ cứu mà sống lại đủ 70% thì xóa dấu
+  // chờ cứu để lần thua sau lại gọi cứu được.
   // Đội truy kích: địch tái lập đủ 70% thì dừng rượt về vai; địch bị quét sạch thì giữ phòng tuyến vừa chiếm làm vai mới.
   for (const phe of [0, 1]) for (const sq of S.doi[phe]) {
     if (sq.trang === "truy") {
@@ -164,30 +168,39 @@ function capNhat(D, t, buoc) {
       }
       continue;
     }
-    if (sq.trang !== "cuu") continue;
-    const song = songCua(D, sq), tong = sq.tv.length || 1;
-    if (song / tong < NGUONG_CUU) continue;
-    const cuu = S.doi[phe][sq.nhap];
-    sq.trang = "auto"; sq.nhap = null;
-    datLenhSq(sq, sq.vai.cheDo, sq.vai.neo);
-    if (cuu && cuu.dangCuu === sq.id) { cuu.dangCuu = null; cuu.trang = "auto"; datLenhSq(cuu, cuu.vai.cheDo, cuu.vai.neo); }
-    suKien(`Đội ${sq.id + 1} phe ${phe ? "Kim" : "Tống"} tái lập, về giáo án`);
-    xoay(D, phe);
+    if (sq.trang === "ungCuu") {
+      const cuu = S.doi[phe][sq.dangCuu];
+      const tl = cuu ? songCua(D, cuu) / Math.max(1, cuu.tv.length) : 1;
+      if (tl < NGUONG_CUU) continue;
+      sq.trang = "auto"; sq.dangCuu = null;
+      datLenhSq(sq, sq.vai.cheDo, sq.vai.neo);
+      if (cuu) cuu.nhap = null;
+      suKien(`Đội ${sq.id + 1} phe ${phe ? "Kim" : "Tống"} ứng cứu xong, về ${NEO_TEN[sq.vai.neo]}`);
+      xoay(D, phe);
+      continue;
+    }
+    if (sq.nhap != null && sq.trang === "auto") {
+      const song = songCua(D, sq), tong = sq.tv.length || 1;
+      if (song / tong >= NGUONG_CUU) sq.nhap = null;
+    }
   }
-  // Thua đội -> ứng cứu + rút về.
+  // Thua đội -> ứng cứu tại chỗ (29/11/2026 — Huy lệnh "đánh tới chết, không
+  // rút lui"): đội thua GIỮ NGUYÊN lệnh công, ở lại neo đánh tiếp tới chết;
+  // chỉ gọi đội thủ đủ quân tới ứng cứu tại neo của đội thua. Không còn lệnh
+  // "rut" tự động — "rut" chỉ còn từ lệnh tay của quản trị (lam).
   for (const phe of [0, 1]) {
     for (const sq of S.doi[phe]) {
       if ((sq.trang !== "auto" && sq.trang !== "truy") || sq.daDanh === false) continue;
       if (sq.cheDo !== "cong" && sq.cheDo !== "ungCuu") continue;
+      if (sq.nhap != null) continue; // đã gọi cứu: chờ đội cứu tới, không gọi thêm
       const song = songCua(D, sq), tong = sq.tv.length || 1;
       if (song / tong >= NGUONG_THUA) continue;
       const ung = S.doi[phe].filter((q) => q.cheDo === "giu" && q.trang === "auto" && !q.tay && songCua(D, q) / Math.max(1, q.tv.length) >= NGUONG_CUU)
         .sort((a, b) => a.danhGiay - b.danhGiay)[0];
-      if (!ung) continue; // không còn đội thủ đủ quân: giữ thủ, không ứng cứu
-      const neoCuu = ung.neo; // neo thủ cũ của đội ứng cứu = điểm tập trung rút về
+      if (!ung) continue; // không còn đội thủ đủ quân: không ứng cứu, đội thua vẫn đánh tiếp
       ung.dangCuu = sq.id; datLenhSq(ung, "ungCuu", sq.neo); ung.trang = "ungCuu";
-      sq.trang = "cuu"; sq.nhap = ung.id; sq.duoi = null; datLenhSq(sq, "rut", neoCuu);
-      suKien(`Đội ${sq.id + 1} phe ${phe ? "Kim" : "Tống"} thua -> đội ${ung.id + 1} ứng cứu, người sống rút về ${NEO_TEN[neoCuu]}`);
+      sq.nhap = ung.id;
+      suKien(`Đội ${sq.id + 1} phe ${phe ? "Kim" : "Tống"} thua (còn dưới 30%) -> đội ${ung.id + 1} ứng cứu tại ${NEO_TEN[sq.neo]}, đội thua đánh tiếp tới chết`);
     }
   }
   // Bên thắng rượt (Huy dặn 22:50): đội công thắng giao tranh -> CẢ ĐỘI truy kích có đội hình tới phòng tuyến

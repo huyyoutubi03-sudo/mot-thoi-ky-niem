@@ -476,7 +476,7 @@ export function installTkBot(World) {
       if (B.che === "mua") { this.setAct(e, "stand"); if (t >= B.muaT) { B.binh = BINH; B.binhNl = BINH_NL; B.che = "di"; B.hoanT = t + 180; e.toc = this.tkTocBot(e); } return; }
       if (B.hoanT && t > B.hoanT) { B.hoanT = 0; e.toc = this.tkTocBot(e); } // hết Phi Tốc hoàn
       if (tri >= 2 && this.tkTranh(e)) return this.tkDiBuoc(e, dt); // đứng trong vùng lửa / vùng nổ của phe kia: bước ra
-      if (tri >= 2 && this.tkLui(e, dt)) return; // máu thấp còn thuốc: chạy hẳn về phía doanh tới khi đủ máu
+      if (tri >= 2 && this.tkLui(e, dt)) return; // TẮT 29/11/2026 (đánh tới chết): tkLui luôn trả false, bot đánh tiếp
       if (this.tkBua(e)) return;
       if (T.tran && B.che === "di" && this.tkTrongHau(e)) return this.tkRaHau(e, dt); // trận thật: ở hậu doanh (ra trận / hồi sinh / mua thuốc xong) -> ra cổng
       if (this.tkHoTro(e)) return;
@@ -523,7 +523,9 @@ export function installTkBot(World) {
       const B = e.B, T = this.tk, tri = T.tri || 3, t = this.time;
       if (B.che === "ve" || B.che === "mua" || B.luiDen) return;
       if (T.tran && this.tkTrongHau(e)) { if (B.muc) { B.muc = null; T._demT = -1; } return; } // trận thật ở hậu doanh: ra cổng trước (tkRaHau)
-      if (e.hp < e.hpMax * 0.3 && B.binh <= 0) { B.che = "ve"; B.muc = null; e.path = null; return; } // hết thuốc, máu thấp: về doanh
+      // 29/11/2026 (Huy lệnh "đánh tới chết, không rút lui"): hết thuốc + máu
+      // thấp cũng KHÔNG về doanh mua thuốc nữa — đánh tiếp tới khi chết, hồi
+      // sinh lại đủ thuốc (tkNaoMoi). Dòng cũ: B.che = "ve" (về doanh).
       if (B.boQua.size > 30) for (const [k, het] of B.boQua) if (het <= t) B.boQua.delete(k);
       const dem = this.tkDemDuoi(), cu = B.muc, soai = T.tran ? this.tkSoaiNguy(e.tkPhe) : null;
       let best = null, bs = -Infinity, sCu = null, duPhong = null, dpD = Infinity;
@@ -780,11 +782,12 @@ export function installTkBot(World) {
       }
       return false;
     },
-    // lui về hồi máu (anh 06/11 "vèo cái chết sạch"): đang đánh, máu dưới LUI_MAU, còn thuốc -> chạy ~200 điểm về phía doanh mình (thuốc đang uống —
-    // tkThuocBot uống cả 2 bình dưới 35 %) rồi quay lại đánh; tối đa 1 lần / LUI_CACH giây. Trả true khi đang lui (tkDiBuoc)
-    // Anh 06/11 lần 2: 1 lần lui rõ ràng — chạy về phía doanh tới khi đủ LUI_DU máu (thuốc đang uống) hoặc hết LUI_GIU giây, không đánh, không nhắm ai;
-    // tới gần doanh thì đứng chờ. Trả true khi đang lui (tự chạy)
+    // lui về hồi máu — TẮT từ 29/11/2026 (Huy lệnh "đánh tới chết, không rút
+    // lui"): bot uống thuốc tại chỗ (tkThuocBot) rồi đánh tiếp tới khi chết;
+    // chết thì hồi sinh với đủ thuốc (tkNaoMoi) rồi ra đánh lại. Giữ nguyên
+    // hàm + chỗ gọi để bật lại chỉ cần xóa dòng return false dưới đây.
     tkLui(e, dt) {
+      return false;
       const B = e.B, t = this.time, T = this.tk, c = T.trai && T.trai[e.tkPhe];
       if (B.luiDen) {
         if (c && t < B.luiDen && e.hp < e.hpMax * LUI_DU) {
@@ -800,6 +803,7 @@ export function installTkBot(World) {
     },
     // về doanh mua thuốc: chạy về điểm doanh phe mình, đứng 2,5 giây ở Quân y rồi ra lại. Trận thật: tới bẫy đại doanh -> hậu doanh gần nhất (ve.bay —
     // dịch chuyển tới ve.toi), chạy tới Quân y đứng 2,5 giây, xong thì tkRaHau ra cổng hậu doanh
+    // GHI CHÚ 29/11/2026 (đánh tới chết): hiện không còn chỗ nào đặt che = "ve" nên hàm này tạm không chạy tới; giữ nguyên để bật lại khi cần.
     tkVe(e, dt) {
       const T = this.tk, B = e.B;
       if (T.tran && T.D) {
