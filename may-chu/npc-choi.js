@@ -1191,6 +1191,7 @@ function apDungDon(bot, dmg, nguon) {
 function nhanDon(d) {
   const bot = bots[0];
   if (!bot) return { ok: false, lyDo: "bot-tat" };
+  if (d && d.tk && TG.an(d.tk)) return { ok: false, lyDo: "dang-tang-hinh" }; // tàng hình: không đánh được bot
   return nhanDonBot(bot, d || {});
 }
 function nhanDonBot(bot, d) {
@@ -1331,6 +1332,7 @@ function khoaVaDanhNgay(bot, h, tkTen, hx, hy) {
 }
 function xepDanhTra(bot, m, kq) {
   if (!kq || !(kq.sat > 0)) return;
+  if (m && m.tk && TG.an(m.tk)) return; // tàng hình: không xếp đòn đánh trả cho người đang ẩn
   bot.stats.gayNguoi += kq.sat;
   bot.lastDanhNguoi = { st: kq.sat, chieu: tenChieu(bot, kq.id), id: kq.id };
   const key = m.tk || m.ten;
@@ -1343,6 +1345,7 @@ function nhanBaoDon(tk, h, o, ds) {
   if (!bots.length) return { ok: false, lyDo: "bot-tat" };
   const tkTen = (tk && tk.ten) || "?";
   const rec = layRec(tkTen);
+  if (TG.an(tkTen)) return { ok: false, lyDo: "dang-tang-hinh" }; // tàng hình: không đánh được bot, khỏi xếp đánh trả
   if (rec.camDen && Date.now() < rec.camDen) return { ok: false, lyDo: "dang-cam" };
   if (!h || typeof h !== "object") return { ok: false, lyDo: "khong-co-hero" };
   // Hiện diện xét từ bản máy chủ giữ (TG.dangChoi — nhịp TRƯỚC, vì api.js xử lý npcHit trước khi
@@ -1383,6 +1386,7 @@ function apDungLenMuc(bot, m, kq) {
 function vongDanh(bot) {
   const m = bot.mucTieu;
   if (!m || !bot.chiSo) return;
+  if (m.loai === "nguoi" && m.tk && TG.an(m.tk)) { boMucTieu(bot); return; } // tàng hình: bot thôi nhắm / đánh trả người đang ẩn — khỏi dồn đòn vào người không dính đòn
   bot.act = "attack";
   if (m.loai === "quai") {
     if (m.hpCur <= 0) { boMucTieu(bot); return; }

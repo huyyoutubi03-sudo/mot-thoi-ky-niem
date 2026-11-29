@@ -445,6 +445,7 @@ const QT_ = (tk) => { try { return require("./bao-mat.js").qtMo(tk); } catch { r
 // người chơi (kênh "phd" / nhịp b.phd): chỉ quân địch, người đã báo danh đang trong trận, hạn mức stGiay / giây (dư 3 giây dồn)
 function danh(tk, bai, tin_) {
   if (!D || D.ket || +bai !== BAI || !D.trong.has(tk) || !tin_ || typeof tin_ !== "object") return;
+  if (TG().an(tk)) return; // tàng hình: không gây sát thương trong Phong Hỏa
   const s = Math.floor(+tin_.s || 0); if (s > (D.ack.get(tk) || 0)) { D.ack.set(tk, s); D.doi = true; }
   const t = Date.now(), H = D.han.get(tk) || { han: CF.stGiay * 3, luc: t };
   H.han = Math.min(CF.stGiay * 3, H.han + ((t - H.luc) / 1000) * CF.stGiay); H.luc = t; D.han.set(tk, H);

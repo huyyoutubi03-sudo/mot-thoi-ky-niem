@@ -146,6 +146,7 @@ const NSK_DON_GIAY = 4, NSK_DEM = new Map(); // tên nhân vật -> { d: ngày, 
 const QT_ = (tk) => { try { return require("./bao-mat.js").qtMo(tk); } catch { return false; } }; // quản trị đã mở khóa an toàn: bỏ hạn mức sát thương / giây (anh 18/11 — "Một đòn chết" của công cụ thử)
 function danh(tk, u, d, k = 1) {
   if (!D) return false;
+  if (TG().an(tk)) return false; // tàng hình: không gây sát thương cho nhím
   const n = D.ds.find((x) => x.u === +u); if (!n || n.ai || n.mau <= 0) return false;
   d = Math.floor(+d || 0); if (!(d > 0)) return false;
   n.nhan.set(tk, (n.nhan.get(tk) || 0) + d); doi = true;

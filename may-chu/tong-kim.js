@@ -579,6 +579,7 @@ const VIEC = {
       const id = idCua(r[0]), b = D.bot.get(id) || D.binh.get(id), v = Math.floor(+r[1] || 0);
       if (!b || b.chet || !(b.mau > 0) || !(v > 0)) continue;
       const A = keDanh(kn, m, r[2]); if (!A || A.x.phe === b.phe) continue;
+      if (A.k[0] === "@" && TG().an(kn.ten)) continue; // đòn của chính người gửi đang tàng hình: bỏ, bot của chủ trận vẫn tính
       const H = hanCua(A, t), qt = A.x.tk && QT_(A.x.tk), nhan = Math.floor(Math.min(v, qt ? Infinity : H.han, b.mau)); if (!(nhan > 0)) continue; // qt: quản trị một đòn chết (anh 18/11)
       if (!qt) H.han -= nhan; b.mau -= nhan; b.dan = A.ref; doiHp(b);
       if (laBinh(b)) {
@@ -591,6 +592,7 @@ const VIEC = {
     const st = [];
     for (const r of Array.isArray(tin.st) ? tin.st.slice(0, 60) : []) {
       const id = Array.isArray(r) ? idCua(r[0]) : NaN, b = D.bot.get(id) || D.binh.get(id); if (!b || b.chet || b.phe === m.phe) continue;
+      if (TG().an(kn.ten)) continue; // tàng hình: không áp hiệu ứng cho bot / quân (đòn của bot do chủ trận báo không qua đường này)
       const a = nguyen(r[1], 0, 30000, 0), c = nguyen(r[2], 0, 30000, 0), h = nguyen(r[3], 0, 8000, 0); if (a || c || h) st.push(h ? [b.id, a, c, h] : [b.id, a, c]); // h: hoảng loạn (Thiên Nhẫn 120)
     }
     if (st.length && D.chu && D.chu !== kn.ten) { const k = trong().get(D.chu); if (k) k.gui({ t: "tkst", st }); }
@@ -612,6 +614,7 @@ const VIEC = {
   tkn(kn, tin, m) {
     if (D.loai === "tran" && phaCua() !== "danh") return;
     const A = keDanh(kn, m, tin.src); if (!A || typeof tin.ai !== "string" || !tin.ai) return;
+    if (A.k[0] === "@" && TG().an(kn.ten)) return; // tàng hình: không đánh / áp hiệu ứng lên người thật (bot / quân do chủ trận báo có k "#mã" vẫn chạy)
     let V = null, vk = null;
     for (const [tk, k] of trong()) { const x = D.nguoi.get(tk); if (x.ten === tin.ai) { V = x; vk = k; break; } }
     if (!V || V.phe === A.x.phe) return;
