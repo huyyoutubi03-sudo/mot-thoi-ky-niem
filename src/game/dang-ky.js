@@ -1,4 +1,5 @@
 // Đăng ký tài khoản bằng Gmail — khung nổi trên màn đăng nhập (chủ server 23/11/2026, cho bạn bè cùng test).
+// ĐÓNG từ 29/11/2026 theo lệnh Huy: nút Đăng Ký ẩn hẳn; máy chủ (may-chu/dang-ky.js) từ chối cả 2 bước.
 // 2 bước: gửi mã xác minh về Gmail -> nhập mã -> tạo tài khoản. Máy chủ: may-chu/dang-ky.js.
 
 import { Net } from "./net.js";
@@ -23,6 +24,8 @@ if (modal) {
     (tenEl.value ? gmailEl : tenEl).focus();
   };
   const dongLai = () => { modal.hidden = true; };
+  const nutDk = $("#lg-dk");
+  if (nutDk) nutDk.hidden = true; // Huy lệnh 29/11/2026: đóng tạo tài khoản — ẩn nút Đăng Ký.
   $("#lg-dk").addEventListener("click", mo);
   dong.addEventListener("click", dongLai);
   modal.addEventListener("click", (e) => { if (e.target === modal) dongLai(); });
