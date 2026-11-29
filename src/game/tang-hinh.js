@@ -12,6 +12,11 @@
 //   3. Client — bất tử: World.hit() chặn ngay đầu khi dst là chính mình và voHinh đang bật — mọi sát thương vào mình đều qua hit()
 //      (đòn quái, đòn người khác, độc, đạn đang bay, Tống Kim qua tkTrungThang), nên chặn ở đây là chặn hết; không chết thì máy chủ
 //      cũng không phạt chết (phạt chết chỉ chạy khi client báo chết).
+//      Hiệu ứng (choáng / chậm / độc / hoảng / mất nội lực / bùa hại) chặn ở vocong.js heroCham/heroDoc/heroChoang/heroHoangLoan/
+//      heroMatNoi + tkbot.js tkTrungMinh/tkTrungThang/tkBuaMinh + xóa mỗi nhịp ở apDung(); chiều đi (đánh người khác) chặn ở
+//      World.hit() + vocong.js misHit/ptTrung/tkTrung/tkTrungNguoi + máy chủ từ chối báo đòn (npc-choi.js, tong-kim.js tkd/tkn,
+//      boss-tg/san-nhim/vuot-ai/quai-chung/phong-hoa). Máy chủ cũng không chọn người tàng hình làm mục tiêu (boss-tg ungVien,
+//      npc-choi.js vongDanh) và không phát chiêu của họ cho người khác (ws.js "chieu" — qua TG.an đã sửa nhận cả chuỗi tên).
 // Tắt thì trở lại bình thường ngay: voHinh = false, hideUntil = 0, nhịp sau máy chủ lại gửi mình cho người khác thấy.
 // Chặn phía client: acc thường không thấy nút, phím H không bật được. Chặn tuyệt đối (kẻ tự sửa file JS máy mình) thì phải chặn ở
 // máy chủ — máy chủ ĐÃ chặn phần nhìn thấy (lớp 1); phần bất tử thì theo thiết kế chỉ client mình tự trừ máu mình nên không chặn
@@ -39,8 +44,13 @@ export function taoTangHinh(api) {
   const player = () => (api.nguoiChoi && api.nguoiChoi()) || null;
   function apDung() {
     const p = player(); if (!p) return;
-    if (bat) { p.voHinh = true; p.hideUntil = LAU; }
+    if (bat) { p.voHinh = true; p.hideUntil = LAU; xoaHieuUngXau(p); }
     else if (p.voHinh) { p.voHinh = false; p.hideUntil = 0; } // chỉ gỡ cờ do mình đặt — bùa ẩn thân thường (voHinh chưa bật) không đụng
+  }
+  // Bật tàng hình thì xóa sạch hiệu ứng xấu đang dính (độc / choáng / chậm / hoảng / mất nội lực / bùa hại phe kia) — lúc ẩn không
+  // dính bất cứ chiêu hay hiệu ứng gì; khẳng định lại mỗi nhịp nên hiệu ứng nào lọt qua khe khác cũng bị xóa ở nhịp sau. Không xóa bùa lợi.
+  function xoaHieuUngXau(p) {
+    p.poison = null; p.stunUntil = 0; p.slowUntil = 0; p.hlUntil = 0; p.matNoi = null; p.tkBua = null;
   }
   function capNhatNut() {
     if (elBtn) { elBtn.classList.toggle("on", bat); elBtn.textContent = bat ? "Đang ẩn" : "Tàng hình"; }

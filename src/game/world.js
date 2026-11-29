@@ -1546,6 +1546,9 @@ export class World {
     // tàng hình test1/test2 (tang-hinh.js): đang ẩn thì không nhận bất kỳ sát thương nào, không chết được — kể cả đòn đang bay, độc,
     // Tống Kim (tkTrungThang cũng qua đây). Mọi sát thương vào mình đều qua hit() nên chặn ở đây là chặn hết.
     if (dst === this.player && dst.voHinh) return;
+    // tàng hình — chiều đi (Huy chốt 29/11/2026): đang ẩn thì không gây sát thương cho bất cứ ai (người, bot, quái, boss) — kể cả
+    // đòn thường, chiêu, độc, phản đòn; phân thân của mình cũng vậy. Tắt tàng hình thì đánh lại bình thường ngay.
+    if (dst !== this.player && this.player.voHinh && (src === this.player || (this.phanThan && this.phanThan.includes(src)))) return;
     // link chat (28/11/2026 — Q6): đang đi theo link tọa độ mà trúng đòn thật (mất máu, không phải độc / phản đòn / né / hụt) thì dừng, không đi tiếp
     if (dst === this.player && this._linkDich && dmg && dmg.v > 0 && !dmg.poison && !dmg.reflect && !dmg.miss && !dmg.none) {
       const p = this.player; this._linkDich = false; p.goal = null; p.path = null; p.manual = false;

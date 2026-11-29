@@ -97,6 +97,7 @@ function ungVien(B, t) {
   const ds = [];
   for (const p of TG().dsDangChoi()) {
     if (p.zone !== B.bai || !(p.hp > 0)) continue;
+    if (TG().an(p.tk)) continue; // tàng hình: boss không nhắm / đuổi người đang ẩn
     const d = Math.hypot(p.x - B.x, p.y - B.y), x = B.dmg.get(p.tk);
     if (d > CF.vung) continue;
     if (B.sk && !x) continue; // siêu boss (anh 18/11): chỉ đuổi / đánh người đã đánh nó — người đứng xem, treo máy, bày sạp không bị gì
@@ -267,6 +268,7 @@ function canhQt(B, ten, d) {
   try { TG().thongBaoTk(`Một đòn chết chưa có tác dụng với ${B.ten}. Mở khóa an toàn (biểu tượng ổ khóa cạnh bản đồ nhỏ) rồi đánh lại.`, ten, true); } catch {}
 }
 function danh(ten, u, d) {
+  if (TG().an(ten)) return false; // tàng hình: không gây sát thương cho boss
   const B = BS.find((x) => x.u === +u); if (!B || B.mau <= 0) return false;
   d = Math.floor(+d || 0); if (!(d > 0)) return false;
   B.nhan.set(ten, (B.nhan.get(ten) || 0) + d); doi = true;

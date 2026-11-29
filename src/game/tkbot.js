@@ -359,7 +359,8 @@ export function installTkBot(World) {
     // gắn bùa hại của người / bot phe kia lên mình (tin "tkt" st.bua, chiêu phát lại không sát thương): dòng bất lợi theo dữ liệu chiêu (buaAm) — tkThu dùng; Hấp
     // Tinh Yểm_Quyết Chú (poison2decmana_p): mất nội lực theo nhịp (heroMatNoi). Xuất Ứ Bất Nhiễm (giaiXau > 1): miễn
     tkBuaMinh(id, lv) {
-      const p = this.player; if (!this.tk || p.hp <= 0 || this.giaiXau() > 1) return;
+      const p = this.player; if (p.voHinh) return; // tàng hình: không dính bùa hại phe kia
+      if (!this.tk || p.hp <= 0 || this.giaiXau() > 1) return;
       const sd = this.skDef(id); if (!sd) return;
       const A = lvAttrs(sd, lv), neg = buaAm(A), dur = Math.max(0, ...Object.values(A).map((v) => (v[1] > 0 ? v[1] : 0)));
       if (A.poison2decmana_p) this.heroMatNoi(A.poison2decmana_p);
@@ -1097,6 +1098,7 @@ export function installTkBot(World) {
     // đạn có tkA (vocong.js misHit): đạn của mình / bot (máy chủ trận) trúng bot / người phe kia, hoặc chiêu phát lại của người / bot phe kia trúng mình
     tkTrung(m, e) {
       const T = m.src.tkA, a = m.src.ptA || null; // a: bot / chỉ số người chơi khác (phát lại); null = mình ra chiêu
+      if (!a && this.player.voHinh) return; // tàng hình: đạn của mình không gây gì cho ai (đạn phát lại của người khác vẫn chạy)
       const s = this.skDef(m.src.id); if (!s) return;
       const A = lvAttrs(s, m.src.lv), co = Object.keys(A).some((k) => DMG.test(k));
       // chiêu của mình trúng người phe kia (anh 12/11 "đánh k vào sát thương cho team bạn, k hiện số"): MÁY MÌNH quyết trúng / trật + sát thương theo bản chụp phòng
@@ -1136,7 +1138,8 @@ export function installTkBot(World) {
     // chiêu của người / bot phe kia trúng mình: sát thương theo chỉ số người ra chiêu, trừ kháng / né / giảm của mình; choáng / chậm / độc tối đa
     // hieuUngToiDa nhịp như quái có võ công (anh 01/11 — tránh khống chế liên tục)
     tkTrungMinh(m, s, A, co, a, T) {
-      const p = this.player; if (p.hp <= 0 || this.tkAnToan(p, this.tk.phe)) return;
+      const p = this.player; if (p.voHinh) return; // tàng hình: chiêu phe kia phát lại không dính gì
+      if (p.hp <= 0 || this.tkAnToan(p, this.tk.phe)) return;
       const tinh = (fn) => (a ? this.voiPhanThan(a, fn) : fn()), C = this.quaiVC, cap = (C && C.hieuUngToiDa) ?? 27, ref = T && T.ref != null ? T.ref : null;
       const src = (a && a.p) || { tkRef: ref };
       this.tkGhiDon(ref);
@@ -1162,7 +1165,8 @@ export function installTkBot(World) {
     },
     // đòn đánh thẳng vào mình (tin "tkt" — đòn thường của người / bot phe kia): t = { tu, ref, v, crit, st: { cg, cm, doc: [v, f, e] } }
     tkTrungThang(t) {
-      const p = this.player; if (!this.tk || p.hp <= 0 || this.tkAnToan(p, this.tk.phe)) return;
+      const p = this.player; if (p.voHinh) return; // tàng hình: đòn thường / bùa phe kia gửi thẳng không dính gì (kể cả choáng / chậm / độc / bùa hại)
+      if (!this.tk || p.hp <= 0 || this.tkAnToan(p, this.tk.phe)) return;
       const C = this.quaiVC, cap = (C && C.hieuUngToiDa) ?? 27, d = { v: Math.max(0, t.v | 0), crit: !!t.crit };
       this.tkGhiDon(t.ref || t.tu || "");
       // gói 0 sát thương = chỉ độc / bùa hại (vòng sáng Vô Hình Độc, chiêu độc, bùa — anh 12/11): không hiện "Né"
@@ -1230,13 +1234,13 @@ export function installTkBot(World) {
     // đạn của mình -> bot + người phe kia (người: chỉ hình trúng — họ tự tính). Tính 1 lần / bước mỗi loại
     tkDich(A) {
       const T = this.tk; if (!T) return [];
-      if (A.me) { const p = this.player; return p.hp > 0 && !this.tkAnToan(p, T.phe) ? [p] : []; }
+      if (A.me) { const p = this.player; return p.hp > 0 && !(p.hideUntil > this.time) && !this.tkAnToan(p, T.phe) ? [p] : []; }
       const k = A.ref && A.ref[0] === "#" ? "b" + A.phe : "n" + A.phe, C = T._dich || (T._dich = {});
       if (C.t !== this.time) { T._dich = { t: this.time }; }
       const D = T._dich; if (D[k]) return D[k];
       const L = [];
       for (const b of T.bots.values()) if (b.alive && b.tkPhe !== A.phe && !this.tkAnToan(b, b.tkPhe)) L.push(b);
-      if (k[0] === "b") { const p = this.player; if (T.phe !== A.phe && p.hp > 0 && !this.tkAnToan(p, T.phe)) L.push(p); }
+      if (k[0] === "b") { const p = this.player; if (T.phe !== A.phe && p.hp > 0 && !(p.hideUntil > this.time) && !this.tkAnToan(p, T.phe)) L.push(p); }
       else for (const n of T.nguoi.values()) if (n.alive && n.tkPhe !== A.phe && !this.tkAnToan(n, n.tkPhe)) L.push(n);
       if (T.binh && !T.hoa) for (const b of T.binh.values()) if (b.alive && b.tkPhe !== A.phe) L.push(b); // quân NPC phe kia (trận thật)
       return (D[k] = L);
@@ -1244,6 +1248,7 @@ export function installTkBot(World) {
     // đòn của mình KHÔNG qua đạn tkA trúng người phe kia (vòng sáng đánh địch Vô Hình Độc, cú lướt — vocong.js misHit): máy mình tính sát thương theo
     // phòng thủ của họ (bản chụp), gửi thẳng ("tkn") kèm độc / chậm / choáng — soát 05/11: trước bỏ mất, độc dồn mãi trên bản chọn mục tiêu
     tkTrungNguoi(m, e) {
+      if (this.player.voHinh) return 0; // tàng hình: vòng sáng / cú lướt của mình không trúng người phe kia
       const T = this.tk; if (!T || !e.alive || this.tkAnToan(e, e.tkPhe) || this.tkAnToan(this.player, T.phe)) return 0;
       const s = this.skDef(m.src.id); if (!s) return 0;
       const A = lvAttrs(s, m.src.lv), co = Object.keys(A).some((k) => DMG.test(k)), cap = (this.quaiVC && this.quaiVC.hieuUngToiDa) ?? 27, st = {};

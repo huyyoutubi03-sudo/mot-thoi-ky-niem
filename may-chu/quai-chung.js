@@ -190,6 +190,7 @@ function chet(P, m) {
 const QT_ = (tk) => { try { return require("./bao-mat.js").qtMo(tk); } catch { return false; } }; // quản trị đã mở khóa an toàn: bỏ hạn mức sát thương / giây (anh 18/11 — "Một đòn chết" của công cụ thử)
 function danh(tk, bai, tin) {
   const P = PH.get(+bai); if (!P || !P.trong.has(tk) || !tin || typeof tin !== "object") return;
+  if (require("./the-gioi.js").an(tk)) return; // tàng hình: không gây sát thương cho quái chung
   const s = Math.floor(+tin.s || 0); if (s > (P.ack.get(tk) || 0)) { P.ack.set(tk, s); P.doi = true; }
   const t = Date.now(), H = P.han.get(tk) || { han: ST_GIAY * 3, luc: t };
   H.han = Math.min(ST_GIAY * 3, H.han + ((t - H.luc) / 1000) * ST_GIAY); H.luc = t; P.han.set(tk, H);

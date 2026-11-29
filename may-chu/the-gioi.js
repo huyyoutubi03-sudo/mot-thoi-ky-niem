@@ -49,7 +49,7 @@ let CON_LUC = 0; // lần cuối dọn người rời khỏi ben
 const AN = new Set(); // tài khoản đang tàng hình (chỉ "test1"/"test2" — Huy lệnh 01:54 27/11/2026, mở thêm test2 16:57 27/11/2026): nhịp mang s.th = 1 thì vào, th = 0 / hết nhịp / roi() thì ra;
 // người trong AN không vào danh sách ai của người khác (kể cả phân thân), không phát vị trí qua kênh vt/vtb, không nhận "chieu" (may-chu/ws.js),
 // tin chat gửi lúc đang ẩn không lộ tên với người nhận (an — Huy chốt 06:59 27/11/2026)
-const an = (tk) => !!(tk && AN.has(tk.ten)); // có đang tàng hình không (may-chu/ws.js lọc "chieu" dùng)
+const an = (tk) => !!(tk && AN.has(typeof tk === "string" ? tk : tk.ten)); // có đang tàng hình không (may-chu/ws.js lọc "chieu" dùng — nhận cả chuỗi tên tài khoản lẫn object; trước đây chỉ nhận object nên lọc "chieu" không chạy)
 // chỗ đứng gần nhất theo NHÂN VẬT (từ nhịp — biết đúng ô nhân vật b.o): tài khoản + "\u0001" + tên -> { zone, x, y, at }. may-chu/npc-gan.js (đứng gần NPC) dùng
 // khi bản ben không phải nhân vật đó (2 thẻ cùng tài khoản: ben lật qua lại giữa 2 nhân vật) hoặc lỡ nhịp quá 6 giây (soát 13/11). Dọn mục quá VT_NV_GIU
 const VT_NV = new Map(), VT_NV_GIU = 60 * 1000;

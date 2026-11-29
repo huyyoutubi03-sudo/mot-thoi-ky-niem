@@ -448,6 +448,7 @@ export function installVoCong(World) {
       if (this.camVc) return { why: this.camVc }; // đường đua (duangua.js): cấm võ công — bùa / Trợ Thủ / chiêu đánh
       if (!this.vcOpen) return { why: "Chiêu phái này đang soát, sắp mở. Đánh đòn thường tạm đi!" };
       if (!s || !k) return { why: "Chiêu này chưa dùng được. Đừng bấm bừa." };
+      if (p.voHinh) { const kd = kindOf(s, this.P.skillDb); if (kd === "attack" || kd === "curse") return { why: "Đang tàng hình — không đánh được ai. Tắt tàng hình (phím H) rồi đánh." }; } // tàng hình: chỉ chặn chiêu đánh / gây trạng thái lên địch — bùa lợi, di chuyển, khinh công vẫn dùng
       if (lv < 1) return { why: `Chiêu ${s.n} chưa học. Học đi rồi hãy dùng.` };
       if (!eqtOk(s, this.wk)) return { why: WEAPON_MSG, weapon: true };
       if (s.horse === 1 ? this.riding() : s.horse === 2 && !this.riding()) return { why: HORSE_MSG[s.horse], horse: s.horse };
@@ -487,7 +488,7 @@ export function installVoCong(World) {
     // bắt đầu ra chiêu id (đã đứng trong tầm): động tác đánh / thi pháp, hình vận công + tiếng hô; đạn ra ở HIT_AT của động tác (castFire)
     castStart(id, lv, target, point) {
       const p = this.player, s = this.skDef(id), k = this.P.vc.sk(id);
-      if (!p.voHinh) p.hideUntil = 0; // ra chiêu là hiện hình — trừ khi đang tàng hình test1 (tang-hinh.js giữ hideUntil rất lớn)
+      if (!p.voHinh) p.hideUntil = 0; // ra chiêu là hiện hình — trừ khi đang tàng hình test1/test2 (tang-hinh.js giữ hideUntil rất lớn)
       const spd = s.phys ? p.atkSpeed || 0 : p.castSpeed || 0;
       p.cast = { id, lv, target, point };
       // động tác (anh báo 25/10: chiêu đánh khác động tác bùa — bản đầu theo đúng cột CharAnimId nên chiêu đao Thiếu Lâm, bổng Cái Bang,
@@ -920,6 +921,7 @@ export function installVoCong(World) {
       if (e.tkn && this.tk) return this.tkTrungNguoi(m, e); // Tống Kim: vòng sáng / cú lướt của mình trúng người phe kia — gửi thẳng (tkbot.js)
       if (m.src.who) return this.misHitHero(m); // đạn của quái có võ công trúng người chơi
       if (m.src.ptA) return this.ptTrung(m, e); // đạn của phân thân (Phân Thân — anh 05/11)
+      if (this.player.voHinh) return; // tàng hình: đạn của mình không gây gì cho ai (đạn của quái / phân thân / phát lại đã rẽ nhánh trên)
       const p = this.player, s = this.skDef(m.src.id), A = lvAttrs(s, m.src.lv);
       // boss (anh 16/11 — soát: trước chỉ chặn đòn trực tiếp, độc / bùa / choáng / hút vẫn dính): mình đứng xa hơn BOSS_TAM thì đạn trúng boss không gây gì cả
       if (e.kind === "mob" && laBossVc(e) && this.ganBoss && !this.ganBoss(p, e)) return;
@@ -966,7 +968,8 @@ export function installVoCong(World) {
     // hút sinh lực / nội lực của mình sau đòn chiêu gây v sát thương (misHit; Tống Kim: tkTrung — anh 12/11 "vân long kích … nhân kiếm hợp nhất … cơ chế hút,
     // nhưng chưa có hiệu quả": trong trận chiêu trúng bot / quân / người phe kia trước không hút gì, chỉ đòn thường có)
     hutChieu(s, A, v) {
-      const p = this.player; if (!(v > 0) || p.hp <= 0) return;
+      const p = this.player; if (p.voHinh) return; // tàng hình: đòn không vào thì không hút máu / nội lực theo
+      if (!(v > 0) || p.hp <= 0) return;
       const hs = (p.lifeSteal || 0) + (s.phys ? p.hutSinh || 0 : 0) + ((A.steallife_p && A.steallife_p[0]) || 0);
       const hn = (p.manaSteal || 0) + (s.phys ? p.hutNoi || 0 : 0) + ((A.stealmana_p && A.stealmana_p[0]) || 0);
       if (hs > 0) p.hp = Math.min(p.hpMax, p.hp + ((v * hs) / 100) * this.hoiK());
@@ -976,6 +979,7 @@ export function installVoCong(World) {
     // công của người bị sao chép (voiPhanThan), đòn ghi cho phân thân (World.hit src.pt: quái chung gửi riêng mục dp, giết -> r[7] — người thuê đủ
     // kinh nghiệm, không tiền / đồ). Độc / bùa hại ghi nguồn pt (mobTick). Không luyện kỹ năng, không chiêu 120 tự phát, không hút sinh lực / nội lực
     ptTrung(m, e) {
+      if (this.player.voHinh) return; // tàng hình: phân thân cũng không gây sát thương / hiệu ứng cho ai
       // mộc nhân / cọc, boss thế giới, nhím, quái canh cây, quân Phong Hỏa: phân thân không đánh (World.hit) -> cũng không choáng / chậm / độc / bùa hại
       // (soát 05/11: trước vẫn gắn độc -> mobTick ghi cả lượt độc cho phân thân, World.hit bỏ -> độc của người thuê lên boss mất theo)
       if (e.dummy || e.coc || e.btg || e.nhim || e.mcv || e.ph) return;
@@ -1295,6 +1299,7 @@ export function installVoCong(World) {
     // độc docPct % đòn rải theo khung độc của chiêu, choáng theo xác suất; giật ở World.hit (giatHero)
     misHitHero(m) {
       const p = this.player, q = m.src.who, V = (m.src.once && m.src.once.V) || (q && q.vc), C = this.quaiVC; if (!V || !C || p.hp <= 0) return;
+      if (p.voHinh) return; // tàng hình: đạn quái không dính gì (đạn đã bay tới thì bỏ)
       if (q && q.sk && !q.skMinhDanh) return; // siêu boss (anh 18/11): chiêu chỉ trúng người đã đánh nó (bosstg.js daDanh)
       if (m.src.once) { if (m.src.once.done) return; m.src.once.done = true; }
       // quân Phong Hỏa hạng cao: sát thương chiêu × st (ganChieuDs)
@@ -1329,7 +1334,8 @@ export function installVoCong(World) {
     // giật (luật gốc của engine — client KNpc::DoHurt: động tác bị đánh × (100 − Thời gian phục hồi) / 100; máy chủ lậu sửa thành mốc 10): mỗi
     // đòn trúng giat % (chiêu có skill_dohurt thì theo đó); đang ra chiêu / đánh thì bị ngắt (chưa tới nhịp ra chiêu thì bỏ, chưa tốn nội lực)
     giatHero(q, dmg) {
-      const p = this.player, C = this.quaiVC; if (!C || p.hp <= 0 || p.dash || p.jump || this.giaiXau() > 0) return;
+      const p = this.player, C = this.quaiVC; if (p.voHinh) return; // tàng hình: không bị giật / ngắt chiêu
+      if (!C || p.hp <= 0 || p.dash || p.jump || this.giaiXau() > 0) return;
       // chỉ quái hệ trong giatHe làm giật / thọ thương (anh 30/10 lần 2: "quái nào đánh cũng ngất người là không đúng, hệ Kim mới có" — Thổ choáng,
       // Thủy làm chậm, Mộc độc như cũ)
       if (Array.isArray(C.giatHe) && !C.giatHe.includes(q.series | 0)) return;
@@ -1344,6 +1350,7 @@ export function installVoCong(World) {
     // 738) không dính trạng thái mới — engine KNpc: m_IgnoreNegativeState.nTime > 0 / nValue[0] > 1
     giaiXau() { let v = 0; for (const b of this.player.buffs.values()) if (b.until > this.time && b.attrs.ignorenegativestate_p) v = Math.max(v, b.attrs.ignorenegativestate_p[0]); return v; },
     heroCham(f) {
+      if (this.player.voHinh) return; // tàng hình: không dính hiệu ứng
       if (this.giaiXau() > 1) return;
       const p = this.player, red = Math.min(this.quaiVC.tglcToiDa ?? 77, (p.tglc || 0) + this.tkMod("freezetimereduce_p"));
       if (f > 0 && !((p.slowUntil || 0) > this.time)) p.slowUntil = this.time + ((f * (100 - red)) / 100) * TICK;
@@ -1351,6 +1358,7 @@ export function installVoCong(World) {
     // Hấp Tinh Yểm_Quyết Chú (poison2decmana_p [%, khung] — engine KNpc m_LoseMana, anh 12/11): mỗi 18 khung mất % nội lực đang có, trong p2 khung; xong thì miễn
     // gấp 3 thời gian đó (không dính liên tục). Xuất Ứ Bất Nhiễm (giaiXau > 1): miễn
     heroMatNoi(a) {
+      if (this.player.voHinh) return; // tàng hình: không dính hiệu ứng
       if (this.giaiXau() > 1) return;
       const p = this.player; if (!a || !(a[0] > 0)) return;
       const f = a[1] > 0 ? a[1] : 54; if (p.matNoi && p.matNoi.mien > this.time) return;
@@ -1359,9 +1367,10 @@ export function installVoCong(World) {
     // tổng 1 dòng của bùa người phe kia đang dính lên mình (Tống Kim — p.tkBua, tkbot.js tkBuaMinh): giảm thời gian choáng / chậm / độc âm = dính lâu hơn
     tkMod(k) { const p = this.player; let v = 0; if (p.tkBua) for (const c of p.tkBua) if (c.until > this.time && c.attrs[k]) v += c.attrs[k][0]; return v; },
     // hoảng loạn (Thiên Nhẫn 120 — chiêu phụ 723 randmove, tkbot.js tkBuaMinh): như choáng — đứng yên, không xuất chiêu — f khung; không giảm theo "giảm thời gian choáng"
-    heroHoangLoan(f) { if (this.giaiXau() > 1) return; const p = this.player, t = f * TICK; if (t > 0) { p.hlUntil = Math.max(p.hlUntil || 0, this.time + t); this.text(p, "Hoảng loạn", "#e0a8ff"); } },
-    heroChoang(f) { if (this.giaiXau() > 1) return; const p = this.player, t = ((f * (100 - Math.min(100, (p.tgc || 0) + this.tkMod("stuntimereduce_p")))) / 100) * TICK; if (t > 0) p.stunUntil = Math.max(p.stunUntil || 0, this.time + t); },
+    heroHoangLoan(f) { if (this.player.voHinh) return; if (this.giaiXau() > 1) return; const p = this.player, t = f * TICK; if (t > 0) { p.hlUntil = Math.max(p.hlUntil || 0, this.time + t); this.text(p, "Hoảng loạn", "#e0a8ff"); } },
+    heroChoang(f) { if (this.player.voHinh) return; if (this.giaiXau() > 1) return; const p = this.player, t = ((f * (100 - Math.min(100, (p.tgc || 0) + this.tkMod("stuntimereduce_p")))) / 100) * TICK; if (t > 0) p.stunUntil = Math.max(p.stunUntil || 0, this.time + t); },
     heroDoc(q, tong, D) {
+      if (this.player.voHinh) return; // tàng hình: không dính hiệu ứng
       if (this.giaiXau() > 1) return;
       const p = this.player, tg = Math.max(-300, Math.min(this.tk ? 77 : 100, (p.tgtd || 0) + this.tkMod("poisontimereduce_p")));
       if (tg >= 100 || !(tong > 0)) return;

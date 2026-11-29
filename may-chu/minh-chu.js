@@ -337,6 +337,7 @@ function lucChet(g) {
 const QT_ = (tk) => { try { return require("./bao-mat.js").qtMo(tk); } catch { return false; } }; // quản trị đã mở khóa an toàn: bỏ hạn mức sát thương / giây (anh 18/11 — "Một đòn chết" của công cụ thử)
 function danhVe(tk, u, d) {
   const g = VE.get(+u); if (!g || g.chet || g.mau <= 0) return false;
+  if (TG().an(tk)) return false; // tàng hình: không gây sát thương cho quái canh cây (như quai-chung danh / vuot-ai danhP)
   d = Math.floor(+d || 0); if (!(d > 0)) return false;
   g.nhan.set(tk, (g.nhan.get(tk) || 0) + d); veDoi = true;
   const p = TG().dangChoi(tk);

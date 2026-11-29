@@ -248,6 +248,7 @@ function xongDotP(P) {
 const QT_ = (tk) => { try { return require("./bao-mat.js").qtMo(tk); } catch { return false; } }; // quản trị đã mở khóa an toàn: bỏ hạn mức sát thương / giây (anh 18/11 — "Một đòn chết" của công cụ thử)
 function danhP(tk, tin) {
   const P = PHONG.get(PHONG_TK.get(tk)); if (!P || !tin || typeof tin !== "object") return;
+  if (TG().an(tk)) return; // tàng hình: không gây sát thương trong ải
   const s = Math.floor(+tin.s || 0); if (s > (P.ack.get(tk) || 0)) { P.ack.set(tk, s); P.doi = true; }
   const t = Date.now(), p = TG().dangChoi(tk);
   if (P.ket || !P.trong.has(tk) || t < P.sinh || !p || p.zone !== P.bai) return;
