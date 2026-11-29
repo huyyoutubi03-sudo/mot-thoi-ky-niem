@@ -97,6 +97,41 @@ const _EXP_ENV = +process.env.VL_NPC_CHOI_EXP_NGAY;
 const EXP_NGAY = process.env.VL_NPC_CHOI_EXP_NGAY === "0" ? Infinity : (Number.isFinite(_EXP_ENV) && _EXP_ENV > 0 ? _EXP_ENV : 1000000000);
 const DO_MODE = process.env.VL_NPC_CHOI_DO === "1"; // đo lường trên máy thử (không hoạt động, không sạp, ghi số liệu)
 
+// ---------- phân cụm bot làm việc (Huy lệnh 16:41 29/11/2026) ----------
+// 3 nhóm party (A 0–7, B 8–15, C 16–25) xoay 3 vai train/nhiemvu/sanboss
+// theo ca; cụm chỉ đổi việc NỀN lúc rảnh — hoạt động theo giờ + tập trung
+// tapVao thắng hết, không đụng. Cấu hình ở npc-choi-config.json khóa "cum".
+const CUM_MAC = (CFG.cum && typeof CFG.cum === "object") ? CFG.cum : {};
+const CUM = {
+  ban: process.env.VL_NPC_CHOI_CUM === "0" ? false : (CUM_MAC.bat !== false),
+  caGio: Math.max(1, Math.min(12, +CUM_MAC.caGio || 8)),
+  chatTam: process.env.VL_NPC_CHOI_CUM_CHAT === "0" ? false : (CUM_MAC.chatTam !== false),
+  chatTamGiay: Math.max(10, +CUM_MAC.chatTamGiay || 60), // cả dàn tối đa 1 tin / bấy nhiêu giây
+  chatTamBotPhut: Math.max(1, +CUM_MAC.chatTamBotPhut || 30), // mỗi bot tối đa 1 tin / bấy nhiêu phút
+};
+const CUM_VAI = ["train", "nhiemvu", "sanboss"];
+function cumNhom(bot) { const p = bot.party; if (p == null) return (bot.idx | 0) % 3; return p < 8 ? 0 : p < 16 ? 1 : 2; }
+function cumCa(now) { // số ca đã trôi trong ngày VN (0, 1, 2, ...); env ép ca chỉ để drill
+  const ep = +process.env.VL_NPC_CHOI_CUM_CA;
+  if (Number.isInteger(ep) && ep >= 0 && ep <= 2) return ep;
+  return Math.floor(GV.vn(now || Date.now()).phut / (CUM.caGio * 60));
+}
+function cumVai(bot, now) { // {nhom, ca, vai} — tính lại mỗi nhịp, không lưu trạng thái
+  const nhom = cumNhom(bot), ca = cumCa(now);
+  if (!CUM.ban) return { nhom, ca, vai: "tat" }; // tắt cụm: mọi bot vào mọi việc như cũ
+  return { nhom, ca, vai: CUM_VAI[(nhom + ca) % 3] };
+}
+function cumBuoc3(bot) { const D = bot.h && bot.h.cs; return !!(D && typeof D === "object" && D.buoc === 3); } // đang cần dấu Boss: vào Boss ở mọi cụm
+function cumHang(bot) { // thứ hạng theo idx trong cùng vai (0, 1, 2, ...) — để giới hạn số bot/cụm vào 1 hoạt động
+  const vai = cumVai(bot).vai; let h = 0;
+  for (const b of bots) if (b !== bot && b.idx < bot.idx && cumVai(b).vai === vai) h++;
+  return h;
+}
+function cumVaoSan(bot, gioiHan) { // vào hoạt động săn boss (Nhím/Rương): cụm TẮT thì giữ giới hạn idx cũ; cụm BẬT thì hạng trong cụm
+  if (!CUM.ban) return bot.idx < gioiHan;
+  return cumVai(bot).vai === "sanboss" && cumHang(bot) < gioiHan;
+}
+
 // ---------- bảng bãi train theo cấp (20 dải — thiết kế bot-reset-lv1-2611 §3, hiệu chuẩn bằng số đo thật) ----------
 // Dải [lo, lo+10): cấp lo..lo+9 train ở bãi chính; quá 9 con/bãi thì tràn sang bãi phụ cùng dải.
 // lo/hi của bãi khớp đúng dải (map.json zones) nên capVao không chặn; mobLv kẹp trong [lo, hi] của bãi.
@@ -636,6 +671,57 @@ function raoBan(bot) {
 // móc gietQuai (do.js) / ghiDau (boss-tg.js) sẵn có — ở đây chỉ lái nhận (buoc 0), nộp hồn (buoc 2)
 // và xác nhận (buoc 4). Đo lường (DO_MODE) thì không lái, giữ số đo grind thuần.
 // Xác nhận chỉ khi không trong hoạt động (hd) và không đang chết — khỏi lột xác giữa trận.
+// ---------- chat tám (phân cụm, Huy lệnh 16:41 29/11/2026) ----------
+// Bot CHỈ chủ động nói khi rảnh hết (mode "cho"/"nghi" — ngồi ở thành).
+// Trước đây bot chỉ trả lời khi được hỏi + rao sạp; đây là hành vi mới.
+// Chống spam: cả dàn ≤1 tin/60s (cấu hình), mỗi bot ≤1 tin/30 phút; câu mẫu
+// là câu kể (không hỏi), ≤100 ký tự, giọng gắt sẵn có. Bot không trả lời tin
+// tám của bot khác (luật tenBot ở traLoi) nên không có vòng lặp tự hỏi tự đáp.
+const CHAT_TAM = [
+  "Train cả buổi mới được có nhiêu đây, quái dai như đỉa.",
+  "Ai bán đồ ngon thì ghé sạp, ta ngồi đây tới chiều.",
+  "Mới lụm được món khá, để dành mặc chứ không bán đâu.",
+  "Boss ra thì gọi nhau một tiếng, đừng có ăn mảnh.",
+  "Dã Tẩu hôm nay chạy muốn gãy chân, còn mấy vòng nữa.",
+  "Sát thủ khó nhằn thật, boss trâu quá trời.",
+  "Chuyển sinh thêm vòng nữa là khỏe, ráng cày thôi.",
+  "Tiền trang dạo này đông quá, chen không nổi.",
+  "Ngựa chạy nhanh thật, cưỡi một vòng quanh thành đã ghê.",
+  "Ai rảnh thì ra Ba Lăng ngồi chơi, đông vui lắm.",
+  "Đồ rớt toàn rác, bán NPC được mấy đồng bạc.",
+  "Luyện chiêu mãi chưa lên, chắc phải kiếm sách.",
+  "Tối nay Tống Kim, phe nào cũng đánh tới chết.",
+  "Phong Hỏa tối nay ai đi thì đi sớm, khỏi chen.",
+  "Nhím béo chạy nhanh quá, rượt không kịp.",
+  "Rương thần bí toàn đồ lạ, mở thử mới biết.",
+  "Mưa gió gì cũng train, cấp không tự lên được.",
+  "Bãi {bai} hôm nay đông người train quá.",
+  "Đứng đây ngắm người qua lại cũng vui.",
+  "Mới sửa đồ xong, tốn một mớ lượng.",
+  "Ai có sách dư thì bán rẻ cho ta một quyển.",
+  "Lên cấp rồi, ráng thêm chút nữa là tới.",
+  "Đói thuốc quá, lát về thành mua bình.",
+  "Chiều nay đi săn boss, đông vui lắm.",
+  "Sạp ta có đồ mới, ai cần thì ghé xem.",
+];
+let chatTamLanAll = 0, chatTamDem = 0;
+function chatTam(bot) {
+  if (!CUM.ban || !CUM.chatTam || DO_MODE) return;
+  if (!bot || (bot.mode !== "cho" && bot.mode !== "nghi")) return; // chỉ lúc rảnh hết ở thành
+  const now = Date.now();
+  if (now - chatTamLanAll < CUM.chatTamGiay * 1000) return; // cửa chung cả dàn
+  if (bot.chatTamLan && now - bot.chatTamLan < CUM.chatTamBotPhut * 60 * 1000) return;
+  if (bot.traLoiDen && now < bot.traLoiDen) return; // vừa trả lời ai đó thì thôi, khỏi 2 tin liền
+  const ngaySo = Math.floor((now + 7 * 3600e3) / 86400e3); // ngày VN — đổi câu theo ngày
+  const chon = (bot.idx * 31 + ngaySo + Math.floor(now / (CUM.chatTamBotPhut * 60 * 1000))) % CHAT_TAM.length;
+  let noi = CHAT_TAM[chon];
+  if (noi.includes("{bai}")) noi = noi.replace("{bai}", DO.tenBai(bot.zone) || "bãi quái");
+  if (noi.length > 100) noi = noi.slice(0, 100);
+  chatTamLanAll = now; bot.chatTamLan = now; chatTamDem++;
+  try { TG.chat(bot.fakeTk, { o: 0, ch: "CH_WORLD", t: noi }); }
+  catch (e) { log(`chat tám lỗi (${bot.h.name}):`, e.message); }
+}
+
 // Sau lột xác: về thành (mode "ve") + xóa bãi train để capNhatBai chọn lại bãi theo cấp 90.
 function hdChuyenSinh(bot) {
   try {
@@ -788,6 +874,7 @@ function tickBot(bot) {
         log(`hết nghỉ — ra train tiếp (${bot.h.name}, cấp ${bot.h.lvl})`);
       }
     }
+    if (bot.mode === "cho" || bot.mode === "nghi") chatTam(bot); // rảnh hết ở thành thì tám 1 câu (tiết lưu trong chatTam)
     if ((tickN + bot.idx) % 20 === 0) { if (bot.mode === "cho" || bot.mode === "nghi") napLai(bot); luu(bot); } // ngồi bán / ngồi nghỉ: h không đổi trong bộ nhớ, nạp lại trước khi lưu để khỏi ghi đè mất tiền bán + món đã bán (ghi thẳng tệp lúc bày sạp)
   } catch (e) { log(`tick lỗi (${bot.h.name}):`, e.message); }
 }
@@ -2275,7 +2362,17 @@ function duocDanhBtg(bot) {
   try { const tt = BTG().trangThai(bot.cfg.acct); u = tt ? String(tt.u) : null; } catch {}
   const t = Date.now();
   if (btgChon.u !== u || t - btgChon.at > 60000) {
-    const xep = [...bots].map((b) => {
+    // Phân cụm (Huy lệnh 16:41 29/11/2026): suất Boss chỉ xét trong pool được
+    // vào Boss — cụm sanboss + bot đang ở bước 3 chuyển sinh (cần dấu, mọi cụm).
+    // Không lọc thì top-20 theo idx toàn là cụm khác, cổng cụm chặn ngược lại
+    // thành ra không bot nào vào Boss. Cụm TẮT thì pool = tất cả như cũ.
+    const ung = [...bots].filter((b) => {
+      if (!CUM.ban) return true;
+      const D = b.h && b.h.cs;
+      if (D && typeof D === "object" && D.buoc === 3) return true;
+      return cumVai(b).vai === "sanboss";
+    });
+    const xep = ung.map((b) => {
       const D = b.h && b.h.cs;
       return { b, uu: D && D.buoc === 3 ? 0 : 1, dau: (D && D.dau) | 0, idx: b.idx };
     }).sort((a, c) => (a.uu - c.uu) || (a.dau - c.dau) || (a.idx - c.idx));
@@ -2859,32 +2956,48 @@ function hdKiemTra(bot) {
       // hdDtVao false (đang nghỉ / mở khóa hụt): giữ cờ, rơi xuống chuỗi thường — nhịp sau thử lại,
       // ketThucHd sẽ xóa cờ khi hoạt động khác kết thúc.
     }
+    // Phân cụm (Huy lệnh 16:41 29/11/2026): chỉ đổi việc NỀN lúc rảnh.
+    // Hoạt động lớn theo giờ (Phong Hỏa/Tống Kim/Phong Lăng Độ) + tập trung
+    // tapVao: mọi cụm đều tham gia như cũ, cụm không đè. Bot đang ở bước 3
+    // chuyển sinh được vào Boss ở mọi cụm (cần dấu) — luật ưu tiên B3 cũ giữ.
+    // Lệnh ngoài F10 (khối lenhNgoai ở trên) vẫn thắng cụm — người điều khiển ra lệnh tay.
+    const cum = cumVai(bot), vai = cum.vai;
+    const vaoBoss = vai === "sanboss" || vai === "tat" || cumBuoc3(bot);
+    const vaoQuest = vai === "nhiemvu" || vai === "tat";
     // Giới hạn theo idx đã đủ (30 Nhím / 10 Rương / 40 Phong Hỏa); Boss xoay 20 suất/phiên
     // (duocDanhBtg) — không bọc thêm theo tổng số bot, khỏi làm đợt kiểm ít bot mất hoạt động giờ.
-    if (duocDanhBtg(bot) && hdBtgVao(bot)) return;
-    if (bot.idx < 30 && hdSnVao(bot)) return;
-    if (bot.idx < 10 && hdRtbVao(bot)) return;
+    if (vaoBoss && duocDanhBtg(bot) && hdBtgVao(bot)) return;
+    if (cumVaoSan(bot, 30) && hdSnVao(bot)) return;
+    if (cumVaoSan(bot, 10) && hdRtbVao(bot)) return;
     if (bot.idx < 40 && hdPhVao(bot)) return;
     if (hdTkVao(bot)) return;
     if (bot.idx < 20 && hdPldVao(bot)) return;
     if (tapVao(bot)) return; // cửa sổ báo trước 5 phút: tập trung về map hoạt động, khỏi bắt việc dài mới
-    if (hdSatVao(bot)) return;
-    if (hdDtVao(bot)) return;
-    if (hdMcVao(bot)) return;
-    if (hdVaVao(bot)) return;
+    if (vaoQuest) {
+      if (hdSatVao(bot)) return;
+      if (hdDtVao(bot)) return;
+      if (hdMcVao(bot)) return;
+      if (hdVaVao(bot)) return;
+    }
   } catch (e) { log(`điều phối hoạt động lỗi (${bot.h.name}):`, e.message); }
 }
 function hdCoUuTien(bot) { // rẻ, không tác dụng phụ: có hoạt động THEO GIỜ đang mở mà bot đủ điều kiện + chưa nhường cho đợt này không?
   try {
-    if (duocDanhBtg(bot) && BTG().dangCo()) {
+    // Phân cụm (Huy lệnh 16:41 29/11/2026): bot đang làm việc dài chỉ nhường cho
+    // hoạt động mà cụm của nó được vào — khỏi thoát Sát thủ/Dã Tẩu ra rồi lại
+    // không vào được Boss/Nhím/Rương vì khác cụm. Phong Hỏa/Tống Kim/Phong Lăng Độ
+    // là hoạt động chung nên mọi cụm đều nhường như cũ.
+    const vai = cumVai(bot).vai;
+    const vaoBoss = vai === "sanboss" || vai === "tat" || cumBuoc3(bot);
+    if (vaoBoss && duocDanhBtg(bot) && BTG().dangCo()) {
       const tt = BTG().trangThai(bot.cfg.acct);
       if (tt && !tt.ket && bot.hdNgay.btg !== String(tt.u) && bot.hdNhuong !== "btg" + tt.u) return "btg" + tt.u;
     }
-    if (bot.idx < 30 && SN().dangCo()) {
+    if (cumVaoSan(bot, 30) && SN().dangCo()) {
       const tt = SN().trangThai(bot.cfg.acct);
       if (tt && tt.ds && tt.ds.some((n) => !n[8] && n[5] > 0) && (SN().demNgay(bot.h.name) | 0) < 10 && bot.hdNhuong !== "sn" + tt.u) return "sn" + tt.u;
     }
-    if (bot.idx < 10) {
+    if (cumVaoSan(bot, 10)) {
       const ds = RTB().dong();
       if (ds.length && (bot.h.lvl | 0) >= 120 && bot.hdNhuong !== "rtb" + ds[0][0]) return "rtb" + ds[0][0];
     }
@@ -3222,11 +3335,24 @@ function batDau() {
   if (!bots.length) throw new Error("Không tạo được bot nào: " + loi.join(" | "));
   if (loi.length) log(`cảnh báo: ${loi.length} bot không chạy:`, loi.join(" | "));
   for (const b of created) if (b.h && b.h.name) tenBot.add(b.h.name);
+  // Vòng dưới chân bot chuyển sinh 10 (Huy lệnh 29/11/2026): bot ×10 chưa có dấu vongKieuRd thì gán ngẫu nhiên
+  // chia đều cả dàn (tronVong — mỗi kiểu ~1/10), lưu bền — bot đã có kiểu/dấu thì giữ nguyên, không random lại.
+  // Chạy 1 lần lúc boot, sau khi tạo bot; bot lên ×10 sau này được gán ngay lúc chuyển sinh (chuyen-sinh.js xacNhan).
+  try {
+    const CS = require("./chuyen-sinh");
+    const can = bots.filter((b) => b.h && (b.h.reborn | 0) >= 10 && !b.h.vongKieuRd);
+    const chia = CS.tronVong(can.length);
+    let gan = 0;
+    can.forEach((b, i) => { b.h.vongKieu = chia[i]; b.h.vongKieuRd = 1; try { luu(b); gan++; } catch (e) { log(`vòng chuyển sinh: lưu lỗi (${b.h.name}):`, e.message); } });
+    if (can.length) log(`vòng chuyển sinh: gán ngẫu nhiên ${gan}/${can.length} bot ×10 chưa có kiểu (bot đã có kiểu giữ nguyên)`);
+  } catch (e) { log("vòng chuyển sinh backfill lỗi:", e.message); }
   // Bang hội: cho cả dàn bot vào 2 bang (idempotent — đã là thành viên thì giữ nguyên);
   // thử lại mỗi 60 giây cho bot nào chưa vào được (bang chưa lập, đang chờ rời bang...).
   for (const b of bots) vaoBang(b);
   const vao = bots.filter((b) => b._bangOk);
   log(`vào bang: ${vao.length}/${bots.length} bot đã ở bang (${BANG_BOT.map((t) => `${t}: ${vao.filter((b) => bangCuaBot(b) === t).length}`).join(", ")})`);
+  // Phân cụm (Huy lệnh 16:41 29/11/2026): in 1 dòng để kiểm boot — cụm tính theo (party, ca), không lưu trạng thái.
+  try { const d = { train: 0, nhiemvu: 0, sanboss: 0, tat: 0 }; for (const b of bots) d[cumVai(b).vai]++; log(`phân cụm: ca ${cumCa()} — train ${d.train}, nhiệm vụ ${d.nhiemvu}, săn boss ${d.sanboss}${d.tat ? `, chưa phân ${d.tat}` : ""} (cụm ${CUM.ban ? "BẬT" : "TẮT"}, chat tám ${CUM.ban && CUM.chatTam ? "BẬT" : "TẮT"})`); } catch (e) { log("phân cụm: đếm lỗi:", e.message); }
   timerBang = setInterval(() => { for (const b of bots) vaoBang(b); }, 60000);
   // Nhịp chung 1500ms cho tất cả bot (giết quái + trạng thái); hiện diện chia lát theo VL_NPC_CHOI_HIEN.
   timer = setInterval(() => { tickN++; for (const b of bots) tickBot(b); }, 1500);
@@ -3309,11 +3435,13 @@ function tomTatBot(bot) {
   // party: nhóm điều phối 26 party (0-12 Đại Tống, 13-25 Đại Kim, 8 người/party) cho tập trung/điều đội.
   let bang = null; try { const id = BH().idCua(bot.cfg.acct, 0); const B = id != null ? BH().bangTheoId(id) : null; bang = B ? B.ten : null; } catch {}
   const ng = bot.hdNghi || {};
+  const cum = cumVai(bot); // phân cụm (Huy lệnh 16:41 29/11/2026) — chỉ đọc, không đổi hành vi
   return { acct: bot.cfg.acct, idx: bot.idx | 0, ten: h.name, phai: FAC_TEN[bot.cfg.facKey], lvl: h.lvl | 0, xu: h.xu | 0,
     gold: h.gold | 0, mode: bot.mode, act: bot.act || null, hdLoai: bot.hd ? bot.hd.loai : null, hdDem: bot.hd ? (bot.hd.dem | 0) : 0,
     daTau, tuLam, nghiDen: ng.dt || 0, nghi: { sat: ng.sat || 0, dt: ng.dt || 0, mc: ng.mc || 0, va: ng.va || 0 }, oTrong,
     lenh: bot.lenhNgoai ? bot.lenhNgoai.loai : null,
     bang, bangDuKien: bangCuaBot(bot), bangOk: !!bot._bangOk, party: bot.party == null ? null : bot.party,
+    cum: cum.vai, cumNhom: cum.nhom, cumCa: cum.ca,
     zone: bot.zone | 0, x: Math.round(bot.x || 0), y: Math.round(bot.y || 0), zoneGoc: bot.cfg.zone | 0,
     facKey: bot.cfg.facKey, series: bot.cfg.series, eqt: bot.cfg.eqt, he: TEN_NHANH[bot.cfg.eqt] || null };
 }
@@ -3379,6 +3507,8 @@ module.exports = {
     baiChoCap,
     tienTrinh: (i) => { const b = bots[i]; return b ? tienTrinh(b.h) : null; },
     hetTranI: (i) => { const b = bots[i]; return b ? hetTran(b) : null; },
+    cumI: (i) => { const b = bots[i]; return b ? cumVai(b) : null; }, // phân cụm: {nhom, ca, vai}
+    cumDem: () => { const d = { train: 0, nhiemvu: 0, sanboss: 0, tat: 0 }; for (const b of bots) d[cumVai(b).vai]++; return { ...d, chatTam: chatTamDem }; },
     dongBoCapI: (i) => { const b = bots[i]; return b ? dongBoCap(b) : false; },
     muaBinhI: (i) => { const b = bots[i]; if (b) muaBinh(b); },
     macDoRoiI: (i) => { const b = bots[i]; if (b) macDoRoi(b); },

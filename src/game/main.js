@@ -2274,6 +2274,22 @@ function duaNguaFn(id) {
     return { close: true };
   }, loi);
 }
+// ---------- Thần Long đổi hiệu ứng vòng dưới chân (Huy lệnh 29/11/2026 — may-chu/vong-chan.js, npc-them.json script "s1:vong-chan", entry "VongChan"): khung Describe không chân dung (rồng không có ảnh _pst); mỗi lựa chọn là 1 việc của máy chủ ("VongChan:<viec>"). POST /api/vong-chan { o, viec } -> say { text, opts } | msg. Đổi miễn phí, không giới hạn lần, không yêu cầu chuyển sinh trước.
+function vongChanFn(id) {
+  if (!hero || !GW) return { close: true };
+  const viec = id.split(":").slice(1).join(":") || "mo";
+  const lai = [["Rời khỏi", null]];
+  const loi = (e) => (e && (e.ma === "het-phien" || e.boQua) ? { close: true } : { desc: 1, text: `Thần Long: ${String((e && e.message) || "Lát nữa quay lại.")}`, opts: lai });
+  return Net.vongChan(hero.slot | 0, { viec }).then((j) => {
+    if (!j) return { close: true };
+    applyServer(j);
+    if (j.vongKieu) hero.vongKieu = j.vongKieu; // đổi kiểu: vẽ ngay, không chờ nhịp nv
+    if (j.msg) P.hud.msg(j.msg);
+    if (GW) GW.refresh(true);
+    if (j.say) return { desc: 1, text: `Thần Long: ${String(j.say.text || "")}`, opts: (j.say.opts || []).map(([nhan, v]) => [nhan, v ? `VongChan:${v}` : null]) };
+    return { close: true };
+  }, loi);
+}
 // ---------- Báo Đáp Ân Sư (anh 16/11 — may-chu/bao-dap-an-su.js; sự kiện tháng 11 của client activitysys\config\22 "Đỗ Khang Tửu") ----------
 // Võ Sư Ba Lăng (script client 巴陵县武师.lua): thêm "Hoạt động báo đáp ân sư" trước "Không có gì!…" (themBaoDapAnSu) -> khung Describe có chân dung (passerby097 — hình của
 // chính Võ sư): lời client "Lại một năm sương phong mưa tuyết…" + Giới thiệu hoạt động / Mời võ sư dùng Đỗ Khang Tửu / Dâng tặng Ngũ Sắc Hương Bao / Rời khỏi.
@@ -3893,6 +3909,7 @@ function chucNangFn(id, npc) {
   if (id === "DoiHK") { doiVatPhamHK(); return { close: true }; } // Lễ quan: đổi đồ Hoàng Kim (may-chu/do.js act doiHK — Q5, Huy quyết 13:49 ngày 27/11/2026)
   if (/^LoiDai(:|$)/.test(id)) return loiDaiFn(id); // Công Bình Tử (npc-them.json s1:loi-dai)
   if (/^DuaNgua(:|$)/.test(id)) return duaNguaFn(id); // Truy Phong Sứ Giả (npc-them.json s1:dua-ngua)
+  if (/^VongChan(:|$)/.test(id)) return vongChanFn(id); // Thần Long (npc-them.json s1:vong-chan) — đổi hiệu ứng vòng dưới chân
   if (/^BauCua(:|$)/.test(id)) return bauCuaFn(id); // Chủ sòng bạc Biện Kinh
   if (id === "KhamNam" || id === "KhamNamHelp" || /^KhamNam:hoan/.test(id)) return khamNamFn(id); // Thợ rèn: khảm nạm / giúp đỡ / hoán hình-tính
   if (/^MoPassRuong(:|$)/.test(id)) return moPassRuong(id); // Lễ quan: xóa mật mã rương (anh 29/10 lần 3)

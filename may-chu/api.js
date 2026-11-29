@@ -95,6 +95,7 @@ const VAI = require("./vuot-ai"); // Vượt Ải — Thách thức thời gian 
 const VDE = require("./viem-de"); // Viêm Đế Bảo Tàng (anh 04/11 — anh 09/11 "tối ưu phần thưởng cho server chúng ta")
 const NCS = require("./nhat-chia-se"); // tham khảo cài đặt Nhặt đồ của người khác (anh 09/11)
 const TTY = require("./tay-tuy"); // Đảo Tẩy Tủy — Xa phu / Thích Minh (anh 28/10)
+const VCH = require("./vong-chan"); // Thần Long đổi hiệu ứng vòng dưới chân (Huy lệnh 29/11/2026): /api/vong-chan
 const QT = require("./quan-tri"); // bảng quản trị (anh 28/10)
 const NK = require("./nhat-ky"); // nhật ký hoạt động (anh 28/10)
 // nhật ký chung theo hoạt động (anh 18/11: "chia ra cái hoạt động … để biết được người chơi làm những gì" — F10 → Nhật ký, nhóm con nhat-ky.js HD_NHOM):
@@ -161,7 +162,7 @@ const GIU = ["lvl", "exp", "gold", "xu", "bag", "equip", "looks", "uN", "locDo",
   "books", "skMin", "kyNangThem", "tiemNangThem", "mt", "tt", "buff", "bch", "sachV", "tuiTM", "tmHet",
   "shxt", "daTau", "pld", "satThu", "dtc", "vuotAi", "va", "viemDe", "vd", "leadExp", "leadLv", "tayTuy", "quaTin", "luyen", "tlh", "onl", "pd", "thuongCap", "sap", "choTin", "sanNhim", "pq", "phiPhong", "mc", "tuLam", "rxCho", "rxDay", "rxMon", "ptChoK", "ptChoKhoa", "quaCho", "qtTin", "qtDi", "pt", "ptCho", "ptTin", "ptDay",
   "diemTk", "tkNgay", "tkTin", "bcTin", "kbhMoTin", "doiPhai", "dpV", "dpLuc", "muaLai",
-  "bhMa", "ldTin", "dnCho", "bdas", "ccKn", "nsk", "reborn", "cs", "vongKieu", "mpSo", "ngoaiTrang", "vongSang", "vkSang"]; // reborn/cs/vongKieu/mpSo + chọn mỹ phẩm: máy chủ giữ (khôi phục hunk P2 đã mất — chống bản lưu trình duyệt ghi đè) // bdas / ccKn: Báo Đáp Ân Sư (anh 16/11 — may-chu/bao-dap-an-su.js): số trong ngày + kinh nghiệm hương bao cả sự kiện, cấp kỹ năng Nhất Kỷ / Càn khôn còn hạn. dnCho: đồ thưởng đua ngựa còn giữ (túi đầy lúc về đích — 16/11, may-chu/dua-ngua.js; nhận ở Truy Phong Sứ Giả). ldTin: câu báo hoàn phí Lôi Đài (15/11 — may-chu/loi-dai.js hoan ghi thẳng tệp, nhịp gửi). bhMa: dấu phiếu bang hội đã nhận / đã trừ (14/11 — bang hội đợt 2, may-chu/bang-hoi.js HĐ 8: thiếu ở đây thì trình duyệt lưu nhân vật làm mất dấu -> giao lại / hoàn nhầm). doiPhai: chờ bái nhập phái mới (chiêu 90 / 120 mang sang), dpV: lần đổi phái, dpLuc: lúc chuyển phái — mỗi tuần 1 lần (11/11 — may-chu/doi-phai.js). kbhMoTin: món khóa có hạn vừa mở khóa, chờ nhịp báo (11/11 — do.js chuan; soát: thiếu ở đây thì trình duyệt lưu nhân vật làm câu báo lặp mãi / mất). bcTin: câu báo tiền thắng Bầu Cua (10/11). Trường của nhân vật do máy chủ quyết (pt*: Phân Thân — 05/11; diemTk / tkNgay / tkTin: Tống Kim — điểm Tống Kim, Huân công bài trong ngày, câu báo thưởng cuối trận — 06/11) (dòng 2: sách / điểm / trạng thái từ Kỳ Trân Các — 27/10; dòng 3: hoạt động — mảnh Sơn Hà Xã Tắc, Dã Tẩu, Phong Lăng Độ, Boss Sát thủ, Vượt Ải; thống soái — tổ đội 28/10; quà quản trị chưa báo — 28/10; Thiết La Hán, Online nhận thưởng — 31/10; sạp chợ trời — 02/11; số con Săn Nhím Béo Phì trong ngày, số đã chọn Phú Quý Cẩm Hạp, Phi Phong đã khoác, nhiệm vụ Võ Lâm Minh Chủ, Trợ Thủ tự làm nhiệm vụ đã mở khóa — 03/11)
+  "bhMa", "ldTin", "dnCho", "bdas", "ccKn", "nsk", "reborn", "cs", "vongKieu", "vongKieuRd", "mpSo", "ngoaiTrang", "vongSang", "vkSang"]; // reborn/cs/vongKieu/mpSo + chọn mỹ phẩm: máy chủ giữ (khôi phục hunk P2 đã mất — chống bản lưu trình duyệt ghi đè) // bdas / ccKn: Báo Đáp Ân Sư (anh 16/11 — may-chu/bao-dap-an-su.js): số trong ngày + kinh nghiệm hương bao cả sự kiện, cấp kỹ năng Nhất Kỷ / Càn khôn còn hạn. dnCho: đồ thưởng đua ngựa còn giữ (túi đầy lúc về đích — 16/11, may-chu/dua-ngua.js; nhận ở Truy Phong Sứ Giả). ldTin: câu báo hoàn phí Lôi Đài (15/11 — may-chu/loi-dai.js hoan ghi thẳng tệp, nhịp gửi). bhMa: dấu phiếu bang hội đã nhận / đã trừ (14/11 — bang hội đợt 2, may-chu/bang-hoi.js HĐ 8: thiếu ở đây thì trình duyệt lưu nhân vật làm mất dấu -> giao lại / hoàn nhầm). doiPhai: chờ bái nhập phái mới (chiêu 90 / 120 mang sang), dpV: lần đổi phái, dpLuc: lúc chuyển phái — mỗi tuần 1 lần (11/11 — may-chu/doi-phai.js). kbhMoTin: món khóa có hạn vừa mở khóa, chờ nhịp báo (11/11 — do.js chuan; soát: thiếu ở đây thì trình duyệt lưu nhân vật làm câu báo lặp mãi / mất). bcTin: câu báo tiền thắng Bầu Cua (10/11). Trường của nhân vật do máy chủ quyết (pt*: Phân Thân — 05/11; diemTk / tkNgay / tkTin: Tống Kim — điểm Tống Kim, Huân công bài trong ngày, câu báo thưởng cuối trận — 06/11) (dòng 2: sách / điểm / trạng thái từ Kỳ Trân Các — 27/10; dòng 3: hoạt động — mảnh Sơn Hà Xã Tắc, Dã Tẩu, Phong Lăng Độ, Boss Sát thủ, Vượt Ải; thống soái — tổ đội 28/10; quà quản trị chưa báo — 28/10; Thiết La Hán, Online nhận thưởng — 31/10; sạp chợ trời — 02/11; số con Săn Nhím Béo Phì trong ngày, số đã chọn Phú Quý Cẩm Hạp, Phi Phong đã khoác, nhiệm vụ Võ Lâm Minh Chủ, Trợ Thủ tự làm nhiệm vụ đã mở khóa — 03/11)
 const ATTR = ["str", "dex", "vit", "eng"];
 
 // ảnh màn chờ: đọc thư mục mỗi lần hỏi (ít, nhẹ) -> anh thả thêm ảnh không cần tắt bật máy chủ
@@ -874,6 +875,11 @@ async function xuLyApi(req, res, p) {
     if (p === "/api/tay-tuy" && m === "POST") {
       const h = oCua(tk, body), r = TTY.lam(h, body); D.ghiTk(tk);
       return guiJson(res, 200, { ...r, nv: nvCua(h), tui: tuiCua(h) });
+    }
+    // Thần Long đổi hiệu ứng vòng dưới chân (may-chu/vong-chan.js — Huy lệnh 29/11/2026): { o, viec: mo | doi:<mã> } -> { say, msg?, vongKieu? } + nv
+    if (p === "/api/vong-chan" && m === "POST") {
+      const h = oCua(tk, body), r = VCH.lam(h, body); D.ghiTk(tk);
+      return guiJson(res, 200, { ...r, nv: nvCua(h) });
     }
     // Viêm Đế Bảo Tàng (may-chu/viem-de.js): { o, viec, n? } -> { say | talk | tin, di? } + nhân vật / túi
     if (p === "/api/viem-de" && m === "POST") {
