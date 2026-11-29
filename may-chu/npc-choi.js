@@ -3392,8 +3392,13 @@ function batDau() {
   try {
     for (const ten of D.dsTk()) { const t = D.docTk(ten); if (t && t.nv && t.nv[0]) nameSet.add(D.khoaTen(t.nv[0].name)); }
   } catch (e) { log("quét tên lỗi:", e.message); }
+  // Huy lệnh 30/11/2026: mỗi bên đúng 64 — chia đều theo bang thay vì lấy N con đầu danh sách
+  // (85 con đầu toàn Đại Tống nên lấy 128 con đầu sẽ lệch 85/43). Quota mỗi bên = nửa tổng
+  // (bên 0 nhận phần lẻ khi tổng lẻ): 128 → 64/64, 170 → 85/85, 208 → 104/104. Giữ nguyên idx
+  // gốc của từng bot nên party/sóng tập trung không đổi.
+  const DS_CHON = (() => { const lay = [[], []]; const han = [Math.ceil(SO_TOI_DA / 2), Math.floor(SO_TOI_DA / 2)]; CFG.bots.forEach((c, i) => { const g = bangCuaCfg(c, i); if (lay[g].length < han[g]) lay[g].push(i); }); return [...lay[0], ...lay[1]]; })();
   const created = [], loi = [];
-  for (let i = 0; i < SO_TOI_DA; i++) {
+  for (const i of DS_CHON) {
     const cfg = CFG.bots[i];
     try { const bot = khoiTaoBot(cfg, i, nameSet); bots.push(bot); created.push(bot); }
     catch (e) { loi.push(`${cfg.acct}: ${e.message}`); log(`tạo bot lỗi (${cfg.acct}):`, e.message); }
