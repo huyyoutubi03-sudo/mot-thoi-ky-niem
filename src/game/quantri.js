@@ -175,7 +175,7 @@ export class QuanTri {
     else if (this.tab === "nk") { body.innerHTML = this.tabNk(); this.veNk(); if (!this.nk.ds) this.xemNk(); }
     else if (this.tab === "ma") { body.innerHTML = this.tabMa(); this.veMa(); this.taiMa(); }
     else if (this.tab === "lich") { body.innerHTML = `<div class="dv-note">Đổi giờ áp dụng ngay, không cần khởi động lại máy chủ — khung Hướng dẫn hoạt động, chữ trong game và lệnh khởi động lại máy chủ đều theo lịch mới. Hoạt động đang diễn ra giữ giờ kết thúc cũ (lịch mới tính từ lần sau). Phú Quý: giờ quay / hạn nhận mới áp dụng từ ngày mai. Lịch lưu trên máy chủ (du-lieu/lich-hd.json) — gửi mã lên VPS không ghi đè.</div><div class="r"><button data-act="lhTai">Tải lại</button></div><div class="qt-lich">Đang tải…</div>`; this.taiLich(); }
-    else if (this.tab === "dk") { body.innerHTML = `<div class="dv-note">Bấm Bật ngay thì hoạt động chạy thật ngay, có thưởng như lượt theo lịch, không cần đúng giờ. Lượt ép chạy là lượt thêm, lịch thường không đổi. Nếu lượt ép còn chạy tới đúng giờ lịch thì lượt lịch đó có thể mất — xem cảnh báo sau khi bấm. Hoạt động đang tắt thì không bật ngay được (bật ở tab Lịch hoạt động trước). Bầu Cua, Đua Ngựa chưa có chức năng trong game nên không có ở đây. Bấm "Chi tiết" xem luật, điều kiện, thưởng từng mốc, lịch cứng và lịch sử từng sự kiện; "Test lịch cứng" chỉ kiểm tra khô theo giờ cố định trong code, không chạy hoạt động.</div><div class="r"><button data-act="dkTai">Tải lại</button></div><div class="qt-dk">Đang tải…</div>`; this.taiLich(); }
+    else if (this.tab === "dk") { body.innerHTML = `<div class="qt-dc">Đang tải…</div><div class="dv-note">Bấm Bật ngay thì hoạt động chạy thật ngay, có thưởng như lượt theo lịch, không cần đúng giờ. Lượt ép chạy là lượt thêm, lịch thường không đổi. Nếu lượt ép còn chạy tới đúng giờ lịch thì lượt lịch đó có thể mất — xem cảnh báo sau khi bấm. Hoạt động đang tắt thì không bật ngay được (bật ở tab Lịch hoạt động trước). Bầu Cua, Đua Ngựa chưa có chức năng trong game nên không có ở đây. Bấm "Chi tiết" xem luật, điều kiện, thưởng từng mốc, lịch cứng và lịch sử từng sự kiện; "Test lịch cứng" chỉ kiểm tra khô theo giờ cố định trong code, không chạy hoạt động.</div><div class="r"><button data-act="dkTai">Tải lại</button></div><div class="qt-dk">Đang tải…</div>`; this.taiLich(); this.taiDc(); }
     else if (this.tab === "cauhinh") { if (!this.ch) this.ch = new CauHinhQt(this); this.ch.render(body); }
     else if (this.tab === "timmon") { if (!this.tm) this.tm = new TimMonQt(this); this.tm.render(body); } // anh 18/11 tối — src/game/qt-timmon.js
     else if (this.tab === "bot") { body.innerHTML = `<div class="dv-note">Bot Tống Kim mặc đồ và đánh theo nhân vật mẫu. Thêm mẫu: thẻ Người chơi → chọn tài khoản → nút Làm mẫu bot ở nhân vật đó (chụp đồ, kỹ năng lúc bấm; bấm lại để cập nhật). Mỗi phái tối đa 3 mẫu, bot phái đó bốc ngẫu nhiên. Phái chưa có mẫu thì bot tự sinh như cũ. Áp dụng từ trận sau.</div><div class="qt-mau"></div>`; this.taiMau(); }
@@ -244,6 +244,21 @@ export class QuanTri {
         `<div class="r">${nut}${nutCt}${nutTs}${dai}</div>` +
         (c ? this.veDkCt(x, c, hm) : "") + (ts ? this.veDkTest(x, ts, hm) : "") + `</div>`;
     }).join("");
+  }
+  // ---------- Dàn cảnh test (29/11/2026): tập hợp dàn bot về Ba Lăng đứng yên / chạy vòng để coi độ lắc ----------
+  async taiDc() { const j = await this.goi("dan-canh", { viec: "xem" }); if (j) { this.dc = j; if (this.tab === "dk") this.veDc(); } }
+  veDc() {
+    const box = this.el && this.el.querySelector(".qt-dc"); if (!box) return;
+    const d = this.dc || {};
+    const hm = (t) => { const dd = new Date(t + 7 * 3600e3); return `${p2(dd.getUTCHours())}:${p2(dd.getUTCMinutes())}`; };
+    const tt = !d.cheDo ? `<i class="qt-do">Chưa dàn cảnh</i> — bot chạy AI thường`
+      : d.cheDo === "giu" ? `<i class="qt-xanh">Đang đứng yên ở Ba Lăng</i>`
+      : `<i class="qt-xanh">Đang chạy vòng ở Ba Lăng</i>`;
+    const luc = d.luc && d.aiBam ? ` · ${esc(d.aiBam)} lúc ${hm(d.luc)}` : "";
+    const dem = d.soBot != null ? `${d.oBaLang}/${d.soBot} bot ở Ba Lăng` : "";
+    box.innerHTML = `<div class="r"><b class="qt-vang">Dàn cảnh test</b><span>${tt}</span><span class="dv-note">${dem}${luc}</span></div>` +
+      `<div class="r"><button data-act="dcTapHop"${d.cheDo === "giu" ? " disabled" : ""}>Tập hợp + đứng yên</button><button data-act="dcChay"${d.cheDo === "chay" ? " disabled" : ""}>Chạy vòng Ba Lăng</button><button data-act="dcThoi"${!d.cheDo ? " disabled" : ""}>Thôi, về bình thường</button><button data-act="dcTai">Tải lại</button></div>` +
+      `<div class="dv-note">Đang dàn cảnh thì bot không train, không bày sạp, không vào hoạt động — bấm "Thôi" trước giờ Tống Kim (10:50 / 12:50 / 16:50 / 22:00). Bấm theo thứ tự: Tập hợp + đứng yên trước, rồi Chạy vòng.</div>`;
   }
   // Chi tiết đầy đủ một sự kiện (bổ sung 28/11/2026): luật, điều kiện, thưởng từng mốc, lịch cứng/đang chạy, lịch sử.
   veDkCt(x, c, hm) {
@@ -742,6 +757,25 @@ export class QuanTri {
       }
       case "lhTai": this.bao(""); return this.taiLich();
       case "dkTai": this.bao(""); return this.taiLich();
+      case "dcTai": this.bao(""); return this.taiDc();
+      case "dcTapHop": {
+        if (!(await api.hoi(`Tập hợp cả dàn bot về Ba Lăng, đứng yên?<enter>Bot đang làm hoạt động sẽ thoát sạch (không mất tiến độ ngày); bot đang trong Tống Kim thì bỏ qua.`, "Tập hợp", "Hủy bỏ"))) return;
+        const j = await this.goi("dan-canh", { viec: "tap-hop" }); if (!j) return;
+        this.dc = j; if (this.tab === "dk") this.veDc();
+        return this.bao(j.msg || "Đã tập hợp.");
+      }
+      case "dcChay": {
+        if (!(await api.hoi(`Cho cả dàn bot chạy vòng ở Ba Lăng?<enter>Bot ở map khác sẽ được tập hợp về Ba Lăng trước; bot đang trong Tống Kim thì bỏ qua.`, "Chạy vòng", "Hủy bỏ"))) return;
+        const j = await this.goi("dan-canh", { viec: "chay" }); if (!j) return;
+        this.dc = j; if (this.tab === "dk") this.veDc();
+        return this.bao(j.msg || "Đang chạy vòng.");
+      }
+      case "dcThoi": {
+        if (!(await api.hoi(`Thôi dàn cảnh, bot về AI thường?<enter>Bot train sẽ về đúng bãi train; tiến độ ngày không mất.`, "Thôi", "Hủy bỏ"))) return;
+        const j = await this.goi("dan-canh", { viec: "thoi" }); if (!j) return;
+        this.dc = j; if (this.tab === "dk") this.veDc();
+        return this.bao(j.msg || "Đã thôi dàn cảnh.");
+      }
       case "dkBat": {
         const id = t.dataset.id, x = this.lich && this.lich.ds.find((d) => d.id === id); if (!x) return;
         if (!(await api.hoi(`Bật ngay <color=yellow>${esc(x.ten)}<color> bây giờ?<enter>Lượt chạy thật, có thưởng như lượt theo lịch. Lịch thường không đổi.`, "Bật ngay", "Hủy bỏ"))) return;

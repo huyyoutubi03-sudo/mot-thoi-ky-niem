@@ -654,8 +654,18 @@ function hdChuyenSinh(bot) {
   } catch (e) { log(`chuyển sinh lỗi (${bot.h && bot.h.name}):`, e.message); }
 }
 
+// Dàn cảnh test (F10 — dan-canh-test.js, Huy lệnh 08:14 29/11/2026): hook lười, rẻ khi không
+// dàn cảnh (1 cờ trong module). Nạp lười để tránh require vòng (dan-canh-test.js require
+// ngược file này). Đặt ở đầu tickBot để chặn MỌI đường (cả hdTick qua mode "hd" và
+// hdChuyenSinh chạy mỗi nhịp trước điều phối mode).
+let _dcMod = null, _dcThu = false;
+function dcTieu(bot) {
+  if (!_dcThu) { _dcThu = true; try { _dcMod = require("./dan-canh-test"); } catch { _dcMod = null; } }
+  return !!(_dcMod && _dcMod.tieuTick(bot));
+}
 function tickBot(bot) {
   try {
+    if (dcTieu(bot)) return; // dàn cảnh test: tập hợp/đứng yên/chạy vòng ở Ba Lăng
     try { ONL().dem(bot.h, bot.key, false); } catch {} // online tích lũy theo nhịp thật (≤90 giây mới tính)
     lamMoiTab(bot); // lên cấp thì bảng chiêu theo kịp (chiêu/tiềm năng mới chỉ áp ở thành — như người chơi cộng điểm)
     hdChuyenSinh(bot); // Q6: bot cấp 200 thì đi chuỗi chuyển sinh (nhận/nộp/xác nhận); bước 1 + 3 chạy qua đúng gietQuai/ghiDau sẵn có
@@ -3129,6 +3139,7 @@ module.exports = {
   soBot: () => bots.length, // số bot đang chạy (nhẹ, không dựng object trạng thái) — đếm online (Huy chốt 16:21 28/11/2026: bot như người chơi thật, tính bot luôn)
   layBotTheoTen: (ten, tenNv) => bots.find((b) => b.tk && b.tk.ten === ten && b.h && b.h.name === tenNv) || null,
   layTatBot, layBotTheoIdx, tomTatBot, raLenhBot, // bảng điều khiển bot (chỉ đọc + lệnh ngoài; không phơi batDau/dung)
+  dichChuyen, buocToi, ketThucHd, dongSap, hoiDay, veBaiTrain, tkDiDuoc, // dàn cảnh test (dan-canh-test.js — chỉ thêm export, không đổi hàm)
   ACCT: ACCT0, TEN: TEN0,
   _test: {
     layS: () => B0(),
