@@ -760,7 +760,7 @@ function laDoNgon(it) { // chỉ bày đồ ngon: đủ dòng, hoặc 2 dòng m�
   return laDoFarm(it) && (d.length >= NGON_DONG || (d.length === 2 && chatLuongMon(it) >= NGON_CHAT));
 }
 
-function moSap(bot) {
+function moSap(bot, dich) { // H2 (ket-sap): dich = xoay diem bat dau — bot cham tran mo lai sap thi doi cho, khoi ngoi 1 diem ca ngay; mac dinh 0 (duong cu khong doi)
   // Dọn món rác còn nằm trên sạp từ trước (bản cũ bày tất cả): thu về túi; túi đầy thì để lại chuyến sau.
   // Món ngon còn trên sạp: định giá lại theo chất nếu lệch ≥10% (công thức đổi / đồ đổi tay) — khỏi spam sạp vì lệch nhỏ.
   for (const it of [...((bot.h.sap && bot.h.sap.ds) || [])]) {
@@ -788,7 +788,9 @@ function moSap(bot) {
     return false;
   }
   try { CHO.lam(bot.fakeTk, bot.h, 0, { viec: "loiRao", qc: QC }); } catch (e) { log(`đặt lời rao lỗi (${bot.h.name}):`, e.message); return false; }
-  for (const [sx, sy] of thanhCua(bot).stalls) {
+  const dsDiem = thanhCua(bot).stalls;
+  for (let i = 0; i < dsDiem.length; i++) {
+    const [sx, sy] = dsDiem[(i + (dich | 0)) % dsDiem.length];
     bot.x = sx; bot.y = sy; hienDien(bot); // chỗ mở sạp = chỗ đang đứng (nhịp gần nhất của máy chủ)
     try {
       const r = CHO.lam(bot.fakeTk, bot.h, 0, { viec: "mo", on: 1, bai: thanhCua(bot).zone, x: sx, y: sy });
@@ -958,7 +960,7 @@ function tickBot(bot) {
         boMucTieu(bot);
         const th = thanhCua(bot);
         bot.mode = "nghi"; bot.zone = th.zone; bot.x = th.stalls[0][0]; bot.y = th.stalls[0][1];
-        bot.dir = 2; bot.act = "sit"; bot.daMoSapNghi = false;
+        bot.dir = 2; bot.act = "sit"; bot.daMoSapNghi = false; bot.nghiDiLai = false; bot.nghiDen = 0; // H2: reset chu ky sap/di-lai cua "nghi"
         try { DO.baiNay(bot.key, th.zone); } catch {}
         hienDien(bot); viecThanh(bot); luu(bot);
         log(`chạm trần exp/ngày — về thành nghỉ (${bot.h.name}, cấp ${bot.h.lvl})`);
@@ -1029,8 +1031,8 @@ function tickBot(bot) {
     } else if (bot.mode === "cho") {
       bot.act = "sit";
       if (Date.now() >= (bot.raoDen || 0)) raoBan(bot); // rao bán thưa, qua cửa tiết lưu chung
-      // Chạm trần thì giữ sạp mở, ngồi chơi tới ngày mới (không đóng sạp rồi ra train ngay).
-      if (Date.now() >= bot.stallDen && (DO_MODE || !hetTran(bot))) {
+      // H2 (ket-sap): sap LUON dong dung hen 120s, ke ca khi cham tran — cua hetTran cu giu sap mo toi ngay moi, pha luat xoay filler 30 phut (THIET-KE.md §3.6). An toan: ve "luyen" roi nhanh "luyen" kiem hetTran truoc khi giet (khong nhan them exp), bot cham tran lap tuc chuyen sang "nghi" o nhip ke.
+      if (Date.now() >= bot.stallDen) {
         napLai(bot); // như trên: tiền bán + món đã bán + tin báo sạp nằm ở tệp, nạp lại trước khi đóng sạp khỏi ghi đè mất
         dongSap(bot);
         bot.mode = "luyen"; capNhatBai(bot); veBaiTrain(bot); bot.act = "run";
@@ -1038,22 +1040,41 @@ function tickBot(bot) {
         log(`đóng sạp, ra train tiếp (${bot.h.name})`);
       }
     } else if (bot.mode === "nghi") {
-      // Nghỉ vì chạm trần: ở thành, bày sạp nếu có đồ ngon, ngồi chơi, vẫn trả lời chat qua hiện diện.
+      // H2 (ket-sap): nghi vi cham tran — o thanh, xoay filler NHIN THAY DUOC: sap 120s -> di lai quanh thanh ~90s -> sap lai (doi cho) -> ... Khong filler nao qua 30 phut (THIET-KE.md §3.6); sap khong bao gio mo qua hen. Bot cham tran VAN duoc keo ve TK 22:00 (cua xoayTkSapMo + tapVao) — truoc day nhanh nay khong bao gio goi hdKiemTra nen cua TK o hdKiemTra la code chet doi voi bot "nghi".
       const th = thanhCua(bot);
       bot.zone = th.zone; bot.act = "sit";
-      if (!(bot.h.sap && bot.h.sap.mo) && !bot.daMoSapNghi) {
-        bot.x = th.stalls[0][0]; bot.y = th.stalls[0][1];
-        bot.daMoSapNghi = true;
-        napLai(bot); // như nhánh "ban": nạp lại trước khi mở sạp (chưa kiểm đường "nghi" — cần bot chạm trần ngày)
-        if (moSap(bot)) { bot.stallDen = Date.now() + STALL_MS; bot.raoDen = Date.now() + ri(5, 15) * 1000; } // ĐX-1: rao lần đầu 5–15 giây sau khi mở sạp
-      }
-      if (bot.h.sap && bot.h.sap.mo && Date.now() >= (bot.raoDen || 0)) raoBan(bot);
       if (!hetTran(bot)) { // ngày mới: đóng sạp (nếu có), ra train tiếp
         if (bot.h.sap && bot.h.sap.mo) { napLai(bot); dongSap(bot); }
-        bot.daMoSapNghi = false;
+        bot.daMoSapNghi = false; bot.nghiDiLai = false; bot.nghiDen = 0;
         bot.mode = "luyen"; capNhatBai(bot); veBaiTrain(bot); bot.act = "run";
         hoiDay(bot); luu(bot);
         log(`hết nghỉ — ra train tiếp (${bot.h.name}, cấp ${bot.h.lvl})`);
+      } else if (!DO_MODE && XOAY.bat && xoayTkSapMo(bot) && tapVao(bot, "tk")) {
+        // Tap trung TK: tapVao da dong sap an toan; bot chuyen sang mode "tap".
+        bot.nghiDiLai = false; bot.nghiDen = 0;
+      } else if (bot.nghiDiLai) {
+        // Pha di lai: di BO quanh cac diem sap trong thanh, khong giet (khong nhan them exp).
+        const ds = th.stalls || [];
+        if (ds.length) {
+          const dich = ds[(bot.stallVong || 0) % ds.length];
+          if (Math.hypot(dich[0] - bot.x, (dich[1] - bot.y) * 2) <= 60) { bot.stallVong = (bot.stallVong || 0) + 1; bot.act = "stand"; bot.dir = ri(0, 7); }
+          else { const ox = bot.x, oy = bot.y; buocToi(bot, dich[0], dich[1], 200); bot.act = (bot.x !== ox || bot.y !== oy) ? "run" : "stand"; }
+        }
+        if (Date.now() >= (bot.nghiDen || 0)) { bot.nghiDiLai = false; bot.daMoSapNghi = false; } // het pha di lai: thu mo sap lai
+      } else {
+        if (!(bot.h.sap && bot.h.sap.mo) && !bot.daMoSapNghi) {
+          bot.x = th.stalls[0][0]; bot.y = th.stalls[0][1];
+          bot.daMoSapNghi = true;
+          napLai(bot); // như nhánh "ban": nạp lại trước khi mở sạp (chưa kiểm đường "nghi" — cần bot chạm trần ngày)
+          if (moSap(bot, bot.stallVong || 0)) { bot.stallDen = Date.now() + STALL_MS; bot.raoDen = Date.now() + ri(5, 15) * 1000; bot.stallVong = (bot.stallVong || 0) + 1; } // ĐX-1: rao lần đầu 5–15 giây sau khi mở sạp
+          else { bot.nghiDiLai = true; bot.nghiDen = Date.now() + 60 * 1000; bot.daMoSapNghi = false; } // khong mo duoc sap (het do ngon / vuong cho): di lai roi thu lai, khong latch vinh vien
+        }
+        if (bot.h.sap && bot.h.sap.mo && Date.now() >= (bot.raoDen || 0)) raoBan(bot);
+        if (bot.h.sap && bot.h.sap.mo && Date.now() >= (bot.stallDen || 0)) { // HET HEN 120s: dong sap, chuyen pha di lai — khong giu sap mo toi ngay moi
+          napLai(bot); dongSap(bot); bot.daMoSapNghi = false;
+          bot.nghiDiLai = true; bot.nghiDen = Date.now() + 90 * 1000;
+          log(`đóng sạp nghỉ, đi lại quanh thành (${bot.h.name})`);
+        }
       }
     }
     if (bot.mode === "cho" || bot.mode === "nghi") chatTam(bot); // rảnh hết ở thành thì tám 1 câu (tiết lưu trong chatTam)
@@ -3691,7 +3712,7 @@ function khoiTaoBot(cfg, idx, nameSet) {
     vongChieu: 0, danhBatDau: 0, danhTuChoi: 0, gocX: cfg.cx, gocY: cfg.cy, chetLuc: 0, lastTin: null, atkN: 0, px: cfg.cx, py: cfg.cy,
     traLoiDen: 0, traLoiChung: 0, stallDen: 0, stallSpot: null, lastDanhNguoi: null, potHp: null, potMp: null,
     hd: null, hdNgay: {}, luyenDem: {}, knMoc: 0, hdSeq: 0, hdNhuong: "", hdNghi: {},
-    tabLvl: h.lvl | 0, capDaDongBo: h.lvl | 0, daMoSapNghi: false, baiTrain: null,
+    tabLvl: h.lvl | 0, capDaDongBo: h.lvl | 0, daMoSapNghi: false, baiTrain: null, nghiDiLai: false, nghiDen: 0, stallVong: 0, // H2: truong chu ky filler cua "nghi"
     stats: { giet: 0, kn: 0, nhat: 0, tienNhat: 0, bo: 0, thuoc: 0, ban: 0, danhThuong: 0, nhanDon: 0, gay: 0, gayNguoi: 0, gietThat: 0 }, moi };
   chuanChieu(bot);
   capNhatBai(bot);
