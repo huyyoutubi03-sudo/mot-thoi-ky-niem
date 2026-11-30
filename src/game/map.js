@@ -276,6 +276,25 @@ export class GameMap {
     while (C.size > keep) C.delete(C.keys().next().value);
   }
 
+  // Nen co phu kin khung nhin khong (do muot dot 2 — H1): neu drawBg ve xong thi moi diem anh trong khung deu da co nen
+  // (o anh / anh don / mini + lot mep) thi lop nen toi to truoc do bi de kin hoan toan — khoi to. Chi xem trom trang thai
+  // tai, KHONG dung thu tu LRU cua o anh, KHONG tao Image moi. Tra false thi draw() van to nen nhu cu.
+  bgKin(cam, vw, vh) {
+    if (!this.tiles) {
+      const im = this.img;
+      return !!(im && im.complete && im.naturalWidth); // anh don + lotBien phu kin ca phan khung tho ra ngoai bien
+    }
+    const T = this.tiles, S = T.size, C = T.cache;
+    if (this.info && this.info.mini) {
+      const mi = this._miniIm;
+      if (mi && mi.complete && mi.naturalWidth) return true; // mini + lotBien phu kin, o thieu cung khong lo nen
+    }
+    if (!(cam.x >= 0 && cam.y >= 0 && cam.x + vw <= this.w && cam.y + vh <= this.h)) return false;
+    const tx0 = Math.floor(cam.x / S), ty0 = Math.floor(cam.y / S), tx1 = Math.floor((cam.x + vw) / S), ty1 = Math.floor((cam.y + vh) / S);
+    for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) { const im = C.get(tx + "_" + ty); if (!im || !im.complete || !im.naturalWidth || im.naturalWidth < S || im.naturalHeight < S) return false; }
+    return true;
+  }
+
   cellOf(x, y) {
     const cx = Math.floor(x / this.cw), cy = Math.floor(y / this.ch);
     return cx < 0 || cy < 0 || cx >= this.gw || cy >= this.gh ? -1 : cy * this.gw + cx;

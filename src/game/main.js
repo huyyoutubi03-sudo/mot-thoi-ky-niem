@@ -1320,6 +1320,7 @@ function mountHud() {
     tlNut: (loai) => { TuLam.nut(loai); if (TT) TT.render(); }, tlChay: (loai) => TuLam.chay(loai),
     mmBox: () => P.hud.mm });
   HD = new HuongDan(P.win, { P, net: Net, hero: () => hero, nguHanh: (h, lai) => TT.nguHanhDom(h, lai), openTin: () => GW.openTin(), dangMo: (on) => P.hud.setHuongDan(on), chamDo: (co) => P.hud.chamHuongDan(co),
+    hoi: (html, ok, huy) => (GW ? GW.hoi(html, ok, huy) : Promise.resolve(false)), msg: (t) => P.hud.msg(t), // nút Mở thử Tống Kim trong Lịch (Huy 30/11/2026 — khỏi cần F10)
     tcXong: () => { if (TT && TT.w.visible) TT.render(); } });
   // Phân Thân (anh 05/11): khung thuê; phân thân đang theo đổi -> dựng / bỏ nhân vật máy ở bãi (phanThanTheo)
   NZ = new NhomZalo(P.win, { P, msg: (t) => P.hud.msg(t) });

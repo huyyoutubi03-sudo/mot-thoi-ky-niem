@@ -186,6 +186,10 @@ export class HuongDan {
     if (m && Array.isArray(m.ct)) h += m.ct.map(([k, v]) => `<p><span class="hd-y">${esc(k)}:</span> ${md(v)}</p>`).join("");
     else if (!this.TC) h += `<p class="hd-mo">${this.loiTc ? "Không tải được chi tiết: " + esc(this.loiTc) : "Đang tải chi tiết…"}</p>`;
     if (m) h += `<p class="hd-xem" data-muc="${esc(m.id)}">› Xem đầy đủ trong Tra cứu</p>`;
+    // Nút Mở thử Tống Kim (Huy 30/11/2026 — khỏi cần F10): CHỈ acc quản trị thấy, gọi đúng đường Mở thử của bảng F10
+    // (Net.quanTri lich-hd/moThu); máy chủ chặn sẵn acc thường + khóa an toàn + trận đang chạy, không mở lỗ hổng mới.
+    if (x && x.id === "tongKim" && this.api.net.me && this.api.net.me.admin)
+      h += `<p><button class="hd-mo-thu" data-mo-thu="tongKim" title="Mở phiên thử Tống Kim (chỉ quản trị)">Mở thử Tống Kim</button></p>`;
     return [ten, h];
   }
 
@@ -284,7 +288,25 @@ export class HuongDan {
     };
     return `<div class="hd-noi-ten">${m.ic ? `<img src="assets/web/icon/${esc(m.ic)}" alt="">` : ""}${esc(m.ten)}</div>${m.tom ? `<div class="hd-tom">${md(m.tom)}</div>` : ""}${(m.noi || []).map(khoi).join("")}`;
   }
+  // Mở thử Tống Kim từ khung Lịch (nút chỉ quản trị): hỏi xác nhận như F10, gọi đúng Net.quanTri lich-hd/moThu.
+  // Chặn: chốt quyền thứ 2 ở đây (kẻ gian sửa DOM hiện nút cũng không qua được máy chủ: api.js 403 acc thường,
+  // khóa an toàn can-mk2 hỏi mở khóa rồi gửi lại — đúng luồng Net.call); chống bấm đôi; lỗi hiện câu báo như F10.
+  async _moThu(id) {
+    if (id !== "tongKim") return;
+    if (!(this.api.net.me && this.api.net.me.admin)) return;
+    if (this._dangMoThu) return;
+    this._dangMoThu = true;
+    try {
+      if (!(await this.api.hoi(`Mở thử <color=yellow>Tống Kim</color> ngay bây giờ?<enter>Phiên thử tách biệt: không đổi lịch thật, không tính số lần/ngày, không có thưởng. Tới giờ thật thì phiên thử tự cắt để mở lượt thật.`, "Mở thử", "Hủy bỏ"))) return;
+      await this.api.net.quanTri("lich-hd", { viec: "moThu", id });
+      this.api.msg("Đã mở thử Tống Kim — không thưởng, không tính số lần.");
+      this.taiLich();
+    } catch (e) { if (e && e.ma !== "het-phien") this.api.msg(e.message || "Không mở thử được."); }
+    finally { this._dangMoThu = false; }
+  }
   _bam(e) {
+    const b = e.target.closest("[data-mo-thu]");
+    if (b) { this.api.P.audio.ui("click"); this._moThu(b.dataset.moThu); return; }
     const t = e.target.closest("[data-lich],[data-muc]"); if (!t) return;
     this.api.P.audio.ui("click");
     // anh 17/11 "bấm xong nó lại quay về cái khác, cái cần thì nó tụt xuống dưới": chọn dòng thì giữ chỗ cuộn của 2 danh sách (chi tiết bên phải về đầu);
@@ -367,6 +389,8 @@ export class HuongDan {
     const chip = this.dt.querySelector(".hd-dt-chip"); if (chip) chip.style.display = this.tim.trim() ? "none" : "";
   }
   _bamDt(e) {
+    const b = e.target.closest("[data-mo-thu]");
+    if (b) { this.api.P.audio.ui("click"); this._moThu(b.dataset.moThu); return; }
     const t = e.target.closest("[data-dt],[data-lich],[data-muc]"); if (!t) return;
     this.api.P.audio.ui("click");
     const k = t.dataset.dt, noi = () => this.dt.querySelector(".hd-dt-noi");

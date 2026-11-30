@@ -461,6 +461,18 @@ function vkGlowSprite(mau) {
   return c;
 }
 
+// Chồng nhãn có nằm trong khung nhìn không (độ mượt đợt 2 — H2): nhãn vẽ sau hết, chồng nhãn ở TRÊN chân thực thể; thực thể ở dải
+// trên mép khung nhìn mà toàn bộ chồng nhãn đã ra ngoài khung thì khỏi gọi hàm vẽ nhãn (atlas blit + thanh máu), thân vẫn vẽ như cũ.
+// Dải tính từ vị trí chân hiện tại (không dùng e.top của khung trước — dịch chuyển tức thời vẫn đúng): người — đỉnh hình ≤ chân − 150
+// (drawHeroBody kẹp r.top) + nhảy cao ≤ ~120 (kcZ) + chồng nhãn trên đỉnh hình ≤ ~102 (cờ đội trên tên) = chân − 372, lấy 430 cho dư;
+// quái / NPC — đỉnh hình ≤ chân − 220 (drawNpcBody / drawMobBody kẹp) + chồng nhãn ≤ ~52 = chân − 272, lấy 280. Đáy chồng nhãn:
+// thanh máu dưới tên, ≤ chân + 9 (người: +30 cho dư). Chỉ chặn theo y; theo x giữ nguyên biên lọc của draw() (±200).
+function nhanThay(e, cam, vw, vh) {
+  const hero = e.kind === "hero" || e.kind === "other" || (e.tkb && !e.tkq);
+  const tren = hero ? 430 : 280, duoi = hero ? 30 : 10;
+  return e.y + duoi >= cam.y && e.y - tren <= cam.y + vh;
+}
+
 export class World {
   // P = { jx, npc, audio, mons (assets/data/monsters.json .mons) }, hero = nhân vật đã tạo,
   // opt = { at: [x, y] chỗ đứng, hp / mp: phần sinh lực / nội lực lúc vào (đổi bản đồ giữ nguyên; hồi sinh ở thành), rest: dưỡng sức
@@ -676,9 +688,28 @@ export class World {
     }
     // đích trong vật cản: đi tới ô đi được gần đích nhất như walkTo (trước: đường null -> đích vẫn đặt -> tick
     // xóa ngay, bấm không đi mà không báo)
-    const M = this.map, k = (M.grid && !M.walkable(x, y)) ? M.nearestCell(x, y, 40) : -1, [gx, gy] = k >= 0 ? M.center(k) : [x, y];
+    const M = this.map, k = (M.grid && !M.walkable(x, y)) ? M.nearestCell(x, y, 40) : -1;
+    let [gx, gy] = k >= 0 ? M.center(k) : [x, y];
     let path = M.path(p.x, p.y, gx, gy);
     if (!path && heavy) path = M.path(p.x, p.y, gx, gy, 150000, 2);
+    // Tống Kim trận thật: hậu doanh là vùng liền riêng, chỉ ra vào bằng bẫy ra.bay
+    // (tongkim.js bay — bẫy vô hình ở chân cổng rào, không có dấu hiệu nào cho
+    // người chơi; bao hình vùng liền hậu doanh trùng khít hình hau.vung). Bấm đất
+    // ngoài hình hậu doanh thì không có đích đi bộ nào tới được: đường null (khác
+    // vùng liền) hoặc dừng ở mép rào, người chơi lần theo rào mãi không ra được
+    // (phiên thử 30/11: kẹt 6 phút ở client 152/223 rồi 155/222; bot đã có BFS
+    // dẫn tới bẫy ở máy chủ từ 28/11, người chơi thì chưa có gì dẫn). Đang đứng
+    // trong hậu doanh phe mình mà điểm bấm ngoài hậu doanh thì đi thẳng tới điểm
+    // bẫy ra gần nhất — giẫm bẫy là ra đại doanh (bay tự dịch chuyển, có khóa hồi
+    // sinh riêng). Bẫy không tới được thì giữ nguyên đường cũ.
+    if (this.tk && this.tk.D && typeof this.tk.hau === "function") {
+      const T = this.tk, P = T.D.phe && T.D.phe[T.phe ? 1 : 0], bay = P && P.ra && P.ra.bay;
+      if (bay && bay.length && T.hau(T.phe, p.x, p.y) && !T.hau(T.phe, x, y)) {
+        let gan = null, bd = Infinity;
+        for (const b of bay) { const d = ldist(p.x, p.y, b[0], b[1]); if (d < bd) { bd = d; gan = b; } }
+        if (gan) { const q = M.path(p.x, p.y, gan[0], gan[1]); if (q && q.length) { path = q; gx = gan[0]; gy = gan[1]; } }
+      }
+    }
     if (!path || !path.length) { p.goal = null; p.path = null; p.manual = false; return !!path; }
     p.goal = [gx, gy]; p.path = path; p.manual = true;
     return true;
@@ -1884,9 +1915,11 @@ export class World {
   draw(ctx, cam, vw, vh) {
     const P = this.P, map = this.map;
     // nền: chỉ phần ảnh trong khung nhìn (1 ảnh, hoặc ô ảnh của bản đồ dựng nguyên từ client)
-    ctx.fillStyle = "#0b0d0e"; ctx.fillRect(0, 0, vw, vh);
     // đo giật (anh 06/11 Tống Kim — Công cụ thử → Tống Kim "Đo giật", chỉ máy mình): ẩn tạm từng loại hình để biết loại nào làm card đồ họa nặng
     const AN = this.anVe || {};
+    // Độ mượt đợt 2 (H1): nền đã phủ kín khung nhìn (map.bgKin) thì lớp nền tối tô trước đó bị đè kín hoàn toàn — khỏi tô toàn màn hình
+    // mỗi khung; nền chưa phủ kín / đang ẩn nền (AN.nen) thì vẫn tô như cũ để không lộ khung hình trước.
+    if (AN.nen || typeof map.bgKin !== "function" || !map.bgKin(cam, vw, vh)) { ctx.fillStyle = "#0b0d0e"; ctx.fillRect(0, 0, vw, vh); }
     if (!AN.nen) map.drawBg(ctx, cam, vw, vh);
     ctx.save(); ctx.translate(-Math.round(cam.x), -Math.round(cam.y));
     if (this.dev.grid) this.drawGrid(ctx, cam, vw, vh);
@@ -1950,7 +1983,7 @@ export class World {
     } else for (const e of list) body(e);
     if (vc && !AN.fx) this.vcDraw(ctx, cam, vw, vh); // 7-hieu-ung-chieu: dua khung nhin cho tkFxBo chi dem hinh trong man hinh
     if (!this.hero.auto || this.hero.auto.hien.tenVat) for (const d of drops) if (d.top != null) this.label(ctx, d.x, d.top - 4, d.name, d.color);
-    if (!AN.ten) for (const e of list) e.kind === "hero" || e.kind === "other" || (e.tkb && !e.tkq) ? this.drawHeroLabel(ctx, e) : e.kind === "npc" ? this.drawNpcLabel(ctx, e) : this.drawMobLabel(ctx, e);
+    if (!AN.ten) for (const e of list) if (nhanThay(e, cam, vw, vh)) e.kind === "hero" || e.kind === "other" || (e.tkb && !e.tkq) ? this.drawHeroLabel(ctx, e) : e.kind === "npc" ? this.drawNpcLabel(ctx, e) : this.drawMobLabel(ctx, e);
     if (this.chiDan) this.veChiDan(ctx, this.chiDan); // chỉ đường tân thủ (tanthu.js)
     if (this.veThem) this.veThem(ctx, jxText); // lớp vẽ thêm của hoạt động trên cảnh (đua ngựa — duangua.js veDem: đồng hồ đếm ngược trên 2 cổng Hậu doanh, anh 16/11)
     for (const s of this.shots) this.P.fx.drawFly(ctx, s.id, s.dx, s.dy, s.t, s.x, s.y);
@@ -2214,9 +2247,26 @@ export class World {
       // Độ mượt 30/11/2026 (P2): vẽ lại 1/3 khung thay vì 1/2 — vòng xoay 1 vòng/30 giây nên bước xoay chỉ từ 0,8° lên 1,2° mỗi lần vẽ lại, mắt thường không phân biệt; luân phiên lệch nhau theo thực thể như cũ.
       vc.dem = (vc.dem + 1) % 3;
       if (vc.dem === 0) {
+        // Độ mượt đợt 2 (H3): lần vẽ lại vòng chỉ phụ thuộc (K, n, this.time) — mọi thực thể cùng kiểu vòng / số cánh vẽ lại trong
+        // cùng khung đều ra đúng 1 ảnh; vẽ 1 lần vào ảnh chia sẻ rồi dán sang từng canvas vòng, thay vì vẽ lại ~40 thao tác đường / cánh
+        // cho mỗi thực thể. Ảnh dán là bản sao điểm-ảnh của đúng lần vẽ trực tiếp (cùng hàm, cùng góc xoay, cùng alpha 0.92, dán 1:1
+        // không phóng) nên hình trên màn hình không đổi; ảnh chia sẻ chỉ sống trong khung hiện tại (đổi khung là xóa).
         const c = vc.cv.getContext("2d");
-        c.save(); c.clearRect(0, 0, 124, 78); c.translate(62, 39); c.globalAlpha = 0.92;
-        this._veVongSenThan(c, 0, 0, other, K, n);
+        const sh = K._vongChia || (K._vongChia = { t: -1, m: new Map() });
+        if (sh.t !== this.time) { sh.t = this.time; sh.m.clear(); }
+        const khoaChia = n + "|" + (this.time * (Math.PI * 2 / 30));
+        let anhChia = sh.m.get(khoaChia);
+        if (!anhChia && sh.m.size < 8) {
+          const cv2 = document.createElement("canvas"); cv2.width = 124; cv2.height = 78;
+          const c2 = cv2.getContext("2d");
+          c2.save(); c2.clearRect(0, 0, 124, 78); c2.translate(62, 39); c2.globalAlpha = 0.92;
+          this._veVongSenThan(c2, 0, 0, other, K, n);
+          c2.restore();
+          anhChia = cv2; sh.m.set(khoaChia, cv2);
+        }
+        c.save(); c.clearRect(0, 0, 124, 78);
+        if (anhChia) c.drawImage(anhChia, 0, 0);
+        else { c.translate(62, 39); c.globalAlpha = 0.92; this._veVongSenThan(c, 0, 0, other, K, n); }
         c.restore();
       }
       ctx.drawImage(vc.cv, Math.round(x - 62), Math.round(y - 39));
