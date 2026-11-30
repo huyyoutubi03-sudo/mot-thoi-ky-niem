@@ -209,6 +209,16 @@ async function taiKhoThat() {
     const hien = w.nguoiHien(); if (hien && !hien.has(m.ten)) return; // người đang ẩn (Trợ Thủ → Khác — anh 11/11): không vẽ chiêu của họ / phân thân của họ
     w.chieuAo(m.id, m.lv, e, [m.px - m.x + e.x, m.py - m.y + e.y]);
   });
+  // Chiêu của bot acc (máy chủ gửi "chieuBot" — tin mỹ phẩm, chỉ vẽ qua chieuAo như "chieu" của
+  // người chơi: đạn ao, không sát thương, không phát lại; máy chủ không bao giờ gửi tkc giả cho
+  // bot acc). Cùng điều kiện như "chieu": bật hiệu ứng người khác, trong 1200, không ẩn.
+  Net.wsNghe("chieuBot", (m) => {
+    const w = world; if (!w || P.settings.hieuUngNguoi === false || !hero || m.ten === hero.name) return;
+    const e = w.others.get(m.ten);
+    if (!e || ldist(e.x, e.y, w.player.x, w.player.y) > 1200) return;
+    const hien = w.nguoiHien(); if (hien && !hien.has(m.ten)) return;
+    w.chieuAo(m.id, m.lv, e, [m.px - m.x + e.x, m.py - m.y + e.y]);
+  });
   BossTG.api = { msg: (t, k) => (k === "canh" ? P.hud.canh(t) : P.hud.msg(t, MAU_TIN[k])), bao: (h) => GW && GW.bao(h), ketQua: (ds) => GW && GW.ketQuaBoss(ds), tenMon: (k) => (ItemDB.item(k) || {}).n || k, fmt: fmtSo, toaClient: toaClientCua };
   SanNhim.api = { msg: (t, k) => P.hud.msg(t, MAU_TIN[k]), canh: (t) => P.hud.canh(t), tenMon: (k) => (ItemDB.item(k) || {}).n || k, fmt: fmtSo, toaClient: toaClientCua };
   // Trợ Thủ tự làm nhiệm vụ ngày (tulam.js — anh 03/11): đi lại / việc ở thành / Xa phu của Trợ Thủ

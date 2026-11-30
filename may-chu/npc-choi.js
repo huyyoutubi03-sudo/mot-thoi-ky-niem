@@ -1158,12 +1158,34 @@ function chonChieu(bot, muc) {
   }
   return 0;
 }
+// ---------- hiệu ứng chiêu của bot acc cho máy khác thấy (8-bot-acc-hieu-ung, 30/11/2026) ----------
+// Vấn đề: bot chỉ tính sát thương phía máy chủ, không phát tin hiệu ứng nào — máy khác chỉ
+// thấy động tác đánh (atkN) mà không thấy đạn của chiêu, người chơi chết mà không hiểu vì sao.
+// Cơ chế: sau mỗi lần bot ra chiêu thật, gửi tin MỸ PHẨM "chieuBot" cho cả bãi; client vẽ lại
+// qua chieuAo (ao:true — đạn chỉ vẽ, không sát thương, không phát lại, không nhận tkA).
+// TUYỆT ĐỐI KHÔNG gửi tkc/"chieu" giả: máy nhận sẽ phát lại thành đạn thật trúng người → nhân
+// đôi sát thương. Tin mỹ phẩm không đụng đường tính sát thương (chỉ đọc kq/bot/muc, gọi sau
+// khi kq đã tính xong). Tắt bằng VL_NPC_CHOI_CHIEUBOT=0.
+const WS_BOT = () => require("./ws"); // nạp lười như BTG/SN/RTB, khỏi vòng require
+const CHIEUBOT_TAT = process.env.VL_NPC_CHOI_CHIEUBOT === "0";
+function baoChieuBot(bot, muc, kq) {
+  if (CHIEUBOT_TAT || !kq || !kq.id || !muc || !bot || !bot.h || bot.mode === "chet") return;
+  const now = Date.now();
+  if (now - (bot._cbT || 0) < 900) return; // chống spam: tối đa ~1 tin/giây/bot (nhịp đánh 1,5 giây)
+  bot._cbT = now;
+  try {
+    WS_BOT().guiBai(bot.zone, { t: "chieuBot", ten: bot.h.name, id: kq.id | 0, lv: Math.min(99, kq.lv | 0),
+      x: Math.round(bot.x), y: Math.round(bot.y),
+      px: Math.round(muc.x ?? bot.x), py: Math.round(muc.y ?? bot.y) }, null, true); // roi: tin bỏ được
+  } catch (e) { /* tin mỹ phẩm: lỗi gửi thì bỏ, không ảnh hưởng đòn đánh */ }
+}
 function danhBot(bot, muc) {
   const id = chonChieu(bot, muc);
   let kq = null;
   if (id) kq = donChieu(bot, id, muc);
   if (!kq) kq = danhThuong(bot, muc); // donChieu trả null (hết tầm / thiếu nội lực / sai vũ khí) thì đánh thường như cũ; miss/none (sat 0) thì không đánh bù
   if (kq && kq.sat > 0) bot.atkN = (bot.atkN | 0) + 1; // P1: đòn trúng tăng số đòn để client phát lại động tác đánh
+  baoChieuBot(bot, muc, kq); // 8-bot-acc-hieu-ung: hiện hiệu ứng chiêu cho máy khác (chỉ vẽ, không dame)
   return kq;
 }
 function thuKetLieu(bot, m) {
@@ -1172,7 +1194,7 @@ function thuKetLieu(bot, m) {
     if ((C.H.skills[id] | 0) <= 0) continue;
     if (bot.cd[id] && bot.cd[id] > Date.now()) continue;
     const kq = donChieu(bot, id, m);
-    if (kq) return kq;
+    if (kq) { baoChieuBot(bot, m, kq); return kq; } // 8-bot-acc-hieu-ung: đòn kết liễu không qua danhBot
   }
   return null;
 }
@@ -3563,6 +3585,7 @@ module.exports = {
     danhChieu: (id, muc) => { const b = B0(); return b ? donChieu(b, id, muc) : null; },
     danhThuong: (muc) => { const b = B0(); return b ? danhThuong(b, muc) : null; },
     chonChieu: (muc) => { const b = B0(); return b ? chonChieu(b, muc) : 0; },
+    baoChieuBot,
     nhanDon,
     nhanBaoDon,
     layDanhCho,
