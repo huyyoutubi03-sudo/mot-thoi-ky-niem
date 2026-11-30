@@ -1,6 +1,6 @@
 // Đăng ký tài khoản bằng Gmail (chủ server 23/11/2026 — cho bạn bè cùng test): 2 bước, không cần quản trị tạo tay.
-// ĐÓNG từ 29/11/2026 theo lệnh Huy: cả 2 bước đều từ chối, nút Đăng Ký ở client cũng ẩn.
-// Muốn mở lại thì đặt DONG = false bên dưới + hiện lại nút ở src/game/dang-ky.js.
+// Đóng từ 29/11/2026 theo lệnh Huy; MỞ LẠI từ 30/11/2026 theo lệnh Huy (DONG = false bên dưới).
+// Muốn đóng lại thì đặt DONG = true bên dưới + ẩn nút ở src/game/dang-ky.js.
 //   POST /api/dang-ky          { ten, gmail, mk } -> { ok: 1, cho: 600 } (mã 6 số gửi về Gmail, hiệu lực 10 phút)
 //   POST /api/dang-ky/xac-minh { ten, ma }         -> { ok: 1, ten } (tài khoản tạo xong, đăng nhập như thường)
 // Quy tắc (giữ đúng hệ tài khoản sẵn có — may-chu/du-lieu.js):
@@ -23,7 +23,7 @@ const BT = require("./bao-tri");
 const DY = require("./duyet");
 
 const TEN_RE = /^[a-z0-9_]{3,20}$/; // như TEN_RE trong du-lieu.js (không xuất ra ngoài)
-const DONG = true; // Huy lệnh 29/11/2026: đóng tạo tài khoản công khai (mở lại thì đặt false).
+const DONG = false; // Huy lệnh 29/11/2026: đóng tạo tài khoản công khai — mở lại theo lệnh Huy 30/11/2026.
 const GMAIL_RE = /^[a-z0-9._%+-]+@gmail\.com$/;
 const HET_MA = 10 * 60 * 1000; // mã hiệu lực 10 phút
 const SAI_TOI_DA = 5;
