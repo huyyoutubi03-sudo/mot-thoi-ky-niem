@@ -86,7 +86,7 @@ export class Hud {
   constructor(meta) {
     this.M = meta; this.el = null; this.toggles = {};
     this.msgs = []; this.tab = "Tất cả"; this.channel = "CH_NEARBY"; this.lastSend = {}; this.matToi = null; // matToi: người nhận tin mật (datMat)
-    this.mmImg = null; this.mmMap = null; this.mmBig = false;
+    this.mmImg = null; this.mmMap = null; this.mmBig = false; this.mmAn = false; // mmAn: ô bản đồ nhỏ đang tắt (Esc — Huy lệnh 23:15/30/11)
     this._tg = null; this._tgImgs = new Map(); this._panel = null; this._sCuoi = null; // bản đồ lớn: thế giới + sơn động (xem _moPanel)
   }
 
@@ -973,7 +973,15 @@ export class Hud {
     if (info) { const im = new Image(); im.onload = () => (this.mmImg = im); im.src = BASE + info.file; }
     this.mm.querySelector(".jx-mm-name").textContent = m.name;
   }
+  // Tắt / hiện ô bản đồ nhỏ (Huy lệnh 23:15/30/11: Esc tắt được ô bản đồ; Tab / nút phóng to hiện lại). Vẽ thì bỏ qua
+  // khi đang tắt (drawMinimap); dữ liệu bản đồ (setMap) vẫn cập nhật để hiện lại là đúng ngay.
+  anBanDo(an) {
+    an = !!an; if (!!this.mmAn === an || !this.mm) return;
+    this.mmAn = an; this.mm.style.display = an ? "none" : "";
+  }
+  dongBang() { if (!this._panel) return false; this._dongPanel(); return true; } // bản đồ lớn đang mở: đóng, báo đã đóng (Esc)
   _mmButton(k) {
+    if (k === "SwitchBtn" && this.mmAn) { this.anBanDo(false); return; } // đang tắt: Tab / nút phóng to = hiện lại (giữ cỡ cũ)
     if (k === "SwitchBtn") {
       this.mmBig = !this.mmBig; this.mmFree = null;
       const cv = this.mmCv, R = this.M.minimap.rect;
@@ -1137,7 +1145,7 @@ export class Hud {
   }
   // vẽ mỗi khung: ảnh bản đồ nhỏ quanh người chơi + chấm quái / người chơi + đường đang đi; tọa độ client ở dưới
   drawMinimap(s) {
-    if (!this.el || !this.mmMap) return;
+    if (!this.el || !this.mmMap || this.mmAn) return;
     const MM = this.M.minimap, cv = this.mmCv, g = cv.getContext("2d"), k = MM.scale, p = s.player;
     const W = cv.width, H = cv.height, im = this.mmImg, iw = im ? im.width : 0, ih = im ? im.height : 0;
     // khung xem: theo nhân vật, hoặc chỗ đã kéo bằng chuột phải (mmFree — giữ trong ảnh)
@@ -1157,16 +1165,19 @@ export class Hud {
     const TK = s.tk, HONG = "#ffb3d1", XANH = "#35e05a";
     for (const m of s.mobs) {
       if (!m.alive) continue;
+      const mx = Math.round(ox + m.x * k), my = Math.round(oy + m.y * k);
+      if (mx < -50 || mx > W + 50 || my < -4 || my > H + 18) continue; // ngoài khung xem bản đồ nhỏ: khỏi vẽ (cùng mẫu vòng npcs bên dưới)
       g.fillStyle = TK && m.tkq ? HONG : m.boss || m.sat ? "#ffb000" : "#ff3030"; // trùm / Boss Sát thủ: chấm cam to
       const r = m.boss || m.sat ? 2 : 1;
-      g.fillRect(Math.round(ox + m.x * k) - r, Math.round(oy + m.y * k) - r, r * 2 + 1, r * 2 + 1);
+      g.fillRect(mx - r, my - r, r * 2 + 1, r * 2 + 1);
     }
-    if (TK) for (const m of s.dong || []) { if (!m.alive) continue; g.fillStyle = m.tkq ? HONG : XANH; g.fillRect(Math.round(ox + m.x * k) - 1, Math.round(oy + m.y * k) - 1, 3, 3); }
+    if (TK) for (const m of s.dong || []) { if (!m.alive) continue; const dx = Math.round(ox + m.x * k), dy = Math.round(oy + m.y * k); if (dx < -50 || dx > W + 50 || dy < -4 || dy > H + 18) continue; g.fillStyle = m.tkq ? HONG : XANH; g.fillRect(dx - 1, dy - 1, 3, 3); }
     // người chơi khác cùng bản đồ (máy chủ chung): chấm xanh dương viền đen (Tống Kim: phe mình xanh lá — phe kia đã vẽ đỏ ở mobs)
     for (const o of s.others || []) {
       let c = "#4fc3ff";
       if (TK) { const ph = TK.pheNguoi && TK.pheNguoi.get(o.name); if (ph != null && ph !== TK.phe) continue; c = XANH; }
       const x = Math.round(ox + o.x * k), y = Math.round(oy + o.y * k);
+      if (x < -50 || x > W + 50 || y < -4 || y > H + 18) continue; // ngoài khung xem bản đồ nhỏ: khỏi vẽ
       g.fillStyle = "#000"; g.fillRect(x - 2, y - 2, 5, 5);
       g.fillStyle = c; g.fillRect(x - 1, y - 1, 3, 3);
     }

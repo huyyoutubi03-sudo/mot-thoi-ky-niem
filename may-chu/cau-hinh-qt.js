@@ -27,7 +27,7 @@ const DO = () => require("./do");
 const TC = () => require("./tra-cuu");
 // soát 14/11 (anh: đổi quà mốc 150 xong thử vẫn quà cũ): mục đã chuyển sang đọc LÚC DÙNG — lưu là có hiệu lực ngay; mục còn chép số lúc khởi động — phải
 // Khởi động lại máy chủ; mục có số chạy trên máy người chơi — Bắt cả máy chủ F5. Mục khác chưa soát: lời nhắc chung (khởi động lại cho chắc)
-const SONG = new Set(["thuongCap", "thuongOnline", "dangNhap", "phucDuyen", "bangHoi", "loiDai", "duaNgua", "baoDapAnSu", "khamNam", "tiThi", "baoTriDinhKy", "cuongNo", "nguonSuKien"]); // tiThi: tỉ thí (anh 17/11) — ti-thi.js cf() // khamNam: khảm nạm Thủy tinh (anh 17/11) — kham-nam.js cf() // loiDai: Lôi Đài (anh 15/11) đọc lúc dùng — loi-dai.js cf(); duaNgua: đua ngựa (anh 16/11) — dua-ngua.js cf() (lịch: F10 → Lịch hoạt động); baoDapAnSu: sự kiện Báo Đáp Ân Sư (anh 16/11) — bao-dap-an-su.js cf()
+const SONG = new Set(["thuongCap", "thuongOnline", "dangNhap", "phucDuyen", "bangHoi", "loiDai", "duaNgua", "baoDapAnSu", "khamNam", "tiThi", "tyVo", "baoTriDinhKy", "cuongNo", "nguonSuKien"]); // tiThi: tỉ thí (anh 17/11) — ti-thi.js cf() // tyVo: tỷ võ trong thành (mobi-3011 mảnh 7) — cùng cf(), đọc lúc dùng // khamNam: khảm nạm Thủy tinh (anh 17/11) — kham-nam.js cf() // loiDai: Lôi Đài (anh 15/11) đọc lúc dùng — loi-dai.js cf(); duaNgua: đua ngựa (anh 16/11) — dua-ngua.js cf() (lịch: F10 → Lịch hoạt động); baoDapAnSu: sự kiện Báo Đáp Ân Sư (anh 16/11) — bao-dap-an-su.js cf()
 const LDA = () => require("./loi-dai.js"); // Lôi Đài: sân đang dùng chặn khởi động lại an toàn / bắt F5
 const CAN_KD = new Set(["ruongXanh", "ruongThanBi", "daTau", "bossTheGioi", "vuotAi"]);
 const CAN_F5 = new Set(["tanThu"]);

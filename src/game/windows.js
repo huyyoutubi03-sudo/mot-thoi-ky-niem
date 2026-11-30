@@ -42,7 +42,7 @@ const CC_KIEU = "goc", CC_MAU = "rgb(120,160,255)";
 // (bản trắng viền tím trước "lên hình xấu")
 const CC_GOC = { color: "rgb(188,64,255)", fontWeight: "bold", textShadow: "1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 0 0 2px #000" };
 import { fmtMoney } from "./money.js";
-import { itemTipHtml, gioMoKhoa } from "./itemtip.js";
+import { itemTipHtml, gioMoKhoa, TEN_O } from "./itemtip.js";
 import { richText, ganCuon, chiaTrang, chuMau } from "./npcdlg.js";
 import { shadow } from "./uiwin.js";
 import { popup } from "./hud.js"; // menu thả xuống kiểu .jx-menu (Bang phái: sắp xếp thành viên, khuynh hướng / hoạt động chiêu mộ — anh 14/11)
@@ -164,8 +164,23 @@ export class GameWindows {
     this.refresh(true);
     return true;
   }
-  // Esc như client: đóng cửa sổ trên cùng, không còn cửa sổ nào thì mở bảng hệ thống. Khung hỏi đang mở: Esc = hủy, món cầm tay vẫn giữ
-  esc() { this._hideTip(); this._hideSkTip(); if (this._hoiCb) return void this.W.get("hoi").hide(); if (this._handDrop()) return; if (!this.W.closeTop()) this.W.get("system").show(); }
+  // Esc như client nhưng đóng HẾT (Huy lệnh 23:15/30/11: tắt được ô bản đồ và tất cả các ô, không chỉ ô trên cùng):
+  // khung hỏi (Hủy) -> món cầm tay đặt xuống -> đóng hết các ô đang mở không sticky + tắt ô bản đồ nhỏ + đóng bản đồ lớn;
+  // không còn gì để đóng thì mở bảng hệ thống như cũ. Bảng trọng thương (sticky) không đóng. Đang gõ ô chữ thì phím Esc tới
+  // ô chữ trước (main.js chặn, hud.js blur), bấm Esc lần nữa mới tới đây.
+  esc() {
+    this._hideTip(); this._hideSkTip();
+    if (this._hoiCb) return void this.W.get("hoi").hide();
+    if (this._handDrop()) return;
+    let dong = false;
+    for (const w of this.W.open()) if (!w.sticky) { w.hide(); dong = true; }
+    const hud = this.api && this.api.P && this.api.P.hud;
+    if (hud) {
+      if (hud.dongBang && hud.dongBang()) dong = true; // bản đồ lớn (thế giới / sơn động) đang mở
+      if (hud.anBanDo && !hud.mmAn) { hud.anBanDo(true); dong = true; } // ô bản đồ nhỏ
+    }
+    if (!dong) this.W.get("system").show();
+  }
   closeAll() { this._hideTip(); this._hideSkTip(); this._handDrop(); this.W.closeAll(); }
   get holding() { return this.hand ? this.hand.it : null; }
   drop() { return this._handDrop(); }
@@ -3450,6 +3465,15 @@ export class GameWindows {
     if (document.body.classList.contains("dt") || this.camUng) hint = boHanh(hint) || undefined; // camUng: máy tính bảng đè giữ (chamgiu.js — có hàng nút việc làm)
     const t = this.itTip = this.itTip || this._tipFrame(T, false), h = nv || this.api.hero();
     const kich = slot ? soKich(h, slot, it) : 0;
+    // MẢNH 6 (30/11/2026) — ĐẢO NGƯỢC lệnh Huy 29/11/2026 (tắt ô so sánh trên mobi vì đè khung chat, xem comment lệnh cũ bên dưới):
+    // trên mobi, xem món chưa mặc thì hiện KHUNG GỘP MỚI (2 cột ĐANG XEM / ĐANG MẶC) thay cho 2 ô rời kiểu PC. Chỉ khi: có class dt,
+    // không phải xem đồ trên người (slot), không phải Soi đồ / nhật ký (nv), công tắc soSanh đang bật. Đồ mặc lấy tường minh từ
+    // api.hero() (bản thân), KHÔNG lấy từ h — h có thể là người khác khi Soi đồ (cạm bẫy báo cáo §2.5). Không đủ điều kiện thì rơi
+    // xuống đường 1 ô cũ bên dưới; PC không đổi gì.
+    if (document.body.classList.contains("dt") && !slot && !nv && ((this.api.hero() || {}).auto || {}).soSanh !== 0) {
+      const khe = this._kheMac(this.api.hero() || {}, it);
+      if (khe) { const eq = ((this.api.hero() || {}).equip || {})[khe] || null; if (eq !== it && this._showTipSoSanh(t, T, it, eq, khe, h, e)) return; }
+    }
     // khóa có hạn: số giờ chờ mở khóa vào khóa đệm -> mỗi giờ vẽ lại (anh 11/11 — itemtip.js gioMoKhoa)
     const key = `${it.u || 0}|${it.k}|${it.n || 0}|${it.kbh || 0}:${gioMoKhoa(it)}|${JSON.stringify(it.d || [])}|${h.lvl}|${JSON.stringify(h.attr || {})}|${kich}|${hint || ""}|${price ?? ""}|${slot || ""}|${nv ? nv.ten + "/" + nv.o : ""}`;
     if (t.dataset.k !== key) { t.dataset.k = key; t.querySelector(".b").innerHTML = itemTipHtml(T, it, h, { factions: P.factions, hint, kich, price, slot }); this._crisp(t, T.box); }
@@ -3472,6 +3496,67 @@ export class GameWindows {
     if (!s) return null;
     if (s === "Ring1") return E.Ring1 ? "Ring1" : E.Ring2 ? "Ring2" : null;
     return E[s] ? s : null;
+  }
+  // MẢNH 6: khe sẽ so sánh của BẢN THÂN (kể cả khi khe đó đang trống — khác _oSoSanh trả null khi trống). Món không có khe -> null.
+  // Nhẫn: ưu tiên Ring1, không có thì Ring2, cả 2 trống thì Ring1 (để cột trống in tên "Nhẫn trên").
+  _kheMac(banThan, it) {
+    const x = ItemDB.item(it.k), s = x && SLOT_OF[x.t], E = (banThan && banThan.equip) || {};
+    if (!s) return null;
+    if (s === "Ring1") return E.Ring1 ? "Ring1" : E.Ring2 ? "Ring2" : "Ring1";
+    return s;
+  }
+  // MẢNH 6: khung so sánh gộp 2 cột cho mobi (1 khung duy nhất trong itTip, _placeFrame căn giữa như ô xem cũ nên không đè chat/nút).
+  // Trả true nếu đã vẽ xong (người gọi return luôn), false nếu vẽ không được (rơi xuống đường 1 ô cũ). Giai đoạn 1: đặt cạnh nhau +
+  // căn hàng theo khóa, KHÔNG tô sáng / chênh lệch.
+  _showTipSoSanh(t, T, it, eq, khe, h, e) {
+    const px = itemTipHtml(T, it, h, { factions: this.api.P.factions, kich: 0, soSanh: true, phan: true });
+    if (!px || typeof px !== "object") return false;
+    const kMac = eq ? soKich(h, khe, eq) : 0;
+    const pm = eq ? itemTipHtml(T, eq, h, { factions: this.api.P.factions, kich: kMac, slot: khe, dangMac: true, soSanh: true, phan: true }) : null;
+    if (eq && (!pm || typeof pm !== "object")) return false;
+    if (this.itTip2) { this.itTip2.style.display = "none"; this.itTip2.dataset.k = ""; } // không dùng ô rời thứ 2 trên mobi nữa
+    const doc = innerWidth < 560; // màn hẹp/dọc: 2 cột xếp chồng (báo cáo §4.5); màn ngang: cạnh nhau
+    const key = `ss6|${it.u || 0}|${it.k}|${it.kbh || 0}:${gioMoKhoa(it)}|${JSON.stringify(it.d || [])}|${it.ben ?? ""}|${eq ? `${eq.u || 0}|${eq.k}|${eq.kbh || 0}:${gioMoKhoa(eq)}|${JSON.stringify(eq.d || [])}|${eq.ben ?? ""}` : "trong"}|${h.lvl}|${JSON.stringify(h.attr || {})}|${kMac}|${khe}|${doc ? "doc" : "ngang"}`;
+    if (t.dataset.k !== key) { t.dataset.k = key; t.querySelector(".b").innerHTML = this._khungSoSanh(T, px, pm, it, eq, khe, doc); this._crisp2(t, T.box, doc); }
+    this._placeFrame(t, e);
+    return true;
+  }
+  // MẢNH 6: HTML khung gộp. Trái ĐANG XEM (viền/nền Gold của tip.json), phải ĐANG MẶC (viền/nền Green); nhãn chữ + hậu tố
+  // "(đã trang bị)" ở cột mặc để phân biệt cả khi không phân biệt được màu. Ô hình 48×48, ảnh contain giữ tỉ lệ, 2 bên cùng cỡ/viền.
+  _khungSoSanh(T, px, pm, it, eq, khe, doc) {
+    const rgb = (n) => ((T.colors && T.colors[n]) || [255, 255, 255]).join(",");
+    const hinh = (mon, trong) => {
+      const x = mon && ItemDB.item(mon.k);
+      const img = x && x.ic ? `<img src="assets/web/icon/${esc(x.ic)}" alt="" style="max-width:100%;max-height:100%;object-fit:contain;display:block;image-rendering:pixelated">` : "";
+      return `<div data-full="1" style="width:48px;height:48px;margin:2px auto 4px;border:1px ${trong ? "dashed" : "solid"} #8fae96;background:rgba(0,0,0,.3);box-sizing:border-box;display:flex;align-items:center;justify-content:center;pointer-events:none">${img}</div>`;
+    };
+    // hợp khóa các hàng so sánh được: thứ tự hàng của món đang xem trước, khóa chỉ có ở món đang mặc thêm sau (báo cáo §4.4 giai đoạn 1)
+    const khoa = [...px.hang.map((r) => r.khoa)];
+    for (const r of (pm ? pm.hang : [])) if (!khoa.includes(r.khoa)) khoa.push(r.khoa);
+    const hangCua = (p) => { const m = new Map((p ? p.hang : []).map((r) => [r.khoa, r.html])); return khoa.map((k) => `<div>${m.get(k) ?? "&nbsp;"}</div>`).join(""); };
+    const cot = (nhan, mau, noiDung) => `<div style="box-sizing:border-box;border:2px solid rgb(${mau});background:rgba(${mau},.08);padding:4px 6px 2px;flex:0 0 auto"><div data-full="1" style="text-align:center;font-weight:bold;color:rgb(${mau});margin-bottom:2px">${nhan}</div>${noiDung}</div>`;
+    const cotXem = cot("ĐANG XEM", rgb("Gold"), hinh(it, false) + px.truoc + hangCua(px) + px.sau);
+    const cotMac = eq
+      ? cot("ĐANG MẶC", rgb("Green"), hinh(eq, false) + pm.truoc + hangCua(pm) + pm.sau)
+      : cot("ĐANG MẶC", rgb("Green"), hinh(null, true)
+        + `<div>Chưa mặc đồ ở ô này</div><div>(${esc(TEN_O[khe] || khe)})</div><div><span style="color:rgb(${rgb("Gold")})">Mặc món này vào là thêm mới.</span></div>`);
+    return `<div class="ss6-wrap" style="display:flex;gap:8px${doc ? ";flex-direction:column" : ""}">${cotXem}${cotMac}</div>`;
+  }
+  // MẢNH 6: biến thể của _crisp cho khung gộp 2 cột — đo từng cột riêng (dòng dài nhất của từng cột), mỗi cột canh giữa nội bộ
+  // như _crisp cũ; không dùng _crisp cũ cho cả khung (nó lấy dòng dài nhất chung và canh lệch). Màn dọc: 2 cột cùng rộng (rộng nhất).
+  _crisp2(t, B, doc) {
+    const b = t.querySelector(".b"), wrap = b.querySelector(".ss6-wrap");
+    if (!wrap) return this._crisp(t, B);
+    t.style.display = "block";
+    b.style.width = ""; b.style.textAlign = "left";
+    const cols = [...wrap.children];
+    const hangCuaCot = (col) => [...col.children].filter((d) => !d.hasAttribute("data-full"));
+    for (const col of cols) { col.style.width = ""; for (const d of hangCuaCot(col)) Object.assign(d.style, { display: "inline-block", verticalAlign: "top", height: B.line + "px", lineHeight: B.font + "px", marginLeft: "0" }); }
+    const rongHang = cols.map((col) => hangCuaCot(col).map((d) => d.offsetWidth));
+    const rongMax = Math.max(0, ...rongHang.flat());
+    const rongCot = doc ? cols.map(() => rongMax) : rongHang.map((ws) => Math.max(0, ...ws));
+    cols.forEach((col, i) => { col.style.width = rongCot[i] + "px"; hangCuaCot(col).forEach((d, j) => Object.assign(d.style, { display: "block", marginLeft: ((rongCot[i] - rongHang[i][j]) >> 1) + "px" })); });
+    b.style.width = (doc ? rongMax : rongCot.reduce((a, c) => a + c, 0) + 8 * (cols.length - 1)) + "px";
   }
   // ô so sánh BÊN TRÁI (anh 29/10: "đổi vị trí đồ đã trang bị qua bên trái"), cùng mép trên với ô xem món, mép phải cách con trỏ 16 điểm
   // như ô xem món bên phải con trỏ -> món đang trỏ lộ giữa 2 ô; ô xem món bị đẩy sang trái (sát mép phải màn hình) thì sát trái ô đó. Mép trái

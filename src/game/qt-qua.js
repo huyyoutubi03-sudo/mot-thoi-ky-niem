@@ -366,6 +366,15 @@ export const DINH = {
       bao: "Báo kênh thế giới lúc nhận lời + kết quả", cau: ["Câu khịa", "mỗi câu 1 dòng, tối đa 40 câu, 120 chữ / câu"],
     },
   },
+  // tỷ võ trong thành (mobi-3011 mảnh 7 — may-chu/ti-thi.js): đấu tại chỗ trong thành, không vào sân, không câu khịa; sửa có hiệu lực ngay
+  tyVo: {
+    ten: "Tỷ võ trong thành",
+    cot: {
+      bat: "Bật tỷ võ", cap: ["Cấp tối thiểu (cả 2 người)", "1–200"], cho: ["Giây để trả lời chiến thư", "10–120"],
+      thiDau: ["Giây thi đấu", "30–1800 — hết giờ thì hủy, không phân thắng bại"], giuaLan: ["Giây chờ gửi lại cho cùng người", "sau khi bị từ chối / không trả lời"],
+      hs: ["Hệ số sát thương PvP", "0,01–2"], bao: "Báo kênh thế giới lúc nhận lời + kết quả",
+    },
+  },
 };
 
 export const NHOM_QUA = [

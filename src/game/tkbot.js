@@ -33,6 +33,7 @@ const TICK = 1 / 18, SCALE = 0.75;
 // độc người lên người (anh 17/11 — sát thương dồn của Ngũ Độc): kéo dài đủ thời gian chiêu, tối đa DOC_MAX khung (60 giây — như may-chu/tong-kim.js), không theo trần khống chế
 const DOC_MAX = 1080;
 const RUN = 10 * 18 * SCALE;            // px logic / giây (RunSpeed 10 — như world.js)
+const DUR_RUN = 14 * TICK; // 1 vòng chạy (như DUR.run ở world.js) — tChay: pha chạy theo quãng đường, 1 vòng = RUN × DUR_RUN ≈ 105 px
 const HIT_AT = 0.55;                    // ra đòn ở 55 % động tác
 const DMG = /^(physicsenhance_p|physicsdamage_v|colddamage_v|firedamage_v|lightingdamage_v|poisondamage_v|magicdamage_v)$/; // như vocong.js
 const NHIN = 650;                       // bot thấy mục tiêu trong chừng này (logic)
@@ -456,7 +457,16 @@ export function installTkBot(World) {
       const T = this.tk;
       if (!T || !T.chu) { e.ngoai = true; if (this.P.vc && (e.poison || (e.curse && e.curse.length))) this.mobTick(e, dt); this.updateOther(e, dt); return; }
       e.ngoai = false; e.t += dt;
+      const x0 = e.x, y0 = e.y;
       this.tkNao(e, dt);
+      // Pha chạy theo quãng đường THẬT vừa đi (30/11/2026 — cùng công thức updateOther ở
+      // world.js, cùng chuẩn 1 vòng = RUN × DUR_RUN ≈ 105 px): trước đây bot mẫu ở máy chủ
+      // trận không bao giờ có tChay nên drawHeroBody rơi về p.t với DUR.run cố định, chân
+      // quay chậm hơn đất trôi tới ~2,3× (tốc tới 310,5 px/s). Chỉ tích lúc chạy não; máy
+      // khác vẫn tích qua updateOther. Dịch chuyển bẫy (tkDichChuyen, > 600 px/bước) thì pha
+      // về 0 như mốc mới sau reset ở updateOther, khỏi nhảy pha theo quãng đường không hề đi.
+      const dChay = ldist(x0, y0, e.x, e.y);
+      e.tChay = dChay > 600 ? 0 : (((e.tChay || 0) + dChay / RUN) % DUR_RUN + DUR_RUN) % DUR_RUN;
     },
 
     // ---------- não bot (máy chủ trận) ----------
@@ -1009,7 +1019,13 @@ export function installTkBot(World) {
       if (!m.alive) { m.deadT += dt; m.t += dt; if (m.act !== "die") this.setAct(m, "die"); return; }
       if (!T || !T.chu) { m.ngoai = true; if (this.P.vc && (m.poison || (m.curse && m.curse.length))) this.mobTick(m, dt); this.updateOther(m, dt); return; }
       m.ngoai = false;
+      const x0 = m.x, y0 = m.y;
       this.tkNaoBinh(m, dt);
+      // Pha chạy của quân như bot mẫu (30/11/2026 — cùng công thức, cùng chuẩn 105 px/vòng):
+      // trước đây quân ở máy chủ trận cũng không có tChay, mobDrawOpt rơi về m.t theo giờ.
+      // Máy khác vẫn tích qua updateOther. Dịch chuyển > 600 px/bước thì pha về 0.
+      const dChay = ldist(x0, y0, m.x, m.y);
+      m.tChay = dChay > 600 ? 0 : (((m.tChay || 0) + dChay / RUN) % DUR_RUN + DUR_RUN) % DUR_RUN;
     },
     tkNaoBinh(m, dt) {
       const T = this.tk, t = this.time;

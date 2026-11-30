@@ -2798,5 +2798,15 @@
     "phiLap": 1000000,
     "roiCho": 24
   },
-  "_bangHoi": "Bang hội đợt 1 (khôi phục tối thiểu 27/11/2026 — may-chu/bang-hoi.js): capLap = cấp tối thiểu để lập bang; tsLap = thống soái tối thiểu (null = không xét); khaoNgay = số ngày khảo nghiệm sau khi lập (0 = thừa nhận ngay); khaoNguoi = số tài khoản khác nhau phải gia nhập trong thời gian khảo nghiệm (khaoIp: 1 tài khoản tính 1 — chưa thi hành, đếm theo tài khoản); phiLap = phí lập bang lượng (null = không thu phí); roiCho = giờ chờ sau khi rời bang mới được lập/vào bang khác."
+  "_bangHoi": "Bang hội đợt 1 (khôi phục tối thiểu 27/11/2026 — may-chu/bang-hoi.js): capLap = cấp tối thiểu để lập bang; tsLap = thống soái tối thiểu (null = không xét); khaoNgay = số ngày khảo nghiệm sau khi lập (0 = thừa nhận ngay); khaoNguoi = số tài khoản khác nhau phải gia nhập trong thời gian khảo nghiệm (khaoIp: 1 tài khoản tính 1 — chưa thi hành, đếm theo tài khoản); phiLap = phí lập bang lượng (null = không thu phí); roiCho = giờ chờ sau khi rời bang mới được lập/vào bang khác.",
+  "tyVo": {
+    "bat": true,
+    "cap": 1,
+    "cho": 30,
+    "thiDau": 300,
+    "giuaLan": 30,
+    "hs": 1,
+    "bao": 0
+  },
+  "_tyVo": "Tỷ võ trong thành (mobi-3011 mảnh 7): bat bật, cap cấp tối thiểu cả 2, cho giây chờ trả lời chiến thư, thiDau giây thi đấu (5 phút — hết giờ thì HỦY, không phân thắng bại), giuaLan giây chờ mời lại sau khi bị từ chối/hết hạn, hs hệ số sát thương PvP, bao báo kênh thế giới. Không dùng sân lôi đài."
 }

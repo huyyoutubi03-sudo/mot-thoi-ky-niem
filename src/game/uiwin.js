@@ -76,6 +76,17 @@ export class UiWindow {
       this.pages[p] = { el, it: this._items(pd, el, org) };
     }
     mgr.root.appendChild(this.el);
+    // nút đóng chung (Huy lệnh 23:15–23:16/30/11: nút thoát dễ nhìn, dễ bấm — PC + mobi): mọi khung đều có ✕ góc trên-phải
+    // ở cùng một chỗ, kể cả khung ini không có nút đóng; bấm thì đóng khung (trừ bảng trọng thương đang sticky). Nút đóng của ini
+    // ở đáy khung vẫn giữ nguyên. Khung đối thoại NPC chỉ đổi chữ trong ô (npcdlg.js) nên nút này không bị xóa.
+    this.xBtn = document.createElement("button");
+    this.xBtn.type = "button";
+    this.xBtn.className = "jw-x";
+    this.xBtn.title = "Đóng (Esc)";
+    this.xBtn.textContent = "✕";
+    this.xBtn.addEventListener("click", (e) => { e.stopPropagation(); if (!this.sticky) this.hide(); });
+    this.el.appendChild(this.xBtn);
+    this._capX();
     // kéo cửa sổ bằng nền (không phải nút / ô nhập); bấm vào là lên trên cùng
     this.el.addEventListener("mousedown", (e) => {
       this.front();
@@ -210,7 +221,9 @@ export class UiWindow {
   page(p) { this.cur = p; for (const [k, v] of Object.entries(this.pages)) v.el.style.display = k === p ? "" : "none"; return this; }
   get visible() { return this.el.style.display !== "none"; }
   front() { this.z = ++this.mgr.z; this.el.style.zIndex = this.z; }
-  show() { if (!this.visible) { this.el.style.display = ""; if (this.cb.show) this.cb.show(); this.keoVao(); } this.front(); return this; }
+  // nút ✕ chung: ẩn khi khung đang sticky (bảng trọng thương) để khỏi bấm nhầm mà đóng
+  _capX() { if (this.xBtn) this.xBtn.style.display = this.sticky ? "none" : ""; }
+  show() { if (!this.visible) { this.el.style.display = ""; if (this.cb.show) this.cb.show(); this.keoVao(); } this._capX(); this.front(); return this; }
   // bảng lòi ra ngoài màn (đổi cỡ cửa sổ, mở lại sau khi màn nhỏ đi — anh 03/11) -> kéo vào: vừa màn thì nằm trọn, to hơn màn thì mép trái / trên
   // trong màn. Giao diện điện thoại tự xếp cửa sổ (dienthoai.js _xepCuaSo) — bỏ qua
   keoVao() {
@@ -222,6 +235,6 @@ export class UiWindow {
     if (dx) this.el.style.left = this.el.offsetLeft + dx / s + "px";
     if (dy) this.el.style.top = this.el.offsetTop + dy / s + "px";
   }
-  hide() { if (this.visible) { this.el.style.display = "none"; if (this.cb.hide) this.cb.hide(); } return this; }
+  hide() { if (this.visible) { this.el.style.display = "none"; if (this.cb.hide) this.cb.hide(); } this.sticky = false; this._capX(); return this; }
   toggle(on = !this.visible) { return on ? this.show() : this.hide(); }
 }

@@ -452,6 +452,16 @@ body.dt .bc-chon > div > i { transform: scale(1.5); }
 #jxwin .jw-t { display: block; width: 100%; height: 100%; overflow: hidden; box-sizing: border-box; pointer-events: none; }
 #jxwin .jw-btn, #jxwin .jw-link { cursor: pointer; }
 #jxwin .jw-btn.dis { cursor: default; }
+/* nút đóng chung mọi khung (Huy lệnh 23:15–23:16/30/11: nút thoát dễ nhìn, dễ bấm — PC + mobi): ✕ góc trên-phải, cùng một chỗ
+   mọi khung, tương phản rõ, vùng bấm to; giao diện điện thoại (body.dt) thì 44px cho dễ trúng bằng tay. Nút đóng của ini ở đáy
+   khung vẫn giữ nguyên. */
+#jxwin .jw-x { position: absolute; top: 4px; right: 4px; z-index: 60; width: 34px; height: 34px; padding: 0; box-sizing: border-box;
+  border: 2px solid #ffd94d; border-radius: 7px; background: rgba(20, 12, 4, .88); color: #ffe98a; box-shadow: 0 1px 6px rgba(0, 0, 0, .7);
+  font: 700 20px/30px var(--jx, sans-serif); text-align: center; cursor: pointer; }
+#jxwin .jw-x:hover { background: rgba(80, 55, 10, .95); color: #fff3b0; }
+#jxwin .jw-x:active { background: rgba(0, 0, 0, .95); }
+#jxwin .jw-x:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+body.dt #jxwin .jw-x { width: 44px; height: 44px; font-size: 24px; line-height: 40px; }
 /* nút Gợi ý cộng điểm tiềm năng (windows.js _status — góc trên-phải trang Thuộc tính, trên dãy nút +) */
 #jxwin .goi-y-tn { position: absolute; box-sizing: border-box; text-align: center; line-height: 14px; z-index: 2;
   font: 13px/14px "VK Sans Serif 13", "IBM Plex Mono", monospace; color: #ffd54a; text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000;
@@ -2743,3 +2753,19 @@ body.dt.dt-khungmo #dt .dt-zalo, body.dt.dt-khungmo #dt .dt-kat, body.dt.dt-khun
 .ch-bang .ch-lenh { display: flex; gap: 5px; flex-wrap: wrap; margin: 4px 0; }
 .ch-bang .ch-tv { color: #c9b98a; font-size: 12px; word-break: break-word; }
 .ch-bang .ch-rong { padding: 10px 4px; color: #c9b98a; }
+
+/* ---------- Thẻ avatar người chơi ở trên — mảnh 5 (30/11/2026) ---------- */
+/* Góc trái trên, dưới thanh của mình (.dt-tren) và hàng FPS/Mạng (.dt-mang, hết
+   ~y83 màn ngang): không đè .dt-tren, .dt-mm (phải), .dt-tab (hàng thẻ phải),
+   .dt-bd (tên bãi, phải, y134 màn ngang / y80 màn dọc — thẻ nằm trái, dưới tên bãi
+   dọc). Chỉ hiện trên điện thoại (bên trong #dt); bấm thẻ mở bảng .dt-avbang. */
+#dt .dt-muctieu { left: 6px; top: 108px; width: 250px; min-height: 54px; display: flex; gap: 8px; align-items: center; padding: 5px 26px 5px 6px; background: rgba(8,14,12,.92); border: 1px solid #3c6e58; border-radius: 6px; box-shadow: 0 0 0 1px #000, 0 6px 18px rgba(0,0,0,.7); cursor: pointer; }
+body.dt.dt-ngang #dt .dt-muctieu { top: 88px; }
+#dt .dt-muctieu .dt-avanh { flex: none; width: 44px; height: 44px; border: 2px solid #8fae9f; box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #000; background: #111 center 25% / cover no-repeat; display: grid; place-items: center; font: 20px/20px "VK Sans Serif 16", monospace; color: #ffe48a; }
+#dt .dt-muctieu .dt-avtt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+#dt .dt-muctieu .dt-avtt b { color: #ffe48a; font: 16px/18px "VK Sans Serif 16", monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#dt .dt-muctieu .dt-avtt span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#dt .dt-muctieu .dt-avtt em { font-style: normal; color: #9aa79f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#dt .dt-muctieu .dt-avx { position: absolute; right: 0; top: 0; width: 26px; height: 26px; display: grid; place-items: center; color: #ffe48a; font-size: 15px; }
+#dt .dt-muctieu:active { filter: brightness(1.25); }
+.jx-menu.dt-avbang { min-width: 210px; }

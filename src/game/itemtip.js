@@ -12,6 +12,9 @@
 // ("Giá cả: %d %s" G_ITEM_2) · gợi ý.
 //   const html = itemTipHtml(T, it, hero, { factions, hint, kich, price, slot, dangMac })   // T = tip.json, it = món, kich = số dòng ẩn
 //   đang được kích, price = giá (cửa hàng), slot = ô đang mặc (không có = món trong túi), dangMac = ô so sánh món đang mặc
+//   MẢNH 6 (30/11/2026, chỉ mobi): opt.soSanh = vẽ 1 cột của khung so sánh 2 cột — ẩn câu mô tả + gợi ý kích + dòng gợi ý thao tác,
+//   không vẽ ô hình nổi (windows.js vẽ ô hình 48×48 riêng cho 2 bên bằng nhau). opt.phan = trả { html, truoc, hang, sau } thay vì chuỗi:
+//   hang = các hàng thuộc tính cơ bản / yêu cầu / dòng xanh kèm khóa, để windows.js căn 2 cột theo khóa (hàng nào 1 bên thiếu thì để trống).
 // Hình món ở góc trái trên của ô xem món như ảnh gốc Huy gửi 21:35 28/11/2026 (ô hình riêng có viền ở góc trái trên, nền giữ
 // nguyên) — ô vuông ~3 dòng chữ, hình đầy ô; chữ chảy quanh ô (float) như bản gốc, các dòng dưới ô trải hết bề ngang.
 // data-flo: _crisp (windows.js) bỏ qua ô này khi đo/canh giữa từng dòng. Không có ic thì thôi, không vẽ hình vỡ.
@@ -33,8 +36,9 @@ const DURABILITY = "Độ bền: %3d / %3d";                                 // 
 const DURABILITY_LOW = "Độ bền %3d / %3d";                              // G_ITEM_9_2 (<color=red>) — còn ≤ 3 như engine KItem
 const BROKEN = "Hỏng rồi, không dùng được nữa. Mang đi sửa ngay!";               // G_STR_ITEM_ABRADETOZERO (độ bền 0)
 const PRICE = "Giá cả: %d %s";                                          // G_ITEM_2
-const TEN_O = { Cap: "Nón", Cloth: "Y phục", Sash: "Thắt lưng", Weapon: "Vũ khí", Shoes: "Hài", Bangle: "Hộ uyển", Necklace: "Dây chuyền", // G_ITEM_10..19
-  Ring1: "Nhẫn trên", Ring2: "Nhẫn dưới", Pendant: "Ngọc bội" };
+export const TEN_O = { Cap: "Nón", Cloth: "Y phục", Sash: "Thắt lưng", Weapon: "Vũ khí", Shoes: "Hài", Bangle: "Hộ uyển", Necklace: "Dây chuyền", // G_ITEM_10..19
+  Ring1: "Nhẫn trên", Ring2: "Nhẫn dưới", Pendant: "Ngọc bội",
+  Horse: "Ngựa", Mask: "Mặt nạ", Mantle: "Áo choàng", Signet: "Ấn", Shipin: "Trang sức" }; // MẢNH 6 (30/11/2026): 5 khe còn thiếu tên — cột trống của khung so sánh in tên khe
 const DA_MAC = " (đã trang bị)";                                       // engine "(已装备)" sau tên món ở ô so sánh
 // khóa bảo hiểm (anh 05/11 — it.kbh, may-chu/do.js): engine KItem::GetDesc in dòng khóa màu Green ngay dưới tên món, chữ client
 // G_ITEM_BIND_STATE (khóa thường — chưa dùng) / G_ITEM_BIND_STATE2 (vĩnh viễn — thưởng thăng cấp / online)
@@ -64,9 +68,14 @@ export function itemTipHtml(T, it, hero, opt = {}) {
   // Hình món ở góc trái trên như ảnh gốc (Huy 21:35 28/11/2026) — ô vuông ~3 dòng chữ, có viền nhạt, hình đầy ô, chữ chảy
   // quanh ô (float); data-flo để _crisp bỏ qua khi đo/canh dòng. Không có ic thì thôi, không vẽ hình vỡ.
   const S = 3 * ((T.box && T.box.line) || 13);
-  const hinh = x.ic ? `<div data-flo="1" style="float:left;width:${S}px;height:${S}px;margin:0 6px 2px 0;border:1px solid #8fae96;background:rgba(0,0,0,.3);box-sizing:border-box;pointer-events:none"><img src="assets/web/icon/${esc(x.ic)}" alt="" style="width:100%;height:100%;display:block;image-rendering:pixelated"></div>` : "";
+  // MẢNH 6: chế độ so sánh không vẽ ô hình nổi (float, kéo đầy ô) — windows.js vẽ ô 48×48 contain cho cả 2 cột.
+  const hinh = opt.soSanh ? "" : (x.ic ? `<div data-flo="1" style="float:left;width:${S}px;height:${S}px;margin:0 6px 2px 0;border:1px solid #8fae96;background:rgba(0,0,0,.3);box-sizing:border-box;pointer-events:none"><img src="assets/web/icon/${esc(x.ic)}" alt="" style="width:100%;height:100%;display:block;image-rendering:pixelated"></div>` : "");
   const col = (n) => `rgb(${(T.colors[n] || T.colors.White).join(",")})`;
   const line = (html) => out.push(`<div>${html || "&nbsp;"}</div>`);
+  // MẢNH 6: hàng so sánh được — lineK vừa in hàng vừa ghi khóa để căn 2 cột theo khóa (không theo vị trí dòng).
+  const hang = [];
+  const lineK = (khoa, html) => { line(html); hang.push({ khoa, html: html || "&nbsp;" }); };
+  let hangBatDau = -1, hangKetThuc = -1;
   const span = (t, c) => `<span style="color:${col(c)}">${esc(t)}</span>`;
   const fac = (v) => ((opt.factions || []).find((f) => f.id === v) || {}).n || String(v);
   const fill = (k, v) => String(T.magic[k] || `${k}: #d1-`)
@@ -80,7 +89,7 @@ export function itemTipHtml(T, it, hero, opt = {}) {
     })
     .replace(/#[a-zA-Z]\d[+\-~]?/g, "").replace(/<\/?color(?:=[^>]*)?>/gi, "");
 
-  const hint = () => { if (opt.hint) { line(""); for (const h of [].concat(opt.hint)) line(span(h, "Gold")); } };
+  const hint = () => { if (opt.soSanh) return; if (opt.hint) { line(""); for (const h of [].concat(opt.hint)) line(span(h, "Gold")); } };
   const khoa = () => { // dòng khóa bảo hiểm ngay dưới tên (engine GetDesc); khóa có hạn thêm dòng giờ chờ mở khóa
     if (it.kbh) line(span(BIND[it.kbh] || BIND[2], "Green"));
     const g = gioMoKhoa(it); if (g) line(span(UNBIND.replace("%d", g), "Green"));
@@ -93,6 +102,7 @@ export function itemTipHtml(T, it, hero, opt = {}) {
     if (x.mp) line(span(fill("manapotion_v", x.mp[0]), "White"));
     if (opt.price != null) line(span(PRICE.replace("%d", opt.price).replace("%s", "lượng"), "White"));
     hint();
+    if (opt.phan) return { html: hinh + out.join(""), truoc: hinh + out.join(""), hang: [], sau: "" }; // thuốc/phù không có khe: không bao giờ vào khung so sánh
     return hinh + out.join("");
   }
   if (x.ktc) { // món Kỳ Trân Các (27/10 — cong-cu/dung-ky-tran-cac.js): tên · câu mô tả client (<enter> xuống dòng) · giá Xu
@@ -104,6 +114,7 @@ export function itemTipHtml(T, it, hero, opt = {}) {
     if (it.het) { const s = Math.max(0, (it.het - Date.now()) / 1000), gi = Math.floor(s / 3600), ph = Math.floor((s % 3600) / 60); line(span(`Hạn sử dụng: còn ${gi ? gi + " giờ " : ""}${ph} phút`, "Red")); }
     if (opt.price != null) line(span(PRICE.replace("%d", opt.price).replace("%s", "Xu"), "White"));
     hint();
+    if (opt.phan) return { html: hinh + out.join(""), truoc: hinh + out.join(""), hang: [], sau: "" }; // KTC không có khe: không bao giờ vào khung so sánh
     return hinh + out.join("");
   }
   const mauTen = g.hk ? "Yellow" : d.length ? "Blue" : x.gr === "xanh" ? "White" : "Yellow";
@@ -119,16 +130,17 @@ export function itemTipHtml(T, it, hero, opt = {}) {
   // lễ phục không khoác Phi Phong (anh 15/11 — src/char/jx-char.js LE_PHUC): áo đã lỡ kích hoạt thì không ghi dòng này (không có áo choàng)
   if (it.pp > 0 && !(x.g === "armor" && LE_PHUC.has(x.id))) line(span("Đã kích hoạt Phi Phong", "Gold"));
   if (it.s != null && SERIES[it.s]) line(span("Thuộc tính Ngũ hành: ", "White") + span(SERIES[it.s], SERIES_COL[it.s]));
-  if (g.intro) for (const l of splitDesc(g.intro)) line(span(l, "White"));
+  if (g.intro && !opt.soSanh) for (const l of splitDesc(g.intro)) line(span(l, "White")); // MẢNH 6: chế độ so sánh ẩn câu mô tả, chỉ hiện chỉ số
   line("");
+  hangBatDau = out.length; // MẢNH 6: từ đây là khối hàng so sánh được (cơ bản / yêu cầu / dòng xanh)
   // độ bền: còn / tối đa (it.ben — máy chủ giữ, không có = đầy); còn ≤ 3: chữ đỏ G_ITEM_9_2; 0: món không còn tác dụng tới khi sửa
   const ben = (v) => {
     const c = it.ben ?? v, low = c <= 3;
-    line(span((low ? DURABILITY_LOW : DURABILITY).replace("%3d", pad3(c)).replace("%3d", pad3(v)), low ? "Red" : "White"));
-    if (c <= 0) line(span(BROKEN, "Red"));
+    lineK("durability_v", span((low ? DURABILITY_LOW : DURABILITY).replace("%3d", pad3(c)).replace("%3d", pad3(v)), low ? "Red" : "White"));
+    if (c <= 0) lineK("durability_broken", span(BROKEN, "Red"));
   };
   // "Không thể phá hủy" (indestructible_b) số 0 = món phá hủy được -> không in (vũ khí có độ bền từ 26/10, in ra thành ngược nghĩa)
-  for (const [k, v] of g.base || []) if (k === "durability_v") ben(benMax(it.k) || v); else if (!(k === "indestructible_b" && !v)) line(span(fill(k, v), "White"));
+  for (const [k, v] of g.base || []) if (k === "durability_v") ben(benMax(it.k) || v); else if (!(k === "indestructible_b" && !v)) lineK(k, span(fill(k, v), "White"));
   // vũ khí: bảng client không có độ bền -> độ bền của game (ItemDB.vuKhi) ở cuối thuộc tính cơ bản
   if (!(g.base || []).some(([k]) => k === "durability_v") && benMax(it.k)) ben(benMax(it.k));
   // yêu cầu: chưa đủ thì đỏ như client — sức mạnh / thân pháp / sinh khí / nội công tính cả dòng xanh của đồ đang mặc (itemdb.js diemCo — như
@@ -139,12 +151,15 @@ export function itemTipHtml(T, it, hero, opt = {}) {
     requirelevel: (v) => (hero.lvl || 1) >= v, requirestr: (v) => c.str >= v, requiredex: (v) => c.dex >= v, requirevit: (v) => c.vit >= v, requireeng: (v) => c.eng >= v,
     requiresex: (v) => (v ? "f" : "m") === hero.sex, require_translife: (v) => (hero.reborn | 0) >= v, // P3: đồ Hoàng Kim yêu cầu trùng sinh — trắng khi đủ, đỏ khi chưa (giống may-chu/do.js yeuCau)
   };
-  for (const [k, v] of g.req || []) if (k !== "requireseries" && k !== "requiremenpai") line(span(fill(k, v), !ok[k] || ok[k](v) ? "White" : "Red"));
-  // dòng xanh: "kỹ năng hệ X" của vũ khí hiện thành sát thương nội công hệ tương ứng (như bản 2 — attr.json serDmg)
-  d.forEach(([k, v], i) => line(span(fill(ItemDB.serDmg[k] || k, v), coTacDung(i, opt.kich || 0) && it.ben !== 0 ? "Blue" : "DBlue"))); // độ bền 0: xám hết
+  for (const [k, v] of g.req || []) if (k !== "requireseries" && k !== "requiremenpai") lineK(k, span(fill(k, v), !ok[k] || ok[k](v) ? "White" : "Red"));
+  // dòng xanh: "kỹ năng hệ X" của vũ khí hiện thành sát thương nội công hệ tương ứng (như bản 2 — attr.json serDmg); khóa trùng nhau thì
+  // đánh số lần xuất hiện để căn đúng hàng (MẢNH 6)
+  const demKhoa = new Map();
+  d.forEach(([k, v], i) => { const kg = ItemDB.serDmg[k] || k, n = (demKhoa.get(kg) || 0) + 1; demKhoa.set(kg, n); lineK(n > 1 ? `${kg}#${n}` : kg, span(fill(kg, v), coTacDung(i, opt.kich || 0) && it.ben !== 0 ? "Blue" : "DBlue")); }); // độ bền 0: xám hết
+  hangKetThuc = out.length;
   // gợi ý kích dòng ẩn (dòng trống trước như engine)
   const loai = opt.slot || SLOT_OF[x.t], gen = SINH.indexOf(it.s);
-  if (!opt.dangMac && d.length > 1 && gen >= 0 && KICH[loai]) {
+  if (!opt.dangMac && !opt.soSanh && d.length > 1 && gen >= 0 && KICH[loai]) { // MẢNH 6: chế độ so sánh ẩn gợi ý kích (dài, làm 2 cột lệch cao)
     const Ci = SERIES_COL[it.s], Cx = SERIES_COL[gen];
     const goi = (o, dau = "") => line(span(dau + (dau ? "cần " : "Cần "), Ci) + span(`hệ ${SERIES[gen]}`, "Cyan") + span(" của ", Ci) + span(TEN_O[KICH[o][0]], Cx)
       + span(" và ", Ci) + span(TEN_O[KICH[o][1]], Cx) + span(" để kích thuộc tính ẩn", Ci));
@@ -163,5 +178,6 @@ export function itemTipHtml(T, it, hero, opt = {}) {
     if (tenNhat) { line(""); line(span(`Người nhặt đầu tiên: ${tenNhat}`, "Gold")); }
   }
   hint();
+  if (opt.phan) return { html: hinh + out.join(""), truoc: out.slice(0, hangBatDau).join(""), hang, sau: out.slice(hangKetThuc).join("") };
   return hinh + out.join("");
 }
