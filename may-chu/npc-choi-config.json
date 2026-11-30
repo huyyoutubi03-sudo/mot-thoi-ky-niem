@@ -9,6 +9,15 @@
     "chatTamBotPhut": 30,
     "_ghiChu": "Phan cum bot lam viec (Huy lenh 16:41 29/11/2026): 3 nhom party A 0-7 / B 8-15 / C 16-25, xoay 3 vai train/nhiemvu/sanboss theo ca 8 gio; chatTam = chat tam kenh the gioi khi ranh het. Env de: VL_NPC_CHOI_CUM=0 tat cum, VL_NPC_CHOI_CUM_CHAT=0 tat chat tam, VL_NPC_CHOI_CUM_CA=0|1|2 ep ca (drill)."
   },
+  "xoay": {
+    "bat": true,
+    "batDau": "01:00",
+    "ketThuc": "22:00",
+    "phaBuoc": 20,
+    "tieuDoiLech": 10,
+    "trongNhomBuoc": 2,
+    "_ghiChu": "Xoay tua lich rieng tung acc (30/11/2026, THIET-KE.md): bat dau 01:00 + party x phaBuoc + tieu doi x tieuDoiLech + (vi tri % 4) x trongNhomBuoc; thu tu viec dai xoay 6 hoan vi theo (idx + ngaySo) % 6; suat SN/RTB/PH/PLD xoay theo ngay (buoc 53). Tat bang VL_XOAY=0 thi ve dung cum cu. Env de: VL_XOAY_BAT_DAU, VL_XOAY_KET_THUC, VL_XOAY_PHA_BUOC, VL_XOAY_TIEU_DOI, VL_XOAY_TRONG_NHOM."
+  },
   "zones": {
     "201": {
       "ten": "Băng Hà động",

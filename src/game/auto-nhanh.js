@@ -37,25 +37,7 @@ export class AutoNhanh {
     el.querySelectorAll(".an-sw").forEach((sw) => sw.addEventListener("click", (e) => { e.stopPropagation(); this._bam(sw.dataset.sw); }));
     this._phim = (e) => { if (this.mo && e.key === "Escape") this.close(); };
     addEventListener("keydown", this._phim);
-    // nút AUTO bản web: ô 7 của cột icon phải (cạnh nút Trợ Thủ — hud.js ICON_COT), ngay dưới ô Bầu Cua, rộng hơn để vừa chữ AUTO,
-    // kéo sang trái cho mép phải vẫn thẳng cột, không lòi ra ngoài khung 1024
-    const mm = api.mmBox && api.mmBox();
-    if (mm) {
-      const b = (this.webBtn = document.createElement("div"));
-      b.className = "jx-btn an-webbtn";
-      b.title = "Auto nhanh — 6 công tắc Trợ Thủ";
-      b.textContent = "AUTO";
-      const sibs = mm.querySelectorAll(".jx-btn"), last = sibs[sibs.length - 1];
-      if (last && last.style.top) {
-        const h = parseFloat(last.style.height || 23);
-        b.style.left = (parseFloat(last.style.left) - 23) + "px";
-        b.style.top = (parseFloat(last.style.top) + h + 2) + "px";
-        b.style.width = "46px";
-        b.style.height = h + "px";
-      }
-      b.addEventListener("click", () => this.toggle());
-      mm.appendChild(b);
-    }
+    // Huy 30/11/2026: bỏ nút AUTO bản web (máy tính / màn ngang) — lối vào bảng Auto nhanh còn lại: Trợ Thủ → thẻ Đánh quái → "Mở bảng Auto nhanh".
   }
   // ---------- đọc / ghi cài đặt thật ----------
   _A() { const h = this.api.hero(); return h && h.auto ? h.auto : null; }

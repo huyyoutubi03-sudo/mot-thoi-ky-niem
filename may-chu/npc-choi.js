@@ -131,6 +131,184 @@ function cumVaoSan(bot, gioiHan) { // vào hoạt động săn boss (Nhím/Rươ
   if (!CUM.ban) return bot.idx < gioiHan;
   return cumVai(bot).vai === "sanboss" && cumHang(bot) < gioiHan;
 }
+// ---------- xoay tua lịch riêng từng acc (30/11/2026 — THIET-KE.md) ----------
+// Nguyên tắc bậc cao nhất: server lúc nào cũng bận rộn — bot rảnh phải có việc
+// lấp đầy nhìn thấy được (train/sạp/chat/tụ tập theo luật hiện có), kể cả đêm.
+// Mỗi acc có lịch riêng 01:00–22:00 (giờ VN), bắt đầu lệch pha theo party/tiểu
+// đội/vị trí, thứ tự việc dài xoay 6 hoán vị theo (idx + ngaySo) % 6, chu kỳ
+// theo xong việc. Công tắc tổng VL_XOAY=0 (hoặc xoay.bat=false) thì mọi cổng
+// mới đều tắt và code chạy đúng đường cụm cũ — không đổi hành vi cũ khi tắt.
+const XOAY_MAC = (CFG.xoay && typeof CFG.xoay === "object") ? CFG.xoay : {};
+const xoayPhutCua = (s, mac) => { const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(s || "")); return m ? (+m[1]) * 60 + (+m[2]) : mac; };
+const XOAY = {
+  bat: process.env.VL_XOAY === "0" ? false : (XOAY_MAC.bat !== false),
+  batDauPhut: xoayPhutCua(process.env.VL_XOAY_BAT_DAU || XOAY_MAC.batDau, 60),
+  ketThucPhut: xoayPhutCua(process.env.VL_XOAY_KET_THUC || XOAY_MAC.ketThuc, 1320),
+  dongPhut: 1290, // 21:30 đóng việc dài (không bắt đầu việc dài mới từ 21:00 — checkpoint2)
+  catCungPhut: 1310, // 21:50 cắt cứng mọi hoạt động (trừ TK) để về tập trung TK 22:00
+  checkpoint1: 1080, // 18:00 bắt kịp
+  checkpoint2: 1260, // 21:00 không bắt đầu việc dài mới
+  phaBuoc: Math.max(1, +process.env.VL_XOAY_PHA_BUOC || +XOAY_MAC.phaBuoc || 20),
+  tieuDoiLech: Math.max(0, +process.env.VL_XOAY_TIEU_DOI || +XOAY_MAC.tieuDoiLech || 10),
+  trongNhomBuoc: Math.max(0, +process.env.VL_XOAY_TRONG_NHOM || +XOAY_MAC.trongNhomBuoc || 2),
+  buocXoay: 53, // bước xoay suất theo ngày (nguyên tố cùng nhau với N=170/208; 53 quay nhanh hơn 7 — đo ở drill)
+  suatSN: 25, suatRTB: 3, suatPH: 40, suatPLD: 20,
+};
+const xoayNgaySo = (now) => Math.floor(((+now || Date.now()) + 7 * 3600e3) / 86400000); // số ngày VN
+const xoayPhut = (now) => GV.vn(now || Date.now()).phut;
+const xoayGioHM = (ms) => GV.vn(ms).hm;
+const xoayHM = (p) => `${String(Math.floor(p / 60)).padStart(2, "0")}:${String(p % 60).padStart(2, "0")}`;
+const XOAY_THU_TU = [
+  ["sat", "dt", "mc", "va"], ["dt", "mc", "va", "sat"], ["mc", "va", "sat", "dt"],
+  ["va", "sat", "dt", "mc"], ["sat", "mc", "dt", "va"], ["dt", "va", "mc", "sat"],
+];
+function xoayGioDangChay(gios, daiPhut, phut) {
+  for (const g of gios) { const p = GV.phutCua(g); if (phut >= p && phut < p + daiPhut) return g; }
+  return null;
+}
+function xoaySuat(bot, khoaPhu, suat) { // suất xoay theo ngày: (idx + ngaySo*7 + khóa phụ) % N < suất
+  const n = Math.max(1, bots.length || SO_TOI_DA);
+  return ((bot.idx + xoayNgaySo() * XOAY.buocXoay + khoaPhu) % n) < suat;
+}
+function xoaySuatSN(bot, gioStr) {
+  let gios = null;
+  try { gios = SN().CF.gio; } catch { return false; }
+  if (!Array.isArray(gios) || !gios.length) return false;
+  const g = gioStr || xoayGioDangChay(gios, 20, xoayPhut());
+  if (!g) return false;
+  const wi = gios.indexOf(g);
+  if (wi < 0) return false;
+  return xoaySuat(bot, wi * 97, XOAY.suatSN);
+}
+function xoaySuatRTB(bot) { return xoaySuat(bot, 0, XOAY.suatRTB); }
+function xoaySuatPH(bot) { return xoaySuat(bot, 0, XOAY.suatPH); }
+function xoaySuatPLD(bot, denMs) { // denMs = ms bắt đầu chuyến; chuyến 22:00 thuộc TK, không thuộc ngày làm việc
+  if (denMs == null) return false;
+  const gio = Math.floor(GV.vn(denMs).phut / 60);
+  if (gio === 22) return false;
+  return xoaySuat(bot, gio * 13, XOAY.suatPLD);
+}
+function xoayTkTran(bot, gioStr) { // trận ban ngày: mỗi acc qua cổng vào tối thiểu 1/3 trận; trận 22:00 bắt buộc
+  if (!gioStr) return true;
+  if (gioStr === "22:00") return true;
+  let gios = null;
+  try { gios = TK().CF.gio; } catch { return true; }
+  const ds = (Array.isArray(gios) ? gios : [gios]).filter((g) => g !== "22:00").sort();
+  const i = ds.indexOf(gioStr);
+  if (i < 0) return true;
+  return (bot.idx + xoayNgaySo()) % 3 === i;
+}
+function xoayTkSapMo(bot) { // trận TK đang mở hoặc sắp mở trong cửa báo trước + bot qua cổng cấp/phí
+  try {
+    if (!tkDuocVao(bot)) return false;
+    if ((bot.h.lvl | 0) < (TK().CF.cap || 100) || (bot.h.gold | 0) < (TK().CF.phi || 3000)) return false;
+    const L = TK().lich();
+    if (L && (L.pha === "bd" || L.pha === "danh") && Date.now() < (L.het || 0)) return true;
+    const den = tapGioTiep(TK().CF.gio, TK().CF, Date.now());
+    const bt = Math.max(0, +TK().CF.baoTruoc || 0);
+    return !!(den && (den - Date.now()) / 60000 <= bt);
+  } catch { return false; }
+}
+function xoayTk22DangMo() {
+  try { const L = TK().lich(); return !!(L && L.gio === "22:00" && (L.pha === "bd" || L.pha === "danh") && Date.now() < (L.het || 0)); } catch { return false; }
+}
+function xoayViecXong(bot, viec, ngay) { // "xong" theo định nghĩa suất (THIET-KE.md §3): đủ điều kiện + được phân suất
+  if (bot.xoayCat && bot.xoayCat[viec] === ngay) return true; // bị cắt cứng 21:50 — lý do chặn TK
+  if (viec === "sat") return bot.hdNgay.sat === ngay;
+  if (viec === "dt") return bot.hdNgay.dt === ngay;
+  if (viec === "mc") {
+    let cap = 120;
+    try { cap = MC().CF.cap || 120; } catch {}
+    if ((bot.h.lvl | 0) < cap) { bot.xoayChan = { ...(bot.xoayChan || {}), mc: "cap<120" }; return true; }
+    return bot.hdNgay.mc === ngay;
+  }
+  if (viec === "va") {
+    if (bot.idx % 3 === 0) { // đội trưởng sở hữu checklist VA của bộ 3
+      if (bot.xoayVaBoNgay === ngay) { bot.xoayChan = { ...(bot.xoayChan || {}), va: "bo-3-thieu-doi" }; return true; }
+      return bot.hdNgay.va === ngay;
+    }
+    const truong = bots[bot.idx - (bot.idx % 3)]; // thành viên: xong khi bộ 3 đã vào ải / đội trưởng đã bỏ
+    if (!truong) { bot.xoayChan = { ...(bot.xoayChan || {}), va: "khong-bo-3" }; return true; }
+    if (truong.hdNgay && truong.hdNgay.va === ngay) return true;
+    if (truong.xoayVaBoNgay === ngay) { bot.xoayChan = { ...(bot.xoayChan || {}), va: "bo-3-thieu-doi" }; return true; }
+    if (bot.xoayVaXongNgay === ngay) return true;
+    return false;
+  }
+  return false;
+}
+function xoayDongBoHang(bot, ngay) {
+  if (!bot.xoayHang) return;
+  while (bot.xoayChiSo < bot.xoayHang.length) {
+    const v = bot.xoayHang[bot.xoayChiSo];
+    if (v === "va" && bot.idx % 3 !== 0) { bot.xoayChiSo++; continue; } // thành viên: VA theo lời mời, không chặn hàng đợi riêng
+    if (xoayViecXong(bot, v, ngay)) bot.xoayChiSo++;
+    else break;
+  }
+}
+function xoayConViecDai(bot, ngay) {
+  if (!bot.xoayHang) return 99;
+  let n = 0;
+  for (let i = bot.xoayChiSo; i < bot.xoayHang.length; i++) if (!xoayViecXong(bot, bot.xoayHang[i], ngay)) n++;
+  return n;
+}
+function xoayDongBo(bot, now) { // tính lại 1 lần/ngày: hàng đợi + lệch pha bắt đầu (xác định từ idx + ngày VN)
+  if (!XOAY.bat) return;
+  const ngay = ngayVN();
+  if (bot.xoayNgay === ngay && bot.xoayHang) return;
+  const ns = xoayNgaySo(now);
+  const perm = XOAY_THU_TU[(bot.idx + ns) % XOAY_THU_TU.length];
+  let viTri = 0;
+  for (const b of bots) if (b !== bot && b.party === bot.party && b.idx < bot.idx) viTri++;
+  const pha = bot.party == null ? Math.floor((bot.idx | 0) / 8) : bot.party;
+  const tieuDoi = Math.floor(viTri / 4);
+  bot.xoayNgay = ngay;
+  bot.xoayHang = perm.slice();
+  bot.xoayChiSo = 0;
+  bot.xoayPha = pha;
+  bot.xoayViTri = viTri;
+  bot.xoayBatDauPhut = XOAY.batDauPhut + pha * XOAY.phaBuoc + tieuDoi * XOAY.tieuDoiLech + (viTri % 4) * XOAY.trongNhomBuoc;
+  bot.xoayBatKip = false; bot.xoayBatKipNgay = null;
+  bot.xoayVaBoNgay = null; bot.xoayVaTu = 0; bot.xoayVaMoi = false; bot.xoayVaMoiDen = 0; bot.xoayVaDefer = 0;
+  bot.xoayCat = {}; bot.xoayChan = {}; bot.xoaySatDangChay = false;
+  xoayDongBoHang(bot, ngay);
+}
+function xoayBatKipCapNhat(bot, phut) { // checkpoint 18:00: còn ≥2 việc dài → bắt kịp (bỏ sạp dài, rút nghỉ Sát thủ)
+  if (!XOAY.bat || bot.xoayBatKip) return;
+  if (phut >= XOAY.checkpoint1 && xoayConViecDai(bot, ngayVN()) >= 2) {
+    bot.xoayBatKip = true; bot.xoayBatKipNgay = ngayVN();
+    log(`bắt kịp 18:00 (${bot.h.name}): còn ${xoayConViecDai(bot, ngayVN())} việc dài — bỏ sạp dài, rút nghỉ Sát thủ`);
+  }
+}
+function xoayThuViec(bot, viec, viTri) { // thử bắt đầu 1 việc dài theo hàng đợi; false = chưa vào được (hàng đợi giữ nguyên)
+  if (viec === "sat") return hdSatVao(bot);
+  if (viec === "dt") return hdDtVao(bot);
+  if (viec === "mc") return hdMcVao(bot);
+  if (viec === "va") {
+    if (bot.idx % 3 !== 0) return false; // thành viên chỉ vào theo lời mời (hdVaThanhVien)
+    if (Date.now() < (bot.hdNghi.va || 0)) return false; // đang chờ thử lại sau từ chối: chưa tính là bỏ
+    // Thành viên đang ở hoạt động THEO GIỜ (không nhường được): dời VA xuống cuối hàng, thử lại sau
+    // (tối đa 2 lần thì bỏ hôm nay) — không giữ thành viên đứng chờ, không bỏ ngay sau 60 giây.
+    const tv = [bots[bot.idx + 1], bots[bot.idx + 2]];
+    if (tv.some((m) => m && m.mode === "hd" && m.hd && ["tk", "ph", "btg", "sn", "rtb", "pld"].includes(m.hd.loai))) {
+      if ((bot.xoayVaDefer | 0) >= 2) { bot.xoayVaBoNgay = ngayVN(); bot.xoayChan = { ...(bot.xoayChan || {}), va: "bo-3-thieu-doi" }; xoayDongBoHang(bot, ngayVN()); return false; }
+      bot.xoayVaDefer = (bot.xoayVaDefer | 0) + 1;
+      const at = viTri != null ? viTri : bot.xoayHang.indexOf("va");
+      if (at >= 0 && bot.xoayHang[at] === "va") bot.xoayHang.push(bot.xoayHang.splice(at, 1)[0]);
+      return false;
+    }
+    const ok = hdVaVao(bot);
+    if (ok) { bot.xoayVaMoi = false; bot.xoayVaTu = 0; return true; }
+    // Chưa đủ đội: giăng cờ mời để thành viên đang làm việc dài nhường (hdCoUuTien);
+    // thử lại trong 60 giây, quá thì bỏ VA hôm nay (lý do chặn hợp lệ, không kẹt cả hàng).
+    const now = Date.now();
+    if (!bot.xoayVaTu) bot.xoayVaTu = now;
+    bot.xoayVaMoi = true; bot.xoayVaMoiDen = now + 30000;
+    if (now - bot.xoayVaTu > 60000) { bot.xoayVaBoNgay = ngayVN(); bot.xoayVaMoi = false; xoayDongBoHang(bot, ngayVN()); }
+    return false;
+  }
+  return false;
+}
+
 
 // ---------- bảng bãi train theo cấp (20 dải — thiết kế bot-reset-lv1-2611 §3, hiệu chuẩn bằng số đo thật) ----------
 // Dải [lo, lo+10): cấp lo..lo+9 train ở bãi chính; quá 9 con/bãi thì tràn sang bãi phụ cùng dải.
@@ -772,7 +950,7 @@ function tickBot(bot) {
     // (phiên thử không thưởng). Dàn cảnh test vẫn chặn; đo lường (DO_MODE) tắt.
     if ((bot.mode === "luyen" || bot.mode === "cho" || bot.mode === "nghi") && !DO_MODE && !dcDanh() && thuVao(bot)) { hdTick(bot); return; }
     // Chạm trần exp/ngày thì không vào hoạt động nữa (kể cả đang bày sạp) — về nghỉ ở thành.
-    if ((bot.mode === "luyen" || bot.mode === "cho") && !DO_MODE && !hetTran(bot) && !dcDanh()) hdKiemTra(bot); // hoạt động có giờ: vào đúng cửa, hết thì về train/sạp
+    if ((bot.mode === "luyen" || bot.mode === "cho") && !DO_MODE && (!hetTran(bot) || xoayTkSapMo(bot)) && !dcDanh()) hdKiemTra(bot); // hoạt động có giờ: vào đúng cửa, hết thì về train/sạp (chạm trần vẫn vào TK 22:00 — THIET-KE.md §7.2)
     if (bot.mode === "hd") { hdTick(bot); return; }
     if (bot.mode === "luyen") {
       // Chạm trần: dừng giết, về thành nghỉ (bày sạp/ngồi chơi) tới ngày mới — không nhận thêm exp.
@@ -843,7 +1021,7 @@ function tickBot(bot) {
         bot.mode = "luyen"; capNhatBai(bot); veBaiTrain(bot); bot.act = "run"; luu(bot);
       } else {
         napLai(bot); // bán hàng trong lúc bày sạp ghi thẳng tệp (cho-troi.js "mua"): nạp lại trước khi mở sạp, khỏi bị luu() ghi đè mất tiền bán + khỏi bày lại món đã bán
-        bot.mode = moSap(bot) ? "cho" : "luyen";
+        bot.mode = (XOAY.bat && bot.xoayBatKip) ? "luyen" : (moSap(bot) ? "cho" : "luyen"); // bắt kịp 18:00: bỏ sạp dài, ra train ngay
         if (bot.mode === "cho") { bot.stallDen = Date.now() + STALL_MS; bot.raoDen = Date.now() + ri(5, 15) * 1000; } // ĐX-1: rao đầu 5–15 giây sau khi mở sạp, trong cửa sạp mở (STALL_MS 120s)
         else { capNhatBai(bot); veBaiTrain(bot); bot.act = "run"; }
         luu(bot);
@@ -1672,6 +1850,8 @@ function ghiLuyenGiet(bot) { // luyện chiêu kết liễu: ~6 đòn trúng / c
 function ketThucHd(bot, lyDo) { // dọn móc hiện diện, về bãi train, ghi log
   delete bot.lenhNgoai; // lệnh ngoài (bảng điều khiển bot) không dính sang hoạt động / ngày sau
   const hd = bot.hd; bot.hd = null;
+  // Xoay tua: thành viên Vượt Ải xong ải thì ghi lại để hàng đợi của nó biết (§4.3).
+  if (XOAY.bat && hd && hd.loai === "va" && lyDo === "xong ải") bot.xoayVaXongNgay = ngayVN();
   // Bỏ chuyến thuyền giữa chừng (hết giờ/nhường): xóa trạng thái thuyền kẻo kẹt ở bờ Bắc chuyến sau.
   if (hd && hd.loai === "pld" && bot.h && bot.h.pld) { try { delete bot.h.pld; } catch {} }
   // Hết giờ (45 phút) mà chưa xong việc ngày: nghỉ hoạt động đó 5 phút để hoạt động cày khác tới lượt, khỏi vào lại ngay rồi kẹt cả ngày.
@@ -2415,15 +2595,17 @@ function duocDanhBtg(bot) {
     // Không lọc thì top-20 theo idx toàn là cụm khác, cổng cụm chặn ngược lại
     // thành ra không bot nào vào Boss. Cụm TẮT thì pool = tất cả như cũ.
     const ung = [...bots].filter((b) => {
+      if (XOAY.bat) return true; // xoay tua: pool = cả dàn, xếp hạng theo nhu cầu + xoay theo ngày (THIET-KE.md §4.4)
       if (!CUM.ban) return true;
       const D = b.h && b.h.cs;
       if (D && typeof D === "object" && D.buoc === 3) return true;
       return cumVai(b).vai === "sanboss";
     });
+    const ns = xoayNgaySo();
     const xep = ung.map((b) => {
       const D = b.h && b.h.cs;
-      return { b, uu: D && D.buoc === 3 ? 0 : 1, dau: (D && D.dau) | 0, idx: b.idx };
-    }).sort((a, c) => (a.uu - c.uu) || (a.dau - c.dau) || (a.idx - c.idx));
+      return { b, uu: D && D.buoc === 3 ? 0 : 1, dau: (D && D.dau) | 0, idx: b.idx, xoay: (b.idx + ns * XOAY.buocXoay) % Math.max(1, bots.length) };
+    }).sort((a, c) => (a.uu - c.uu) || (a.dau - c.dau) || ((XOAY.bat ? a.xoay - c.xoay : a.idx - c.idx)));
     btgChon = { u, at: t, ds: xep.slice(0, BTG_TOI_DA).map((x) => x.b) };
   }
   return btgChon.ds.includes(bot);
@@ -2589,17 +2771,18 @@ function hdSatVao(bot) {
   try { TLAM().lam(bot.h, { viec: "mo", loai: "st" }, bot.cfg.acct); }
   catch (e) { log(`mở khóa Sát thủ lỗi (${bot.h.name}):`, e.message); bot.hdNghi.sat = Date.now() + 10 * 60 * 1000; return false; }
   batDauHd(bot, "sat", { dem: 0, dem0: (bot.h.satThu && bot.h.satThu.dem) | 0 });
+  if (XOAY.bat) bot.xoaySatDangChay = true; // chuỗi Sát thủ đang chạy (kể cả lúc nghỉ giữa boss) — được làm nốt tới cắt cứng 21:50
   return true;
 }
 function hdSatTick(bot) {
   bot.hd.dem = (bot.hd.dem | 0) + 1;
   if (bot.hd.dem > 900) { hdSatGop(bot); return ketThucHd(bot, "quá giờ"); }
   const demHien = (bot.h.satThu && bot.h.satThu.dem) | 0;
-  if (bot.hd.dem0 != null && demHien > bot.hd.dem0) { bot.hdNghi.sat = Date.now() + SAT_NGHI_MS; return ketThucHd(bot, "xong 1 boss — về train"); }
+  if (bot.hd.dem0 != null && demHien > bot.hd.dem0) { bot.hdNghi.sat = Date.now() + (XOAY.bat && bot.xoayBatKip ? SAT_NGHI_MS / 2 : SAT_NGHI_MS); return ketThucHd(bot, "xong 1 boss — về train"); }
   let r;
   try { r = SAT().buocTu(bot.h); } catch (e) { log(`Sát thủ lỗi (${bot.h.name}):`, e.message); return ketThucHd(bot, "lỗi buocTu"); }
   if (!r) return ketThucHd(bot, "không có bước");
-  if (r.tiep === "het" || r.tiep === "dung") { hdSatGop(bot); bot.hdNgay.sat = ngayVN(); return ketThucHd(bot, r.tiep === "het" ? "đủ 8 boss" : `dừng: ${r.ly || ""}`); }
+  if (r.tiep === "het" || r.tiep === "dung") { hdSatGop(bot); bot.hdNgay.sat = ngayVN(); bot.xoaySatDangChay = false; return ketThucHd(bot, r.tiep === "het" ? "đủ 8 boss" : `dừng: ${r.ly || ""}`); }
   if (r.tiep !== "danh" || !r.boss) return;
   const B = r.boss, S = SAT().ST.boss[B.id] || {};
   const bai = B.bai;
@@ -2863,7 +3046,7 @@ const TAP_HD = [
     mo: () => { try { return BTG().dangCo(); } catch { return false; } } },
   { id: "sn", ten: "Săn Nhím", tenMap: "Ba Lăng / Biện Kinh",
     cf: () => SN().CF, gio: () => SN().CF.gio,
-    dk: (bot) => bot.idx < 30 && (SN().demNgay(bot.h.name) | 0) < 10,
+    dk: (bot, den) => { const g = den ? xoayGioHM(den) : null; if (XOAY.bat && g === "23:40") return false; const chon = XOAY.bat ? xoaySuatSN(bot, g) : bot.idx < 30; return chon && (SN().demNgay(bot.h.name) | 0) < 10; },
     diem: (bot) => {
       if (bot.idx % 2 === 1 && TAP_53.length) { const p = TAP_53[bot.idx % TAP_53.length]; return [53, p[0], p[1]]; }
       const s = bot.cfg.stalls[0]; return [37, s[0], s[1]];
@@ -2872,26 +3055,26 @@ const TAP_HD = [
     mo: () => { try { return SN().dangCo(); } catch { return false; } } },
   { id: "rtb", ten: "Rương Thần Bí", tenMap: "Biện Kinh",
     cf: () => RTB().CF, gio: () => [RTB().CF.gio],
-    dk: (bot) => bot.idx < 10 && (bot.h.lvl | 0) >= (RTB().CF.capMo || 120),
+    dk: (bot) => (XOAY.bat ? xoaySuatRTB(bot) : bot.idx < 10) && (bot.h.lvl | 0) >= (RTB().CF.capMo || 120),
     diem: (bot) => { const s = bot.cfg.stalls[0]; return [37, s[0], s[1]]; },
     vao: (bot) => hdRtbVao(bot),
     mo: () => { try { return RTB().dong().length > 0; } catch { return false; } } },
   { id: "ph", ten: "Phong Hỏa", tenMap: "Biện Kinh",
     cf: () => PH().CF, gio: () => [PH().CF.gio],
-    dk: (bot) => (bot.h.lvl | 0) >= (PH().CF.cap || 90) && (bot.h.gold | 0) >= (PH().CF.phi || 1000000),
+    dk: (bot) => (XOAY.bat ? xoaySuatPH(bot) : true) && (bot.h.lvl | 0) >= (PH().CF.cap || 90) && (bot.h.gold | 0) >= (PH().CF.phi || 1000000),
     diem: (bot) => { const s = bot.cfg.stalls[0]; return [37, s[0], s[1]]; },
     vao: (bot) => hdPhVao(bot),
     mo: () => { try { const L = PH().lich(); return !!(L && L.mo); } catch { return false; } } },
   { id: "tk", ten: "Tống Kim", tenMap: "Biện Kinh",
     cf: () => TK().CF, gio: () => TK().CF.gio,
     // Chỉ party được vào trận (tkDuocVao, Hunk B) mới tập trung: party ngoài khỏi đóng sạp/di chuyển vô ích rồi bị chặn ở hdTkVao.
-    dk: (bot) => tkDuocVao(bot) && (bot.h.lvl | 0) >= (TK().CF.cap || 100) && (bot.h.gold | 0) >= (TK().CF.phi || 3000),
+    dk: (bot, den) => tkDuocVao(bot) && (bot.h.lvl | 0) >= (TK().CF.cap || 100) && (bot.h.gold | 0) >= (TK().CF.phi || 3000) && (!XOAY.bat || xoayTkTran(bot, den ? xoayGioHM(den) : null)),
     diem: (bot) => { const s = bot.cfg.stalls[0]; return [37, s[0], s[1]]; },
     vao: (bot) => hdTkVao(bot),
     mo: () => { try { const L = TK().lich(); return !!(L && (L.pha === "bd" || L.pha === "danh") && Date.now() < (L.het || 0)); } catch { return false; } } },
   { id: "pld", ten: "Phong Lăng Độ", tenMap: "bến bờ Nam",
     cf: () => PLD().CF, gio: () => (PLD().CF.gio || []).map((g) => `${String(g | 0).padStart(2, "0")}:00`),
-    dk: (bot) => bot.idx < 20 && bot.h.fac != null,
+    dk: (bot, den) => XOAY.bat ? (bot.h.fac != null && xoaySuatPLD(bot, den)) : (bot.idx < 20 && bot.h.fac != null),
     diem: (bot) => { const p = TAP_PLD_BEN[bot.idx % TAP_PLD_BEN.length]; return [336, p[0], p[1]]; },
     vao: (bot) => hdPldVao(bot),
     mo: () => { try { const L = PLD().lich(); if (!L || L.nghi) return false; const t = L.t | 0; return t >= 0 && t < ((PLD().CF && PLD().CF.baoDanh) || 10); } catch { return false; } } },
@@ -2917,7 +3100,7 @@ function tapTim(bot) { // hoạt động sắp diễn ra mà bot đủ điều k
     if ((e.den - now) / 60000 > e.bt) continue; // chưa tới cửa sổ báo trước
     if (now > e.den + 120000 && !e.mo) continue; // quá giờ + đã đóng: hết cửa sổ
     let ok = false;
-    try { ok = e.T.dk(bot); } catch { ok = false; }
+    try { ok = e.T.dk(bot, e.den); } catch { ok = false; }
     if (ok) return e;
   }
   return null;
@@ -2939,8 +3122,19 @@ function tapDiem(bot, T) { // điểm tập trung: cụm theo party quanh tâm (
   }
   return [zone, nx, ny];
 }
-function tapVao(bot) { // bot rảnh thấy cửa sổ báo trước -> dừng việc, hẹn giờ về điểm tập trung
-  const e = tapTim(bot);
+function tapVao(bot, idChi) { // bot rảnh thấy cửa sổ báo trước -> dừng việc, hẹn giờ về điểm tập trung; idChi = chỉ tập trung đúng hoạt động đó (TK cho bot chạm trần / khung đêm)
+  let e = null;
+  if (idChi) {
+    const now0 = Date.now();
+    for (const x of tapQuet()) {
+      if (x.T.id !== idChi || !x.den || x.bt <= 0) continue;
+      if ((x.den - now0) / 60000 > x.bt) continue;
+      if (now0 > x.den + 120000 && !x.mo) continue;
+      let ok = false;
+      try { ok = x.T.dk(bot, x.den); } catch { ok = false; }
+      if (ok) { e = x; break; }
+    }
+  } else e = tapTim(bot);
   if (!e) return false;
   // Đóng sạp an toàn như batDauHd: đồ trên sạp giữ nguyên danh sách, tiền bán đã ghi thẳng tệp
   // (cho-troi.js "mua" ghi ngay + choTin); nạp lại trước khi đóng khỏi bị luu() ghi đè mất.
@@ -3021,10 +3215,10 @@ function thuQuet() { // phiên thử đang mở, tính 1 lần mỗi nhịp cho 
 function thuDuDieuKien(bot, tr) { // cổng tham gia như hdKiemTra, chỉ đọc — chưa dịch chuyển/chạm trạng thái
   try {
     if (tr.id === "tk") return tkDuocVao(bot) && (bot.h.lvl | 0) >= (TK().CF.cap || 100) && (bot.h.gold | 0) >= (TK().CF.phi || 3000); // party ngoài: khỏi rally (thuVao đóng sạp trước khi hdTkVao chặn)
-    if (tr.id === "ph") return bot.idx < 40 && (bot.h.lvl | 0) >= (PH().CF.cap || 90) && (bot.h.gold | 0) >= (PH().CF.phi || 1000000);
-    if (tr.id === "btg") { const vai = cumVai(bot).vai; return (vai === "sanboss" || vai === "tat" || cumBuoc3(bot)) && duocDanhBtg(bot); }
-    if (tr.id === "sn") return cumVaoSan(bot, 30);
-    if (tr.id === "rtb") return cumVaoSan(bot, 10);
+    if (tr.id === "ph") return (XOAY.bat ? xoaySuatPH(bot) : bot.idx < 40) && (bot.h.lvl | 0) >= (PH().CF.cap || 90) && (bot.h.gold | 0) >= (PH().CF.phi || 1000000);
+    if (tr.id === "btg") { if (XOAY.bat) return duocDanhBtg(bot); const vai = cumVai(bot).vai; return (vai === "sanboss" || vai === "tat" || cumBuoc3(bot)) && duocDanhBtg(bot); }
+    if (tr.id === "sn") return XOAY.bat ? xoaySuatSN(bot, null) : cumVaoSan(bot, 30);
+    if (tr.id === "rtb") return XOAY.bat ? xoaySuatRTB(bot) : cumVaoSan(bot, 10);
   } catch { return false; }
   return false;
 }
@@ -3050,7 +3244,7 @@ function thuVao(bot) { // bot rảnh/bày sạp/nghỉ/tập trung thấy phiên
 // ----- điều phối hoạt động: gọi mỗi nhịp khi bot rảnh (train/sạp) -----
 function hdKiemTra(bot) {
   if (bot.hdNgay.ngay !== ngayVN()) bot.hdNgay = { ngay: ngayVN() };
-  if (hdVaThanhVien(bot)) return;
+  if (!(XOAY.bat && hetTran(bot)) && hdVaThanhVien(bot)) return; // xoay tua: bot chạm trần không theo lời mời VA (chỉ TK 22:00)
   try {
     // Lệnh ngoài từ bảng điều khiển bot (F10 — bot-dieu-khien.js, lenhNgoai): ưu tiên Dã Tẩu ở lần điều phối tới.
     // Chỉ khi bot rảnh — đang làm hoạt động khác (mode "hd") thì lệnh chờ nhịp sau, không cướp ngang.
@@ -3063,6 +3257,46 @@ function hdKiemTra(bot) {
       // hdDtVao false (đang nghỉ / mở khóa hụt): giữ cờ, rơi xuống chuỗi thường — nhịp sau thử lại,
       // ketThucHd sẽ xóa cờ khi hoạt động khác kết thúc.
     }
+    if (XOAY.bat) {
+      // Xoay tua (THIET-KE.md §4–§6): lịch riêng từng acc, 01:00–22:00, chu kỳ theo xong việc.
+      xoayDongBo(bot);
+      const ngay = ngayVN(), phut = xoayPhut();
+      // Cắt cứng 21:50 cho chuỗi Sát thủ đang nghỉ giữa boss (bot ở filler, không qua hdTick):
+      // ghi lý do chặn TK để hàng đợi biết, không kẹt dở không lý do.
+      if (phut >= XOAY.catCungPhut && phut < XOAY.ketThucPhut && bot.xoaySatDangChay && bot.hdNgay.sat !== ngay) {
+        bot.xoayCat = { ...(bot.xoayCat || {}), sat: ngay }; bot.xoaySatDangChay = false;
+      }
+      // Chạm trần: chỉ Tống Kim chốt ngày, còn lại filler nhìn thấy được (train/sạp/chat) — §7.2.
+      if (hetTran(bot)) { if (xoayTkSapMo(bot)) tapVao(bot, "tk"); return; }
+      // Khung đêm / đuôi ngày: không bắt đầu việc mới (trừ TK 22:00 + SN 23:40 tự nguyện).
+      if (phut < XOAY.batDauPhut || phut >= XOAY.ketThucPhut) {
+        if (xoayTkSapMo(bot) && tapVao(bot, "tk")) return;
+        if (phut >= 23 * 60 + 35 && xoaySuatSN(bot, "23:40") && hdSnVao(bot)) return; // SN 23:40: tự nguyện, không tính checklist
+        return;
+      }
+      // Việc theo giờ — theo suất xoay (§4.4), không cổng idx cứng.
+      if (duocDanhBtg(bot) && hdBtgVao(bot)) return;
+      if (xoaySuatSN(bot, null) && hdSnVao(bot)) return;
+      if (xoaySuatRTB(bot) && hdRtbVao(bot)) return;
+      if (xoaySuatPH(bot) && hdPhVao(bot)) return;
+      { let L = null; try { L = TK().lich(); } catch {}
+        if (L && xoayTkTran(bot, L.gio) && hdTkVao(bot)) return; }
+      { let L = null; try { L = PLD().lich(); } catch {}
+        if (L && !L.nghi && xoaySuatPLD(bot, L.chuyen) && hdPldVao(bot)) return; }
+      if (tapVao(bot)) return; // cửa sổ báo trước 5 phút: tập trung về map hoạt động, khỏi bắt việc dài mới
+      // Việc dài theo lịch riêng: chưa tới pha của mình thì filler; sau 21:00 không bắt đầu việc dài mới.
+      if (phut < (bot.xoayBatDauPhut || 0)) return;
+      if (phut >= XOAY.checkpoint2) {
+        // Sau 21:00 chỉ cho chuỗi Sát thủ ĐANG CHẠY làm nốt tới cắt cứng 21:50; việc dài mới thì không.
+        xoayDongBoHang(bot, ngay);
+        if (bot.xoaySatDangChay && bot.xoayHang && bot.xoayHang[bot.xoayChiSo] === "sat" && hdSatVao(bot)) return;
+        return;
+      }
+      xoayBatKipCapNhat(bot, phut);
+      xoayDongBoHang(bot, ngay);
+      if (bot.xoayHang) for (let i = bot.xoayChiSo; i < bot.xoayHang.length; i++) if (xoayThuViec(bot, bot.xoayHang[i], i)) return;
+      return;
+    } else {
     // Phân cụm (Huy lệnh 16:41 29/11/2026): chỉ đổi việc NỀN lúc rảnh.
     // Hoạt động lớn theo giờ (Phong Hỏa/Tống Kim/Phong Lăng Độ) + tập trung
     // tapVao: mọi cụm đều tham gia như cũ, cụm không đè. Bot đang ở bước 3
@@ -3086,9 +3320,47 @@ function hdKiemTra(bot) {
       if (hdMcVao(bot)) return;
       if (hdVaVao(bot)) return;
     }
+    }
   } catch (e) { log(`điều phối hoạt động lỗi (${bot.h.name}):`, e.message); }
 }
 function hdCoUuTien(bot) { // rẻ, không tác dụng phụ: có hoạt động THEO GIỜ đang mở mà bot đủ điều kiện + chưa nhường cho đợt này không?
+  if (XOAY.bat) { // xoay tua: nhường theo suất xoay (§4.4) + mời Vượt Ải của bộ 3 (§4.3); hết nhánh này thì return, không rơi xuống cổng cụm cũ
+    try {
+      if (bot.idx % 3 !== 0) { // thành viên: đội trưởng đang chờ đủ đội thì nhường việc dài cho Vượt Ải
+        const truong = bots[bot.idx - (bot.idx % 3)];
+        if (truong && truong.xoayVaMoi && Date.now() < (truong.xoayVaMoiDen || 0)) return "va" + (truong.cfg ? truong.cfg.acct : "");
+      }
+      if (duocDanhBtg(bot) && BTG().dangCo()) {
+        const tt = BTG().trangThai(bot.cfg.acct);
+        if (tt && !tt.ket && bot.hdNgay.btg !== String(tt.u) && bot.hdNhuong !== "btg" + tt.u) return "btg" + tt.u;
+      }
+      if (xoaySuatSN(bot, null) && SN().dangCo()) {
+        const tt = SN().trangThai(bot.cfg.acct);
+        if (tt && tt.ds && tt.ds.some((n) => !n[8] && n[5] > 0) && (SN().demNgay(bot.h.name) | 0) < 10 && bot.hdNhuong !== "sn" + tt.u) return "sn" + tt.u;
+      }
+      if (xoaySuatRTB(bot)) {
+        const ds = RTB().dong();
+        if (ds.length && (bot.h.lvl | 0) >= 120 && bot.hdNhuong !== "rtb" + ds[0][0]) return "rtb" + ds[0][0];
+      }
+      if (xoaySuatPH(bot)) {
+        const L = PH().lich();
+        if (L && L.mo && Date.now() < (L.kc || 0) && bot.hdNgay.ph !== String(L.u) && bot.hdNhuong !== "ph" + L.u) return "ph" + L.u;
+      }
+      {
+        const L = TK().lich();
+        if (L && tkDuocVao(bot) && xoayTkTran(bot, L.gio) && (L.pha === "bd" || L.pha === "danh") && Date.now() < (L.het || 0) && bot.hdNgay.tk !== `${L.gio || ""}|${L.kc || 0}` && bot.hdNhuong !== "tk" + L.kc) return "tk" + L.kc;
+      }
+      {
+        const L = PLD().lich();
+        if (L && !L.nghi && xoaySuatPLD(bot, L.chuyen)) {
+          const t = L.t | 0, baoDanh = (PLD().CF && PLD().CF.baoDanh) || 10;
+          const key = `${L.chuyen}|${bot.idx % 3}`;
+          if (t >= 0 && t < baoDanh && bot.hdNgay.pld !== key && bot.hdNhuong !== "pld" + L.chuyen) return "pld" + L.chuyen;
+        }
+      }
+    } catch {}
+    return null;
+  }
   try {
     // Phân cụm (Huy lệnh 16:41 29/11/2026): bot đang làm việc dài chỉ nhường cho
     // hoạt động mà cụm của nó được vào — khỏi thoát Sát thủ/Dã Tẩu ra rồi lại
@@ -3138,9 +3410,16 @@ function hdTick(bot) {
     if (bot.hd) {
       // Nhường hoạt động theo giờ: bot đang cày dài (Sát thủ/Dã Tẩu/Minh Chủ/chờ ải) thì thoát
       // để tham gia hoạt động có cửa giờ; mỗi đợt chỉ nhường 1 lần (khỏi vào-ra liên tục).
+      // Xoay tua: bot đang đánh Boss 20:30 phải nhường trận TK 22:00 (§5.2) — code cũ chỉ nhường việc dài.
+      if (XOAY.bat && bot.hd.loai === "btg" && xoayTk22DangMo()) { bot.hdNhuong = "tk22"; return ketThucHd(bot, "nhường Tống Kim 22:00"); }
       if (bot.hd.loai === "sat" || bot.hd.loai === "dt" || bot.hd.loai === "mc" || (bot.hd.loai === "va" && bot.hd.gd !== "danh")) {
         const k = hdCoUuTien(bot);
         if (k) { bot.hdNhuong = k; return ketThucHd(bot, "nhường hoạt động giờ"); }
+      }
+      // Cắt cứng 21:50: mọi hoạt động (trừ chính trận TK) dừng để về tập trung (§5.2); việc dài bị cắt ghi lý do chặn TK, không tính chưa xong.
+      if (XOAY.bat && bot.hd.loai !== "tk" && xoayPhut() >= XOAY.catCungPhut && xoayPhut() < XOAY.ketThucPhut) {
+        if (bot.hd.loai === "sat" || bot.hd.loai === "dt" || bot.hd.loai === "mc" || bot.hd.loai === "va") bot.xoayCat = { ...(bot.xoayCat || {}), [bot.hd.loai]: ngayVN() };
+        return ketThucHd(bot, "cắt cứng 21:50 — về Tống Kim");
       }
       if (Date.now() - bot.hd.batDau > 45 * 60 * 1000) return ketThucHd(bot, "quá giờ");
       const fn = { tk: hdTkTick, ph: hdPhTick, btg: hdBtgTick, sn: hdSnTick, rtb: hdRtbTick, pld: hdPldTick, sat: hdSatTick, dt: hdDtTick, mc: hdMcTick, va: hdVaTick }[bot.hd.loai];
@@ -3465,6 +3744,7 @@ function batDau() {
   log(`vào bang: ${vao.length}/${bots.length} bot đã ở bang (${BANG_BOT.map((t) => `${t}: ${vao.filter((b) => bangCuaBot(b) === t).length}`).join(", ")})`);
   // Phân cụm (Huy lệnh 16:41 29/11/2026): in 1 dòng để kiểm boot — cụm tính theo (party, ca), không lưu trạng thái.
   try { const d = { train: 0, nhiemvu: 0, sanboss: 0, tat: 0 }; for (const b of bots) d[cumVai(b).vai]++; log(`phân cụm: ca ${cumCa()} — train ${d.train}, nhiệm vụ ${d.nhiemvu}, săn boss ${d.sanboss}${d.tat ? `, chưa phân ${d.tat}` : ""} (cụm ${CUM.ban ? "BẬT" : "TẮT"}, chat tám ${CUM.ban && CUM.chatTam ? "BẬT" : "TẮT"})`); } catch (e) { log("phân cụm: đếm lỗi:", e.message); }
+  try { if (XOAY.bat) { let mn = 1e9, mx = -1; for (const b of bots) { xoayDongBo(b); if (b.xoayBatDauPhut < mn) mn = b.xoayBatDauPhut; if (b.xoayBatDauPhut > mx) mx = b.xoayBatDauPhut; } log(`xoay tua: BẬT — ${bots.length} bot, bắt đầu ${xoayHM(mn)}–${xoayHM(mx)} (pha party ${XOAY.phaBuoc} phút, tiểu đội ${XOAY.tieuDoiLech} phút, trong nhóm ${XOAY.trongNhomBuoc} phút), kết thúc ${xoayHM(XOAY.ketThucPhut)}`); } } catch (e) { log("xoay tua: đếm lỗi:", e.message); }
   timerBang = setInterval(() => { for (const b of bots) vaoBang(b); }, 60000);
   // Nhịp chung 1500ms cho tất cả bot (giết quái + trạng thái); hiện diện chia lát theo VL_NPC_CHOI_HIEN.
   timer = setInterval(() => { tickN++; for (const b of bots) tickBot(b); }, 1500);
@@ -3554,6 +3834,7 @@ function tomTatBot(bot) {
     lenh: bot.lenhNgoai ? bot.lenhNgoai.loai : null,
     bang, bangDuKien: bangCuaBot(bot), bangOk: !!bot._bangOk, party: bot.party == null ? null : bot.party,
     cum: cum.vai, cumNhom: cum.nhom, cumCa: cum.ca,
+    xoay: XOAY.bat ? { hang: bot.xoayHang || null, chiSo: bot.xoayChiSo || 0, batDauPhut: bot.xoayBatDauPhut || null, batKip: !!bot.xoayBatKip, chan: bot.xoayChan || {} } : null,
     zone: bot.zone | 0, x: Math.round(bot.x || 0), y: Math.round(bot.y || 0), zoneGoc: bot.cfg.zone | 0,
     facKey: bot.cfg.facKey, series: bot.cfg.series, eqt: bot.cfg.eqt, he: TEN_NHANH[bot.cfg.eqt] || null };
 }
@@ -3621,6 +3902,7 @@ module.exports = {
     tienTrinh: (i) => { const b = bots[i]; return b ? tienTrinh(b.h) : null; },
     hetTranI: (i) => { const b = bots[i]; return b ? hetTran(b) : null; },
     cumI: (i) => { const b = bots[i]; return b ? cumVai(b) : null; }, // phân cụm: {nhom, ca, vai}
+    xoayI: (i) => { const b = bots[i]; if (!b) return null; xoayDongBo(b); return { bat: XOAY.bat, hang: b.xoayHang, chiSo: b.xoayChiSo, batDauPhut: b.xoayBatDauPhut, batKip: !!b.xoayBatKip, chan: b.xoayChan || {} }; }, // xoay tua: hàng đợi việc dài + lệch pha của bot
     cumDem: () => { const d = { train: 0, nhiemvu: 0, sanboss: 0, tat: 0 }; for (const b of bots) d[cumVai(b).vai]++; return { ...d, chatTam: chatTamDem }; },
     dongBoCapI: (i) => { const b = bots[i]; return b ? dongBoCap(b) : false; },
     muaBinhI: (i) => { const b = bots[i]; if (b) muaBinh(b); },
