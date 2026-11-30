@@ -2104,6 +2104,19 @@ function tkBayDich(bot, D, phe, e) { // qua cổng: tới 1 điểm ra.toi ngẫ
   bot.hd.tkMuc = null; bot.hd.mucTk = null; bot.hd.tkKet = 0; // chọn lại mục tiêu/điểm tản ở chiến trường
   bot.act = "stand";
 }
+// Ra quân so le đầu trận (30/11/2026 — cổng B, bot acc; cổng A ở client src/game/tkbot.js tkRaHau dùng cùng lưới sóng, hằng số ghi riêng vì 2 file không chung nhau):
+// 1 sóng = 3000 ms; đội CÔNG theo đội (sóng 0–5 = 0–15 giây), đội GIỮ ra sóng 7–8 (21–24 giây); sóng 6 (18 giây) là khoảng trống đệm, không ai ra.
+const TK_RA_QUAN_SONG_MS = 3000, TK_RA_QUAN_THU_MS = 21000;
+// Trễ lần ra đầu (ms) theo lệnh đội lúc khai chiến. lenCho null/lỗi -> 0 (ra ngay, không kẹt bot). Chỉ GIỮ là thủ; mọi cheDo khác (cong/ungCuu/...) là công.
+// lenCho đã throttle 5 giây trong capNhat (chi-huy-tk.js) nên gọi thêm ở cổng không tốn.
+function tkRaQuanTre(bot, D, phe) {
+  try {
+    const lenh = CH().lenCho(bot.cfg.acct, D, phe);
+    if (!lenh) return 0;
+    if (lenh.cheDo === "giu") return TK_RA_QUAN_THU_MS + Math.max(0, Math.min(1, (lenh.doi | 0) - 6)) * TK_RA_QUAN_SONG_MS;
+    return Math.max(0, Math.min(5, lenh.doi | 0)) * TK_RA_QUAN_SONG_MS;
+  } catch { return 0; }
+}
 // Lệnh đội hiện tại có phải giữ hậu doanh? Đội RÚT (neo luôn là traiTa) hoặc
 // đội GIỮ neo traiTa (viTri("traiTa") === D.trai[phe] — so theo tọa độ, khỏi
 // động vào chi-huy-tk.js). Dùng chung cho miễn trừ tkBayRa + cổng tkBayVe.
@@ -2129,6 +2142,13 @@ function tkBayRa(bot, D, phe) {
   const tai = tkBayTai(e, bot.x, bot.y);
   if (!(tai >= 0 || tkBayTrongRect(e, bot.x, bot.y))) return false;
   if (tkLenhVeNha(bot, D, phe)) return false; // giữ hậu doanh (sửa 28/11/2026): đã về nhà thì ở yên, không ra cổng
+  // Ra quân so le (30/11/2026): chỉ chặn LẦN RA ĐẦU sau khai chiến; ra lại sau hồi sinh không chờ (bot.hd.tkRaQuan khóa gio|kc như bot.tkCho).
+  // Vào muộn (đã quá trễ) thì ra ngay. Đang chờ: đứng yên, trả true để hdTkTick dừng nhịp (như nhánh chờ trước khai chiến), không gọi buocToi/BFS.
+  const hd = bot.hd, raKey = `${D.gio || ""}|${D.kc || 0}`;
+  if (hd && hd.tkRaQuan !== raKey) {
+    if (Date.now() - (D.kc || 0) < tkRaQuanTre(bot, D, phe)) { bot.act = "stand"; return true; }
+    hd.tkRaQuan = raKey;
+  }
   if (tkBayGan(e, bot.x, bot.y) <= e.bayR + 16) { tkBayDich(bot, D, phe, e); return true; }
   if (tai > 0) { // đi theo trường BFS: ô kề có khoảng cách nhỏ dần
     const cx = Math.floor(bot.x / e.cw), cy = Math.floor(bot.y / e.ch);

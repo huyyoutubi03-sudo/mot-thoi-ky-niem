@@ -56,6 +56,9 @@ const NGUA_CHO = 3;                     // lên / xuống ngựa cách nhau ≥ 
 const RANH_NGUA = 4, NGUA_XA = 1000;
 const NGUA_NGHI = 5; // bot đánh trên ngựa được mà xuống ngựa để dùng bùa / hồi máu cấm ngựa: 5 giây sau mới lên lại (soát 06/11: lên xuống mỗi 3 giây)
 const BOT_GIAN_DOANH = 30;              // chỗ đến của bot nằm trong doanh mình: đẩy ra ngoài mép doanh thêm chừng này (trong doanh không đánh được)
+// Ra quân so le đầu trận Tống Kim (30/11/2026 — cổng A, bot mẫu; cổng B ở máy chủ may-chu/npc-choi.js tkBayRa dùng cùng lưới sóng, hằng số ghi riêng vì 2 file không chung nhau):
+// 1 sóng = 3 giây; đội công ra sóng 0–4 (0–12 giây), đội thủ ra sóng 7–8 (21–24 giây); sóng 6 (18 giây) là khoảng trống đệm, không ai ra.
+const RA_QUAN_SONG = 3, RA_QUAN_THU_SONG = 7;
 // anh 13/11 (lượt 86 — "bot tống kim mặc định dùng hồi thiên 60 bình 1 rương"): mỗi lần ra trận / về doanh mua lại mang 1 rương = 60 bình Hồi Thiên Tái Tạo Đơn
 // (potion:44 của Kỳ Trân Các — hồi 750 sinh lực + 750 nội lực mỗi nửa giây, 8 lần = 6000 như người chơi uống). Trước: 25 bình thuốc 4 % máu tối đa × 10
 const BINH = 60, BINH_NL = 30;          // bình Hồi Thiên / bình nội lực mang theo mỗi lần ra trận (nội lực 30: phái nội công không hết nội lực giữa trận)
@@ -462,7 +465,7 @@ export function installTkBot(World) {
       if (this.P.vc && this.mobTick(e, dt)) { if (e.act === "attack") { e.don = null; this.setAct(e, "stand"); } return; } // độc / bùa hút máu / choáng
       if (this.P.vc && (this.mobMod(e, "randmove") > 0 || (e.hlUntil || 0) > this.time)) { e.path = null; if (e.act !== "hurt" && e.act !== "attack") this.setAct(e, "stand"); return; } // hoảng loạn
       // trận thật đang báo danh / đã xong (T.hoa): đứng yên, không nhắm ai
-      if (T.hoa) { e.path = null; e.fight = false; e.don = null; B.muc = null; B.buoc = null; if (e.act !== "die") this.setAct(e, "stand"); return; }
+      if (T.hoa) { T.raQuanLuc = null; e.raQuanXong = false; e.path = null; e.fight = false; e.don = null; B.muc = null; B.buoc = null; if (e.act !== "die") this.setAct(e, "stand"); return; } // báo danh/xong: xóa mốc + cờ ra quân so le, trận sau neo lại từ đầu
       this.tkThuocBot(e, dt);
       if (e.act === "attack") {
         if (!e.hitDone && e.t >= e.hitAt) { e.hitDone = true; const f = e.don; e.don = null; if (f) f(); }
@@ -903,8 +906,22 @@ export function installTkBot(World) {
     // ---------- trận thật: bẫy, lưới điểm ----------
     // bot ở hậu doanh phe mình: chạy tới điểm bẫy cổng hậu doanh gần nhất (ra.bay), tới nơi (≤ bayR) thì dịch chuyển tới 1 điểm ra đại doanh (ra.toi) — như
     // người chơi (tongkim.js bay); bot chỉ dùng bẫy khi cố ý đi tới (không vô tình giẫm bẫy)
+    // Ra quân so le (30/11/2026): chỉ chặn LẦN RA ĐẦU sau khai chiến; ra lại sau hồi sinh / mua thuốc xong không chờ (e.raQuanXong).
+    // Mốc trận neo ở khung đầu tiên T.hoa tắt (client không có D.kc — nhánh T.hoa ở tkNao xóa mốc mỗi khung báo danh/xong).
+    // Vai trò bot mẫu là ánh xạ MỚI, tất định theo mã: cứ 4 mã liên tiếp thì 3 công + 1 thủ (tkb % 4 === 3 là thủ) — bot mẫu không có lenCho.
+    // Sóng công theo nhóm 4 mã, sóng thủ 21/24 giây. Phi Tốc hoàn 180 giây KHÔNG bù trễ: trễ ăn vào cửa sổ buff, tốc độ không đổi.
+    // Đang chờ thì đứng yên như nhánh "không có bẫy" sẵn có; tkBua/tkNghi đã chạy trước ở tkNao nên không bị chặn theo.
+    tkRaQuanCho(e) {
+      if (e.raQuanXong) return false;
+      const T = this.tk; if (T.raQuanLuc == null) T.raQuanLuc = this.time;
+      const tkb = e.tkb | 0, thu = tkb % 4 === 3;
+      const song = thu ? RA_QUAN_THU_SONG + ((tkb >> 2) % 2) : ((tkb >> 2) % 5);
+      if (this.time - T.raQuanLuc < song * RA_QUAN_SONG) { e.path = null; this.setAct(e, "stand"); return true; }
+      e.raQuanXong = true; return false;
+    },
     tkRaHau(e, dt) {
       const T = this.tk, P = T.D && T.D.phe[e.tkPhe ? 1 : 0]; e.fight = false;
+      if (this.tkRaQuanCho(e)) return;
       const c = P && ganNhatDs(P.ra.bay, e.x, e.y); if (!c) { e.path = null; this.setAct(e, "stand"); return; }
       if (ldist(e.x, e.y, c[0], c[1]) <= (T.D.bayR || 24) + 16) { this.tkDichChuyen(e, P.ra.toi); return; } // + 16: điểm bẫy sát ô chặn — đường dừng ở tâm ô đi được gần nhất
       this.tkChay(e, c[0], c[1], dt);
