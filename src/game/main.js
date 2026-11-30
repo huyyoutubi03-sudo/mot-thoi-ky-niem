@@ -204,9 +204,10 @@ async function taiKhoThat() {
   // đó đứng trong 1200 quanh mình
   Net.wsNghe("chieu", (m) => {
     const w = world; if (!w || P.settings.hieuUngNguoi === false || !hero || m.ten === hero.name) return;
-    const e = m.pt != null ? [...w.ptKhac.values()].find((c) => c.chu === m.ten && c.so === m.pt) : w.others.get(m.ten); // pt: chiêu của phân thân người đó (Phân Thân — anh 05/11)
-    if (!e || ldist(e.x, e.y, w.player.x, w.player.y) > 1200) return;
-    const hien = w.nguoiHien(); if (hien && !hien.has(m.ten)) return; // người đang ẩn (Trợ Thủ → Khác — anh 11/11): không vẽ chiêu của họ / phân thân của họ
+    const hien = w.nguoiHien(); if (hien && !hien.has(m.ten)) return; // người đang ẩn (Trợ Thủ → Khác — anh 11/11): không vẽ chiêu của họ / phân thân của họ (giữ cửa ẩn TRƯỚC khi dựng gốc dự phòng)
+    let e = m.pt != null ? [...w.ptKhac.values()].find((c) => c.chu === m.ten && c.so === m.pt) : w.others.get(m.ten); // pt: chiêu của phân thân người đó (Phân Thân — anh 05/11)
+    if (!e) { if (typeof m.x !== "number" || typeof m.y !== "number") return; e = { x: m.x, y: m.y, dir: 2 }; } // H-chieu 30/11/2026: nguồn vắng khỏi hiện diện (nhịp thưa lúc đông người) thì vẽ tại tọa độ tin gửi — chỉ vẽ (ao), không đụng sát thương
+    if (ldist(e.x, e.y, w.player.x, w.player.y) > 1200) return;
     w.chieuAo(m.id, m.lv, e, [m.px - m.x + e.x, m.py - m.y + e.y]);
   });
   // Chiêu của bot acc (máy chủ gửi "chieuBot" — tin mỹ phẩm, chỉ vẽ qua chieuAo như "chieu" của
@@ -214,9 +215,10 @@ async function taiKhoThat() {
   // bot acc). Cùng điều kiện như "chieu": bật hiệu ứng người khác, trong 1200, không ẩn.
   Net.wsNghe("chieuBot", (m) => {
     const w = world; if (!w || P.settings.hieuUngNguoi === false || !hero || m.ten === hero.name) return;
-    const e = w.others.get(m.ten);
-    if (!e || ldist(e.x, e.y, w.player.x, w.player.y) > 1200) return;
     const hien = w.nguoiHien(); if (hien && !hien.has(m.ten)) return;
+    let e = w.others.get(m.ten);
+    if (!e) { if (typeof m.x !== "number" || typeof m.y !== "number") return; e = { x: m.x, y: m.y, dir: 2 }; } // H-chieu 30/11/2026: như "chieu" — bot vắng khỏi hiện diện thì vẽ tại tọa độ tin gửi, khỏi mất chiêu lúc đông người
+    if (ldist(e.x, e.y, w.player.x, w.player.y) > 1200) return;
     w.chieuAo(m.id, m.lv, e, [m.px - m.x + e.x, m.py - m.y + e.y]);
   });
   BossTG.api = { msg: (t, k) => (k === "canh" ? P.hud.canh(t) : P.hud.msg(t, MAU_TIN[k])), bao: (h) => GW && GW.bao(h), ketQua: (ds) => GW && GW.ketQuaBoss(ds), tenMon: (k) => (ItemDB.item(k) || {}).n || k, fmt: fmtSo, toaClient: toaClientCua };

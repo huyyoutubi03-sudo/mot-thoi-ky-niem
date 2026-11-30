@@ -606,7 +606,7 @@ export const TongKim = {
         const cu = w && w.others ? w.others.get(ten) : null;
         if (cu && cu.an) continue; // đang ẩn thân (entry cũ còn cờ an): không dựng bóng ma — không lộ người ẩn
         const hp = g.hp >= 0 ? g.hp : (cu ? (cu.hp ?? 100) : 100);
-        ra.push({ name: ten, sex: (cu && cu.sex) || A.H.sex || "m", lvl: A.H.lvl || 1, fac: A.H.fac ?? null, look: A.H.looks, hp, mp: 100, rb: 0, vongKieu: "long", tr: [[g.at, g.x, g.y, g.dir | 0, hp <= 0 ? "die" : "stand", 0, 1, 0]] });
+        ra.push({ name: ten, sex: (cu && cu.sex) || A.H.sex || "m", lvl: A.H.lvl || 1, fac: A.H.fac ?? null, look: A.H.looks, hp, mp: 100, rb: (cu && cu.rb) || 0, vongKieu: (cu && cu.vongKieu) || "long", tr: [[g.at, g.x, g.y, g.dir | 0, hp <= 0 ? "die" : "stand", 0, 1, 0]] }); // H-chieu 30/11/2026: giữ số lần + kiểu vòng lần thấy trước — bóng ma không còn gán cứng rb:0 làm mất vòng chân/chữ ×N (setOthers: e.rb/vongKieu)
       }
       return ra;
     } catch (e) { return ai; }
