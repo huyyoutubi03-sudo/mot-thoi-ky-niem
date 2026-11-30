@@ -831,6 +831,9 @@ function rutTinRao(mon, monDau, tenThanh) {
   return monDau; // tên/giá quá dài: chỉ món đầu nguyên vẹn
 }
 function raoBan(bot) {
+  // Huy lệnh 18:26 30/11/2026: TẮT rao bán thế giới. Chỉ bật lại khi VL_NPC_CHOI_RAO=1.
+  // Sạp/bày bán, trả lời khi hỏi (traLoi) và chat tám giữ nguyên — chỉ đường quảng cáo định kỳ này chết.
+  if (process.env.VL_NPC_CHOI_RAO !== "1") return;
   const ds = (bot.h.sap && bot.h.sap.mo && bot.h.sap.ds) || [];
   if (!ds.length) return; // sạp trống / chưa mở: không rao
   const t = Date.now();
