@@ -318,6 +318,7 @@ export const TongKim = {
     if (p.mb) st.mauBot = p.mb; // nhân vật mẫu cho bot (anh 09/11 — tkbot.js tkTaoBot)
     if (p.b) this.datBot(p.b, p.vt);
     if (p.bi) this.datBinh(p.bi);
+    if (Array.isArray(p.vtN)) this.datVtN(p.vtN); // vị trí người trong trận cho "bóng ma" (H2) — máy chủ gửi 1 lần/giây kèm bản đủ điểm
     if (p.sn) this.datSnap(p.sn);
     if (p.hp) this.datMau(p.hp); else if (p.hd) this.datMau(p.hd); // hp: đủ (≤ 1 lần / giây), hd: chỉ dòng đổi từ lần trước (trận thật)
     this.datNguoi(p.ng || []);
@@ -555,7 +556,12 @@ export const TongKim = {
     const st = this.st, w = this.w;
     for (const n of st.nguoi.values()) {
       const o = w.others.get(n.name);
-      if (!o) { n.alive = false; continue; }
+      if (!o) {
+        // Bóng ma 30/11/2026 (H2): hiện diện vắng nhưng máy chủ còn vị trí mới (vtN ≤ 3 giây) thì proxy bám theo vị trí đó — mục tiêu vẫn chọn/đánh được, thân vẽ qua bóng ma others (ghostOthers). Hết mới thì như cũ: coi như vắng.
+        const g = this.vtNguoi && this.vtNguoi.get(n.name);
+        if (g && Date.now() - g.at <= 3000) { n.x = g.x; n.y = g.y; if (g.hp >= 0) n.hp = g.hp; n.alive = (n.hp ?? 100) > 0; n.an = false; continue; }
+        n.alive = false; continue;
+      }
       // đang ẩn thân (Ngự Tuyết Ẩn — world.js AN_BL, anh 12/11 "vào tống kim k có tác dụng"): như JX1 — không ai chọn làm mục tiêu được (mình, Trợ Thủ, bot, đạn bám), nhưng
       // vẫn trúng chiêu diện / đạn bay qua (rà soát 12/11: trước coi như vắng — đánh không trúng được)
       n.x = o.x; n.y = o.y; n.dir = o.dir; n.hp = o.hp ?? 100; n.alive = n.hp > 0 && o.act !== "die"; n.an = !!o.an;
@@ -570,6 +576,40 @@ export const TongKim = {
         n.res = Object.fromEntries(KHANG_5.map((k) => [k, khangThat(n.resGoc[k], n.resCap[k])])); n.def = Math.max(0, +kd[10] || 0);
       }
     }
+  },
+  // Vị trí người trong trận từ máy chủ (phat — vtN, 1 lần/giây): [tên, x, y, giờ máy chủ, hp%] — cho "bóng ma" khi kênh hiện diện thưa/rớt. Giữ hướng cũ (vtN không mang hướng — updateOther tự hướng theo đường đi lúc di chuyển).
+  datVtN(vtN) {
+    if (!this.vtNguoi) this.vtNguoi = new Map();
+    const bay = Date.now();
+    for (const r of vtN) {
+      if (!Array.isArray(r) || typeof r[0] !== "string" || typeof r[1] !== "number" || typeof r[2] !== "number") continue;
+      const cu = this.vtNguoi.get(r[0]);
+      this.vtNguoi.set(r[0], { x: r[1], y: r[2], at: typeof r[3] === "number" ? r[3] : bay, hp: typeof r[4] === "number" ? r[4] : -1, dir: cu ? cu.dir : 2 });
+    }
+    if (this.vtNguoi.size > 400) for (const [ten, g] of this.vtNguoi) if (bay - g.at > 10000) this.vtNguoi.delete(ten); // dọn tên đã rời trận
+  },
+  // Bóng ma Tống Kim 30/11/2026 (H2): dựng bản ghi hiện diện cho người trong trận mà nhịp the-gioi.js không mang tới (mốc thưa/rớt) — setOthers vẽ thân qua nội suy mốc như người thật, hiệu ứng chiêu (chieu) cũng thấy lại vì goc có trong others. Khi hiện diện trở lại, cùng tên nên cùng entry others, không nhấp nháy. Chỉ dùng vị trí vtN còn mới (≤ 3 giây) + snapshot đã có; ngoại hình lấy từ bản chụp trận (A.H.looks), giới tính ưu tiên entry others cũ (đúng mã hóa đã chạy). Người tàng hình không bao giờ có vtN (máy chủ loại ở phat) nên không lộ. Bóng ma là dự phòng — mọi lỗi đều trả về danh sách gốc, không vỡ nhịp.
+  ghostOthers(ai) {
+    try {
+      const st = this.st, w = this.w;
+      if (!st || !st.nguoi || !this.vtNguoi || !this.vtNguoi.size) return ai;
+      const co = new Set((Array.isArray(ai) ? ai : []).map((s) => s && s.name));
+      const tenMinh = this.api && this.api.ten ? this.api.ten() : null;
+      const ra = Array.isArray(ai) ? ai.slice() : [];
+      const bay = Date.now();
+      for (const [ten, n] of st.nguoi) {
+        if (ten === tenMinh || co.has(ten)) continue;
+        const g = this.vtNguoi.get(ten);
+        if (!g || bay - g.at > 3000) continue;
+        const A = this.snap.get(ten);
+        if (!A || !A.H || !A.H.looks) continue;
+        const cu = w && w.others ? w.others.get(ten) : null;
+        if (cu && cu.an) continue; // đang ẩn thân (entry cũ còn cờ an): không dựng bóng ma — không lộ người ẩn
+        const hp = g.hp >= 0 ? g.hp : (cu ? (cu.hp ?? 100) : 100);
+        ra.push({ name: ten, sex: (cu && cu.sex) || A.H.sex || "m", lvl: A.H.lvl || 1, fac: A.H.fac ?? null, look: A.H.looks, hp, mp: 100, rb: 0, vongKieu: "long", tr: [[g.at, g.x, g.y, g.dir | 0, hp <= 0 ? "die" : "stand", 0, 1, 0]] });
+      }
+      return ra;
+    } catch (e) { return ai; }
   },
   // bot + quân NPC phe kia + người phe kia -> World.mobs; bot + quân phe mình -> World.dongMinh
   xep() {

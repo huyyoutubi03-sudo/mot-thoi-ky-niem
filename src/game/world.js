@@ -1945,6 +1945,9 @@ export class World {
     const nguoi = [...this.others.values()].filter((e) => (!hien || hien.has(e.name)) && (!e.an || this.thayAn(e))), ptK = hien ? [...this.ptKhac.values()].filter((e) => hien.has(e.chu)) : this.ptKhac.values();
     // Tống Kim: người phe kia (e.tkn) đã vẽ ở others — bỏ bản để chọn mục tiêu; bot chết quá 2,5 giây thì ẩn tới lúc hồi sinh
     const list = [...this.mobs, ...this.dongMinh, ...(anSap ? this.npcs.filter((n) => !n.sap) : this.npcs), ...nguoi, ...ptK, ...this.phanThan, this.player].filter((e) => !e.tkn && !(e.tkb && !e.alive && e.deadT > 2.5) && !(AN.bot && e.tkb && !e.tkq) && !(AN.quan && e.tkq) && e.x > cam.x - 200 && e.x < cam.x + vw + 200 && e.y > cam.y - 60 && e.y < cam.y + vh + 250).sort((a, b) => a.y - b.y);
+    // Giảm nhẹ vòng sáng khi đông người 30/11/2026 (H4b, Huy duyệt 08:38 "giảm nhẹ, không tắt hẳn"): hệ số mờ theo số thực thể trên màn hình — ≤ 40: đủ sáng (1,0); ≥ 120: còn 0,55 (vẫn thấy rõ). _veVongSen / _veSangVuKhi nhân hệ số này vào alpha.
+    const _md = list.length;
+    this._matDoK = _md <= 40 ? 1 : _md >= 120 ? 0.55 : 1 - ((_md - 40) / 80) * 0.45;
     // bóng tự vẽ cho quái mà hình client không vẽ sẵn bóng (npc.json types[k].shadow) — anh duyệt 23/10; tắt được trong Tùy chỉnh.
     // Vẽ trước mọi thân: bóng nằm trên mặt đất, không đè lên con khác.
     if (this.P.settings.mobShadow) for (const e of list) if (e.kind === "mob" && (!e.tkb || e.tkq) && !(this.P.npc.type(e.type) || {}).shadow) this.P.npc.drawShadow(ctx, e.type, this.mobDrawOpt(e)); // quân NPC Tống Kim (tkq): bóng như quái
@@ -2269,11 +2272,11 @@ export class World {
         else { c.translate(62, 39); c.globalAlpha = 0.92; this._veVongSenThan(c, 0, 0, other, K, n); }
         c.restore();
       }
-      ctx.drawImage(vc.cv, Math.round(x - 62), Math.round(y - 39));
+      ctx.save(); ctx.globalAlpha = this._matDoK ?? 1; ctx.drawImage(vc.cv, Math.round(x - 62), Math.round(y - 39)); ctx.restore(); // H4b: ảnh vòng trong cache giữ alpha 0,92 gốc — chỉ mờ lúc dán theo mật độ, không phá cache chia sẻ
       return;
     }
     ctx.save();
-    ctx.globalAlpha = 0.92;
+    ctx.globalAlpha = 0.92 * (this._matDoK ?? 1); // H4b: giảm nhẹ theo mật độ, không tắt hẳn
     this._veVongSenThan(ctx, x, y, other, K, n);
     ctx.restore();
   }
@@ -2413,7 +2416,7 @@ export class World {
     if (!other) { const w = this.hero && this.hero.equip && this.hero.equip.Weapon; he = w && Number.isInteger(w.s) && w.s >= 0 && w.s <= 4 ? w.s : 0; }
     const sp = vkGlowSprite(VK_HE_MAU[he] || VK_HE_MAU[0]), S = 64;
     ctx.save();
-    ctx.globalAlpha = 0.55 + 0.15 * Math.sin(this.time * 2.6);
+    ctx.globalAlpha = (0.55 + 0.15 * Math.sin(this.time * 2.6)) * (this._matDoK ?? 1); // H4b: giảm nhẹ theo mật độ, giữ nhịp sáng/tối, không tắt hẳn
     ctx.drawImage(sp, p.x + c.dx - S / 2, p.y - kcZ + c.dy - S / 2, S, S);
     ctx.restore();
   }

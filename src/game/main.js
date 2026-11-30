@@ -1452,7 +1452,7 @@ henGio(async () => {
       ...(hero.ngoaiTrang ? { nt: hero.ngoaiTrang | 0 } : {}), ...(hero.vongSang ? { vg: hero.vongSang | 0 } : {}), ...(hero.vkSang ? { vk: hero.vkSang | 0 } : {}), // mỹ phẩm P4 (vg khác vs — vs là vòng sáng võ công)
       ...(w.phanThan.length ? { pt: w.phanThan.map((a) => ({ i: a.id, tr: (ptTrail.get(a.id) || []).splice(0), vs: a.vs || [], bl: a.bl || [] })) } : {}) }, { ...extra, dv, chv, tc: Math.round(performance.now()), nd: 1, ...(dct ? { dct } : {}), ...(bst ? { bst } : {}), ...(nst ? { nst } : {}), ...(mcv ? { mcv } : {}), ...(vad ? { vad } : {}), ...(vdd ? { vdd } : {}), ...(qcd ? { qcd } : {}), ...(phd ? { phd } : {}) }); // tc: đồng hồ trang — máy chủ dò tăng tốc (may-chu/chong-hack.js)
     if (dct) DoCongCu.daGui(dct); // nhịp tới máy chủ rồi mới đánh dấu đã báo (soát 13/11)
-    if (world === w) { w.setOthers(j.ai); w.phe = j.cp ?? null; if (TH) { TH.xacNhan(j.th); TH.nhip(); } } // cp: phe đang theo của mình (màu tên, vòng sáng — World.pheMinh); th: máy chủ xác nhận tàng hình; nhip: khẳng định lại voHinh/hideUntil lên player hiện tại (đổi bãi tạo World mới)
+    if (world === w) { w.setOthers(TongKim.laTo() && TongKim.ghostOthers ? TongKim.ghostOthers(j.ai) : j.ai); w.phe = j.cp ?? null; if (TH) { TH.xacNhan(j.th); TH.nhip(); } } // bóng ma Tống Kim 30/11/2026 (H2): trong trận, thêm bản ghi dự phòng cho người mà nhịp không mang tới — thân không vô hình; ngoài trận ghostOthers trả nguyên danh sách
     tlXet(j.tl); // bắt cả máy chủ F5 / có bản mới (may-chu/cau-hinh-qt.js tlNay — anh 11/11)
     if (j.gh) ghimNhan(j.gh); // ghim của quản trị ở khung chat (anh 03/11)
     ghimDau = false;

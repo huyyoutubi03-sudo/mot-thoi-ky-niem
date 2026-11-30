@@ -231,6 +231,14 @@ function phat(on, t = Date.now()) {
   if (dayDiem) D.ngDLuc = t;
   const ng = dayDiem ? [...D.nguoi.values()].map((m) => [m.ten, m.phe, m.diem, m.giet, m.chet, m.chuc, on.has(m.tk) ? 1 : 0, m.binh | 0, m.lienMax | 0, m.lt | 0])
     : [...D.nguoi.values()].map((m) => [m.ten, m.phe, 0, 0, 0, m.chuc, on.has(m.tk) ? 1 : 0]);
+  // Bóng ma Tống Kim 30/11/2026 (H2): vị trí mới nhất của từng người trong trận (nhịp the-gioi.js, còn mới ≤ 6 giây) — client dựng "bóng ma" khi kênh hiện diện thưa/rớt, phe kia không vô hình. Chỉ gửi kèm bản đủ điểm (1 lần/giây — đủ cho nội suy bóng ma). Người tàng hình KHÔNG BAO GIỜ có mặt (TG.an) — không lộ vị trí người ẩn. hp: người chơi không có m.hp ở máy chủ (chỉ bot mẫu có, tuyệt đối) nên luôn -1 — client giữ % cũ; nhánh hp<=0 bên client chỉ phòng khi sau này máy chủ gửi %.
+  let vtN = null;
+  if (dayDiem) {
+    try {
+      const tg = TG();
+      vtN = [...D.nguoi.values()].map((m) => { if (tg.an(m.tk)) return null; const v = tg.viTriNv(m.tk, m.ten); return v ? [m.ten, Math.round(v.x), Math.round(v.y), v.at, typeof m.hp === "number" ? Math.max(0, Math.round(m.hp)) : -1] : null; }).filter(Boolean);
+    } catch (e) { vtN = null; } // vị trí dự phòng — không bao giờ được làm vỡ trạng thái trận
+  }
   const top = xepDiem().slice(0, 10).map(dongDiem);
   const tt = { loai: D.loai, pha: phaCua(t), kc: D.kc || 0, het: D.het || 0, soaiLuc: D.soaiLuc ? D.soaiLuc.slice() : null,
     soaiMoc: tran ? [D.kc + D.s1, D.kc + D.s2] : null, thang: D.thang == null ? null : D.thang, bsv: D.bsv };
@@ -240,7 +248,7 @@ function phat(on, t = Date.now()) {
   for (const [tk, kn] of on) {
     const m = D.nguoi.get(tk); if (!m) continue;
     const p = { bai: D.bai, trai: D.trai, R: D.R, tri: D.tri, hs: D.hs, hsinh: +CF.hoiSinh || 8, sv: D.sv, chu, phe: m.phe,
-      me: [m.diem, m.giet, m.chet, m.chuc, m.binh | 0, m.lienMax | 0, m.lt | 0], diem: D.diem, ng, top, ...tt };
+      me: [m.diem, m.giet, m.chet, m.chuc, m.binh | 0, m.lienMax | 0, m.lt | 0], diem: D.diem, ng, top, ...tt, ...(vtN && vtN.length ? { vtN } : {}) };
     if (m.daSv !== D.sv) { p.b = b || (b = [...D.bot.values()].map(dongB)); p.vt = vt || (vt = [...D.vt].map(([id, v]) => [id, v[0], v[1]])); p.chucHs = [CF.chucMau, CF.chucThu]; if (D.mauBot.length) p.mb = D.mauBot; m.daSv = D.sv; }
     if (m.daBsv !== D.bsv) { p.bi = bi || (bi = [...D.binh.values()].map(dongBi)); m.daBsv = D.bsv; }
     if (m.daSn !== D.snSv) {
