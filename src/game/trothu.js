@@ -84,7 +84,7 @@ export class TroThu {
     const x = this._x(`● Đang áp dụng ${ten}`); x.style.color = "#5ee05e";
     return this._row(x);
   }
-  // Ngũ hành ở Hướng dẫn hoạt động (anh 08/11 "check ngũ hành đưa vào trong cái hướng dẫn hoạt động đi"): phần vẽ của _nguHanh, đổi hệ thì vẽ lại ở chỗ gọi
+  // Ngũ hành ở tab trong khung Nhân vật (nguyên bản thẻ Ngũ hành của Hướng dẫn hoạt động dời qua theo lệnh anh 01/12, redirect 23:52 "lấy nguyên bản nó dời qua"): phần vẽ của _nguHanh, đổi hệ thì vẽ lại ở chỗ gọi
   // -> { hang (nút chọn hệ), bang (khung trang bị), ghi (dòng hệ nhân vật | null), nhom: [{ ten, mau, o: [tên ô] }] các ô cần mặc cùng hệ — anh 09/11 chọn mẫu C }
   nguHanhDom(h, lai) {
     const t = Object.create(this); t.render = lai;
@@ -559,7 +559,7 @@ export class TroThu {
 
   // ---------- Tiện ích (anh 03/11 "thêm 1 tab mới tiện ích, trong đó chia làm 2"): Ngũ hành / Nhiệm vụ ngày ----------
   _tienIch(A, h) {
-    const [con, i] = this._con(["Nhiệm vụ ngày", "Tra cứu"]); // Ngũ hành chuyển sang Hướng dẫn hoạt động (anh 08/11 — nguHanhDom)
+    const [con, i] = this._con(["Nhiệm vụ ngày", "Tra cứu"]); // Ngũ hành dời sang tab trong khung Nhân vật (anh 01/12 — nguHanhDom, windows.js _nhTab/_nhVe)
     return [con, ...(i ? this._traCuu() : this._nvNgay(A, h))];
   }
   // Tra cứu (anh 05/11 — "tab tiện ích: làm 1 phần đầy đủ chi tiết về các hoạt động, rơi gì, tỉ lệ bao nhiêu; rương mở ra gì, tỉ lệ ntn, kiếm ở đâu"):

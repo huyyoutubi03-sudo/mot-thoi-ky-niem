@@ -1299,7 +1299,7 @@ function mountHud() {
     uyThac: moUyThac, // Esc → Ủy thác (anh 11/11)
     khoe: khoeDo, // Ctrl + bấm món ở Hành trang / Trang bị: khoe đồ lên kênh chat (anh 12/11)
     P, hero: () => hero, world: () => world, hang: () => hangCap, save, saveSettings, oThanh: () => !!world && TOWN_KINDS.has(world.zone.kind), doi: (b) => doiLam(b), msg: (t) => P.hud.msg(t), leaveGame, toggleAuto, toggleSound, get dev() { return devOn() ? dev : null; }, applyBright, doItem, thuongDN, xepHang: () => Net.xepHang(),
-    applyLooks: () => world && world.applyLooks(), help: showHelp, drink, dungPhu: (b) => dungPhu(b), dungVat: (b) => dungVat(b), luat, bought: quickAdd, troThu: () => TT && TT.open(), nhiemVu: () => (hero && world ? nhiemVuDs() : []), bamNv: (k) => bamNhiemVu(k),
+    applyLooks: () => world && world.applyLooks(), help: showHelp, drink, dungPhu: (b) => dungPhu(b), dungVat: (b) => dungVat(b), luat, bought: quickAdd, troThu: () => TT && TT.open(), nguHanh: (h, lai) => TT && TT.nguHanhDom(h, lai), nhiemVu: () => (hero && world ? nhiemVuDs() : []), bamNv: (k) => bamNhiemVu(k),
     tin: () => P.tin || [], moUngHo: () => UH && UH.open(0), tinXem: () => (hero && hero.auto && hero.auto.tinXem) | 0, daXemTin, quanTri: () => !!(Net.me && Net.me.admin), qtBang: () => qt, // Tin cập nhật, Giúp đỡ (anh 29/10)
     gd: (b) => gdLam(b), // khung giao dịch (anh 30/10 — windows.js _giaoDich)
     khamNam: (b, o) => khamGoi(b, o), // khảm nạm Thủy tinh (o.sau: promise hiệu ứng — câu báo đợi xong) (anh 17/11 — windows.js _kham, may-chu/kham-nam.js)
@@ -1333,7 +1333,7 @@ function mountHud() {
     tl: () => hero && TuLam.tl(hero) && { ...TuLam.tl(hero), gia: (hero.tl && hero.tl.gia) || { dt: 10, st: 5 } },
     tlNut: (loai) => { TuLam.nut(loai); if (TT) TT.render(); }, tlChay: (loai) => TuLam.chay(loai),
     mmBox: () => P.hud.mm });
-  HD = new HuongDan(P.win, { P, net: Net, hero: () => hero, nguHanh: (h, lai) => TT.nguHanhDom(h, lai), openTin: () => GW.openTin(), dangMo: (on) => P.hud.setHuongDan(on), chamDo: (co) => P.hud.chamHuongDan(co),
+  HD = new HuongDan(P.win, { P, net: Net, hero: () => hero, openTin: () => GW.openTin(), dangMo: (on) => P.hud.setHuongDan(on), chamDo: (co) => P.hud.chamHuongDan(co),
     hoi: (html, ok, huy) => (GW ? GW.hoi(html, ok, huy) : Promise.resolve(false)), msg: (t) => P.hud.msg(t), // nút Mở thử Tống Kim trong Lịch (Huy 30/11/2026 — khỏi cần F10)
     tcXong: () => { if (TT && TT.w.visible) TT.render(); } });
   // Phân Thân (anh 05/11): khung thuê; phân thân đang theo đổi -> dựng / bỏ nhân vật máy ở bãi (phanThanTheo)

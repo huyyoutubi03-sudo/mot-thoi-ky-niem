@@ -28,7 +28,7 @@ const NGAY = [
   ["online", "Online nhận thưởng", "Nút Nhận thưởng", "online"], ["laHan", "Thiết La Hán", "Dùng trong túi", "thiết la hán"],
   ["uyThac", "Ủy thác", "Tự đánh rồi thoát game", "ủy thác"], ["dangNhap", "Đăng nhập nhận thưởng", "Nút Nhận thưởng", "đăng nhập"],
 ];
-const THE = ["Lịch trình hoạt động", "Tra cứu", "Phần thưởng", "Tin cập nhật", "Ngũ hành"], THE_X = [18, 123, 229, 334, 439]; // Ngũ hành: anh 08/11 (trước ở Trợ Thủ → Tiện ích)
+const THE = ["Lịch trình hoạt động", "Tra cứu", "Phần thưởng", "Tin cập nhật"], THE_X = [18, 123, 229, 334]; // Ngũ hành dời sang panel cạnh khung Nhân vật (anh 01/12 — trước ở đây từ 08/11)
 
 export class HuongDan {
   constructor(W, api) {
@@ -187,23 +187,12 @@ export class HuongDan {
   }
 
   // ---------- vẽ (máy tính / điện thoại ngang: khung client) ----------
-  // thẻ Ngũ hành (TroThu.nguHanhDom): cách mặc đồ ngũ hành theo hệ vũ khí — bấm đổi hệ thì vẽ lại
-  _veNh(el) {
-    const h = this.api.hero(); if (!h || !h.auto) return;
-    const N = this.api.nguHanh(h, () => this.ve()), o = document.createElement("div"); o.className = "hd-nh"; // bố cục: anh 09/11 chọn mẫu C — khung trang bị + danh sách theo hệ
-    const bang = document.createElement("div"); bang.className = "hd-nh-bang"; bang.append(N.bang);
-    const ds = document.createElement("div"); ds.className = "hd-nh-ds";
-    ds.innerHTML = `<div class="hd-nh-tieu">Mặc đồ theo hệ</div>` + N.nhom.map((x) => `<div class="hd-nh-o" style="border-left-color:${x.mau}"><b style="color:${x.mau}">${esc(x.ten.toUpperCase())}</b><div>${x.o.map(esc).join(" · ")}</div></div>`).join("");
-    if (N.ghi) { N.ghi.className = "hd-nh-ghi"; ds.append(N.ghi); }
-    o.append(N.hang, bang, ds);
-    el.replaceChildren(o);
-  }
   ve() {
     if (!this.w.visible) return;
     const now = this.now(), d = vnD(now);
     this.ngayEl.textContent = `${THU[d.getUTCDay()]} ${p2(d.getUTCDate())}/${p2(d.getUTCMonth() + 1)} · ${hmCua(now)}`;
     this.trang.className = "hd-trang hd-t" + this.tab;
-    if (this.tab === 0) this._veLich(); else if (this.tab === 4) this._veNh(this.trang); else this._veTc();
+    if (this.tab === 0) this._veLich(); else this._veTc();
   }
   _veLich() {
     if (!this.L) this.taiLich();

@@ -88,7 +88,7 @@ const bhTen = (s) => String(s ?? "").replace(/[<>]/g, "").replace(/%/g, "%\u200b
 const bhVang = (s) => `<color=yellow>${bhTen(s)}<color>`;
 const bhSo = (v) => { const n = v == null || v === "" ? -1 : Math.floor(+v); return Number.isFinite(n) ? n : -1; }; // mục menu chiêu mộ: số từ 0, -1 = chưa chọn
 const KBH_DAT = "Món khóa bảo hiểm thì đừng hòng đặt vào đây!"; // client G_STR_NO_BINDITEM — món khóa bảo hiểm (anh 05/11) vào khung giao dịch / sạp
-const STATUS_TABS = { BtnAttribPage: "attr", BtnEquipPage: "equip", BtnJudgePage: "judge", BtnMeridianPage: "meridian" };
+const STATUS_TABS = { BtnAttribPage: "attr", BtnEquipPage: "equip", BtnNguHanhPage: "nguhanh", BtnJudgePage: "judge", BtnMeridianPage: "meridian" };
 // Gợi ý cộng điểm tiềm năng theo phái (anh 29/11: nút Gợi ý ở trang Thuộc tính, bấm -> hiện phương án -> xác nhận thì tự phân phối hết điểm dư).
 // Tỉ lệ theo 3 kiểu cộng phổ biến của do-toc-do.js (DIEM: ngoại .45/.25/.30, xa .15/.35/.50, nội .30/.50/.20), chỉnh nhẹ theo hướng đánh từng phái;
 // căn cứ engine: ngoại cận chiến lấy Sức mạnh / 5 vào sát thương, ám khí lấy Thân pháp / 5, nội công lấy Nội công × %, Sinh khí lấy máu (rules.js heroStats).
@@ -192,7 +192,7 @@ export class GameWindows {
     const h = this.api.hero(), w = this.api.world();
     if (!h || !w) return;
     const st = this.W.get("status");
-    if (st.visible) { if (st.cur === "attr") this._fillAttr(h, w); if (st.cur === "equip") this._fillEquip(h); }
+    if (st.visible) { if (st.cur === "attr") this._fillAttr(h, w); if (st.cur === "equip") this._fillEquip(h); if (st.cur === "nguhanh") this._nhVe(); } // tab Ngũ hành vẽ khi đang mở
     if (this.W.get("items").visible) this._fillItems(h);
     if (this.W.get("shop").visible && !this.shopTien) this._muaLaiFill(); // mua lại (lượt 88): vừa bán / mua lại -> danh sách + số trên nút
     if (this.W.get("store").visible) this._fillStore(h);
@@ -212,6 +212,9 @@ export class GameWindows {
     { const c = w.item("Close"); if (c) { c.el.classList.add("jw-dong-to"); c.el.style.top = (c.s.y - 2) + "px"; } } // Huy 01/12/2026: chữ nút Đóng to lên (phóng cả nút, vừa khung)
     this._suaNen(w, "Nhân vật"); // tiêu đề / nhãn Xếp hạng in sai trong hình nền client (anh 17/11)
     const tab = (p) => { w.page(p); for (const [b, pp] of Object.entries(STATUS_TABS)) w.check(b, pp === p); this.refresh(true); };
+    // tab Ngũ hành trong hàng tab (anh 01/12 — redirect 23:42 "cho nó thành 1 mục trong đây nè", thay panel dock bên phải): dựng nút tab + trang nội dung
+    // TRƯỚC vòng nối dây tab bên dưới — nút mới phải có mặt trong w.it thì w.on mới gắn được fn
+    this._nhTab(w);
     for (const [b, p] of Object.entries(STATUS_TABS)) w.on(b, () => { api.P.audio.ui("click"); tab(p); });
     tab(["attr", "equip", "judge"][w.def.sec.Init?.initPage ?? 0] || "attr");
     w.cb.show = () => tab("equip"); // Huy 23/11: bấm F3 mở khung Nhân vật thì ở sẵn trang Trang bị
@@ -293,6 +296,65 @@ export class GameWindows {
     // trang bị trên người không mặc / tháo được, đồ + tiền trong rương không lấy ra được; ô đánh dấu theo trạng thái (_fillEquip)
     w.on("BtnLock", () => this._khoaBam(), E);
     w.cb.hide = () => { this._hideTip(); if (this.hand && this.hand.from === "equip") this._handDrop(); };
+  }
+  // tab Ngũ hành trong khung Nhân vật (TroThu.nguHanhDom — panel gốc: hàng nút chọn hệ, khung trang bị, danh sách theo hệ, dòng ghi hệ kích): nút tab mượn khung art
+  // của nút tab có sẵn; hàng tab vốn kín 4 nút × 77px nên co cả 5 nút về 61px (khung art vẽ lại theo tỉ lệ, chữ 11px) cho vừa hàng, nút mới
+  // đứng giữa, ngay sau tab Trang bị ("kế ô trang bị"). Chỉ đổi s riêng của từng item — không đụng def chung win.json, khỏi ảnh hưởng khung soi đồ
+  _nhTab(w) {
+    if (this._nhTabDone) return; this._nhTabDone = true;
+    const TAB_W = 61, X0 = [2, 65, 128, 191, 254], TEN = ["BtnAttribPage", "BtnEquipPage", "BtnNguHanhPage", "BtnJudgePage", "BtnMeridianPage"];
+    const s0 = w.def.sec.BtnJudgePage;
+    const el = document.createElement("div");
+    el.className = "jw-i jw-btn"; el.dataset.n = "BtnNguHanhPage";
+    const lab = document.createElement("span"); lab.className = "jw-t"; lab.textContent = "Ngũ hành";
+    Object.assign(lab.style, { textAlign: "center", lineHeight: "13px", paddingTop: "1px", whiteSpace: "nowrap", fontSize: "11px" });
+    el.appendChild(lab);
+    Object.assign(el.style, { left: X0[2] + "px", top: s0.y + "px", width: TAB_W + "px", height: s0.h + "px" });
+    const item = { s: { ...s0, label: "Ngũ hành", tip: undefined, img: { ...s0.img, w: TAB_W } }, el, lab, on: false, dis: false, over: false };
+    w.it.BtnNguHanhPage = item;
+    w.el.appendChild(el);
+    w._wire(item, "BtnNguHanhPage"); w._paint(item);
+    for (let i = 0; i < TEN.length; i++) {
+      const t = w.item(TEN[i]); if (!t) continue;
+      t.s = { ...t.s, img: t.s.img ? { ...t.s.img, w: TAB_W } : t.s.img };
+      t.el.style.left = X0[i] + "px"; t.el.style.width = TAB_W + "px";
+      t.lab.style.fontSize = "11px";
+      w._paint(t);
+    }
+    // trang nội dung: hộp bằng trang Đánh giá, nền hoa như trang Đánh giá, cuộn dọc nếu nội dung dài
+    const pg = document.createElement("div");
+    pg.className = "jw-page";
+    Object.assign(pg.style, { left: "1px", top: "56px", width: "314px", height: "356px", boxSizing: "border-box", overflowY: "auto" });
+    const nen = w.def.pages.judge && w.def.pages.judge.sec.Main && w.def.pages.judge.sec.Main.img;
+    if (nen) { pg.style.backgroundImage = `url(${this.W.base}${nen.file})`; pg.style.backgroundSize = "314px 356px"; }
+    const nd = document.createElement("div"); nd.className = "jw-nh-tab"; pg.appendChild(nd);
+    this._nhEl = nd;
+    w.el.appendChild(pg);
+    w.pages.nguhanh = { el: pg, it: {} };
+  }
+  // tab Ngũ hành trong khung Nhân vật: dời NGUYÊN BẢN panel Hướng dẫn (huongdan.js _veNh cũ, mẫu C: hàng nút chọn hệ + khung trang bị
+  // vẽ lại + danh sách "Mặc đồ theo hệ" + dòng ghi hệ kích) vào làm trang của tab, chỉ co theo chiều ngang trang, không vẽ lại bố cục
+  _nhVe() {
+    const nd = this._nhEl; if (!nd) return;
+    const st = this.W.get("status");
+    if (!st.visible || st.cur !== "nguhanh") return;
+    const h = this.api.hero();
+    if (!h || !h.auto || !this.api.nguHanh) { nd.replaceChildren(); return; }
+    const N = this.api.nguHanh(h, () => this._nhVe());
+    if (!N || !N.bang) { nd.replaceChildren(); return; }
+    const o = document.createElement("div"); o.className = "hd-nh"; // bố cục gốc: khung trang bị + danh sách theo hệ
+    const bang = document.createElement("div"); bang.className = "hd-nh-bang"; bang.append(N.bang);
+    const ds = document.createElement("div"); ds.className = "hd-nh-ds";
+    ds.innerHTML = `<div class="hd-nh-tieu">Mặc đồ theo hệ</div>` + N.nhom.map((x) => `<div class="hd-nh-o" style="border-left-color:${x.mau}"><b style="color:${x.mau}">${esc(x.ten.toUpperCase())}</b><div>${x.o.map(esc).join(" · ")}</div></div>`).join("");
+    if (N.ghi) { N.ghi.className = "hd-nh-ghi"; ds.append(N.ghi); }
+    o.append(N.hang, bang, ds);
+    const go = document.createElement("div"); go.className = "jw-nh-go"; go.append(o);
+    nd.replaceChildren(go);
+    const s = Math.min(1, (nd.clientWidth || 314) / 612); // panel gốc 612×373, co vừa chiều ngang trang tab
+    // transform đặt trên chính .hd-nh (không đặt trên khung cắt go): go chỉ cắt phần thừa theo khung đã co, nội dung gốc không bị cắt mất
+    o.style.transform = `scale(${s})`;
+    o.style.transformOrigin = "0 0";
+    go.style.height = Math.ceil(373 * s) + "px";
   }
   _fillAttr(h, wd) {
     const w = this.W.get("status"), A = "attr", p = wd.player, P = this.api.P;
