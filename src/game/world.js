@@ -221,6 +221,12 @@ export const VE_NHANH = 1.08, VE_CHAM = 0.85, VE_BAM = 2, VE_SAP_HET = 0.06, VE_
 // anh 06/11 ("quái đánh … không có tính đều đặn"): lệch dưới VE_LUOI giây thì đồng hồ vẽ chạy đúng nhịp (× 1) — không nhanh / chậm theo từng chút đổi
 // của độ chậm mạng (nhịp vung đòn, bước chạy đều hơn); lệch hơn thì bám như cũ phần vượt
 const VE_LUOI = 0.03;
+// Nhảy xa = dịch chuyển tức thời (chết về thành, đổi map, Thần Hành Phù — máy chủ
+// gửi nội suy 1 giây cho cả đoạn nhảy): đặt thẳng, không nội suy + không kẹp VE_CAP
+// (trước đây xác chết "lướt" về thành nhiều giây). Ngưỡng = ngưỡng "dịch tức thời"
+// của máy chủ (snapshot dai > 600); di chuyển thật giữa 2 mốc không bao giờ tới
+// 600 (bot ≤ ~200/nhịp hiện diện, người chạy + ngựa < ~150/mốc).
+const NHAY_XA = 600;
 // Kẹp tốc độ vẽ người khác (độ mượt bước 2, 29/11): vị trí vẽ không nhảy quá VE_CAP px trong 1 bước logic (1/30 giây) — đứng yên rồi vọt / mốc thưa tới muộn thì đuổi êm thay vì nhảy 1 bước; tele / đổi map / tải lại trang (mốc mới sau reset) không kẹp.
 const VE_CAP = 20;
 // bot Tống Kim (World._mocBot — 1 đồng hồ cả trận): độ chậm quên chậm hơn (× BOT_NHO mỗi 0,1 giây), dư BOT_DU — máy chủ trận chạy não 20 bot hay hụt
@@ -868,6 +874,24 @@ export class World {
     if (e.tkb) return this._mocBot(e, tr, don);
     const now = this.time;
     let got = false;
+    // Dịch chuyển tức thời (chết về thành, đổi map, phù): cả chùm mốc mới nhảy xa
+    // khỏi chỗ cũ trong ≤ ~1 giây (đúng dạng 3 mốc/1 giây của máy chủ) thì đặt thẳng
+    // tới mốc cuối, bỏ nội suy — kể cả đoạn nhảy 600–1800 mà từng cặp mốc kề nhau
+    // chưa tới ngưỡng. Chùm thường (đi bộ/chạy) không bao giờ nhảy > 600 trong 1 giây.
+    const last0 = e.buf[e.buf.length - 1];
+    if (last0) {
+      const tuoi = tr.filter((m) => m[0] / 1000 > last0.ts);
+      if (tuoi.length) {
+        const dau = tuoi[0], cuoi = tuoi[tuoi.length - 1];
+        if (Math.hypot(cuoi[1] - last0.x, (cuoi[2] - last0.y) * 2) > NHAY_XA && cuoi[0] - dau[0] <= 1050) {
+          const [ms, x, y, dir, act, atkN, atk, fight, tx, ty, uid] = cuoi;
+          const ts = ms / 1000;
+          e.buf = [{ ts, x, y, dir, act, atkN, atk: atk === 2 ? "Attack2" : atk === 3 ? "Magic" : "Attack1", fight: !!fight, ...(tx != null ? { tx, ty } : {}), ...(uid > 0 ? { uid } : {}) }];
+          e.off = now - ts; e.vuaDat = 1;
+          return;
+        }
+      }
+    }
     for (const [ms, x, y, dir, act, atkN, atk, fight, tx, ty, uid] of tr) {
       const ts = ms / 1000, last = e.buf[e.buf.length - 1];
       if (last && ts <= last.ts && ts > last.ts - 10) continue; // mốc đã có
@@ -875,8 +899,9 @@ export class World {
       // -> bỏ mốc đó (giữ lại nếu cùng chỗ quá 0,6 giây — kẹt chân thật)
       const dangDi = !!last && (last.act === "run" || last.act === "jump");
       if (dangDi && (act === "run" || act === "jump") && x === last.x && y === last.y && ts - last.ts < 0.6) continue;
-      // mới thấy / người đó tải lại trang (đồng hồ chạy lại từ 0) / mất tin lâu: bắt đầu lại
-      if (!last || ts <= last.ts - 10 || ts - last.ts > 10) { e.buf = []; e.off = now - ts; e.vuaDat = 1; }
+      // mới thấy / người đó tải lại trang (đồng hồ chạy lại từ 0) / mất tin lâu / nhảy xa (dịch chuyển tức thời): bắt đầu lại
+      const nhayXa = !!last && ts > last.ts && Math.hypot(x - last.x, (y - last.y) * 2) > NHAY_XA;
+      if (!last || ts <= last.ts - 10 || ts - last.ts > 10 || nhayXa) { e.buf = []; e.off = now - ts; e.vuaDat = 1; }
       // nghỉ rồi chạy tiếp: chèn mốc "còn ở chỗ cũ" ngay trước mốc mới — chỉ khi mốc trước là lúc đứng (đứng / đánh / ngồi…); mốc trước đang chạy mà mốc thưa
       // (tab ẩn 4 mốc / giây, máy yếu) thì nội suy liền — trước chèn cả lúc này: đứng 0,2 giây rồi vọt 0,05 giây (nhảy cóc, anh 14/11)
       else if (ts - last.ts > (dangDi ? Math.max(0.6, e.gap * 3) : Math.max(0.15, e.gap * 2))) { if (last.x !== x || last.y !== y) e.buf.push({ ...last, ts: ts - Math.min(0.1, Math.max(0.03, e.gap)) }); }

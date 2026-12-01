@@ -9,6 +9,14 @@
 //   - Bỏ câu khịa + bỏ chuẩn bị trong sân: đồng ý là đánh ngay tại chỗ.
 //   - Bot chỉ đồng ý khi đang rảnh + đang ở thành (trong vùng an toàn 37/53 theo
 //     anBits); bot đồng ý rồi ĐỨNG YÊN ở đợt 1 — đánh thật của bot là đợt 2 (Hướng A).
+// Sửa 01/12/2026 (Huy báo 06:35): (1) đếm ngược 5 giây sau khi đồng ý — trong 5 giây
+//   không gây sát thương chiều nào (chặn ở tvn + danhDoiThu + npcHit, không chặn di
+//   chuyển); rời thành/mất kết nối trong lúc đếm ngược thì hủy theo đường sẵn có.
+//   (2) chết trong ván thì kết thúc ngay + bên thua hồi sinh tại thành đầy máu/mana,
+//   không mất exp/tiền — ngoài tvChet/chetBot sẵn có, quét thêm lưới an toàn: bên
+//   người thật nào hiện diện hp 0 quá 2 lần quét (≥500ms) mà trận chưa hết thì kết
+//   thúc "chet" (bot không áp lưới này — bot đã có chetBot chắc chắn, tránh bắt nhầm
+//   bot còn 0,4% máu làm tròn 0 trong snapshot).
 // Trạng thái chỉ trong bộ nhớ (như tổ đội/giao dịch), không ghi tệp. Máy chủ là trọng
 // tài duy nhất: mọi chuyển trạng thái do quét nhịp quyết, client không tự tuyên bố.
 //   lam(h, b, tk)  b.viec: "gui" (ten) | "nhan" (id) | "tuChoi" (id) | "luat" -> { msg, tv? }
@@ -42,10 +50,11 @@ function cf() {
   const so = (v, d, lo, hi) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
   const cho = so(process.env.VL_TYVO_CHO_GIAY, so(C.cho, 30, 10, 120), 5, 120);
   const thiDau = so(process.env.VL_TYVO_THIDAU_GIAY, so(C.thiDau, 300, 30, 1800), 10, 1800);
+  const dem = so(process.env.VL_TYVO_DEM_GIAY, so(C.dem, 5, 1, 30), 1, 30);
   return {
     bat: C.bat !== false,
     cap: so(C.cap, 1, 1, 200),
-    cho, thiDau,
+    cho, thiDau, dem,
     giuaLan: so(C.giuaLan, 30, 0, 600),
     hs: so(C.hs, 1, 0.01, 2),
     bao: C.bao ? 1 : 0,
@@ -78,7 +87,21 @@ const capDau = new Map(); // tài khoản -> { id, doiThu, zone, bd, het, chetLu
 const baoTv = new Map();  // tài khoản -> [{ id, het?, lyDo?, msg }]
 const tuChoiLuc = new Map(); // "tu|den" -> lúc bị từ chối/hết hạn (chống spam)
 const HAN = new Map();    // hạn mức sát thương tvn (mẫu tong-kim.js thung)
+const chetNghi = new Map(); // id trận -> lúc thấy bên người thật hp 0 lần đầu (lưới an toàn chết)
 let soId = 0, quetLuc = 0;
+
+// Bot hay không, tra registry bot lúc nhận trận (dangChoi() lược cờ npc nên
+// không phân biệt được ở quet). Lazy require — tránh require vòng với npc-choi.
+let _NPC = null;
+function laBot(acct, tenNv) {
+  try {
+    if (!_NPC) _NPC = require("./npc-choi");
+    if (_NPC.layBotTheoTen && _NPC.layBotTheoTen(acct, tenNv)) return true;
+    const tat = _NPC._test && _NPC._test.layTat && _NPC._test.layTat();
+    if (Array.isArray(tat)) return tat.some((b) => b && b.cfg && b.cfg.acct === acct);
+  } catch {}
+  return false;
+}
 
 function bao(tk, o) { const L = baoTv.get(tk) || []; L.push(o); if (L.length > 10) L.shift(); baoTv.set(tk, L); }
 function guiTT(tk, o) { try { const kn = WS().cua(tk); if (kn) kn.gui({ t: "tt", ...o }); } catch { /* kênh đứt: nhịp dự phòng */ } }
@@ -86,6 +109,7 @@ function guiTT(tk, o) { try { const kn = WS().cua(tk); if (kn) kn.gui({ t: "tt",
 function ketThuc(cap, lyDo, msg, thang) {
   const a = capDau.get(cap.a), b = capDau.get(cap.doiThu);
   if (!a && !b) return;
+  chetNghi.delete(cap.id);
   capDau.delete(cap.a); capDau.delete(cap.doiThu);
   for (const tk of [cap.a, cap.doiThu]) {
     const m = lyDo === "chet" ? (tk === thang ? "Ngươi thắng tỷ võ rồi!" : "Ngươi đã ngã xuống trong tỷ võ — không mất gì cả.") : msg;
@@ -110,6 +134,17 @@ function quet(t) {
   for (const cap of [...new Set(capDau.values())]) {
     const a = TG.dangChoi(cap.a), b = TG.dangChoi(cap.doiThu);
     if (!a || !b) return ketThuc(cap, "roiGame", "Đối thủ rời game — tỷ võ hủy.");
+    // Lưới an toàn chết (chỉ bên người thật — cờ bot ghi lúc nhận trận, vì
+    // dangChoi() lược cờ npc; bot đã có chetBot): hp 0 hai lần quét cách nhau
+    // ≥500ms mà tvChet chưa tới thì kết thúc "chet", bên còn lại thắng.
+    // Hiện diện người sống luôn ≥1% nên 0 là đã ngã thật.
+    const aChet = a && !(cap.bot && cap.bot[cap.a]) && typeof a.hp === "number" && a.hp <= 0;
+    const bChet = b && !(cap.bot && cap.bot[cap.doiThu]) && typeof b.hp === "number" && b.hp <= 0;
+    if (aChet || bChet) {
+      const dau = chetNghi.get(cap.id);
+      if (!dau) chetNghi.set(cap.id, t);
+      else if (t - dau >= 500) return ketThuc(cap, "chet", "", aChet ? cap.doiThu : cap.a);
+    } else chetNghi.delete(cap.id);
     if (t > cap.het) return ketThuc(cap, "hetGio", "Hết 5 phút — tỷ võ hủy, không phân thắng bại.");
     if (a.zone !== cap.zone || b.zone !== cap.zone) return ketThuc(cap, "roiThanh", "Ra khỏi thành — tỷ võ đã hủy.");
     if (!trongThanh(a.zone, a.x, a.y) || !trongThanh(b.zone, b.x, b.y)) return ketThuc(cap, "roiThanh", "Ra khỏi thành — tỷ võ đã hủy.");
@@ -158,13 +193,13 @@ function lam() {
       if (!TG.dangChoi(m.tu)) loi(`${tenCua(m.tu)} rời game rồi.`);
       kiemDau(m.tu, tk);
       const o = oThanh(tk);
-      const cap = { id: ++soId, a: m.tu, doiThu: tk, zone: o.zone, bd: t, het: t + C.thiDau * 1000, chetLuc: 0 };
+      const cap = { id: ++soId, a: m.tu, doiThu: tk, zone: o.zone, bd: t, het: t + C.thiDau * 1000, chetLuc: 0, demHet: t + C.dem * 1000, bot: { [m.tu]: laBot(m.tu, tenCua(m.tu)), [tk]: laBot(tk, tenCua(tk)) } };
       capDau.set(m.tu, { ...cap, doiThu: tk });
       capDau.set(tk, { ...cap, a: tk, doiThu: m.tu });
-      const con = C.thiDau * 1000;
-      guiTT(m.tu, { batDau: { id: cap.id, doiThu: tenCua(tk), con } });
-      guiTT(tk, { batDau: { id: cap.id, doiThu: tenCua(m.tu), con } });
-      return { msg: `Tỷ võ với ${tenCua(m.tu)} bắt đầu — ${Math.floor(C.thiDau / 60)} phút, ra khỏi thành là hủy.`, tv: { id: cap.id, doiThu: tenCua(m.tu), ten: m.tu, con } };
+      const con = C.thiDau * 1000, dem = C.dem * 1000;
+      guiTT(m.tu, { batDau: { id: cap.id, doiThu: tenCua(tk), con, dem } });
+      guiTT(tk, { batDau: { id: cap.id, doiThu: tenCua(m.tu), con, dem } });
+      return { msg: `Tỷ võ với ${tenCua(m.tu)} bắt đầu — ${Math.floor(C.thiDau / 60)} phút, ra khỏi thành là hủy.`, tv: { id: cap.id, doiThu: tenCua(m.tu), ten: m.tu, con, dem } };
     }
     case "tuChoi": {
       const m = loiMoi.get(b.id | 0);
@@ -204,7 +239,7 @@ function nhip(tk) {
   const L = [...loiMoi.values()].filter((m) => m.den === tk);
   if (L.length) ket.ttMoi = L.map((m) => ({ id: m.id, tu: tenCua(m.tu), cap: capCua(m.tu), fac: facCua(m.tu), con: Math.max(0, m.het - t) }));
   const c = capDau.get(tk);
-  if (c) ket.tv = { id: c.id, doiThu: tenCua(c.doiThu), ten: c.doiThu, con: Math.max(0, c.het - t) };
+  if (c) ket.tv = { id: c.id, doiThu: tenCua(c.doiThu), ten: c.doiThu, con: Math.max(0, c.het - t), dem: c.demHet ? Math.max(0, c.demHet - t) : 0 };
   const b = baoTv.get(tk);
   if (b && b.length) { ket.tvBao = b; baoTv.delete(tk); }
   return Object.keys(ket).length ? ket : null;
@@ -216,6 +251,9 @@ function tvn(kn, tin) {
   const cap = capDau.get(kn.ten); if (!cap) return;
   const den = typeof tin.ai === "string" ? TG.timTen(tin.ai) : null;
   if (!den || den !== cap.doiThu) return;
+  // Đếm ngược sau khi đồng ý: chưa hết 5 giây thì không gây sát thương chiều nào
+  // (kể cả bùa/trạng thái) — chặn trước cả ghi log nghi-dame, không chặn di chuyển.
+  if (cap.demHet && Date.now() < cap.demHet) return;
   const vk = TG.dangChoi(den); if (!vk || vk.zone !== cap.zone || !trongThanh(vk.zone, vk.x, vk.y)) return;
   if (kn.zone != null && kn.zone !== cap.zone) return;
   const t = Date.now();
@@ -260,6 +298,8 @@ function danhDoiThu(botTk, doiThuTk, kq) {
   try {
     const cap = capDau.get(botTk);
     if (!cap || cap.doiThu !== doiThuTk) return 0;
+    // Đếm ngược sau khi đồng ý: chưa hết 5 giây thì bot cũng không gây sát thương.
+    if (cap.demHet && Date.now() < cap.demHet) return 0;
     // Phía người bị đánh phải đang trong thành, đúng zone trận.
     const b = TG.dangChoi(doiThuTk);
     if (!b || b.zone !== cap.zone || !trongThanh(b.zone, b.x, b.y)) return 0;

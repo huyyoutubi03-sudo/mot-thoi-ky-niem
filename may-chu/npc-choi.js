@@ -1194,6 +1194,12 @@ function tickBot(bot) {
     } else if (bot.mode === "ve") {
       const th = thanhCua(bot);
       bot.zone = th.zone; bot.x = th.stalls[0][0]; bot.y = th.stalls[0][1]; bot.dir = 2; bot.act = "stand";
+      // Về thành là DỊCH TỨC THỜI (Huy lệnh 06:43 01/12/2026: bot chết về thẳng
+      // thành tức thì, KHÔNG ĐƯỢC LƯỚT về): reset mốc nội suy về đúng chỗ mới
+      // TRƯỚC khi gửi hiện diện, kẻo snapshot() thấy đoạn nhảy > 600 mà phát mốc
+      // nội suy 1 giây — client vẽ bot lướt ngang bản đồ về thành. Mốc reset thì
+      // mọi mốc đều ở chỗ mới, client vẽ bot đã đứng ở thành ngay.
+      bot.px = bot.x; bot.py = bot.y; bot._pxZone = bot.zone; bot._pxT = Date.now();
       // Bình mua bằng lượng farm được ở viecThanh (muaBinh) — KHÔNG cấp phát miễn phí như P2 cũ.
       DO.baiNay(bot.key, th.zone); hienDien(bot);
       _gnXuongNguaNgay(bot); // ve thanh thi xuong ngua lam viec (quy uoc the hien; nhip dung do lich viecThanh)
@@ -1722,6 +1728,15 @@ function xuLyMotBao(tk, h, hien, C, r, now) {
   }
   const bot = giaiQuyetDich(hien, bx, by, tkTen);
   if (!bot) return tuChoi("bot-an-toan");
+  // Tỷ võ — đếm ngược sau khi đồng ý: đòn trong 5 giây đầu không gây sát thương
+  // (chặn ở đây, cùng chỗ tvn/danhDoiThu; báo vẫn nhận, seq đã dùng, không tốn
+  // hồi chiêu, không khóa mục tiêu, không tính là từ chối chống giả).
+  if (bot.tv) {
+    try {
+      const cap = TT().capDauCua(bot.cfg.acct);
+      if (cap && cap.doiThu === tkTen && cap.demHet && Date.now() < cap.demHet) return { ok: true, dmg: 0 };
+    } catch {}
+  }
   const hx = hien && Number.isFinite(hien.x) ? hien.x : bx, hy = hien && Number.isFinite(hien.y) ? hien.y : by;
   const tam = id === 0 ? 90 : skTam(s, vocong.lvAttrs(s, lv)) + DUNG_SAI_TAM;
   if (Math.hypot(hx - bot.x, (hy - bot.y) * 2) > tam) return tuChoi("ngoai-tam");

@@ -261,7 +261,7 @@ async function taiKhoThat() {
   Net.wsNghe("tkBuff", (m) => TongKim.nhanBuff(m)); // trận thật: người cùng phe dùng Chiến cổ / Lệnh Bài (đứng gần thì nhận buff — tongkim.js)
   // Lôi đài (anh 15/11 — src/game/loidai.js, may-chu/loi-dai.js): trạng thái sân (máy chủ gửi thành viên sân), đòn tuyển thủ bên kia đánh trúng mình (máy chủ đã kiểm)
   Net.wsNghe("ld", (m) => LoiDai.capNhat(m.p));
-  Net.wsNghe("tt", (m) => { if (!hero) return; if (m.moi) ttMoiVe([m.moi]); if (m.het) ttAn(m.het); if (m.batDau) tvBatDau(m.batDau); if (m.hetTran) tvKetThuc(m.hetTran.msg, m.hetTran.id); if (m.tuChoi) tvTuChoi(m.tuChoi); }); // tỷ võ trong thành (mobi-3011 mảnh 7): mời/đồng ý/đấu tại chỗ — KHÔNG còn nhánh vào sân (ttVao)
+  Net.wsNghe("tt", (m) => { if (!hero) return; if (m.moi) ttMoiVe([m.moi]); if (m.het) ttAn(m.het); if (m.batDau) tvBatDau(m.batDau); if (m.hetTran) tvKetThuc(m.hetTran.msg, m.hetTran.id, m.hetTran.lyDo); if (m.tuChoi) tvTuChoi(m.tuChoi); }); // tỷ võ trong thành (mobi-3011 mảnh 7): mời/đồng ý/đấu tại chỗ — KHÔNG còn nhánh vào sân (ttVao)
   Net.wsNghe("tvt", (m) => { if (world) world.tvTrungThang(m); }); // tỷ võ: đòn đối thủ trúng mình (máy chủ đã kiểm)
   Net.wsNghe("ldt", (m) => LoiDai.trung(m));
   // đua ngựa (anh 16/11 — src/game/duangua.js, may-chu/dua-ngua.js): trạng thái lượt đua (người đua), tin trong lượt (Msg2MSAll của client)
@@ -862,7 +862,7 @@ async function loadZone(zone, opt, L) {
   w.onTvChet = () => { // chết trong tỷ võ: báo máy chủ kết thúc trận (1 lần/trận); dự phòng: 2,5 giây sau chưa có báo kết thúc thì tự xóa trạng thái
     if (!tvTrang || tvTrang.chetDa) return; tvTrang.chetDa = 1;
     Net.wsGui({ t: "tvChet", tu: tvTrang.doiThu });
-    const id = tvTrang.id; setTimeout(() => { if (tvTrang && tvTrang.id === id) tvKetThuc("Ngươi đã ngã xuống trong tỷ võ — không mất gì cả.", id); }, 2500);
+    const id = tvTrang.id; setTimeout(() => { if (tvTrang && tvTrang.id === id) tvKetThuc("Ngươi đã ngã xuống trong tỷ võ — không mất gì cả.", id, "chet"); }, 2500);
   };
   tvApDungWorld(w); // World mới (đổi bãi/tải lại): gắn lại trạng thái tỷ võ đang chạy (nếu có)
   w.onPick = (d) => pending.nhat.push(d.g); // nhặt vật trên đất: báo máy chủ kèm nhịp
@@ -1128,6 +1128,7 @@ function deathBox(town) {
   // Viêm Đế Bảo Tàng (player_death.lua): có Hình nhân -> nút Hồi sinh ở nơi xuất phát, không có -> về Biện Kinh
   if (world && laVd(world.zone) && (hero.vd && hero.vd.hn) > 0) w.set("Info", "Trên hành trang ngươi có Hình nhân, hồi sinh được 1 lần. Tới nơi xuất phát của bảo tàng mà bấm hồi sinh.").set("OK", "Hồi sinh");
   const go = () => {
+    chetBoxHien = false;
     clearTimeout(w._t); w.hide();
     if (!world || world.player.hp > 0) return;
     if (laThuyen(world.zone)) { P.audio.ui("click"); return pld({ viec: "chet" }); } // Phong Lăng Độ: chết trên thuyền -> lên bờ Bắc (fld_death.lua)
@@ -1142,7 +1143,7 @@ function deathBox(town) {
     P.audio.ui("click"); P.hud.msg(`Về ${to.n} dưỡng sức…`);
     gotoZone(to, { revive: true });
   };
-  w.on("OK", go); w.show();
+  w.on("OK", go); w.show(); chetBoxHien = true;
   clearTimeout(w._t);
   if (world.auto) w._t = setTimeout(() => { if (w.visible) go(); }, AUTO_BACK * 1000);
 }
@@ -4547,7 +4548,8 @@ function menuNguoi(o, cx, cy) {
 // nhất — client chỉ xin/đồng ý/gửi đòn, mọi kết thúc do máy chủ báo (WS "tt" +
 // nhịp tv/tvBao dự phòng).
 let ttThe = null;
-let tvTrang = null; // { id, doiThu (tên), ten (tài khoản), hetAt, hen, chetDa }
+let tvTrang = null; // { id, doiThu (tên), ten (tài khoản), hetAt, demHet, hen, chetDa }
+let chetBoxHien = false; // bảng trọng thương (info2) đang hiện — hồi sinh sau tỷ võ thì ẩn đi, khỏi kẹt bảng cũ
 const tvHetDa = new Set(); // mã trận đã xử lý kết thúc (WS + nhịp trùng nhau thì chỉ báo 1 lần)
 const tvDaBao = new Set(); // mã lời mời đã báo từ chối/hết hạn (chống lặp WS + nhịp)
 const ttDaTra = new Set(); // mã chiến thư đã bấm trả lời ở máy này (nhịp tới trước khi máy chủ xử không hiện lại)
@@ -4596,7 +4598,11 @@ function tvApDungWorld(w0) {
 function tvBatDau(tv) {
   if (!tv || !tv.doiThu) return;
   const moi = !tvTrang || tvTrang.id !== tv.id;
-  tvTrang = { id: tv.id, doiThu: tv.doiThu, ten: tv.ten || "", hetAt: Date.now() + Math.max(0, +tv.con || 0), hen: tvTrang ? tvTrang.hen : null, chetDa: 0 };
+  // Đếm ngược 5 giây sau khi đồng ý (sửa 01/12/2026): máy chủ gửi dem = mili giây
+  // đếm ngược còn lại; trận mới thì tính từ lúc này, nhịp sau giữ mốc cũ (khỏi
+  // chạy lại đếm ngược mỗi nhịp). Không có dem (máy chủ cũ) thì hết ngay.
+  const demMs = Math.max(0, +tv.dem || 0);
+  tvTrang = { id: tv.id, doiThu: tv.doiThu, ten: tv.ten || "", hetAt: Date.now() + Math.max(0, +tv.con || 0), demHet: (moi || !tvTrang || !tvTrang.demHet) ? Date.now() + demMs : tvTrang.demHet, hen: tvTrang ? tvTrang.hen : null, chetDa: 0 };
   tvApDungWorld();
   let el = document.getElementById("tvTrang");
   if (!el) {
@@ -4604,18 +4610,46 @@ function tvBatDau(tv) {
     Object.assign(el.style, { position: "fixed", left: "50%", top: "52px", transform: "translateX(-50%)", zIndex: 60, pointerEvents: "none", background: "rgba(20,12,6,.82)", color: "#ffd54a", border: "1px solid #8a6d3b", borderRadius: "6px", padding: "4px 10px", fontSize: "13px", whiteSpace: "nowrap" });
     document.body.appendChild(el);
   }
-  const ve = () => { const c = Math.max(0, tvTrang.hetAt - Date.now()), s = Math.ceil(c / 1000); el.textContent = `⚔ Tỷ võ: ${tvTrang.doiThu} · còn ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+  const ve = () => {
+    const bay = Date.now();
+    if (bay < tvTrang.demHet) { el.textContent = `⚔ Tỷ võ: ${tvTrang.doiThu} · bắt đầu sau ${Math.ceil((tvTrang.demHet - bay) / 1000)} giây`; return; }
+    const c = Math.max(0, tvTrang.hetAt - bay), s = Math.ceil(c / 1000); el.textContent = `⚔ Tỷ võ: ${tvTrang.doiThu} · còn ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  };
   if (!tvTrang.hen) tvTrang.hen = setInterval(() => { if (!tvTrang) return; ve(); }, 500);
   ve();
   if (moi && hero) P.hud.msg(`Tỷ võ với ${tv.doiThu} bắt đầu — ra khỏi thành là hủy, hết 5 phút thì hủy.`, "#ffd54a");
 }
-function tvKetThuc(msg, id) {
+function tvKetThuc(msg, id, lyDo) {
   if (id != null) { if (tvHetDa.has(id)) return; tvHetDa.add(id); if (tvHetDa.size > 20) tvHetDa.delete(tvHetDa.keys().next().value); }
   const dang = !!tvTrang;
   if (tvTrang) { clearInterval(tvTrang.hen); tvTrang = null; }
   tvApDungWorld();
   document.getElementById("tvTrang")?.remove();
   if (msg && dang) P.hud.msg(String(msg).replace(/<color=?\w*>/g, ""), "#ffd54a");
+  // Chết trong ván thì bên thua hồi sinh tại thành, đầy máu/mana, không mất gì
+  // (sửa 01/12/2026 — trước đây chỉ trông vào bảng trọng thương, bấm không lên
+  // thì nằm luôn). Người thắng (còn sống) thì hàm tự trả ngay, không làm gì.
+  if (lyDo === "chet") tvHoiSinhSauChet();
+}
+// Hồi sinh sau khi ngã trong tỷ võ: đứng dậy TẠI CHỖ ở điểm hồi sinh của thành
+// đang đứng, đầy sinh lực/nội lực, không qua tải lại bản đồ (đang ở trong thành
+// rồi), không mất exp/tiền (pending.deaths đã loại từ onDeath). Chờ 1,2 giây cho
+// xong động tác ngã; chỉ làm khi vẫn đang nằm ở đúng thế giới lúc chết — đã về
+// thành bằng bảng trọng thương rồi thì thôi (máu > 0).
+function tvHoiSinhSauChet() {
+  if (!world || !world.player || world.player.hp > 0) return;
+  const w0 = world;
+  setTimeout(() => {
+    if (world !== w0 || !world || !world.player || world.player.hp > 0) return;
+    const q = world.player;
+    if (chetBoxHien) { try { P.win.get("info2")?.hide(); } catch {} chetBoxHien = false; }
+    const rp = revivePoint(world.zone, world.map);
+    if (rp) { q.x = rp[0]; q.y = rp[1]; }
+    q.hp = q.hpMax; q.mp = q.mpMax; q.st = q.stMax; q.deadT = 0; q.reviving = false;
+    q.target = null; q.path = null; q.goal = null; q.manual = false; q.talkTo = null; q.sit = false; q.poison = null;
+    world.setAct(q, "stand");
+    P.hud.msg("Đã hồi sinh tại thành — không mất gì cả.", "#ffd54a");
+  }, 1200);
 }
 function tvTuChoi(m) {
   if (!m || m.id == null || tvDaBao.has(m.id)) return;
@@ -4624,7 +4658,7 @@ function tvTuChoi(m) {
 }
 function tvBaoXuLy(n) {
   if (!n) return;
-  if (n.het) return tvKetThuc(n.msg, n.id);
+  if (n.het) return tvKetThuc(n.msg, n.id, n.lyDo);
   if (n.msg && !tvDaBao.has(n.id)) { tvDaBao.add(n.id); P.hud.msg(String(n.msg).replace(/<color=?\w*>/g, "")); }
 }
 // chiến thư đang chờ mình (ds từ nhịp / kênh tức thời): hiện cái đầu, rỗng -> ẩn
