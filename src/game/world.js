@@ -29,7 +29,7 @@
 import { ldist } from "./map.js";
 import { dirOf } from "../dir.js";
 import * as R from "./rules.js";
-import { ItemDB, looksOf, equipStats, isPotion, weaponKind, laBuffTk, laHoan } from "./itemdb.js";
+import { ItemDB, looksOf, equipStats, isPotion, weaponKind, laBuffTk, laHoan, KICH, SINH } from "./itemdb.js";
 import { MyPham, looksMoi, looksKhach } from "./mypham.js"; // mỹ phẩm P4: chỉ ngoại hình, 0 chỉ số
 import { installVoCong, skillB, mergeB, skillSupport, kindOf, auraGhep, addAttrs, vongGiu, KC_ID, KC_PHI, BUA_VUNG_AI } from "./vocong.js";
 import { mocNhanTrung, hoiCoc, HOI_COC } from "./mocnhan.js";
@@ -42,6 +42,30 @@ const SCALE = 0.75;                   // kho web ×0.75 so với client
 // chiêu 120 tác dụng vùng Trợ Thủ dùng khi có địch trong chừng này quanh mình (autoBuff): 715 Thiên Nhẫn Ma Âm Phệ Phách (vùng hoảng loạn ~±170), 716 Võ Đang Xuất Ứ Bất Nhiễm
 const CHIEU_VUNG_120 = { 715: 220, 716: 400 };
 const khoaVong = (L) => L.map((v) => v[0] + ":" + v[1]).sort().join(); // danh sách vòng sáng đồng đội -> khóa so sánh (World.vongDoi)
+// Hệ cần của từng ô đồ theo BẢNG NGŨ HÀNH (GIỐNG trothu.js heCacO — bảng kích
+// dòng ẩn: ô liên kết của ô X phải là hệ sinh ra hệ của X; lan từ ô vũ khí ra
+// đủ 10 ô). w = hệ gốc. Sửa thì sửa cả trothu.js heCacO + may-chu/do.js heCacO.
+function heCacO(w) {
+  const me = (s) => SINH.indexOf(s), he = { Weapon: w }, hang = ["Weapon"];
+  while (hang.length) { const o = hang.shift(); for (const l of KICH[o] || []) if (he[l] == null) { he[l] = me(he[o]); hang.push(l); } }
+  return he;
+}
+// Điều kiện phát sáng (Huy lệnh 23:26 01/12/2026): đồ đang mặc KÍCH HẾT HỆ
+// THEO BẢNG NGŨ HÀNH — đủ 10 ô, mỗi ô đúng hệ bảng yêu cầu (mọi ô liên kết
+// đều sinh ra hệ của ô → mỗi món được kích ≥ 2 dòng ẩn qua 2 ô liên kết,
+// đúng định nghĩa của bảng trothu.js _nguHanh). KHÔNG dùng logic bộ đồ cũ
+// đã bỏ. Hệ gốc w: he đã chọn trên bảng (auto.nh.he >= 0) -> hệ vũ khí đang
+// cầm -> Kim (0), giống _nguHanh. GIỐNG may-chu/do.js kichHetNguHanh.
+function kichHetNguHanh(h) {
+  if (!h) return false;
+  const eq = h.equip || {};
+  const vk = eq.Weapon && eq.Weapon.s != null ? eq.Weapon.s : null;
+  const chon = h.auto && h.auto.nh ? h.auto.nh.he : null;
+  const w = Number.isInteger(chon) && chon >= 0 ? chon : (vk ?? 0);
+  const he = heCacO(w);
+  for (const o of Object.keys(KICH)) { const it = eq[o]; if (!it || it.s == null || it.s !== he[o]) return false; }
+  return true;
+}
 const RUN = 10 * 18 * SCALE;          // px logic / giây (RunSpeed 10)
 const DUR = { run: 14 * TICK, stand: { m: 25 * TICK, f: 45 * TICK }, attack: 18 * TICK, hurt: 12 * TICK };
 // 2 bot Tống Kim cùng phe giãn tối thiểu (separate — anh 06/11 "đứng chụm vào hết"; tkbot.js GIAN cho chỗ đứng đánh). Anh 06/11 lần 2 "hay đẩy nhau":
@@ -453,24 +477,12 @@ const VONG_KIEU = {
   },
 };
 
-// Phát sáng vũ khí mặc định cho MỌI nhân vật (Huy lệnh 29/11/2026 — demo, chờ Huy quyết có thu hẹp không):
-// quầng sáng mềm quanh vũ khí đang mang, theo neo tay cầm từng khung (đi/đánh đều theo được), màu theo hệ vũ khí
-// (s ngũ hành của món đang mang: 0 Kim, 1 Mộc, 2 Thủy, 3 Hỏa, 4 Thổ — dienthoai.js HE_MAU); không có dữ liệu hệ -> vàng kim.
-// Mỹ phẩm P4 (vkSang) đang chọn thì P4 thắng, không vẽ chồng. Ẩn thân thì không vẽ (không lộ vị trí).
+// Màu lớp sáng theo HỆ PHÁI (0 Kim, 1 Mộc, 2 Thủy, 3 Hỏa, 4 Thổ — cùng thứ tự SERIES;
+// mỗi hệ 1 màu, phái hệ nào mặc định màu đó — Huy lệnh 23:06 01/12/2026).
+// Lớp sáng bao quanh thân người (Huy lệnh 22:50 01/12/2026 — THAY quầng tròn phẳng):
+// canvas nháp silhouette 240×300, chân neo (120, 260), tâm phóng viền (120, 170).
 const VK_HE_MAU = ["#f3d35b", "#6fd46a", "#5fb8ff", "#ff6a3a", "#c8965a"];
-const _vkGlowCache = new Map(); // màu -> canvas quầng sáng 72×72 (vẽ sẵn 1 lần, không tốn tải mỗi khung)
-function vkGlowSprite(mau) {
-  let c = _vkGlowCache.get(mau);
-  if (c) return c;
-  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(mau || "#f3d35b"), r = parseInt(m[1], 16), g = parseInt(m[2], 16), b = parseInt(m[3], 16);
-  c = typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(72, 72) : Object.assign(document.createElement("canvas"), { width: 72, height: 72 });
-  const x = c.getContext("2d"), gr = x.createRadialGradient(36, 36, 2, 36, 36, 36);
-  gr.addColorStop(0, `rgba(${r},${g},${b},0.85)`); gr.addColorStop(0.35, `rgba(${r},${g},${b},0.38)`);
-  gr.addColorStop(0.7, `rgba(${r},${g},${b},0.12)`); gr.addColorStop(1, `rgba(${r},${g},${b},0)`);
-  x.fillStyle = gr; x.fillRect(0, 0, 72, 72);
-  _vkGlowCache.set(mau, c);
-  return c;
-}
+const LS_W = 240, LS_H = 300, LS_AX = 120, LS_AY = 260, LS_CY = 170;
 
 // Chồng nhãn có nằm trong khung nhìn không (độ mượt đợt 2 — H2): nhãn vẽ sau hết, chồng nhãn ở TRÊN chân thực thể; thực thể ở dải
 // trên mép khung nhìn mà toàn bộ chồng nhãn đã ra ngoài khung thì khỏi gọi hàm vẽ nhãn (atlas blit + thanh máu), thân vẫn vẽ như cũ.
@@ -838,6 +850,7 @@ export class World {
       const nt = s.nt | 0, key = s.sex + JSON.stringify(s.look) + "|" + nt; // P4: đổi ngoại trang thì vẽ lại (khóa gồm nt)
       if (e.lookKey !== key) { e.lookKey = key; e.sex = s.sex; e.look = this.P.jx.look({ sex: s.sex, ...looksKhach(this.P.jx, s.sex, s.look || {}, nt) }); }
       e.nt = nt; e.vg = s.vg | 0; e.vk = s.vk | 0; // mỹ phẩm P4 (vg KHÁC vs — vs là vòng sáng võ công ở dòng dưới)
+      e.sg = s.sg ? 1 : 0; e.sgHe = Number.isInteger(s.sgHe) && s.sgHe >= 0 && s.sgHe <= 4 ? s.sgHe : null; // lớp sáng màu hệ phái: cờ + HỆ PHÁI máy chủ gửi (the-gioi.js nhip — hePhai)
       e.lvl = s.lvl; e.fac = s.fac ?? null; e.co = !!s.co; e.gd = s.gd | 0; e.cp = s.cp ?? this.campPhai(s.fac); // cp: phe đang theo (máy chủ — màu tên, vòng sáng) // co: đội trưởng của đội đang mở, gd: 1 mở giao dịch / 2 đang giao dịch -> cờ trên đầu
       e.cc = s.cc | 0; // vầng trăng Nhất Kỷ / Càn khôn đang có (anh 16/11 — bit 1 Hồng Nguyệt, 2 Lam Nguyệt: vocong.js TRANG_CC; máy chủ the-gioi.js ccDau)
       e.rb = s.rb | 0; // chuyển sinh: số lần (kẹp 0–10 — máy chủ the-gioi.js) — nhãn trên đầu hiện "×N", vòng sen dưới chân
@@ -2036,7 +2049,7 @@ export class World {
     const nguoi = [...this.others.values()].filter((e) => (!hien || hien.has(e.name)) && (!e.an || this.thayAn(e))), ptK = hien ? [...this.ptKhac.values()].filter((e) => hien.has(e.chu)) : this.ptKhac.values();
     // Tống Kim: người phe kia (e.tkn) đã vẽ ở others — bỏ bản để chọn mục tiêu; bot chết quá 2,5 giây thì ẩn tới lúc hồi sinh
     const list = [...this.mobs, ...this.dongMinh, ...(anSap ? this.npcs.filter((n) => !n.sap) : this.npcs), ...nguoi, ...ptK, ...this.phanThan, this.player].filter((e) => !e.tkn && !(e.tkb && !e.alive && e.deadT > 2.5) && !(AN.bot && e.tkb && !e.tkq) && !(AN.quan && e.tkq) && e.x > cam.x - 200 && e.x < cam.x + vw + 200 && e.y > cam.y - 60 && e.y < cam.y + vh + 250).sort((a, b) => a.y - b.y);
-    // Giảm nhẹ vòng sáng khi đông người 30/11/2026 (H4b, Huy duyệt 08:38 "giảm nhẹ, không tắt hẳn"): hệ số mờ theo số thực thể trên màn hình — ≤ 40: đủ sáng (1,0); ≥ 120: còn 0,55 (vẫn thấy rõ). _veVongSen / _veSangVuKhi nhân hệ số này vào alpha.
+    // Giảm nhẹ vòng sáng khi đông người 30/11/2026 (H4b, Huy duyệt 08:38 "giảm nhẹ, không tắt hẳn"): hệ số mờ theo số thực thể trên màn hình — ≤ 40: đủ sáng (1,0); ≥ 120: còn 0,55 (vẫn thấy rõ). _veVongSen / _veLopSang nhân hệ số này vào alpha.
     const _md = list.length;
     // P4: sàn hệ số mờ theo mức chất lượng (0: 0,55; 1: 0,45; 2: 0,35). Ngưỡng mật độ 40/120 không đổi.
     this._matDoK = _md <= 40 ? 1 : _md >= 120 ? (this.mucChatLuong === 2 ? 0.35 : this.mucChatLuong === 1 ? 0.45 : 0.55) : 1 - ((_md - 40) / 80) * (1 - (this.mucChatLuong === 2 ? 0.35 : this.mucChatLuong === 1 ? 0.45 : 0.55));
@@ -2502,20 +2515,87 @@ export class World {
     const d = F.duration(def.fx);
     F.draw(ctx, def.fx, d > 0 ? (this.time * (def.tocDo || 1)) % d : 0, p.x + c.dx, p.y - kcZ + c.dy + adj);
   }
-  // Phát sáng vũ khí mặc định (Huy lệnh 29/11/2026): quầng sáng mềm tại neo tay cầm, vẽ SAU thân như _veVkSang.
-  // Sáng rõ nhưng không chói (alpha nhấp nhẹ 0.55–0.70, quầng mờ dần ra mép), không che vũ khí/nhân vật, 1 drawImage/khung.
-  _veSangVuKhi(ctx, p, other, jx, A, dir, t, duration, kcZ, hid) {
-    if (hid) return;
-    const def = MyPham.defVk(other ? (p.vk | 0) : (this.hero.vkSang | 0));
-    if (def && def.fx && this.P.fx && this.P.fx.has(def.fx)) return; // P4 đang chọn: P4 thắng, không chồng
-    const c = jx.partCenter(p.look, "rweapon", { act: A, dir, t, duration });
-    if (!c) return; // không có vũ khí hiện hình (tay không / chưa tải xong): không vẽ gì
-    let he = 0;
-    if (!other) { const w = this.hero && this.hero.equip && this.hero.equip.Weapon; he = w && Number.isInteger(w.s) && w.s >= 0 && w.s <= 4 ? w.s : 0; }
-    const sp = vkGlowSprite(VK_HE_MAU[he] || VK_HE_MAU[0]), S = 64;
+  // Mình: màu hệ PHÁI (Huy lệnh 23:06 01/12/2026 — mỗi hệ 1 màu, phái hệ nào mặc
+  // định màu đó; KHÔNG lấy màu từ bộ đồ). CHỈ SÁNG khi đồ đang mặc KÍCH HẾT HỆ
+  // THEO BẢNG NGŨ HÀNH (Huy lệnh 23:26 01/12/2026 — kichHetNguHanh).
+  // Cache theo dấu hiệu đồ + phái/hệ + hệ đã chọn trên bảng (đổi đồ thì vẽ lại
+  // silhouette như cũ; đổi phái thì tính lại màu). Chữ ký vẫn gồm đồ để silhouette
+  // vẽ lại khi ngoại hình đổi.
+  _sangTatCa() {
+    const h = this.hero; if (!h) return false;
+    const eq = h.equip || {};
+    const nhHe = h.auto && h.auto.nh ? h.auto.nh.he : null;
+    let sig = "s" + (h.series ?? "?") + "/f" + (h.fac ?? "?") + "/nh" + (nhHe ?? "?");
+    for (const k of Object.keys(eq).sort()) { const it = eq[k]; sig += "|" + k + ":" + (it ? (it.s ?? "?") + "/" + ((it.d || []).length) : "-"); }
+    if (sig !== this._sangSig) { this._sangSig = sig; this._sangHe = this._hePhai(h); this._sangBat = this._sangHe != null && kichHetNguHanh(h); }
+    return !!this._sangBat;
+  }
+  // Hệ của phái theo đúng dữ liệu factions (skills.json: 0,1 Kim; 2,3 Mộc; 4,5 Thủy;
+  // 6,7 Hỏa; 8,9 Thổ). Chưa vào phái thì lấy series sẵn có của nhân vật (như facOf:
+  // Vô Môn Phái giữ hệ đã chọn lúc tạo nhân vật). Trả về 0–4 hoặc null.
+  _hePhai(h) {
+    if (!h) return null;
+    const f = h.fac == null ? null : (this.P.factions || []).find((x) => x.id === +h.fac);
+    const s = f ? f.series : h.series;
+    return Number.isInteger(s) && s >= 0 && s <= 4 ? s : null;
+  }
+  // Lớp sáng bao quanh thân người (Huy lệnh 22:50 01/12/2026 — THAY quầng tròn phẳng cũ): vẽ lại ĐÚNG khung sprite đang hiện lên canvas nháp, tô toàn bộ
+  // silhouette bằng MÀU HỆ PHÁI (_hePhai: phái hệ nào mặc định màu đó), rồi dán SAU thân (trước jx.draw) bằng 'lighter', 3 lượt: hào quang rộng
+  // (bản mờ phóng 1,4, alpha thấp) + lớp ôm sát dáng (bản mờ cỡ thật, nhịp sáng/tối)
+  // + viền nét phóng 1,1 quanh tâm thân — ánh sáng bao quanh đúng dáng người/ngựa
+  // theo mọi động tác, hướng, lúc nhảy, lúc cưỡi. Người khác: cờ sg + hệ phái (sgHe)
+  // máy chủ gửi (the-gioi.js nhip — hePhai). Ẩn thân
+  // thì không vẽ (không lộ vị trí). Silhouette chỉ vẽ lại khi khung đổi (đứng yên thì
+  // dùng lại ảnh cũ); người khác vẽ lại tối đa 1/3 khung, lệch pha theo thực thể như
+  // theo thực thể như vòng sen; thực thể tầng xa (2) cũng chỉ dùng lại ảnh cũ.
+  _veLopSang(ctx, p, other, kcZ, hid, A, dir, tVe, dur) {
+    if (hid || !p.look || typeof document === "undefined") return;
+    let he = null;
+    if (!other) { if (!this._sangTatCa()) return; he = this._sangHe; }
+    else { if (!p.sg) return; he = p.sgHe; }
+    if (!Number.isInteger(he) || he < 0 || he > 4) he = 0;
+    let L = p._lopSang;
+    if (!L) {
+      const cv = document.createElement("canvas"); cv.width = LS_W; cv.height = LS_H;
+      const nho = document.createElement("canvas"); nho.width = LS_W / 4; nho.height = LS_H / 4;
+      L = p._lopSang = { cv, nho, sig: "", dem: (this._lopSangDem = (this._lopSangDem || 0) + 1) % 3 };
+    }
+    // Dấu hiệu khung: động tác + hướng + lượng tử thời gian vẽ + dáng (cưỡi, đổi đồ).
+    const dang = (p.look.riding ? "c" : "b") + "|" + (other ? (p.lookKey || "") : (this._sangSig || "") + "|" + (this.hero.nt | 0));
+    const sig = A + "|" + dir + "|" + Math.floor(tVe * 6) + "|" + dang; // lượng tử 6/s: dáng đổi thì vẽ lại, đứng yên ít tốn tải, trễ dáng tối đa ~1/6 giây (lớp mờ nên mắt không thấy)
+    L.dem = (L.dem + 1) % 3;
+    if (sig !== L.sig && (!other || L.dem === 0 || !L.sig) && (this._tangXa(p) < 2 || !L.sig)) {
+      const g = L.cv.getContext("2d");
+      g.save();
+      g.clearRect(0, 0, LS_W, LS_H);
+      const r = this.P.jx.draw(g, p.look, { act: A, dir, t: tVe, duration: dur, x: LS_AX, y: LS_AY, alpha: 1, shadow: false });
+      if (r) {
+        g.globalCompositeOperation = "source-in";
+        g.fillStyle = VK_HE_MAU[he];
+        g.fillRect(0, 0, LS_W, LS_H);
+        L.sig = sig;
+        const n = L.nho.getContext("2d");
+        n.save();
+        n.clearRect(0, 0, L.nho.width, L.nho.height);
+        n.imageSmoothingEnabled = true; n.imageSmoothingQuality = "high";
+        n.drawImage(L.cv, 0, 0, L.nho.width, L.nho.height);
+        n.restore();
+      }
+      g.restore();
+    }
+    if (!L.sig) return; // chưa có silhouette nào (đang chờ lượt vẽ lại): không vẽ gì
+    const md = this._matDoK ?? 1, cx = p.x, cy = p.y - kcZ - (LS_AY - LS_CY);
     ctx.save();
-    ctx.globalAlpha = (0.55 + 0.15 * Math.sin(this.time * 2.6)) * (this._matDoK ?? 1); // H4b: giảm nhẹ theo mật độ, giữ nhịp sáng/tối, không tắt hẳn
-    ctx.drawImage(sp, p.x + c.dx - S / 2, p.y - kcZ + c.dy - S / 2, S, S);
+    ctx.globalCompositeOperation = "lighter";
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+    let s = 1.4; // lượt 1 — hào quang rộng theo dáng (bản mờ phóng to, alpha thấp)
+    ctx.globalAlpha = 0.18 * md;
+    ctx.drawImage(L.nho, cx - LS_AX * s, cy - LS_CY * s, LS_W * s, LS_H * s);
+    ctx.globalAlpha = (0.55 + 0.13 * Math.sin(this.time * 2.6)) * md; // lượt 2 — lớp sáng ôm sát dáng: nhịp sáng/tối + giảm nhẹ theo mật độ (H4b)
+    ctx.drawImage(L.nho, p.x - LS_AX, p.y - kcZ - LS_AY, LS_W, LS_H);
+    s = 1.1; // lượt 3 — viền nét ôm sát dáng (phóng to 1,1 quanh tâm thân)
+    ctx.globalAlpha = 0.45 * md;
+    ctx.drawImage(L.cv, cx - LS_AX * s, cy - LS_CY * s, LS_W * s, LS_H * s);
     ctx.restore();
   }
 
@@ -2576,10 +2656,10 @@ export class World {
     const tint = nTT ? nTT.tint : (!other || p.tkb) && this.quaiVC && this.tkNhuom(p) ? this.mobTint(p) : ""; // bot Tống Kim: nhuộm choáng / chậm / độc như quái (giới hạn — tkNhuom)
     this._veVongSen(ctx, p, other, kcZ); // vòng rồng lam chuyển sinh: số cánh = số lần, xoay 1 vòng/30 giây (Huy chốt mẫu 15:52 ngày 27/11/2026)
     this._veVongSang(ctx, p, other, kcZ); // P4: vòng sáng dưới chân, trước thân
+    this._veLopSang(ctx, p, other, kcZ, hid, A, p.dir, tVe, sw ? p.swing : dur); // lớp sáng bao quanh thân khi kích hết hệ theo bảng ngũ hành (trước thân — ôm silhouette)
     let r = jx.draw(ctx, p.look, { act: A, dir: p.dir, t: tVe, duration: sw ? p.swing : dur, x: p.x, y: p.y - kcZ, alpha: hid ? HIDE_ALPHA : 1, ...(tint ? { loc: tint } : {}) });
     if (!r && kcN) r = jx.draw(ctx, p.look, { act: fight ? "FightRun" : "NormalRun", dir: p.dir, t: tVe, duration: DUR.run, x: p.x, y: p.y - kcZ, alpha: hid ? HIDE_ALPHA : 1, shadow: false }); // hình nhảy đang tải: tạm hình chạy, không biến mất
     this._veVkSang(ctx, p, other, jx, A, p.dir, tVe, sw ? p.swing : dur, kcZ);
-    this._veSangVuKhi(ctx, p, other, jx, A, p.dir, tVe, sw ? p.swing : dur, kcZ, hid); // phát sáng vũ khí mặc định theo hệ (Huy lệnh 29/11/2026)
     p.top = p.y - kcZ + (r ? Math.max(-150, r.top) : -90);
   }
   drawHeroLabel(ctx, p) {

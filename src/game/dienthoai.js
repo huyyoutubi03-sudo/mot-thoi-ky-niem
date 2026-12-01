@@ -690,6 +690,7 @@ export class DienThoai {
     const tieuDe = mode === "cs" ? bang[0].def.n || "" : mode === "chat" ? "Chat" : "Giang hồ";
     this._chu(".dt-bien", tieuDe === "Đồ dùng" ? "Hành trang" : tieuDe);
     this._xepCuaSo(ws, bang);
+    this._neoCumMm(); // cụm dưới bản đồ nhỏ neo theo bản đồ nhỏ (đợt 20)
     if (mode === "chat") this._xepChat();
     this._hanh();
     if (!h || !w) return;
@@ -754,6 +755,14 @@ export class DienThoai {
     for (const w of [...bang].reverse()) if (!this.thuTu.has(w)) this.thuTu.set(w, ++this.soMo); // mở cùng lúc: cái dưới (mở trước) trước
     for (const w of this.thuTu.keys()) if (!bang.includes(w)) this.thuTu.delete(w);
     const W = innerWidth, H = innerHeight, dat = (w, x, y, k) => {
+      if (this.ngang && this.chat && GIUA.has(w.key)) { // khung chat chung đang mở: khung giữa (đối thoại NPC) lên trên khung chat, không đè (Huy 02:13 01/12/2026; giữ nguyên trong đợt 20)
+        const ct = this.el.querySelector(".dt-chatp"), cr = ct && ct.getBoundingClientRect();
+        if (cr && cr.height > 0) {
+          const cw = w.el.offsetWidth || 1, ch = w.el.offsetHeight || 1, gioiHan = cr.top - 8;
+          k = Math.min(1.15, (W - 8) / cw, Math.max(48, gioiHan - 8) / ch);
+          x = (W - cw * k) / 2; y = Math.max(4, (gioiHan - ch * k) / 2);
+        }
+      }
       const t = `translate(${Math.round(x)}px,${Math.round(y)}px) scale(${k.toFixed(4)})`;
       if (w.el._dtTf !== t) { w.el._dtTf = t; w.el.style.transform = t; }
     };
@@ -775,6 +784,51 @@ export class DienThoai {
       const cw = w.el.offsetWidth || 1, ch = w.el.offsetHeight || 1;
       const k = Math.min(1.15, (W - 8) / cw, (H - 8) / ch); dat(w, (W - cw * k) / 2, (H - ch * k) / 2, k); // giữa màn
     }
+  }
+  // Cụm dưới bản đồ nhỏ NEO THEO bản đồ nhỏ (Huy 23:05 01/12/2026: "viết code cho nó tự định dạng bám theo mini map luôn, cho nó nằm dưới đó"):
+  // mỗi nhịp đo rect thật của .dt-mm rồi xếp cụm (tên bãi -> Tự đánh -> AUTO -> hàng khóa + Zalo) sát dưới mép dưới của nó, thẳng mép phải;
+  // bản đồ nhỏ đổi chỗ/cỡ thì cụm đi theo. Chỉ ghi style khi chữ ký đổi (rect bản đồ + class body + chiều cao các nút), không đụng display —
+  // các luật ẩn (khungmo/chat/gon) giữ nguyên; nút đang ẩn (cao 0) thì bỏ qua, không chiếm chỗ. Hết ngang thì trả style về CSS.
+  _neoCumMm() {
+    if (!this.ngang) {
+      if (this._neoDaNeo) {
+        for (const s of [".dt-bd", ".dt-tudanh", ".dt-auto", ".dt-kat", ".dt-zalo"]) {
+          const el = this.el.querySelector(s);
+          if (el) { el.style.top = ""; el.style.right = ""; }
+        }
+        this._neoDaNeo = false;
+      }
+      this._neoSig = null; return;
+    }
+    const mm = this.el.querySelector(".dt-mm");
+    if (!mm) return;
+    const r = mm.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) return;
+    const lay = (s) => this.el.querySelector(s);
+    const bd = lay(".dt-bd"), td = lay(".dt-tudanh"), au = lay(".dt-auto"), ka = lay(".dt-kat"), za = lay(".dt-zalo");
+    const sig = [Math.round(r.right), Math.round(r.bottom), innerWidth, document.body.className,
+      bd ? bd.offsetHeight : -1, td ? td.offsetHeight : -1, au ? au.offsetHeight : -1,
+      ka ? ka.offsetHeight : -1, za ? za.offsetHeight : -1].join("|");
+    if (sig === this._neoSig) return;
+    this._neoSig = sig;
+    const phai = Math.max(0, Math.round(innerWidth - r.right));
+    const datNeo = (el, top, right) => {
+      if (!el) return;
+      const t = top + "px", g = right + "px";
+      if (el.style.top !== t) el.style.top = t;
+      if (el.style.right !== g) el.style.right = g;
+    };
+    let y = Math.round(r.bottom) + 6;
+    const cot = (el) => {
+      if (!el || el.offsetHeight <= 0) return;
+      datNeo(el, y, phai);
+      y += el.offsetHeight + 6;
+    };
+    cot(bd); cot(td); cot(au);
+    const kaH = ka && ka.offsetHeight > 0, zaH = za && za.offsetHeight > 0;
+    if (kaH) datNeo(ka, y, phai);
+    if (zaH) datNeo(za, y, kaH ? phai + (ka.offsetWidth || 25) + 7 : phai);
+    this._neoDaNeo = true;
   }
   // khung chat (anh 29/10: "thiếu nút, bố cục chưa đẹp"): thẻ lọc ở trên, tin ở giữa (vuốt để cuộn), hàng gõ chữ ở đáy — nút kênh nói, ô chữ,
   // biểu cảm, gửi (hình nút của thanh dưới client). Tin vẽ như khung chat máy tính (hud.js chatHtml)

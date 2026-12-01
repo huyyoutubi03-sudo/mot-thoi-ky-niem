@@ -162,6 +162,9 @@ const SK = doc("assets/web/skill/skills.json");
 const PHAI_SACH = new Map(SK.factions.map((f) => [f.id, f.books || {}]));
 // phe của phái (factions[].camp — 1 chính phái, 2 tà phái, 3 trung lập; chưa vào phái 0): màu tên + vòng sáng (the-gioi.js pheNay)
 const PHAI_CAMP = new Map(SK.factions.map((f) => [f.id, f.camp | 0]));
+// hệ của phái (factions[].series — 0 Kim, 1 Mộc, 2 Thủy, 3 Hỏa, 4 Thổ; 0,1 Kim; 2,3 Mộc;
+// 4,5 Thủy; 6,7 Hỏa; 8,9 Thổ): màu lớp sáng mặc định theo phái (Huy 23:06 01/12/2026)
+const PHAI_HE = new Map(SK.factions.map((f) => [f.id, f.series]));
 const CHIEU_SACH = new Set(SK.factions.flatMap((f) => Object.values(f.books || {}).flat()));
 // ---------- luyện kỹ năng (anh 29/10: "cơ chế luyện kĩ năng 90, mức độ luyện chứ không phải tăng điểm, 90 + 120 đều như nhau") ----------
 // Như engine: chiêu sách có cờ IsExpSkill (skills.json exp = 1 — đa số chiêu 90 đánh quái, mọi chiêu 120, 150) không cộng điểm kỹ năng, lên cấp
@@ -454,6 +457,38 @@ function soKich(h, slot, it) {
 }
 // dòng i (0 = dòng 1) có tác dụng: dòng lẻ (1, 3, 5) luôn có; dòng ẩn thứ j (dòng 2, 4, 6) khi j < số lần được kích
 const coTacDung = (i, kich) => i % 2 === 0 || (i - 1) / 2 < kich;
+// Hệ cần của từng ô đồ theo BẢNG NGŨ HÀNH — GIỐNG src/game/trothu.js heCacO
+// (và world.js heCacO phía client): lan từ ô vũ khí theo cặp liên kết KICH,
+// ô liên kết phải là hệ sinh ra hệ của ô. Sửa thì sửa cả 3 chỗ.
+// Điều kiện phát sáng (Huy lệnh 23:26 01/12/2026): đồ đang mặc KÍCH HẾT HỆ
+// THEO BẢNG NGŨ HÀNH — đủ 10 ô, mỗi ô đúng hệ bảng yêu cầu. GIỐNG client
+// (world.js kichHetNguHanh): hệ gốc w = he đã chọn trên bảng (h.auto.nh.he
+// >= 0) -> hệ vũ khí đang cầm -> Kim (0); auto cũ thiếu nh thì coi như -1.
+function heCacO(w) {
+  const me = (s) => SINH.indexOf(s), he = { Weapon: w }, hang = ["Weapon"];
+  while (hang.length) { const o = hang.shift(); for (const l of KICH[o] || []) if (he[l] == null) { he[l] = me(he[o]); hang.push(l); } }
+  return he;
+}
+function kichHetNguHanh(h) {
+  if (!h) return false;
+  const eq = h.equip || {};
+  const vk = eq.Weapon && eq.Weapon.s != null ? eq.Weapon.s : null;
+  const chon = h.auto && h.auto.nh ? h.auto.nh.he : null;
+  const w = Number.isInteger(chon) && chon >= 0 ? chon : (vk ?? 0);
+  const he = heCacO(w);
+  for (const o of Object.keys(KICH)) { const it = eq[o]; if (!it || it.s == null || it.s !== he[o]) return false; }
+  return true;
+}
+// Hệ của phái cho lớp sáng (Huy 23:06 01/12/2026 — mỗi hệ 1 màu, phái hệ nào mặc
+// định màu đó; THAY boDoSang kiểu bộ đồ đã bỏ hẳn): tra bảng PHAI_HE theo đúng dữ
+// liệu factions; chưa vào phái thì lấy series sẵn có của nhân vật (như client facOf).
+// Trả về 0–4 hoặc null.
+function hePhai(h) {
+  if (!h) return null;
+  const s = h.fac == null ? null : PHAI_HE.get(+h.fac);
+  const he = s ?? h.series;
+  return Number.isInteger(he) && he >= 0 && he <= 4 ? he : null;
+}
 
 // độ bền: [việc] -> { ô trang bị: 1 phần N mỗi lần } (client settings\item\abraderate.ini [Attack] / [Defend] / [Move]; ô engine head =
 // Cap, body = Cloth, belt = Sash, cuff = Bangle, foot = Shoes) · giá sửa [Repair] · WarningBaseline 5: còn ≤ 5 thì báo sắp hao mòn
@@ -2606,4 +2641,4 @@ function taoQua(h, q) {
 
 // NOI: phần dùng chung cho may-chu/da-tau.js (Dã Tẩu)
 const NOI = { oTrong: oTrongTui, laTB, campPhai: (fac) => (fac == null ? 0 : PHAI_CAMP.get(+fac) || 0), CFG, BY, ZONES, FARM, THANH, BAI_NAY, capVao, need, MAX_LEVEL, lenCap, loi, ngayVN, tien, themChong, coMon, mayMan, vaoTui, mang: MANG, soThuoc, soThuocK, chongMax, laThuoc, xepChong, donChong, TIEN_MAX, ROWS, gieoDong, CHIA_XA, KBH_VV, KBH_TAM, CAU_KBH, KHONG_KHOA, CAU_TK, MAPS, FULL, tangMyPham, myPhamChuyenSinh, myPhamBossHK }; // chợ trời (may-chu/cho-troi.js): thuốc mang tối đa, gộp chồng, tiền tối đa; ROWS: sạp Hệ thống của Dã Tẩu dựng món; MAPS / FULL: bảng bản đồ đã nạp (region, scale — may-chu/npc-gan.js đổi tọa độ NPC, anh 13/11)
-module.exports = { muaLaiGui, MUA_LAI, NOI, tangMyPham, myPhamChuyenSinh, myPhamBossHK, mobStats: MS, quaiCap: (lv) => (QUAI_CAP ? QUAI_CAP(lv) : null), knBai, baiNay, chuan, hamChieu, laLuyen, sachPhai, thuocPhai, luyenDon, luyenCua, diemDaDung, dangNhapDem, thuongDN, dnCho, mauSat, gietQuai, roiMon, luyenKn, nhanChia, nhat, datBai, datChung, doiDo, banMon, coMon, tien, chet, lam, uong, hao, uyThacVe, uyThacDo, buffDem, buffCon, laHoan, CHIEU_SACH, thuUyThac, ghiDev, tenMon, giaBan, SLOT_OF, timMon, taoQua, monTin, tenBai, MAX_LEVEL, RXC, monRuongXanh, choRuongXanh, nhanRuongCho, BUA_MON, LUAT: { muaLai: { phut: MUA_LAI.phut, heSo: MUA_LAI.heSo }, sua: SUA, haoMon: +DB.haoMon || 0, vuKhi: VK, uyThac: { gioNgay: UT.gioNgay, tiLe: UT.tiLe, vangGiay: UT.vangGiay }, get dangNhap() { return { xu: DN.xu, phiTiep: DN.phiTiep }; }, ruongChuy: ((CFG.daTau || {}).ruong || {}).chuy ?? 6, ruongXanh: { soDong: RXC.soDong, oTrong: RXC.oTrong }, ruong: { moRong: RG.moRong }, tienTrang: { luongMotXu: TT.luongMotXu, luongBanXu: TT.luongBanXu, banXuNgay: TT.banXuNgay }, doiPhai: { cap: +((CFG.doiPhai || {}).cap) || 120, ngay: +((CFG.doiPhai || {}).ngay) || 7 }, kyNangPhai: CFG.kyNangPhai || null, choTroi: ((C) => { const t = C.thue ?? 20, b = Number.isFinite(+C.thueBan) ? +C.thueBan : t / 2; return { thue: t, thueBan: b, thueMua: Number.isFinite(+C.thueMua) ? +C.thueMua : t - b, cap: C.cap ?? 10 }; })(CFG.choTroi || {}), get thuongCap() { return ((CFG.thuongCap || {}).moc || []).map((m) => m.cap).filter((c) => c > 0).sort((a, b) => a - b); }, tanThu: CFG.tanThu || null, tangIchDoi: CFG.tangIchDoi || null, quaiChung: CFG.quaiChung ? { bai: (CFG.quaiChung.bai || []).map(Number), thuong: QC_THUONG, manh: CFG.quaiChung.manh || null } : null, satThu: { mau: (CFG.satThu && CFG.satThu.mau) || {}, dat: SAT_DAT }, chong: TC.chongToiDa, chongRieng: CHONG_RIENG, mua: TC.muaToiDa, mang: TC.mangToiDa || 60, banLai: TC.banLai, giaBan: CFG.giaBan, thieuCap: VB.thieuCap | 0, get luatDiChuyen() { const C = CFG.luatDiChuyen || {}; return { bat: C.bat ? 1 : 0, giaThanHanh: +C.giaThanHanh || 5, loaiTru: (C.loaiTru || []).map((x) => +x) }; }, noiCong: +((CFG.noiCong || {}).phanTram) || 0, quaiVoCong: { ...(CFG.quaiVoCong || {}), bat: process.env.VL_QUAI_VO_CONG === "1" || !!(CFG.quaiVoCong || {}).bat }, voCong: (CFG.voCong && CFG.voCong.moPhai) || ["shaolin", "emei"], canBang: { trum: CAN_BANG.trum || null, soQuai: CAN_BANG.soQuai || null, tinhAnhMoi: QD.tinhAnhMoi, thuLinhMoi: QD.thuLinhMoi, ta: Object.fromEntries(Object.entries(RDB).map(([z, b]) => [z, { ten: b.ta.ten, mau: b.ta.mau, st: b.ta.st, ar: b.ta.ar, def: b.ta.def }])), bai: Object.fromEntries(Object.entries(CAN_BANG.bai || {}).map(([z, b]) => [z, { mau: b.mau, satThuong: b.satThuong, ...(b.chiSo ? { chiSo: b.chiSo } : {}), ...(b.soQuai ? { soQuai: b.soQuai } : {}), ...Object.fromEntries(["chinhXac", "neTranh", "capQuai", "mauThuLinh", "mauTinhAnh"].filter((k) => b[k] != null).map((k) => [k, b[k]])) }])) } } };
+module.exports = { muaLaiGui, MUA_LAI, NOI, hePhai, kichHetNguHanh, tangMyPham, myPhamChuyenSinh, myPhamBossHK, mobStats: MS, quaiCap: (lv) => (QUAI_CAP ? QUAI_CAP(lv) : null), knBai, baiNay, chuan, hamChieu, laLuyen, sachPhai, thuocPhai, luyenDon, luyenCua, diemDaDung, dangNhapDem, thuongDN, dnCho, mauSat, gietQuai, roiMon, luyenKn, nhanChia, nhat, datBai, datChung, doiDo, banMon, coMon, tien, chet, lam, uong, hao, uyThacVe, uyThacDo, buffDem, buffCon, laHoan, CHIEU_SACH, thuUyThac, ghiDev, tenMon, giaBan, SLOT_OF, timMon, taoQua, monTin, tenBai, MAX_LEVEL, RXC, monRuongXanh, choRuongXanh, nhanRuongCho, BUA_MON, LUAT: { muaLai: { phut: MUA_LAI.phut, heSo: MUA_LAI.heSo }, sua: SUA, haoMon: +DB.haoMon || 0, vuKhi: VK, uyThac: { gioNgay: UT.gioNgay, tiLe: UT.tiLe, vangGiay: UT.vangGiay }, get dangNhap() { return { xu: DN.xu, phiTiep: DN.phiTiep }; }, ruongChuy: ((CFG.daTau || {}).ruong || {}).chuy ?? 6, ruongXanh: { soDong: RXC.soDong, oTrong: RXC.oTrong }, ruong: { moRong: RG.moRong }, tienTrang: { luongMotXu: TT.luongMotXu, luongBanXu: TT.luongBanXu, banXuNgay: TT.banXuNgay }, doiPhai: { cap: +((CFG.doiPhai || {}).cap) || 120, ngay: +((CFG.doiPhai || {}).ngay) || 7 }, kyNangPhai: CFG.kyNangPhai || null, choTroi: ((C) => { const t = C.thue ?? 20, b = Number.isFinite(+C.thueBan) ? +C.thueBan : t / 2; return { thue: t, thueBan: b, thueMua: Number.isFinite(+C.thueMua) ? +C.thueMua : t - b, cap: C.cap ?? 10 }; })(CFG.choTroi || {}), get thuongCap() { return ((CFG.thuongCap || {}).moc || []).map((m) => m.cap).filter((c) => c > 0).sort((a, b) => a - b); }, tanThu: CFG.tanThu || null, tangIchDoi: CFG.tangIchDoi || null, quaiChung: CFG.quaiChung ? { bai: (CFG.quaiChung.bai || []).map(Number), thuong: QC_THUONG, manh: CFG.quaiChung.manh || null } : null, satThu: { mau: (CFG.satThu && CFG.satThu.mau) || {}, dat: SAT_DAT }, chong: TC.chongToiDa, chongRieng: CHONG_RIENG, mua: TC.muaToiDa, mang: TC.mangToiDa || 60, banLai: TC.banLai, giaBan: CFG.giaBan, thieuCap: VB.thieuCap | 0, get luatDiChuyen() { const C = CFG.luatDiChuyen || {}; return { bat: C.bat ? 1 : 0, giaThanHanh: +C.giaThanHanh || 5, loaiTru: (C.loaiTru || []).map((x) => +x) }; }, noiCong: +((CFG.noiCong || {}).phanTram) || 0, quaiVoCong: { ...(CFG.quaiVoCong || {}), bat: process.env.VL_QUAI_VO_CONG === "1" || !!(CFG.quaiVoCong || {}).bat }, voCong: (CFG.voCong && CFG.voCong.moPhai) || ["shaolin", "emei"], canBang: { trum: CAN_BANG.trum || null, soQuai: CAN_BANG.soQuai || null, tinhAnhMoi: QD.tinhAnhMoi, thuLinhMoi: QD.thuLinhMoi, ta: Object.fromEntries(Object.entries(RDB).map(([z, b]) => [z, { ten: b.ta.ten, mau: b.ta.mau, st: b.ta.st, ar: b.ta.ar, def: b.ta.def }])), bai: Object.fromEntries(Object.entries(CAN_BANG.bai || {}).map(([z, b]) => [z, { mau: b.mau, satThuong: b.satThuong, ...(b.chiSo ? { chiSo: b.chiSo } : {}), ...(b.soQuai ? { soQuai: b.soQuai } : {}), ...Object.fromEntries(["chinhXac", "neTranh", "capQuai", "mauThuLinh", "mauTinhAnh"].filter((k) => b[k] != null).map((k) => [k, b[k]])) }])) } } };

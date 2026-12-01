@@ -100,6 +100,9 @@ export function soKich(hero, slot, it) {
 }
 // dòng i (0 = dòng 1) có tác dụng: dòng 1, 3, 5 luôn có; dòng ẩn thứ j (dòng 2, 4, 6) khi j < số lần được kích
 export const coTacDung = (i, kich) => i % 2 === 0 || (i - 1) / 2 < kich;
+// boDoSang (vòng sáng kiểu bộ đồ) đã BỎ hẳn theo lệnh Huy 23:06 01/12/2026 — lớp sáng
+// lấy màu hệ phái (_hePhai ở world.js, hePhai ở may-chu/do.js). soKich/coTacDung
+// bên dưới vẫn dùng cho chuỗi kích dòng ẩn, không đụng.
 // Tống Kim (anh 06/11 — đặc tả đợt 2): trạng thái vật phẩm chỉ có tác dụng trong chiến trường (World.bonus bỏ qua ngoài trận; máy chủ cũng xóa khi rời
 // trận). Bản dự phòng khi ky-tran-cac.json chưa có — dòng thuộc tính đúng chiêu trạng thái client (settings\skills.txt): hoàn 488 / 493 / 473 / 487 /
 // 479 / 496, Chiến cổ 491, Lệnh Bài 492 (3 phút; Chiến cổ / Lệnh Bài cho cả người cùng phe đứng gần — tongkim.js dungDoi)
