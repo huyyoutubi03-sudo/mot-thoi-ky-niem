@@ -31,7 +31,7 @@
 //   GW.openGiupDo()  khung HỖ TRỢ (F1 / Esc → Giúp đỡ — nội dung src/game/giupdo.js) · GW.openTin() khung Tin cập nhật (Esc → Tin cập nhật)
 //   GW.datTinMoi(có tin chưa xem) — chữ "Mới" ở nút Tin cập nhật + chấm đỏ ở nút Tùy chỉnh thanh dưới
 
-import { ItemDB, soKich, canWear, isPotion, benMax, benCua, giaSua, SLOT_OF, laHoan } from "./itemdb.js";
+import { ItemDB, soKich, SINH, canWear, isPotion, benMax, benCua, giaSua, SLOT_OF, laHoan } from "./itemdb.js";
 import { MUC_GIUP, giupHtml } from "./giupdo.js";
 import { skillTipHtml, wrapRich } from "./skilltip.js";
 import { capChieu, LUYEN, MOC, chanNang, khangDu, ccCong, capCong, skCong, xungHieu } from "./rules.js"; // ccCong / capCong / skCong: +cấp kỹ năng Báo Đáp Ân Sư (anh 16/11)
@@ -330,7 +330,7 @@ export class GameWindows {
     w.set("Name", h.name, E).set("PKValue", 0, E).set("TransLife", "", E);
     if (!ItemDB.pack) { ItemDB.load().then(() => this.refresh(true)).catch((e) => this.api.msg("Không tải được kho đồ: " + e.message)); return; }
     const held = this.hand && this.hand.from === "equip" ? this.hand.slot : "";
-    const eq = h.equip || {}, sig = JSON.stringify([eq, held]);
+    const eq = h.equip || {}, sig = JSON.stringify([eq, held, this._seriesCua(h)]);
     if (sig === this._eqSig) return;
     this._eqSig = sig;
     for (const s of EQUIP_SLOTS) {
@@ -340,6 +340,7 @@ export class GameWindows {
       if (x && x.ic) { const im = document.createElement("img"); im.src = "assets/web/icon/" + x.ic; im.className = "jw-icon"; el.appendChild(im); }
       this._toHe(el, eq[s], x, true); // mẫu A trên ô trang bị đang mặc: chỉ viền hệ (ô đã có nền riêng của khung)
       this._nhanHe(el, x ? eq[s] : null, x); // G1 (Huy chốt 23:38 30/11/2026): nhãn hệ ngũ hành trên ô đang mặc; món đang cầm trên tay thì ô để trống nên không nhãn
+      this._nhanKich(el, h); // nhãn hệ kích dưới tên ô (Huy chốt 19:55 01/12/2026): hệ kích theo bảng SINH, hiện cả khi ô trống
     }
   }
 
@@ -408,6 +409,7 @@ export class GameWindows {
       if (x && x.ic) { const im = document.createElement("img"); im.src = "assets/web/icon/" + x.ic; im.className = "jw-icon"; el.appendChild(im); }
       this._toHe(el, w.soi.equip[s], x, true); // mẫu A trên ô trang bị của người được xem: chỉ viền hệ
       this._nhanHe(el, w.soi.equip[s], x); // G1: nhãn hệ lấy từ đồ của người được xem, không lấy đồ của mình
+      this._nhanKich(el, nv); // nhãn hệ kích theo người được xem, không lấy hệ của mình
     }
     // thẻ Thuộc tính (mẫu B)
     this._suaNen(w, "Thông tin nhân vật");
@@ -1311,6 +1313,33 @@ export class GameWindows {
     if (s < 0) return;
     const b = document.createElement("span");
     b.className = "jw-he-nhan"; b.textContent = SERIES[s]; b.style.color = MAU_HE[s];
+    el.appendChild(b);
+  }
+  // Hệ ngũ hành của nhân vật: chỉ khi đã vào phái (fac != null) — chưa vào phái thì không hệ, không đoán.
+  // h.series nếu hợp lệ, thiếu thì tra h.fac -> factions[].series (skills.json). Không rõ: -1 (không nhãn).
+  _seriesCua(hero) {
+    if (!hero || hero.fac == null) return -1;
+    let s = hero.series;
+    s = (s == null || s === "") ? -1 : +s;
+    if (s >= 0 && s < 5) return s;
+    const f = (this.api.P.factions || []).find((x) => x.id === hero.fac);
+    s = f ? +f.series : -1;
+    return (s >= 0 && s < 5) ? s : -1;
+  }
+  // Nhãn hệ kích dưới tên ô (Huy chốt 19:55 01/12/2026 — "tham chiếu sao cho hợp lý và ghi sẵn cho dễ mang đồ"):
+  // ghi HỆ KÍCH theo đúng bảng kích itemdb.js — hệ của món được +1 kích cơ bản ở mọi ô: SERIES[SINH[series của nhân vật]]
+  // (vd phái Kim ghi "Thủy", phái Hỏa ghi "Thổ"). Viết sẵn cố định theo phái, hiện luôn cả khi ô trống vì đây là hệ
+  // của phái, không phải của món; chưa vào phái thì không nhãn (xem _seriesCua). Chuỗi KICH giữa các ô là động (phụ thuộc đồ đang mặc ở ô liên kết) nên không làm
+  // nhãn tĩnh được — nhãn này chỉ ghi điều kiện kích cơ bản. Giữ nguyên _nhanHe (hệ của món ở đáy ô).
+  // Chỉ dùng ở 2 chỗ vẽ khung lắp trang bị (_fillEquip, soiDo); không đụng _toHe (túi/rương/giao dịch giữ nguyên).
+  _nhanKich(el, hero) {
+    el.querySelector(".jw-he-kich")?.remove();
+    const s = this._seriesCua(hero);
+    if (s < 0) return;
+    const k = SINH[s];
+    if (!(k >= 0 && k < 5)) return;
+    const b = document.createElement("span");
+    b.className = "jw-he-kich"; b.textContent = SERIES[k]; b.style.color = MAU_HE[k];
     el.appendChild(b);
   }
 

@@ -502,6 +502,10 @@ body.dt #jxwin .jw-x { width: 44px; height: 44px; font-size: 24px; line-height: 
 /* G1 (Huy chốt 23:38 30/11/2026): nhãn hệ ngũ hành trên ô lắp trang bị F3 — 1 chữ hệ, màu do windows.js đặt inline theo MAU_HE, nằm ở mép dưới
    trong ô, không chặn bấm/chạm (pointer-events: none) để hành vi ô đồ giữ nguyên; viền đen như số bình để đọc được trên mọi nền ô. */
 #jxwin .jw-slot .jw-he-nhan { position: absolute; left: 0; right: 0; bottom: 1px; text-align: center; font: bold 12px/13px var(--jx); pointer-events: none; z-index: 2; text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000, 1px 1px #000, -1px -1px #000, 1px -1px #000, -1px 1px #000; }
+/* Nhãn hệ kích dưới tên ô (Huy chốt 19:55 01/12/2026): cùng kiểu chữ/viền với .jw-he-nhan, đặt ở mép trên trong ô
+   (tên ô như "Y Phục" in trong hình nền khung ở vùng trên của ô, nhãn này nằm sát mép trên, không đè hình món ở
+   giữa ô và không đè nhãn hệ món ở đáy ô), không chặn bấm/chạm để hành vi ô đồ giữ nguyên. */
+#jxwin .jw-slot .jw-he-kich { position: absolute; left: 0; right: 0; top: 0; text-align: center; font: bold 12px/12px var(--jx); pointer-events: none; z-index: 2; text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000, 1px 1px #000, -1px -1px #000, 1px -1px #000, -1px 1px #000; }
 /* số bình của chồng thuốc: góc dưới phải ô */
 #jxwin .jw-box .jw-n, #jxwin .gd-xem .jw-n, #jxwin .jw-slot[data-kham] > .jw-n { position: absolute; right: 2px; bottom: 1px; font: 13px/13px var(--jx); font-weight: normal; color: #fff; pointer-events: none; text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000, 1px 1px #000, -1px -1px #000, 1px -1px #000, -1px 1px #000; }
 /* ô số lượng của khung mua bán (买卖确认.ini BuyNumber) */
