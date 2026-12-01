@@ -455,13 +455,16 @@ body.dt .bc-chon > div > i { transform: scale(1.5); }
 /* nút đóng chung mọi khung (Huy lệnh 23:15–23:16/30/11: nút thoát dễ nhìn, dễ bấm — PC + mobi): ✕ góc trên-phải, cùng một chỗ
    mọi khung, tương phản rõ, vùng bấm to; giao diện điện thoại (body.dt) thì 44px cho dễ trúng bằng tay. Nút đóng của ini ở đáy
    khung vẫn giữ nguyên. */
-#jxwin .jw-x { position: absolute; top: 4px; right: 4px; z-index: 60; width: 34px; height: 34px; padding: 0; box-sizing: border-box;
-  border: 2px solid #ffd94d; border-radius: 7px; background: rgba(20, 12, 4, .88); color: #ffe98a; box-shadow: 0 1px 6px rgba(0, 0, 0, .7);
-  font: 700 20px/30px var(--jx, sans-serif); text-align: center; cursor: pointer; }
+#jxwin .jw-x { position: absolute; top: 4px; right: 6px; z-index: 60; width: 28px; height: 28px; padding: 0; box-sizing: border-box;
+  border: 2px solid #ffd94d; border-radius: 6px; background: rgba(20, 12, 4, .88); color: #ffe98a; box-shadow: 0 1px 6px rgba(0, 0, 0, .7);
+  font: 700 18px/1 var(--jx, sans-serif); display: flex; align-items: center; justify-content: center; cursor: pointer; }
 #jxwin .jw-x:hover { background: rgba(80, 55, 10, .95); color: #fff3b0; }
 #jxwin .jw-x:active { background: rgba(0, 0, 0, .95); }
 #jxwin .jw-x:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
 body.dt #jxwin .jw-x { width: 44px; height: 44px; font-size: 24px; line-height: 40px; }
+/* nút Đóng khung Nhân vật (Huy 01/12/2026 — chữ "Đóng" to lên): chữ vẽ sẵn trong ảnh nút nên phóng to cả nút bằng transform
+   (khung 3 trạng thái của _paint không bị lệch); chỉ cao lên 27 điểm, vừa khít giữa hàng nút Khóa/Đính/Tháo và mép dưới khung */
+#jxwin .jw-i.jw-dong-to { transform: scale(1.35); }
 /* nút Gợi ý cộng điểm tiềm năng (windows.js _status — góc trên-phải trang Thuộc tính, trên dãy nút +) */
 #jxwin .goi-y-tn { position: absolute; box-sizing: border-box; text-align: center; line-height: 14px; z-index: 2;
   font: 13px/14px "VK Sans Serif 13", "IBM Plex Mono", monospace; color: #ffd54a; text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000;
@@ -490,6 +493,9 @@ body.dt #jxwin .jw-x { width: 44px; height: 44px; font-size: 24px; line-height: 
 #jxwin .jw-it.jw-he { box-shadow: inset 0 0 0 1px var(--he); background: color-mix(in srgb, var(--he) 14%, transparent); }
 #jxwin .jw-it.jw-he:hover { box-shadow: inset 0 0 0 2px var(--he); }
 #jxwin .jw-slot.jw-he-v, #jxwin .jw-it.jw-he-v { box-shadow: inset 0 0 0 1px var(--he); }
+/* G1 (Huy chốt 23:38 30/11/2026): nhãn hệ ngũ hành trên ô lắp trang bị F3 — 1 chữ hệ, màu do windows.js đặt inline theo MAU_HE, nằm ở mép dưới
+   trong ô, không chặn bấm/chạm (pointer-events: none) để hành vi ô đồ giữ nguyên; viền đen như số bình để đọc được trên mọi nền ô. */
+#jxwin .jw-slot .jw-he-nhan { position: absolute; left: 0; right: 0; bottom: 1px; text-align: center; font: bold 12px/13px var(--jx); pointer-events: none; z-index: 2; text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000, 1px 1px #000, -1px -1px #000, 1px -1px #000, -1px 1px #000; }
 /* số bình của chồng thuốc: góc dưới phải ô */
 #jxwin .jw-box .jw-n, #jxwin .gd-xem .jw-n, #jxwin .jw-slot[data-kham] > .jw-n { position: absolute; right: 2px; bottom: 1px; font: 13px/13px var(--jx); font-weight: normal; color: #fff; pointer-events: none; text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000, 1px 1px #000, -1px -1px #000, 1px -1px #000, -1px 1px #000; }
 /* ô số lượng của khung mua bán (买卖确认.ini BuyNumber) */

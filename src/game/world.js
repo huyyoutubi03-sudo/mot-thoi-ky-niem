@@ -2576,11 +2576,11 @@ export class World {
     p.top = p.y - kcZ + (r ? Math.max(-150, r.top) : -90);
   }
   drawHeroLabel(ctx, p) {
-    // F7 (client showplayername): tên; F8 (showplayerlife): thanh máu dưới tên như client. Người khác: không có thanh máu
-    // (máy chủ chưa báo sinh lực)
-    // Tống Kim: thanh máu cả người khác (hp % — nhịp) và bot (máu chung)
+    // F7 (client showplayername): tên; F8 (showplayerlife): thanh máu dưới tên như client.
+    // Người chơi khác: có thanh máu (máy chủ báo sinh lực % — setOthers e.hp; chưa có thì đầy).
+    // Bot Tống Kim đã chết thì không thanh máu (như cũ).
     const _tangTen = this._tangXa(p); // P2: tầng tên — 2: bỏ chữ; 1: chỉ tên chính; 0: đủ
-    const other = p.kind === "other" || !!p.tkb, life = this.P.settings.showLife && (!other || (!!this.tk && (p.tkb ? p.alive : true)));
+    const other = p.kind === "other" || !!p.tkb, life = this.P.settings.showLife && (p.tkb ? !!p.alive : true);
     const top = p.top ?? p.y - 90, S = this.P.settings, ny = top - (life ? NAME_UP : 8);
     // ẩn thân: tên ghi "(Ẩn thân)" như client (KNpc::PaintInfo nối "(隐)" sau tên)
     // màu tên theo phe đang theo (PHE_MAU — người khác: cp máy chủ gửi; mình: pheMinh)

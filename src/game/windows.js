@@ -209,6 +209,7 @@ export class GameWindows {
   // ---------- Nhân vật ----------
   _status() {
     const w = this.W.get("status"), api = this.api;
+    { const c = w.item("Close"); if (c) { c.el.classList.add("jw-dong-to"); c.el.style.top = (c.s.y - 2) + "px"; } } // Huy 01/12/2026: chữ nút Đóng to lên (phóng cả nút, vừa khung)
     this._suaNen(w, "Nhân vật"); // tiêu đề / nhãn Xếp hạng in sai trong hình nền client (anh 17/11)
     const tab = (p) => { w.page(p); for (const [b, pp] of Object.entries(STATUS_TABS)) w.check(b, pp === p); this.refresh(true); };
     for (const [b, p] of Object.entries(STATUS_TABS)) w.on(b, () => { api.P.audio.ui("click"); tab(p); });
@@ -338,6 +339,7 @@ export class GameWindows {
       el.querySelector("img")?.remove();
       if (x && x.ic) { const im = document.createElement("img"); im.src = "assets/web/icon/" + x.ic; im.className = "jw-icon"; el.appendChild(im); }
       this._toHe(el, eq[s], x, true); // mẫu A trên ô trang bị đang mặc: chỉ viền hệ (ô đã có nền riêng của khung)
+      this._nhanHe(el, x ? eq[s] : null, x); // G1 (Huy chốt 23:38 30/11/2026): nhãn hệ ngũ hành trên ô đang mặc; món đang cầm trên tay thì ô để trống nên không nhãn
     }
   }
 
@@ -365,6 +367,7 @@ export class GameWindows {
     const W = this.W, E = "equip", A = "attr";
     W.M.soido = W.M.soido || W.M.status;
     const w = W.get("soido");
+    { const c = w.item("Close"); if (c) { c.el.classList.add("jw-dong-to"); c.el.style.top = (c.s.y - 2) + "px"; } } // Huy 01/12/2026: chữ nút Đóng to lên (như khung Nhân vật)
     if (!w.soi) {
       for (const b of [...Object.keys(STATUS_TABS), "Item"]) w.hideItem(b, b !== "BtnEquipPage" && b !== "BtnAttribPage");
       for (const b of ["MaskFeature", "BtnLock", "BtnBind", "BtnUnBind", "Settings"]) w.hideItem(b, true, E);
@@ -404,6 +407,7 @@ export class GameWindows {
       el.querySelector("img")?.remove();
       if (x && x.ic) { const im = document.createElement("img"); im.src = "assets/web/icon/" + x.ic; im.className = "jw-icon"; el.appendChild(im); }
       this._toHe(el, w.soi.equip[s], x, true); // mẫu A trên ô trang bị của người được xem: chỉ viền hệ
+      this._nhanHe(el, w.soi.equip[s], x); // G1: nhãn hệ lấy từ đồ của người được xem, không lấy đồ của mình
     }
     // thẻ Thuộc tính (mẫu B)
     this._suaNen(w, "Thông tin nhân vật");
@@ -1295,6 +1299,19 @@ export class GameWindows {
     if (s < 0) return;
     el.style.setProperty("--he", MAU_HE[s]);
     el.classList.add(chiVien ? "jw-he-v" : "jw-he");
+  }
+  // G1 (Huy chốt 23:38 30/11/2026) — nhãn hệ ngũ hành trên ô lắp trang bị (F3): 1 chữ hệ (Kim/Mộc/Thủy/Hỏa/Thổ), màu MAU_HE của hệ,
+  // đặt ở mép dưới bên trong ô (cạnh dưới tên món khi xem món; tên ô như "Y Phục" nằm trong hình nền khung nên không gắn nhãn vào đó được).
+  // Nguồn hệ: _heCua — it.s của món đang mặc, dự phòng pack.s (ngựa có hệ cố định trong kho). Ô trống / món không hệ: không nhãn, giữ nguyên như cũ.
+  // 5 ô ngoài bảng KICH (Mask/Mantle/Signet/Shipin/Horse) vẫn hiện nhãn như các ô khác: nhãn chỉ cần hệ của món, không cần cặp ô liên kết kích
+  // dòng ẩn — patch này không hiện số kích nào. Chỉ dùng ở 2 chỗ vẽ khung lắp trang bị (_fillEquip, soiDo); không đụng _toHe (túi/rương/giao dịch giữ nguyên).
+  _nhanHe(el, inst, pack) {
+    el.querySelector(".jw-he-nhan")?.remove();
+    const s = this._heCua(inst, pack);
+    if (s < 0) return;
+    const b = document.createElement("span");
+    b.className = "jw-he-nhan"; b.textContent = SERIES[s]; b.style.color = MAU_HE[s];
+    el.appendChild(b);
   }
 
   // 1 món của lưới (túi / rương): nền từng ô (trang bị: xanh mặc được / đỏ sậm không mặc được), icon, số bình (món xếp chồng)
