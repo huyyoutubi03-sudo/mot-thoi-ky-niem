@@ -149,7 +149,7 @@ export const TongKim = {
   // Càn Khôn (hot), module Chiến báo (CB — tkchienbao.js), kết quả đã báo (kqKhoa), lúc tự về Biện Kinh (raLuc), bẫy (bayKhoa / bayTrong), World đã cho về
   // Biện Kinh (veW)
   D: null, _dP: null, _dLoi: 0, lech: 0, buffs: new Map(), hot: null, CB: null, _cbP: null, _cbLoi: 0, _cbCho: null, kqKhoa: null, raLuc: 0, daRa: false, raKhoa: 0, _raBao: 0,
-  bayKhoa: 0, bayTrong: false, veW: null,
+  bayKhoa: 0, bayTrong: false, veW: null, _vaoThu: 0,
 
   laTo() { return !!(this.mo && this.w && this.st && this.w.zone.id === this.mo.bai); },
   // trận thật (chiến trường TK_BAI — loai "tran") | bãi thử ("thu")
@@ -812,8 +812,13 @@ export const TongKim = {
 
   // ---------- mỗi khung (main.js hud) ----------
   tick() {
+    const now0 = performance.now();
+    // Vào bãi mà chưa có trạng thái phòng (tkMo tới lúc bãi đang tải / ganWorld chạy trước khi có mo — soát 18: không gọi vao() thì
+    // watchdog 15 giây dưới đây đuổi oan người đã báo danh về Biện Kinh): thử vào lại, tối đa 2 giây/lần, tới khi có st. Máy chủ từ chối
+    // (khong) thì moPhong xử lý ngay như cũ; không có trạng thái thì luật 20 giây dưới đây vẫn đuổi như cũ.
+    if (this.w && laZoneTk(this.w.zone) && !this.st && this.duocVao(this.w) && now0 - (this._vaoThu || 0) > 2000) { this._vaoThu = now0; this.vao(this.w); }
     // đứng ở chiến trường mà chưa vào được phòng (chưa báo danh / không còn trận — máy chủ không trả trạng thái) KHONG_TT: về Biện Kinh
-    if (this.w && laZoneTk(this.w.zone) && !this.laTo() && performance.now() - (this.vaoLuc0 || 0) > KHONG_TT) this.veBienKinh("Ngươi không có tên trong trận Tống Kim đang diễn ra — về Biện Kinh đi (báo danh ở Mộ binh quan).");
+    if (this.w && laZoneTk(this.w.zone) && !this.laTo() && now0 - (this.vaoLuc0 || 0) > KHONG_TT) this.veBienKinh("Ngươi không có tên trong trận Tống Kim đang diễn ra — về Biện Kinh đi (báo danh ở Mộ binh quan).");
     if (!this.laTo()) { if (this.el && this.el.style.display !== "none") { this.el.style.display = "none"; this.veLienSat(0); } return; }
     const now = performance.now(), st = this.st, w = this.w;
     if (this.p && now - this.tinLuc > 5000) this.p = null; // 5 giây không có trạng thái (kênh đứt / bị rơi khỏi phòng): xin vào lại
