@@ -30,7 +30,7 @@ const SAN_SANG = () => !!USER && !!PASS;
 // Gửi qua API Brevo (HTTP, không cần cổng SMTP): POST /v3/smtp/email, khóa trong header api-key.
 function guiBrevo(to, tieuDe, noiDung) {
   return new Promise((resolve, reject) => {
-    const payload = JSON.stringify({ sender: { email: FROM, name: "Chien - Vo Lam Xua" }, to: [{ email: to }], subject: tieuDe, textContent: noiDung });
+    const payload = JSON.stringify({ sender: { email: FROM, name: "Chien Vo Lam Xua" }, to: [{ email: to }], subject: tieuDe, textContent: noiDung });
     const u = new URL(BREVO_URL);
     const dungTls = u.protocol === "https:";
     const lib = dungTls ? require("node:https") : require("node:http");
@@ -101,7 +101,7 @@ async function guiMail(to, tieuDe, noiDung) {
     await noiChuyen(socket, boDem, `RCPT TO:<${to}>`, [250, 251]);
     await noiChuyen(socket, boDem, "DATA", [354]);
     const than = [
-      `From: Chien - Vo Lam Xua <${FROM}>`,
+      `From: Chien Vo Lam Xua <${FROM}>`,
       `To: <${to}>`,
       `Subject: ${tieuDeB64(tieuDe)}`,
       "MIME-Version: 1.0",

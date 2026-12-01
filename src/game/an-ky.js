@@ -1,4 +1,4 @@
-// Ấn ký bản mới (từ 22/11/2026: thương hiệu "Chiến - Võ Lâm Xưa"; trước đó "Một Thời Kỷ Niệm" / "Đồ Xanh").
+// Ấn ký bản mới (từ 22/11/2026: thương hiệu "Chiến Võ Lâm Xưa"; trước đó "Một Thời Kỷ Niệm" / "Đồ Xanh").
 //   Hiện: logo + chữ ký + câu cảnh báo bản nhái ở màn đăng nhập, màn chờ, trong game (ô chữ góc trái dải trên — hud.js tickInfo — + dòng tin
 //   lúc vào game) + lời chào trong bảng điều khiển của trình duyệt (F12 — người mở mã ra xem).
 //   Khóa: chữ ký là "chìa" — kyChuan() = mã băm FNV-1a của chữ ký + cảnh báo + tên miền; hud.js / windows.js mỗi nơi tự so với
@@ -8,9 +8,9 @@
 // Màn đăng nhập: logo trái, khung đăng nhập phải (màn hẹp / điện thoại dọc: logo trên, khung dưới) — + trong game B: thêm logo mờ góc phải
 // trên thanh kỹ năng (máy tính; điện thoại có ô chữ ký cạnh FPS). game.css khối "ấn ký".
 const _g = (a, k) => String.fromCharCode(...a.map((c, i) => c ^ ((k + i * 7) & 0xff)));
-export const MIEN = "Chien - Vo Lam Xua";
-export const KY = `© 2026 Chien - Vo Lam Xua — Chiến - Võ Lâm Xưa`;
-export const KY_NGAN = `© Chien - Vo Lam Xua`;
+export const MIEN = "Chien Vo Lam Xua";
+export const KY = `© 2026 Chien Vo Lam Xua — Chiến Võ Lâm Xưa`;
+export const KY_NGAN = `© Chien Vo Lam Xua`;
 export const CANH = "Máy chủ miễn phí — do AI quản lý.";
 export const TIN_VAO = `${KY}. ${CANH}`;
 const LOGO = "assets/ui/dang-nhap/logo.webp", LOGO_NHO = "assets/ui/dang-nhap/logo-nho.webp";
@@ -32,7 +32,7 @@ export function loiChao() {
 export function dungDangNhap() {
   const s = document.getElementById("s-login"); if (!s) return;
   if (!s.querySelector(".ak-logo")) {
-    const img = tao("img", "ak-logo"); img.src = LOGO; img.alt = "Chiến - Võ Lâm Xưa"; img.draggable = false;
+    const img = tao("img", "ak-logo"); img.src = LOGO; img.alt = "Chiến Võ Lâm Xưa"; img.draggable = false;
     const chan = tao("div", "ak-chan"); chan.innerHTML = chanHtml();
     s.prepend(img); s.append(chan);
   }

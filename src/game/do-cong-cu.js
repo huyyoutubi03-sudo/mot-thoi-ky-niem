@@ -11,7 +11,7 @@
 const CHU = ["PROAUTO", "FREE100", "CHONGDONGBANG"];
 // khung game có chữ người chơi gõ (chat), lớp cửa sổ client, + các bảng của game hiện TÊN NHÂN VẬT người khác (boss thế giới, Săn Nhím, Tống Kim, Phong Hỏa, Hướng dẫn
 // điện thoại…) — tên tự đặt kiểu "ProAuto" lên bảng boss làm mọi máy người xem tự báo (soát 13/11; tên như vậy nay cũng bị cấm đặt — may-chu/api.js tenCam)
-const BO_QUA = new Set(["jxhud", "dt", "jxwin", "hd-dt", "btg", "snh", "tktt", "tkls", "tkcb", "tkkq", "tkcb-nut", "phtt", "phkq", "cg-hanh", "dt-hanh", "dt-dich", "jw-dat"]);
+const BO_QUA = new Set(["jxhud", "dt", "jxwin", "btg", "snh", "tktt", "tkls", "tkcb", "tkkq", "tkcb-nut", "phtt", "phkq", "cg-hanh", "dt-hanh", "dt-dich", "jw-dat"]);
 // cửa sổ game (tên sạp, tin…), menu, khung ủng hộ, loa quản trị; bảng F10 / công cụ thử (.dv — bằng chứng trích chữ của công cụ: máy quản trị tự báo) + màn đăng
 // nhập / chọn nhân vật (.screen — tên nhân vật người chơi tự đặt) — soát 13/11
 const BO_QUA_CSS = ".jw, .jx-menu, .uhq, .qt-loa, .dv, .screen, .jw-sktip, .jw-hand, .tl-bao, .tt-xo, script, style, input, textarea, [contenteditable]";

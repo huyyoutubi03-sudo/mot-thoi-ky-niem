@@ -71,7 +71,7 @@ const SETTINGS_KEY = "vlidle.settings", SETTINGS_DEF = { mobShadow: true, bright
 // id 1 = gói luật Đồ xanh; khai mở lại thành S2 (anh 10/11: "giờ anh mở S2, S1 không cần nữa … người chơi sẽ cày lại từ đầu" — giữ luật S1,
 // giữ tài khoản, nhân vật mới) -> chỉ đổi tên hiện ra, không đổi id (id 2 là gói Hoàng Kim môn phái chưa dựng)
 const SERVERS = [
-  { id: 1, n: "S2 · Đồ xanh", d: "Chỉ đồ xanh thuần + ngựa cổ điển tới Siêu Quang. Lối chơi nguyên bản." },
+  { id: 1, n: "Chiến 01" },
   { id: 2, n: "S2 · Hoàng Kim môn phái", d: "Thêm đồ Hoàng Kim môn phái, An Bang, Định Quốc…, Bạch Kim môn phái." },
   { id: 3, n: "S3 · Tất cả", d: "Mọi trang bị của client: Thanh Câu, Kim Ô, Bạch Hổ, Xích Lân…, ngựa mới." },
 ];
@@ -101,7 +101,7 @@ const bam32 = (s) => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { 
 const mienDung = () => true;
 async function boot() {
   loiChao(); // chủ server: da go kiem tra an ky / ten mien ban goc
-  P.dx = "Chien - Vo Lam Xua"; // dấu riêng của bản Chiến - Võ Lâm Xưa: bản chép nào có chuỗi này là chép từ máy chủ của chủ server
+  P.dx = "Chien Vo Lam Xua"; // dấu riêng của bản Chiến Võ Lâm Xưa: bản chép nào có chuỗi này là chép từ máy chủ của chủ server
   dangKySW(); // service worker: giữ file assets/ đã tải trong trình duyệt (src/sw.js — anh 28/10)
   // chống sao chép (anh 10/11 lượt 61 — "nchung em làm sao ngta k còn copy của anh là dc"): ĐĂNG NHẬP TRƯỚC, TẢI KHO SAU — máy chủ chỉ phát assets/
   // (hình, tiếng, bảng dữ liệu) cho người đã đăng nhập (may-chu/khoa-tai-nguyen.js); màn đăng nhập chỉ cần assets/server.json (tên máy chủ),
@@ -487,7 +487,7 @@ addEventListener("keydown", (e) => {
 function serverScreen(slot) {
   tenMay(Net.me && Net.me.sv);
   show("s-server");
-  $("#servers").innerHTML = SERVERS.filter((s) => !P.only || s.id === P.only).map((s) => `<button class="card" data-id="${s.id}"><b>${s.n}</b><small>${s.d}</small></button>`).join("");
+  $("#servers").innerHTML = SERVERS.filter((s) => !P.only || s.id === P.only).map((s) => `<button class="card" data-id="${s.id}"><img class="sv-logo" src="assets/ui/dang-nhap/logo-app.webp" alt="" width="256" height="256" decoding="async" draggable="false"><b>${s.n}</b><span class="sv-so">${String(s.id).padStart(2, "0")}</span></button>`).join(""); // thẻ chỉ tên + logo app + huy hiệu số, không mô tả (thiết kế lại 01/12/2026)
   $$("#servers .card").forEach((b) => (b.onclick = () => { P.audio.ui("click"); createScreen(+b.dataset.id, slot); }));
   $("#sv-back").onclick = () => selectScreen();
 }
@@ -1352,7 +1352,7 @@ function mountHud() {
   chamGiu(() => GW, () => !!(DT && DT.on), P.win); // máy tính bảng: đè giữ món / chiêu để xem + nút việc làm (anh 09/11)
 }
 let GW = null; // cửa sổ của các nút (src/game/windows.js)
-let DT = null; // chế độ điện thoại dựng dọc (src/game/dienthoai.js) — null: giao diện máy tính
+let DT = null; // chế độ điện thoại, chỉ bố cục ngang (src/game/dienthoai.js) — null: giao diện máy tính
 let hangCap = null; // thứ tự cấp trong máy chủ (nhịp — may-chu/xep-hang.js), ô Hạng dải trên
 let buffLuc = 0; // lúc nhận hero.buff (trạng thái vật phẩm) từ máy chủ — đếm lùi giữa 2 nhịp
 // anh 16/11 — Báo Đáp Ân Sư: số cấp kỹ năng Nhất Kỷ / Càn khôn đang cộng ở lần tính chỉ số gần nhất (rules.js ccCong — hero.ccKn máy chủ gửi kèm nv): đổi (vừa dùng / hết
@@ -2479,7 +2479,7 @@ function bauCuaFn(id) {
   const TRO = { TaiXiu: "Tài Xỉu", ChanLe: "Chẵn Lẻ", OanTuTi: "Oẳn Tù Tì", DanhXeng: "Đánh Xèng" };
   const [, tro = ""] = id.split(":");
   const lai = [["Rời khỏi", null]];
-  if (tro && TRO[tro]) return { desc: 1, text: `${TRO[tro]} chưa có trong bản Chien - Vo Lam Xua.`, opts: lai };
+  if (tro && TRO[tro]) return { desc: 1, text: `${TRO[tro]} chưa có trong bản Chien Vo Lam Xua.`, opts: lai };
   const loi = (e) => (e && (e.ma === "het-phien" || e.boQua) ? { close: true } : { desc: 1, text: String((e && e.message) || "Lát nữa quay lại."), opts: lai });
   return Net.bauCua(hero.slot | 0, { viec: "mo" }).then((j) => {
     if (!j) return { close: true };
@@ -2664,7 +2664,7 @@ function themLeQuan(D) {
     if (!/路人_礼官\.lua$/.test(k)) continue;
     const m = s.nodes && s.nodes.main; if (!m) continue;
     m.t = "desc";
-    m.text = [LE_QUAN + "Tới <color=yellow>Chiến - Võ Lâm Xưa<color> rồi thì nghe cho kỹ.<enter>Ta lo việc ban thưởng của võ lâm: có <color=yellow>mã kích hoạt<color> thì đưa đây mà nhận quà; quên mật mã rương chứa đồ thì tìm ta mở pass rương; vật phẩm không cần nữa, kể cả vật phẩm <color=green>khóa bảo hiểm<color>, thì đưa ta hủy; muốn lột xác làm lại từ đầu thì tìm ta chuyển sinh — cấp 200, đã bái nhập môn phái mới được; có đồ xanh đủ dòng thì đưa ta đổi đồ Hoàng Kim — đã chuyển sinh mới đổi được. Ở đây không mất tiền, AI quản, ta nói sao thì nghe vậy — cãi thì khỏi chơi."];
+    m.text = [LE_QUAN + "Tới <color=yellow>Chiến Võ Lâm Xưa<color> rồi thì nghe cho kỹ.<enter>Ta lo việc ban thưởng của võ lâm: có <color=yellow>mã kích hoạt<color> thì đưa đây mà nhận quà; quên mật mã rương chứa đồ thì tìm ta mở pass rương; vật phẩm không cần nữa, kể cả vật phẩm <color=green>khóa bảo hiểm<color>, thì đưa ta hủy; muốn lột xác làm lại từ đầu thì tìm ta chuyển sinh — cấp 200, đã bái nhập môn phái mới được; có đồ xanh đủ dòng thì đưa ta đổi đồ Hoàng Kim — đã chuyển sinh mới đổi được. Ở đây không mất tiền, AI quản, ta nói sao thì nghe vậy — cãi thì khỏi chơi."];
     // anh 05/11: thêm "Hủy vật phẩm" (huyVatPham) trước "Kết thúc đối thoại"; chuyển sinh (chuyen-sinh.js) trước "Hủy vật phẩm"; đổi đồ Hoàng Kim (doiVatPhamHK — Q5, Huy quyết 13:49 ngày 27/11/2026) sau "Chuyển sinh"
     m.opts = [["Đưa mã đây", "NhapMaKichHoat"], ...(m.opts || []).filter((x) => x[1] !== "NhapMaKichHoat" && x[1] !== "ChuyenSinh" && x[1] !== "DoiHK" && x[1] !== "HuyVatPham" && x[1] != null).map(([t, f]) => [t, t === "Mở Pass Rương" ? "MoPassRuong" : f]),
       ["Chuyển sinh", "ChuyenSinh"], ["Đổi đồ Hoàng Kim", "DoiHK"], ["Hủy vật phẩm", "HuyVatPham"], ["Kết thúc đối thoại", null]]; // anh 12/11: tâm thư (Esc → Ủng hộ tác giả)
@@ -5126,10 +5126,10 @@ function xemTrangBi(ten) {
   Net.xemDo(hero.slot | 0, ten).then((j) => GW.soiDo(j.nv, them)).catch((e) => { if (e.ma !== "het-phien") P.hud.msg(e.message); });
 }
 // ---------- chợ trời (anh 02/11 — may-chu/cho-troi.js, src/game/chotroi.js: sạp Rao bán kiểu client + bảng Chợ Trời) ----------
-// Sạp đang mở ở bãi (nhịp gửi khi đổi — choV): chủ sạp ngồi đúng chỗ sạp (≤ SAP_GAN) -> bảng hiệu trên đầu chủ (World.bangHieu); chủ vắng (đi luyện
-// công, thoát game, đứng dậy đi chỗ khác) -> NPC trông sạp ở chỗ đó, bảng hiệu trên đầu NPC — không bao giờ 2 người giống nhau. Hình NPC: 1 trong 3
-// hình bán hàng của client (anh: "1-2-3 random, không nhất thiết giống nhau" — máy chủ bốc s.hinh lúc mở sạp, mọi máy cùng 1 hình)
-const SAP_HINH = ["passerby063_3", "passerby072_2", "passerby074_4"]; // thảm hàng · bàn hàng · ngồi chiếu
+// Sạp đang mở ở bãi (nhịp gửi khi đổi — choV): chủ sạp đứng đúng chỗ sạp (≤ SAP_GAN) -> bảng hiệu trên đầu chủ (World.bangHieu); chủ vắng (đi luyện
+// công, thoát game, đứng dậy đi chỗ khác) -> NPC trông sạp ở chỗ đó, bảng hiệu trên đầu NPC — không bao giờ 2 người giống nhau. Hình NPC: 1 trong 2
+// hình bán hàng ĐỨNG của client (máy chủ bốc s.hinh lúc mở sạp, mọi máy cùng 1 hình; hinh=2 cũ — hình ngồi chiếu — map về hình đứng, 01/12/2026)
+const SAP_HINH = ["passerby063_3", "passerby072_2", "passerby072_2"]; // thảm hàng · bàn hàng · (hinh 2 cũ: ngồi chiếu -> bàn hàng)
 // câu báo người bán (lúc vắng mặt, máy chủ giữ trong nhân vật — nhịp đầu tiên sau khi vào game có thể tới trước khi khung chat dựng xong): chờ khung chat
 function baoChoTin(t, lan = 0) { if (P.hud.el) P.hud.msg(t, MAU_TIN.tien); else if (lan < 60) setTimeout(() => baoChoTin(t, lan + 1), 500); }
 const SAP_GAN = 40;

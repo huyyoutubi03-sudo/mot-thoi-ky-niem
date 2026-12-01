@@ -3,25 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Chiến - Võ Lâm Xưa</title>
-<meta name="author" content="Chien - Vo Lam Xua"><meta name="copyright" content="© 2026 Chien - Vo Lam Xua"><!-- chữ ký (src/game/an-ky.js) -->
+<title>Chiến Võ Lâm Xưa</title>
+<meta name="author" content="Chien Vo Lam Xua"><meta name="copyright" content="© 2026 Chien Vo Lam Xua"><!-- chữ ký (src/game/an-ky.js) -->
 <link rel="stylesheet" href="src/game/game.css">
 <link rel="stylesheet" href="src/game/login-vo-lam.css"><!-- kiểu màn đăng nhập mới (chủ server duyệt 22/11/2026) -->
 <link rel="preload" as="image" href="assets/ui/dang-nhap/login.webp"><!-- ảnh nền màn đăng nhập: tải ngay lúc mở trang, khỏi hiện trễ -->
-<link rel="preload" as="image" media="(min-width: 761px) and (min-height: 521px)" href="assets/ui/dang-nhap/thuy-mac.webp"><!-- tranh thủy mặc màn đăng nhập (màn rộng): chỉ tải khi dùng kiểu nền tranh -->
+<link rel="preload" as="image" href="assets/ui/dang-nhap/logo-lockup-ngang.webp"><!-- logo ngang (bố cục ngang duy nhất, 01/12/2026): tải ngay lúc mở trang -->
 </head>
 <body>
 <canvas id="cv"></canvas>
 
 <!-- đang tải -->
-<section id="s-load" class="screen on"><div class="box"><h1>Chiến - Võ Lâm Xưa</h1><p id="load-msg">Đang tải…</p><button id="load-lai" class="main" style="display:none;margin-top:10px">Tải lại</button></div></section>
+<section id="s-load" class="screen on"><div class="box"><h1>Chiến Võ Lâm Xưa</h1><p id="load-msg">Đang tải…</p><button id="load-lai" class="main" style="display:none;margin-top:10px">Tải lại</button></div></section>
 
 <!-- đăng nhập máy chủ chung (chay-game.js + may-chu/; tài khoản do quản trị tạo: Tao_Tai_Khoan.bat) -->
 <section id="s-login" class="screen">
-  <div class="vl-tieude" translate="no"><span class="vl-chien">Chiến</span><span class="vl-rest">- Võ Lâm Xưa</span></div>
+  <div class="vl-tieude" translate="no"><span class="vl-wrap vl-wrap-ngang"><img class="vl-logo-ngang" src="assets/ui/dang-nhap/logo-lockup-ngang.webp" alt="Chiến Võ Lâm Xưa" width="2348" height="757" fetchpriority="high" decoding="async"><img class="vl-lua-sang" src="assets/ui/dang-nhap/logo-lua-sang-ngang.webp" alt="" width="2348" height="757" decoding="async"></span></div>
   <form class="box login" id="lg-form" onsubmit="return false"><!-- onsubmit chặn gửi form mặc định từ lúc trang vừa hiện: bộ xử lý JS chỉ gắn sau khi boot xong, bấm Enter/bấm nút sớm là trình duyệt gửi GET kèm mật khẩu trên URL (29/11/2026); loginScreen() gán .onsubmit sau, thay luôn bộ xử lý này -->
-    <h1>Võ Lâm Truyền Kỳ I</h1>
-    <p class="lg-gioithieu">Bản Võ Lâm Truyền Kỳ I làm lại — Ba Lăng, 10 môn phái, luyện chiêu, Mộc nhân, Tống Kim. Mở link là chơi, khỏi tải.</p>
+    <h1>Chiến Võ Lâm Xưa</h1>
+    <p class="lg-gioithieu">Bản làm lại — Ba Lăng, 10 môn phái, luyện chiêu, Mộc nhân, Tống Kim. Mở link là chơi, khỏi tải.</p>
     <div class="lg-sv" id="lg-sv"></div>
     <label class="lg-tk">Tài khoản<input id="lg-name" name="username" autocomplete="username" maxlength="20" autocapitalize="off" spellcheck="false"></label>
     <label class="lg-mk">Mật khẩu<span class="lg-passwrap"><input id="lg-pass" name="password" type="password" autocomplete="current-password" maxlength="64"><button type="button" class="lg-eye" id="lg-eye" aria-label="Hiện mật khẩu" title="Hiện mật khẩu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/><line class="lg-slash" x1="3" y1="21" x2="21" y2="3"/></svg></button></span></label>
@@ -91,6 +91,7 @@
 
 <!-- chọn server -->
 <section id="s-server" class="screen">
+  <div class="sv-tieude" translate="no"><img class="sv-logo" src="assets/ui/dang-nhap/logo-lockup-ngang.webp" alt="Chiến Võ Lâm Xưa" width="2348" height="757" decoding="async"></div>
   <div class="box wide">
     <h1>Chọn máy chủ</h1>
     <div class="cards" id="servers"></div>

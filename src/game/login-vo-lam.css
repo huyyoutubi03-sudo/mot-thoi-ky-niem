@@ -1,57 +1,65 @@
-/* Màn đăng nhập kiểu mới (chủ server duyệt 22/11/2026 — bản phác "Bản 1 sửa 5";
-   cân chỉnh lần 2 cùng ngày cho hài hòa với ảnh phác: tiêu đề khung lên trên
-   khung, khung vàng có góc trang trí + viền kép, chữ "Chiến" lửa to hơn ở
-   góc dưới trái, ô nhập + nút vàng kiểu cổ, nền giữ trăng/rồng lộ rõ.
-   File riêng để không đụng game.css (gói logo trong suốt đang chờ chủ server quyết
-   giữ nguyên, không động vào). */
+/* Màn đăng nhập + đăng ký + chọn máy chủ kiểu mới (thiết kế lại 01/12/2026, chờ chủ server chốt mắt):
+   - Logo lockup riêng (ảnh tĩnh nướng sẵn theo mẫu chữ sua5: "Chiến" lửa cháy
+     có tàn lửa bay + "Võ Lâm Xưa" vàng cọ, KHÔNG gạch nối — "Chiến Võ Lâm Xưa")
+     thay chữ vẽ bằng CSS — không còn chữ nào dùng filter/animation trên các
+     màn này (phương án nhấp nháy rẻ xem mục logo: chỉ opacity của lớp sáng).
+   - AN TOÀN VĂNG (nghi phạm driver GL Adreno: app Android chết ~7 giây sau khi
+     trang đăng nhập hiện, cầu nối duy nhất là animation vô hạn bắt compositing
+     chạy liên tục): KHÔNG animation CSS vô hạn, KHÔNG filter (drop-shadow /
+     brightness / blur), KHÔNG backdrop-filter, KHÔNG transition, KHÔNG lớp
+     compositing thừa. Mọi phản hồi chạm/bấm chỉ đổi màu nền hoặc viền (repaint
+     tĩnh, không chạy nền sau khi trang đã hiện).
+   - Khung vàng + tranh thủy mặc giữ nguyên ngôn ngữ cũ; h1 cũ ẩn hẳn (logo đã
+     mang tên game); nút Đăng nhập full-width; Đăng ký thành nút phụ rõ ràng.
+   File riêng để không đụng game.css (gói logo trong suốt đang chờ chủ server
+   quyết giữ nguyên, không động vào). */
 
-/* Logo ảnh cũ (an-ky.js gắn .ak-logo vào màn đăng nhập): bản mới dùng chữ
-   nên ẩn khỏi màn hình, nhưng giữ thẻ trong DOM cho kiểm tra chữ ký. */
+/* Logo ảnh cũ (an-ky.js gắn .ak-logo vào màn đăng nhập): bản mới dùng lockup
+   riêng nên ẩn khỏi màn hình, nhưng giữ thẻ trong DOM cho kiểm tra chữ ký. */
 #s-login .ak-logo { display: none; }
 
 /* Nền: giữ ảnh mẫu 2 nhưng dịch khung nhìn để trăng + rồng lộ rõ, không bị
    khung che (ảnh gốc trăng ở khoảng 1/4 trái-trên). */
 #s-login { background-position: 30% 18%; overflow-x: clip; }
 
-/* Tiêu đề lớn dưới con rồng: góc dưới trái như ảnh phác, chữ lửa to hơn */
-#s-login .vl-tieude { position: relative; z-index: 1; flex: 1 1 auto; min-width: 0;
-  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-start;
-  gap: 0 .18em; margin: 0; align-self: flex-end; text-align: left;
-  padding: 0 8px 7vh 1.5vw;
-  pointer-events: none; user-select: none; }
-#s-login .vl-chien { font-family: "Palatino Linotype", "Book Antiqua", "Noto Serif", "Times New Roman", serif;
-  font-size: clamp(84px, 11vw, 168px); font-weight: 900; font-style: italic; line-height: .95;
-  letter-spacing: -0.01em;
-  background: linear-gradient(180deg, #fff7ae 0%, #ffd23e 22%, #fb8500 55%, #dc2f02 82%, #9d0208 100%);
-  -webkit-background-clip: text; background-clip: text; color: transparent;
-  filter: drop-shadow(0 0 22px rgba(255, 96, 0, .6)) drop-shadow(0 0 34px rgba(255, 110, 0, .4)) drop-shadow(0 6px 14px rgba(0, 0, 0, .7));
-  animation: vl-lua 2.6s ease-in-out infinite; }
-#s-login .vl-rest { font-family: "Palatino Linotype", "Book Antiqua", "Noto Serif", "Times New Roman", serif;
-  font-size: clamp(30px, 3.6vw, 54px); font-weight: 900; font-style: italic; line-height: 1.2;
-  background: linear-gradient(180deg, #fbe9b0, #d9a441 60%, #9a6c1e);
-  -webkit-background-clip: text; background-clip: text; color: transparent;
-  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, .65)); }
-@keyframes vl-lua {
-  0%, 100% { filter: drop-shadow(0 0 20px rgba(255, 96, 0, .55)) drop-shadow(0 0 30px rgba(255, 110, 0, .35)) drop-shadow(0 6px 14px rgba(0, 0, 0, .7)); }
-  50% { filter: drop-shadow(0 0 32px rgba(255, 120, 0, .9)) drop-shadow(0 0 44px rgba(255, 110, 0, .5)) drop-shadow(0 6px 14px rgba(0, 0, 0, .7)); } }
-@media (prefers-reduced-motion: reduce) { #s-login .vl-chien { animation: none; } }
+/* CHỈ MỘT bố cục ngang, mặc định (01/12/2026 — bỏ hẳn bản dọc): cột giữa,
+   logo ngang phía trên, khung ở giữa; màn ngang thấp dùng lưới 2 cột của
+   game.css (xem media query màn ngang thấp bên dưới). */
+#s-login { flex-direction: column; align-items: center; justify-content: flex-start;
+  gap: clamp(6px, 1.6vh, 18px); padding: 10px 0 54px; overflow-y: auto; }
 
-/* Tiêu đề khung: đưa lên TRÊN khung như ảnh phác (chữ vàng cọ, 1 dòng) */
-#s-login #lg-form { position: relative; margin-top: 56px; }
-#s-login #lg-form > h1 { display: block; position: absolute; top: -58px; left: 0; right: 0;
-  margin: 0; text-align: center; white-space: nowrap;
-  font-family: "Palatino Linotype", "Book Antiqua", "Noto Serif", "Times New Roman", serif;
-  font-size: clamp(26px, 2.7vw, 38px); font-weight: 900; font-style: italic; letter-spacing: .02em;
-  background: linear-gradient(180deg, #fff3c4 0%, #f0c75e 55%, #b8860b 100%);
-  -webkit-background-clip: text; background-clip: text; color: transparent;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .8)) drop-shadow(0 0 14px rgba(255, 200, 90, .35)); }
-/* Viên ngọc giữa mép trên khung */
-#s-login #lg-form::before { content: ""; position: absolute; top: -8px; left: 50%; z-index: 2;
-  width: 14px; height: 14px; transform: translateX(-50%) rotate(45deg);
-  background: linear-gradient(135deg, #f7dc8f, #c9992f);
-  box-shadow: 0 0 10px rgba(255, 200, 90, .8), 0 0 0 3px rgba(20, 14, 6, .85); }
+/* Logo lockup: ảnh tĩnh, không hiệu ứng. CHỈ MỘT bản ngang (01/12/2026, bỏ
+   hẳn bản dọc): lockup ngang căn giữa phía trên khung ở mọi cỡ màn hình. */
+#s-login .vl-tieude { position: relative; z-index: 1; flex: none; align-self: center;
+  display: block; width: 100%; margin: 0; padding: 12px 12px 10px; box-sizing: border-box;
+  text-align: center; pointer-events: none; user-select: none; }
+#s-login .vl-tieude img { margin: 0 auto; border: 0;
+  pointer-events: none; -webkit-user-drag: none; }
+#s-login .vl-logo-ngang { display: block; height: clamp(72px, 13vh, 124px); width: auto;
+  max-width: min(520px, calc(100vw - 24px)); }
+/* Bọc logo + lớp sáng: bọc co đúng bằng ảnh gốc (inline-block) nên lớp sáng
+   absolute chồng khít lên lockup. Mặc định TĨNH (lớp sáng opacity 0, không
+   animation). Chỉ khi khung cha có lớp .lua-chop (chủ server chốt phương án
+   nhấp nháy rẻ) thì lớp sáng mới nhấp nháy — và CHỈ bằng opacity, không
+   filter/transform/backdrop-filter. */
+#s-login .vl-wrap { position: relative; display: inline-block; line-height: 0; }
+#s-login .vl-wrap .vl-lua-sang { position: absolute; inset: 0; width: 100%; height: 100%;
+  opacity: 0; pointer-events: none; }
+#s-login .vl-tieude.lua-chop .vl-lua-sang { animation: vl-chop 3.2s ease-in-out infinite; }
+@keyframes vl-chop { 0%, 100% { opacity: .22; } 50% { opacity: .7; } }
+@media (prefers-reduced-motion: reduce) {
+  #s-login .vl-tieude.lua-chop .vl-lua-sang { animation: none; } }
+/* Phòng khi HTML cũ còn sót 2 span chữ lửa: ẩn hẳn, khỏi hiện đè lên logo. */
+#s-login .vl-chien, #s-login .vl-rest { display: none; }
 
-/* Khung vàng hoa văn: viền kép + 4 góc trang trí + bóng sâu, nền tối cho chữ đọc rõ */
+/* h1 cũ ("Chiến Võ Lâm Xưa" bằng chữ gradient): logo lockup đã mang tên
+   game, ẩn hẳn ở mọi bố cục — khỏi trùng tên, khỏi tốn 1 lớp vẽ chữ. */
+#s-login #lg-form > h1 { display: none; }
+
+/* Khung vàng hoa văn: viền kép + 4 góc trang trí + bóng sâu, nền tối ĐẶC cho
+   chữ đọc rõ. Nền đặc thay cho lớp kính mờ cũ (gỡ backdrop-filter: xem
+   override ngay dưới — game.css đặt blur(6px) lên .box, tốn compositing
+   liên tục trên nền ảnh động). */
 #s-login .box { border: 2px solid #c9992f; border-radius: 10px;
   background:
     linear-gradient(#e8c268, #e8c268) left 12px top 12px / 36px 3px no-repeat,
@@ -62,167 +70,291 @@
     linear-gradient(#e8c268, #e8c268) left 12px bottom 12px / 3px 36px no-repeat,
     linear-gradient(#e8c268, #e8c268) right 12px bottom 12px / 36px 3px no-repeat,
     linear-gradient(#e8c268, #e8c268) right 12px bottom 12px / 3px 36px no-repeat,
-    linear-gradient(180deg, rgba(28, 22, 13, .88), rgba(12, 10, 8, .92));
+    linear-gradient(180deg, rgba(28, 22, 13, .96), rgba(12, 10, 8, .98));
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .55), inset 0 0 30px rgba(0, 0, 0, .45),
     0 0 0 3px rgba(56, 42, 16, .75), 0 0 0 4px rgba(224, 179, 90, .55), 0 20px 55px rgba(0, 0, 0, .7); }
+/* Gỡ kính mờ của game.css (độ đặc hiệu 2 id, thắng mọi thứ tự tải). */
+#s-login #lg-form.box { -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* Viên ngọc giữa mép trên khung */
+#s-login #lg-form::before { content: ""; position: absolute; top: -8px; left: 50%; z-index: 2;
+  width: 14px; height: 14px; transform: translateX(-50%) rotate(45deg);
+  background: linear-gradient(135deg, #f7dc8f, #c9992f);
+  box-shadow: 0 0 10px rgba(255, 200, 90, .8), 0 0 0 3px rgba(20, 14, 6, .85); }
 
-/* Ô nhập kiểu cổ: viền vàng, nền tối, chữ sáng; lúc focus sáng lên */
-#s-login #lg-form label { color: #e8cf96; font-weight: 600; }
-#s-login #lg-form input { background: rgba(0, 0, 0, .5); border: 1px solid rgba(224, 179, 90, .75);
-  border-radius: 6px; color: #ffeec2; box-shadow: inset 0 2px 8px rgba(0, 0, 0, .55); }
+/* Khung đăng nhập (kiểu khung code): lề trong + nhịp dọc chỉn chu */
+#s-login #lg-form { position: relative; min-width: 0; padding: 22px 24px 20px;
+  flex: none; width: min(420px, calc(100vw - 32px)); }
+
+/* Dòng giới thiệu + trạng thái máy chủ: căn giữa, nhỏ, gọn */
+#s-login #lg-form .lg-gioithieu { text-align: center; color: var(--muted); font-size: 13px;
+  line-height: 1.5; margin: 0 0 12px; }
+#s-login #lg-form .lg-sv { text-align: center; color: #b9a06a; font-size: 13px;
+  letter-spacing: .04em; margin: 0 0 14px; }
+#s-login #lg-form .lg-sv:empty { margin-bottom: 10px; }
+
+/* Ô nhập: 46px cho dễ chạm, chữ 16px (khỏi bị phóng to khi focus trên
+   điện thoại); lúc focus chỉ đổi viền + vòng tĩnh, không filter. */
+#s-login #lg-form label { display: block; color: #e8cf96; font-weight: 600; font-size: 13px;
+  letter-spacing: .04em; margin-bottom: 12px; }
+#s-login #lg-form input { display: block; width: 100%; box-sizing: border-box; height: 46px;
+  margin-top: 6px; padding: 0 12px; font-size: 16px;
+  background: rgba(0, 0, 0, .5); border: 1px solid rgba(224, 179, 90, .75);
+  border-radius: 8px; color: #ffeec2; box-shadow: inset 0 2px 8px rgba(0, 0, 0, .55); }
 #s-login #lg-form input:focus { border-color: #ffd76a; outline: none; background: rgba(0, 0, 0, .42);
-  box-shadow: inset 0 2px 8px rgba(0, 0, 0, .55), 0 0 0 2px rgba(255, 200, 90, .25), 0 0 14px rgba(255, 190, 60, .35); }
-
-/* Nút Đăng nhập vàng kiểu cổ */
-#s-login #lg-form button.main { background: linear-gradient(180deg, #f9e29a 0%, #e3b959 45%, #c1912f 100%);
-  color: #2a1c05; border: 1px solid #8a6420; border-radius: 6px; font-weight: 800;
-  letter-spacing: .08em; padding: 10px 26px; text-shadow: 0 1px 0 rgba(255, 255, 255, .35);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .55), 0 0 18px rgba(255, 190, 60, .25); }
-#s-login #lg-form button.main:hover { filter: brightness(1.07); }
-
-/* Dòng chia sẻ dưới khung: nhỏ lại cho hài hòa */
-#s-login #lg-form .lg-chiase { text-align: center; font-size: 12px; color: var(--muted); margin-top: 10px; }
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, .55), 0 0 0 2px rgba(255, 200, 90, .25); }
 
 /* Ô mật khẩu + nút mắt (chỉ ô mật khẩu có mắt; ô tài khoản luôn hiện, không mắt) */
-#s-login .lg-passwrap { position: relative; display: block; margin-top: 4px; }
-#s-login .lg-passwrap input { margin-top: 0; padding-right: 42px; }
-#s-login .lg-eye { position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
-  background: none; border: 0; padding: 7px; color: var(--muted); line-height: 0; }
+#s-login .lg-passwrap { position: relative; display: block; margin-top: 6px; }
+#s-login .lg-passwrap input { margin-top: 0; padding-right: 46px; }
+#s-login .lg-eye { position: absolute; right: 2px; top: 50%; transform: translateY(-50%);
+  background: none; border: 0; padding: 11px 9px; color: var(--muted); line-height: 0; }
 #s-login .lg-eye:hover { color: var(--gold2); border-color: transparent; }
-#s-login .lg-eye svg { width: 20px; height: 20px; }
+#s-login .lg-eye svg { width: 22px; height: 22px; }
 #s-login .lg-eye .lg-slash { display: none; }
 #s-login .lg-eye.on .lg-slash { display: block; }
 
-/* Hàng liên hệ dưới khung: link Fanpage + chỗ chờ QR Telegram */
+/* Báo lỗi: căn giữa, giữ chiều cao cố định khỏi nhảy khung khi lỗi đổi */
+#s-login #lg-form .lg-err { text-align: center; }
+
+/* Nút Đăng nhập: full-width, cao 48px, vàng kiểu cổ; lúc bấm chỉ đổi nền
+   (không filter, không transform). */
+#s-login #lg-form .row.end { margin: 2px 0 0; }
+#s-login #lg-form button.main { display: block; width: 100%; height: 48px; box-sizing: border-box;
+  background: linear-gradient(180deg, #f9e29a 0%, #e3b959 45%, #c1912f 100%);
+  color: #2a1c05; border: 1px solid #8a6420; border-radius: 8px; font-size: 16px; font-weight: 800;
+  letter-spacing: .08em; padding: 0 26px; text-shadow: 0 1px 0 rgba(255, 255, 255, .35);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .55); cursor: pointer; }
+#s-login #lg-form button.main:active { background: linear-gradient(180deg, #ffedae 0%, #eec766 45%, #d09c35 100%); }
+@media (hover: hover) {
+  #s-login #lg-form button.main:hover { background: linear-gradient(180deg, #ffedae 0%, #eec766 45%, #d09c35 100%); }
+}
+
+/* Nút Đăng ký: nút phụ viền vàng, full-width, rõ ràng (trước chỉ là chữ gạch
+   chân). Áp dụng ở mọi viewport kể từ bản màn rộng khung tối 01/12/2026
+   (bố cục tranh cũ từng đè thành pill chữ trong suốt đã bỏ). */
+#s-login #lg-form .lg-dk { display: block; width: 100%; box-sizing: border-box;
+  margin: 10px 0 0; padding: 11px 12px; background: transparent; cursor: pointer;
+  border: 1px solid rgba(224, 179, 90, .6); border-radius: 8px; color: #ffd76a;
+  font-size: 15px; font-weight: 700; letter-spacing: .04em; text-align: center; text-decoration: none; }
+#s-login #lg-form .lg-dk:active { background: rgba(224, 179, 90, .14); }
+
+/* Ghi chú dưới nút đăng ký + hàng liên hệ + dòng chia sẻ */
+#s-login #lg-form .lg-note { text-align: center; }
 #s-login .lg-lienhe { display: flex; align-items: center; justify-content: center; gap: 22px;
   margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(201, 154, 74, .35); }
 #s-login .lg-fanpage { display: inline-flex; align-items: center; gap: 7px; color: #cfe0ff;
-  text-decoration: none; font-weight: 600; }
+  text-decoration: none; font-weight: 600; font-size: 15px; }
 #s-login .lg-fanpage:hover { color: #fff; }
 #s-login .lg-fanpage svg { width: 22px; height: 22px; }
 #s-login .lg-qr { display: inline-flex; flex-direction: column; align-items: center; gap: 3px;
   color: var(--muted); font-size: 12px; }
-#s-login .lg-qr svg { width: 64px; height: 64px; border-radius: 4px; background: #fff; padding: 3px; }
+#s-login .lg-qr svg { width: 56px; height: 56px; border-radius: 4px; background: #fff; padding: 3px; }
 #s-login .lg-qr em { font-style: normal; }
+#s-login #lg-form .lg-chiase { text-align: center; font-size: 12.5px; line-height: 1.5;
+  color: var(--muted); margin-top: 10px; }
 
-/* Màn hẹp / màn thấp: tiêu đề khung trở lại trong khung, không đội lên trên */
-@media (max-width: 760px), (max-height: 520px) {
-  #s-login #lg-form { margin-top: 0; }
-  #s-login #lg-form > h1 { position: static; white-space: normal; margin-bottom: 14px; font-size: 26px; }
-  #s-login .vl-tieude { justify-content: center; text-align: center; padding: 4px 8px 0; }
-}
-/* Lưới màn ngang thấp: tiêu đề vào cột trái thay chỗ logo ảnh */
-@media (max-height: 520px) and (min-width: 501px) {
-  #s-login > .vl-tieude { grid-area: 1 / 1; align-self: center; }
-}
-/* Màn dọc hẹp: tiêu đề nằm trên khung */
-@media (max-width: 500px) {
-  #s-login .vl-tieude { padding: 6px 8px 0; }
-}
+/* Nút mở lại bảng cập nhật (kiểu khung code / màn hẹp). Từ bản màn rộng
+   khung tối 01/12/2026, nút nằm trong khung nên hiện ở mọi viewport và mở
+   lại được bảng cập nhật — không còn phải ẩn trên màn rộng như bố cục
+   tranh cũ. */
+#s-login #lg-form .lg-cn { display: block; margin: 8px auto 0; background: none; border: 0; cursor: pointer;
+  font-weight: 600; font-size: 12px; text-decoration: underline; color: #ffd76a; padding: 10px 12px; }
 
-/* Màn rộng: dùng ĐÚNG ảnh mẫu 7 (thủy mặc, chủ server chốt 22/11/2026 — tiêu đề
-   "Võ Lâm Truyền Kỳ I" liền nhau, không dấu gạch ngang) làm nền — form trong
-   suốt đè lên dải lụa vẽ sẵn. Ảnh 2448×1024 (tỉ lệ 2.3906); form là khung
-   hình giữ đúng tỉ lệ ảnh, ô nhập và nút đặt theo % đo từ ảnh. Màn hẹp/thấp
-   vẫn dùng kiểu khung code bên trên. */
-@media (min-width: 761px) and (min-height: 521px) {
-  #s-login { background: #e8e6e1; }
-  #s-login::before { display: none; }
-  #s-login .vl-tieude, #s-login #lg-form > h1, #s-login #lg-form .lg-sv,
-  #s-login #lg-form .lg-note, #s-login #lg-form .lg-lienhe,
-  #s-login #lg-form .lg-chiase, #s-login #lg-form .lg-gioithieu, #s-login #lg-form .lg-cn,
-  #s-login #lg-form::before { display: none; }
-  #s-login #lg-form { position: relative; width: min(100vw, calc(100vh * 2.390625));
-    aspect-ratio: 2448 / 1024; min-width: 0; margin: 0; padding: 0;
-    border: 0; border-radius: 0; box-shadow: none;
-    -webkit-backdrop-filter: none; backdrop-filter: none;
-    background: url("../../assets/ui/dang-nhap/thuy-mac.webp") 0 0 / 100% 100% no-repeat; }
-  /* Ô nhập nằm gọn trong dải lụa trắng vẽ sẵn, không đè lên chữ nhãn vẽ sẵn
-     (đo bằng điểm ảnh tối trên tranh 2448×1024: nhãn TK ~57.5–60%, dải TK
-     ~62–67.5%, nhãn MK ~67.8–69.8%, dải MK ~70–74.5%) */
-  #s-login #lg-form > label { position: absolute; margin: 0; font-size: 0; }
-  #s-login #lg-form > label.lg-tk { left: 33.0%; top: 62.0%; width: 34.0%; height: 4.8%; }
-  #s-login #lg-form > label.lg-mk { left: 33.0%; top: 70.4%; width: 34.0%; height: 3.8%; }
-  #s-login #lg-form input { width: 100%; height: 100%; margin: 0; padding: 0 4%;
-    background: transparent; border: 0; border-radius: 0; box-shadow: none;
-    color: #26221c; font-size: clamp(14px, 1.15vw, 21px); }
-  #s-login #lg-form .lg-passwrap { position: absolute; inset: 0; margin: 0; }
-  #s-login #lg-form .lg-passwrap input { padding: 0 13% 0 4%; }
-  #s-login #lg-form input:focus { outline: none; border-radius: 6px;
-    box-shadow: inset 0 0 0 2px rgba(160, 30, 20, .55), inset 0 0 18px rgba(160, 30, 20, .12); }
-  #s-login #lg-form input:-webkit-autofill { -webkit-box-shadow: inset 0 0 0 100px #f2efe9;
-    -webkit-text-fill-color: #26221c; caret-color: #26221c; transition: background-color 9999s ease-in-out 0s; }
-  #s-login #lg-form .lg-eye { right: 2%; padding: 6px; color: #4a4238; }
-  #s-login #lg-form .lg-eye svg { width: 22px; height: 22px; }
-  /* Nút trong suốt đè lên ấn đỏ vẽ sẵn (ấn đo bằng điểm ảnh đỏ: x 48.3–52.0%, y 77.4–86.2% — lấy rộng hơn cho dễ bấm) */
-  #s-login #lg-form .row.end { position: absolute; left: 44.0%; top: 76.5%; width: 12.0%; height: 11.0%;
-    display: block; margin: 0; padding: 0; }
-  #s-login #lg-form button.main { width: 100%; height: 100%; margin: 0; padding: 0;
-    background: transparent; border: 0; border-radius: 0; box-shadow: none;
-    color: transparent; text-shadow: none; cursor: pointer; }
-  #s-login #lg-form button.main:focus-visible { outline: 2px solid rgba(160, 30, 20, .8); outline-offset: 2px; border-radius: 6px; }
-  /* Báo lỗi đặt dưới ấn, trên hàng Fanpage/QR vẽ sẵn */
-  #s-login #lg-form .lg-err { position: absolute; left: 33%; top: 88.6%; width: 34%; margin: 0;
-    text-align: center; color: #b3261e; font-size: clamp(11px, .85vw, 14px); text-shadow: 0 1px 2px rgba(255, 255, 255, .8); }
-  /* Nút đăng ký: ngay dưới ấn ĐĂNG NHẬP vẽ sẵn (chủ server dặn 12:44 ngày 23/11/2026), cùng tâm với ấn, khỏi đè mã QR vẽ sẵn ở dưới */
-  #s-login #lg-form .lg-dk { position: absolute; left: 44.0%; top: 87.9%; width: 12.0%; box-sizing: border-box; margin: 0; padding: 2px 10px;
-    background: rgba(242, 239, 233, .94); border: 1px solid rgba(138, 42, 26, .45); border-radius: 20px; color: #8a2a1a; cursor: pointer;
-    font-size: clamp(11px, .85vw, 14px); font-weight: 700; text-align: center; text-decoration: underline; white-space: nowrap; }
-}
-
-/* Nút đăng ký: chữ gạch chân; màn hẹp / khung code thì vàng, màn rộng (tranh thủy mặc) thì mực đỏ theo ấn */
-#s-login #lg-form .lg-dk { background: none; border: 0; cursor: pointer; font-weight: 700; text-decoration: underline; }
-@media (max-width: 760px), (max-height: 520px) {
-  #s-login #lg-form .lg-dk { color: #ffd76a; margin-top: 10px; padding: 4px 8px; }
-}
-#s-login #lg-form .lg-gioithieu { text-align: center; color: var(--muted); font-size: 13px; margin: 0 0 10px; }
-
-/* Khung đăng ký bằng Gmail: nổi trên màn đăng nhập, khung vàng như khung đăng nhập */
+/* Khung đăng ký bằng Gmail: nổi trên màn đăng nhập, cùng ngôn ngữ khung vàng
+   (góc trang trí + viền kép + nền đặc, không blur, không animation). */
 .dk-modal { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center;
-  padding: 16px; background: rgba(10, 8, 5, .65); }
+  padding: 16px; box-sizing: border-box; background: rgba(10, 8, 5, .72); }
 .dk-modal[hidden] { display: none; }
-.dk-box { width: min(460px, 100%); max-height: calc(100vh - 32px); overflow-y: auto;
-  border: 2px solid #c9992f; border-radius: 10px; padding: 22px 24px;
-  background: linear-gradient(180deg, rgba(28, 22, 13, .97), rgba(12, 10, 8, .98));
+.dk-box { width: min(440px, 100%); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px);
+  overflow-y: auto; box-sizing: border-box;
+  border: 2px solid #c9992f; border-radius: 10px; padding: 22px 24px 20px;
+  background:
+    linear-gradient(#e8c268, #e8c268) left 12px top 12px / 36px 3px no-repeat,
+    linear-gradient(#e8c268, #e8c268) left 12px top 12px / 3px 36px no-repeat,
+    linear-gradient(#e8c268, #e8c268) right 12px top 12px / 36px 3px no-repeat,
+    linear-gradient(#e8c268, #e8c268) right 12px top 12px / 3px 36px no-repeat,
+    linear-gradient(#e8c268, #e8c268) left 12px bottom 12px / 36px 3px no-repeat,
+    linear-gradient(#e8c268, #e8c268) left 12px bottom 12px / 3px 36px no-repeat,
+    linear-gradient(#e8c268, #e8c268) right 12px bottom 12px / 36px 3px no-repeat,
+    linear-gradient(#e8c268, #e8c268) right 12px bottom 12px / 3px 36px no-repeat,
+    linear-gradient(180deg, rgba(28, 22, 13, .98), rgba(12, 10, 8, .99));
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .55), 0 20px 55px rgba(0, 0, 0, .7); color: #e8cf96; }
 .dk-box h2 { margin: 0 0 8px; text-align: center; font-family: "Palatino Linotype", "Book Antiqua", "Noto Serif", serif;
-  font-size: 26px; font-weight: 900; font-style: italic;
+  font-size: 26px; font-weight: 900; font-style: italic; letter-spacing: .02em;
   background: linear-gradient(180deg, #fff3c4 0%, #f0c75e 55%, #b8860b 100%);
   -webkit-background-clip: text; background-clip: text; color: transparent; }
-.dk-box .dk-note { font-size: 13px; color: var(--muted); margin: 0 0 12px; }
-.dk-box label { display: block; font-weight: 600; margin-bottom: 10px; }
-.dk-box input { display: block; width: 100%; margin-top: 4px; box-sizing: border-box;
-  background: rgba(0, 0, 0, .5); border: 1px solid rgba(224, 179, 90, .75); border-radius: 6px;
-  color: #ffeec2; padding: 9px 10px; box-shadow: inset 0 2px 8px rgba(0, 0, 0, .55); }
+.dk-box .dk-note { font-size: 13px; line-height: 1.5; color: var(--muted); margin: 0 0 14px; text-align: center; }
+.dk-box label { display: block; font-weight: 600; font-size: 13px; letter-spacing: .04em; margin-bottom: 12px; }
+.dk-box input { display: block; width: 100%; height: 46px; margin-top: 6px; box-sizing: border-box;
+  background: rgba(0, 0, 0, .5); border: 1px solid rgba(224, 179, 90, .75); border-radius: 8px;
+  color: #ffeec2; padding: 0 12px; font-size: 16px; box-shadow: inset 0 2px 8px rgba(0, 0, 0, .55); }
 .dk-box input:focus { border-color: #ffd76a; outline: none; box-shadow: inset 0 2px 8px rgba(0, 0, 0, .55), 0 0 0 2px rgba(255, 200, 90, .25); }
-.dk-box .dk-nut { margin-top: 14px; }
-.dk-box .dk-xong { text-align: center; margin: 12px 0 0; }
+.dk-box .lg-err { text-align: center; }
+.dk-box .dk-nut { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.dk-box .dk-nut button { box-sizing: border-box; height: 46px; border-radius: 8px; font-size: 15px;
+  font-weight: 700; cursor: pointer; padding: 0 14px; }
+.dk-box .dk-nut button.main { flex: 1 1 100%; order: -1;
+  background: linear-gradient(180deg, #f9e29a 0%, #e3b959 45%, #c1912f 100%);
+  color: #2a1c05; border: 1px solid #8a6420; letter-spacing: .05em; }
+.dk-box .dk-nut button.main:active { background: linear-gradient(180deg, #ffedae 0%, #eec766 45%, #d09c35 100%); }
+.dk-box .dk-nut button.ghost { flex: 1 1 auto; background: transparent; color: #ffd76a;
+  border: 1px solid rgba(224, 179, 90, .6); }
+.dk-box .dk-nut button.ghost:active { background: rgba(224, 179, 90, .14); }
+.dk-box .dk-nut button[hidden] { display: none; }
+.dk-box .dk-xong { text-align: center; margin: 12px 0 0; line-height: 1.5; }
 .dk-box .dk-link { background: none; border: 0; color: #ffd76a; cursor: pointer; font-weight: 700; text-decoration: underline; padding: 0; }
 
-/* Nút mở lại bảng cập nhật ở màn đăng nhập (kiểu khung code / màn hẹp — màn rộng tranh thủy mặc ẩn như các dòng chữ khác) */
-#s-login #lg-form .lg-cn { display: block; margin: 8px auto 0; background: none; border: 0; cursor: pointer;
-  font-weight: 600; font-size: 12px; text-decoration: underline; color: #ffd76a; padding: 4px 8px; }
-
-/* Bảng "Vừa cập nhật những gì" (Huy 09:43 27/11/2026): nổi trên màn chờ / đăng nhập, khung vàng như khung đăng ký */
+/* Bảng "Vừa cập nhật những gì" (Huy 09:43 27/11/2026): nổi trên màn chờ /
+   đăng nhập, cùng ngôn ngữ khung vàng, không blur, không animation. */
 .cn-mo { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center;
-  padding: 16px; box-sizing: border-box; background: rgba(10, 8, 5, .65); }
-.cn-bang { width: min(480px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; box-sizing: border-box;
+  padding: 16px; box-sizing: border-box; background: rgba(10, 8, 5, .72); }
+.cn-bang { width: min(480px, 100%); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px);
+  overflow-y: auto; box-sizing: border-box;
   border: 2px solid #c9992f; border-radius: 10px; padding: 18px 22px 16px;
-  background: linear-gradient(180deg, rgba(28, 22, 13, .97), rgba(12, 10, 8, .98));
+  background:
+    linear-gradient(#e8c268, #e8c268) left 12px top 12px / 36px 3px no-repeat,
+    linear-gradient(#e8c268, #e8c268) left 12px top 12px / 3px 36px no-repeat,
+    linear-gradient(#e8c268, #e8c268) right 12px top 12px / 36px 3px no-repeat,
+    linear-gradient(#e8c268, #e8c268) right 12px top 12px / 3px 36px no-repeat,
+    linear-gradient(#e8c268, #e8c268) left 12px bottom 12px / 36px 3px no-repeat,
+    linear-gradient(#e8c268, #e8c268) left 12px bottom 12px / 3px 36px no-repeat,
+    linear-gradient(#e8c268, #e8c268) right 12px bottom 12px / 36px 3px no-repeat,
+    linear-gradient(#e8c268, #e8c268) right 12px bottom 12px / 3px 36px no-repeat,
+    linear-gradient(180deg, rgba(28, 22, 13, .98), rgba(12, 10, 8, .99));
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .55), 0 20px 55px rgba(0, 0, 0, .7); color: #e8cf96; }
 .cn-dau { display: flex; align-items: flex-start; gap: 8px; }
 .cn-dau h2 { flex: 1; margin: 0; text-align: center; font-family: "Palatino Linotype", "Book Antiqua", "Noto Serif", serif;
-  font-size: 24px; font-weight: 900; font-style: italic;
+  font-size: 24px; font-weight: 900; font-style: italic; letter-spacing: .02em;
   background: linear-gradient(180deg, #fff3c4 0%, #f0c75e 55%, #b8860b 100%);
   -webkit-background-clip: text; background-clip: text; color: transparent; }
-.cn-dong { flex: none; background: none; border: 0; color: #e8cf96; font-size: 18px; line-height: 1; cursor: pointer; padding: 2px 4px; }
+.cn-dong { flex: none; background: none; border: 0; color: #e8cf96; font-size: 18px; line-height: 1; cursor: pointer; padding: 8px 10px; }
 .cn-ngay { margin: 4px 0 0; text-align: center; font-size: 12px; color: #b9a06a; }
 .cn-muc { margin: 12px 0 0; padding: 0; list-style: none; font-size: 14px; line-height: 1.55; }
 .cn-muc li { position: relative; padding-left: 16px; margin-bottom: 8px; }
 .cn-muc li::before { content: "•"; position: absolute; left: 2px; color: #f0c75e; }
 .cn-chan { margin-top: 14px; text-align: center; position: sticky; bottom: 0; padding: 10px 0 2px;
-  background: linear-gradient(180deg, rgba(12, 10, 8, .98), rgba(12, 10, 8, .98)); }
-@media (max-width: 480px) { .cn-dau h2 { font-size: 21px; } }
+  background: linear-gradient(180deg, rgba(12, 10, 8, .99), rgba(12, 10, 8, .99)); }
 .cn-ro { background: linear-gradient(#f6d77e, #c88a2a 55%, #9a6418); border: 1px solid #7a520f; border-radius: 6px;
-  color: #241a08; font-weight: 700; font-size: 15px; padding: 8px 34px; cursor: pointer; }
-.cn-ro:active { filter: brightness(1.1); }
+  color: #241a08; font-weight: 700; font-size: 15px; padding: 10px 34px; cursor: pointer; }
+.cn-ro:active { background: linear-gradient(#ffe9a8, #d99a35 55%, #a86e1c); }
+@media (max-width: 480px) { .cn-dau h2 { font-size: 21px; } }
+
+
+/* Màn ngang thấp: lưới 2 cột của game.css (trái: logo, phải: khung). Logo
+   ngang vào cột trái; khung được cuộn trong ô lưới nếu cao hơn màn hình. */
+@media (max-height: 520px) and (min-width: 501px) {
+  #s-login > .vl-tieude { grid-area: 1 / 1; align-self: center; width: auto; padding: 0; }
+  #s-login .vl-tieude .vl-wrap-ngang { display: inline-block; }
+  #s-login .vl-tieude img.vl-logo-ngang { height: clamp(72px, 22vh, 112px); width: auto; max-width: 100%; }
+  #s-login > #lg-form { min-height: 0; overflow-y: auto; padding: 16px 20px 14px; width: auto; }
+  #s-login #lg-form::before { display: none; } /* vien ngoc mep tren: khung sat mep man hinh, khoi bi cat nua vien */
+  #s-login #lg-form .lg-gioithieu { display: none; }
+  #s-login .lg-lienhe { margin-top: 10px; padding-top: 10px; }
+  #s-login .lg-qr svg { width: 44px; height: 44px; }
+}
+
+/* Màn cao (≥521px): cột giữa căn giữa theo chiều dọc — logo ngang phía trên
+   khung, chân trang vào luồng sau khung. Bố cục cũ (form trong suốt đè lên
+   tranh thuy-mac.webp, ô nhập/nút đặt theo % lên dải lụa + ấn vẽ sẵn, Đăng Ký
+   chỉ là chữ nhỏ, Fanpage/Telegram tí hon vẽ trong tranh) đã bỏ hẳn
+   01/12/2026. Không animation/filter/backdrop-filter. */
+@media (min-height: 521px) {
+  /* Cột giữa, căn giữa bằng lề tự động (margin auto) để màn thấp vẫn cuộn
+     được từ đầu, không bị cắt đỉnh như justify-content:center khi tràn. */
+  #s-login { flex-direction: column; align-items: center; justify-content: flex-start;
+    gap: clamp(6px, 1.6vh, 18px); padding: 10px 0 54px; overflow-y: auto; }
+  /* Lớp tối mờ ::before của game.css giữ nguyên (khỏi display:none):
+     làm nền tranh dịu lại, khung + logo nổi rõ. */
+  #s-login .vl-tieude { width: auto; margin-top: auto; padding: 0; }
+  #s-login .vl-tieude .vl-wrap-ngang { display: inline-block; }
+  #s-login .vl-tieude img.vl-logo-ngang { height: clamp(88px, 13vh, 124px); width: auto;
+    max-width: min(520px, calc(100vw - 24px)); }
+  /* Khung dùng đúng luật .box nền (viền kép + góc trang trí + nền đặc + viên
+     ngọc mép trên): chỉ đặt chiều rộng. */
+  #s-login #lg-form { flex: none; width: min(420px, calc(100vw - 32px)); }
+  /* Chân trang vào luồng sau khung thay vì tuyệt đối ở đáy:
+     khỏi đè lên đáy khung khi khung cao hơn màn hình; chữ/kiểu giữ nguyên.
+     Lề dưới tự động của chân trang cùng lề trên tự động của logo căn giữa
+     cả cột (logo + khung + chân trang) khi còn thừa chỗ, thiếu chỗ thì cuộn. */
+  #s-login > .ak-chan { position: relative; left: auto; bottom: auto; transform: none;
+    flex: none; width: min(980px, calc(100vw - 24px)); margin-top: 0; margin-bottom: auto; }
+  /* Mọi phần tử trong khung giữ luật nền: ô nhập 46px/chữ 16px full-width,
+     nút Đăng nhập vàng full-width 48px, nút Đăng Ký viền vàng rõ ràng, dòng
+     lỗi/bảng giới thiệu/trạng thái/hàng Fanpage/Telegram/chia sẻ và nút "Xem
+     cập nhật mới" đều hiện trong khung. */
+  #s-login #lg-form > h1 { display: none; } /* logo đã mang tên game */
+  /* Mẹo chống Chrome tô vàng ô autofill (có từ trước, chỉ chạy khi autofill):
+     giữ nền tối cho khớp khung thay vì nền giấy sáng của bố cục cũ. */
+  #s-login #lg-form input:-webkit-autofill { -webkit-box-shadow: inset 0 0 0 100px #1a1409;
+    -webkit-text-fill-color: #ffeec2; caret-color: #ffeec2; transition: background-color 9999s ease-in-out 0s; }
+}
+
+/* Màn chọn máy chủ (thiết kế lại 01/12/2026, cùng đợt demo đăng nhập, lệnh
+   13:26): cùng ngôn ngữ khung tối viền vàng + lockup sua5 như màn đăng nhập.
+   Thẻ máy chủ: logo app + tên + huy hiệu số, không mô tả (template main.js);
+   lưới 1 cột mọi cỡ màn hình để thẻ rộng rãi, logo + huy hiệu không bị ép
+   (màn rộng 3 cột làm thẻ 1 máy chủ hẹp ~290px, logo/tên/huy hiệu chen nhau
+   — xem drill SAU-THE; chỉ 1 máy chủ nên xếp chồng là đủ, thêm máy chủ sau
+   cũng xếp chồng đọc rõ).
+   Nền tranh selectsever.webp không có trong cây (game.css trỏ tới file
+   không tồn tại) nên nền là màu tối đặc #0b0c0d có sẵn — không bịa thêm
+   ảnh nền. Không animation/filter/backdrop-filter (gỡ kính mờ của game.css
+   bằng độ đặc hiệu 1 id + 2 class). */
+#s-server { flex-direction: column; align-items: center; justify-content: flex-start;
+  gap: clamp(6px, 1.6vh, 18px); padding: 10px 0 54px; overflow-y: auto; }
+#s-server .sv-tieude { flex: none; align-self: center; margin-top: auto; padding: 0 12px;
+  text-align: center; pointer-events: none; user-select: none; }
+#s-server .sv-logo { display: block; margin: 0 auto; height: clamp(88px, 13vh, 124px); width: auto;
+  max-width: min(520px, calc(100vw - 24px)); border: 0;
+  pointer-events: none; -webkit-user-drag: none; }
+#s-server .box.wide { flex: none; width: min(920px, calc(100vw - 32px)); min-width: 0;
+  margin-bottom: auto; padding: 22px 24px 20px; border: 2px solid #c9992f; border-radius: 10px;
+  background:
+    linear-gradient(#e8c268, #e8c268) left 12px top 12px / 36px 3px no-repeat,
+    linear-gradient(#e8c268, #e8c268) left 12px top 12px / 3px 36px no-repeat,
+    linear-gradient(#e8c268, #e8c268) right 12px top 12px / 36px 3px no-repeat,
+    linear-gradient(#e8c268, #e8c268) right 12px top 12px / 3px 36px no-repeat,
+    linear-gradient(#e8c268, #e8c268) left 12px bottom 12px / 36px 3px no-repeat,
+    linear-gradient(#e8c268, #e8c268) left 12px bottom 12px / 3px 36px no-repeat,
+    linear-gradient(#e8c268, #e8c268) right 12px bottom 12px / 36px 3px no-repeat,
+    linear-gradient(#e8c268, #e8c268) right 12px bottom 12px / 3px 36px no-repeat,
+    linear-gradient(180deg, rgba(28, 22, 13, .96), rgba(12, 10, 8, .98));
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .55), inset 0 0 30px rgba(0, 0, 0, .45),
+    0 0 0 3px rgba(56, 42, 16, .75), 0 0 0 4px rgba(224, 179, 90, .55), 0 20px 55px rgba(0, 0, 0, .7);
+  -webkit-backdrop-filter: none; backdrop-filter: none; }
+#s-server .box.wide::before { content: ""; position: absolute; top: -8px; left: 50%; z-index: 2;
+  width: 14px; height: 14px; transform: translateX(-50%) rotate(45deg);
+  background: linear-gradient(135deg, #f7dc8f, #c9992f);
+  box-shadow: 0 0 10px rgba(255, 200, 90, .8), 0 0 0 3px rgba(20, 14, 6, .85); }
+#s-server .box.wide h1 { text-align: center; margin-bottom: 16px; }
+#s-server .cards { grid-template-columns: 1fr; gap: 12px; }
+#s-server .card { gap: 14px; min-height: 84px; padding: 10px 18px 10px 12px; }
+#s-server .card .sv-logo { flex: none; width: 64px; height: 64px; border-radius: 50%;
+  border: 2px solid #e8c268; object-fit: cover; pointer-events: none; }
+#s-server .card b { flex: 1; min-width: 0; font-size: 20px; }
+#s-server .card .sv-so { flex: none; display: flex; align-items: center; justify-content: center;
+  width: 56px; height: 56px; border-radius: 50%;
+  border: 2px solid #e8c268; box-shadow: inset 0 0 0 2px #171310, inset 0 0 0 4px rgba(232, 194, 104, .55);
+  background: #241b0e; color: #ffd76a; font-family: Georgia, "Times New Roman", serif;
+  font-size: 26px; font-weight: 700; line-height: 1; }
+@media (max-width: 520px) {
+  #s-server .card { gap: 10px; min-height: 76px; padding: 8px 14px 8px 10px; }
+  #s-server .card .sv-logo { width: 56px; height: 56px; }
+  #s-server .card .sv-so { width: 48px; height: 48px; font-size: 22px; }
+}
+#s-server .card { display: flex; align-items: center; min-height: 60px; padding: 14px 20px;
+  background: #171310; border: 1px solid rgba(224, 179, 90, .45); border-radius: 8px; }
+#s-server .card b { font-size: 19px; line-height: 1.3; margin: 0;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#s-server .card:hover { border-color: #ffd76a; background: #1e1812; }
+#s-server .card:focus-visible { outline: 2px solid #ffd76a; outline-offset: 2px; }
+#s-server .row.end { margin: 16px 0 0; }
+#s-server #sv-back { height: 48px; padding: 0 26px; font-size: 15px; font-weight: 700;
+  color: #ffd76a; border: 1px solid rgba(224, 179, 90, .6); border-radius: 8px; background: transparent; }
+#s-server #sv-back:active { background: rgba(224, 179, 90, .14); }
+@media (max-width: 520px) { #s-server #sv-back { width: 100%; } }
+@media (max-height: 520px) {
+  #s-server { padding-bottom: 16px; }
+  #s-server .sv-logo { height: clamp(60px, 17vh, 88px); }
+}
+

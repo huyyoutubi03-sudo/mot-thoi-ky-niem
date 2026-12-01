@@ -1,18 +1,17 @@
-// Chế độ điện thoại dựng dọc (anh 29/10: "đưa lên chơi trên web, điện thoại" — chọn mẫu 1 Cổ phong của mau-dien-thoai/, "đơn giản nhưng hiệu
-// quả"): thanh trên (chân dung, tên, sinh lực / nội lực / kinh nghiệm, tiền), cảnh game ở giữa (bản đồ nhỏ, tự đánh, ô T · P · 1–6, cần điều
-// khiển), bảng chức năng + 5 thẻ ở dưới. Cửa sổ client mở trong bảng dưới, co vừa bề ngang (2 cửa sổ: xếp cạnh nhau); khung hỏi / hội thoại
-// NPC giữa màn hình. Chạm: chạm = bấm chuột trái, chạm giữ = chuột phải (món: nhấc lên để kéo), chạm món lần đầu = xem món + hàng nút việc
-// làm (Mặc, Uống, Bán…). Xoay ngang: về giao diện máy tính. Bản máy tính không đổi gì — chỉ thêm lớp body.dt (game.css) khi bật.
+// Chế độ điện thoại — CHỈ bố cục ngang (Huy 00:39 01/12/2026: bỏ hẳn bản đứng, đăng nhập là tự động xoay ngang; bản đứng cũ đã xóa hẳn,
+// kể cả nhánh dọc trong tick/_apDung/_xepCuaSo và luật CSS dọc — xem demo/1-xoa-doc/BAO-CAO.md): thanh trạng thái góc trái trên, hàng icon
+// cạnh bản đồ nhỏ, ô T · P · 1–6 + Tự đánh xếp vòng góc phải dưới, cần điều khiển góc trái dưới; mở thẻ = trang chức năng che cả màn (cột thẻ
+// trái). Cửa sổ client mở trong trang chức năng, co vừa màn; khung hỏi / hội thoại NPC giữa màn hình. Chạm: chạm = bấm chuột trái, chạm giữ
+// = chuột phải (món: nhấc lên để kéo), chạm món lần đầu = xem món + hàng nút việc làm (Mặc, Uống, Bán…). Bản máy tính không đổi gì — chỉ thêm
+// lớp body.dt + body.dt-ngang (game.css) khi bật.
 // Sửa 29/10 lần 2 (anh thử Red Magic): bảng Giang hồ đè lên cảnh, hình game đứng yên khi mở / thu gọn; bỏ nút trùng (Nhận thưởng ở thanh trên,
 // Giúp đỡ + Tin cập nhật ở Hệ thống); chạm chân dung = chọn chân dung (hiện một mình); khung chat riêng; nút việc làm của món; cần điều khiển.
 // Sửa 30/10 (anh thử lần 2): Hành trang = Túi tử mẫu + Hành trang cạnh nhau (anh chọn mẫu A trong 2 bản nháp); mọi bảng đè lên cảnh, hình game
 // không đổi; bảng của các thẻ (cả cửa sổ khác, khung chat) cao như nhau; kéo món tới ô muốn thả (bỏ giữ = mặc); nút Nói chuyện (chạm NPC trên
 // cảnh không mở hội thoại nữa).
-// Màn NGANG (anh 30/10: "chơi màn hình ngang thì sao — làm đa chiều cho người chơi tự do chọn", chọn mẫu 2 "Vòng kỹ năng" của
-// mau-dien-thoai/dung-mau-ngang.cjs): điện thoại xoay ngang (cao ≤ NGANG_CAO) -> body.dt-ngang: thanh trạng thái góc trái trên, hàng icon
-// (Nhận thưởng, Toàn màn hình, 5 thẻ) cạnh bản đồ nhỏ, ô T · P · 1–6 + Tự đánh xếp vòng góc phải dưới (hình kỹ năng cắt tròn), cần điều khiển
-// góc trái dưới; mở thẻ = trang chức năng che cả màn (cột thẻ trái) — Hành trang: Trang bị + Túi tử mẫu + Hành trang cùng lúc; chat nửa trái.
-// Sửa 30/10 lần 3 (anh thử màn ngang): vào game là thu gọn (dọc: bảng Giang hồ; ngang: hàng icon — nút Mở rộng / Thu gọn cạnh bản đồ nhỏ),
+// Bố cục ngang (anh 30/10 chọn mẫu 2 "Vòng kỹ năng" của mau-dien-thoai/dung-mau-ngang.cjs, Huy chốt chỉ còn bố cục này 01/12/2026):
+// body.dt-ngang luôn bật cùng body.dt; Hành trang: Trang bị + Túi tử mẫu + Hành trang cùng lúc; chat nửa trái / giữa-dưới.
+// Sửa 30/10 lần 3 (anh thử màn ngang): vào game là thu gọn (hàng icon — nút Mở rộng / Thu gọn cạnh bản đồ nhỏ),
 // Nhận thưởng vào bảng Giang hồ (anh sẽ gom thêm các loại thưởng vào đây), cỡ giao diện 100 / 90 / 85 / 80% (Trợ Thủ → Khác — _datCo).
 // Sửa 30/10 lần 4: chạm bản đồ nhỏ = bản đồ lớn (kéo được nếu là bản đồ đầy đủ, chạm chỗ nào nhân vật chạy tới đó — _moBdl); nút Giao dịch (mở /
 // đóng giao dịch) thay nút Bản đồ của bảng Giang hồ; chạm giữ người chơi khác = menu người chơi (main.js mouseAct); khung giao dịch kéo thả món.
@@ -22,13 +21,14 @@
 // tác"; "đang kéo chiêu mà kéo thanh di chuyển thì nhân vật ưu tiên di chuyển"): nút khóa ô kỹ năng bên trái hàng ô dưới (datOKhoa); cần điều
 // khiển được ưu tiên hơn ngắm chiêu (_ngam); ngón thứ hai (ngón kia giữ cần) chạm / kéo ô kỹ năng vẫn được (_cham g2, _ngam).
 // Sửa 31/10 lần 14 (anh thử: "khung ô kĩ năng và vật phẩm cần thiết kế lại vị trí để tránh rối thao tác, phóng to hơn"; "chỗ chat và cái joystick
-// điều chỉnh vị trí, bị cấn quá" — chọn kiểu B trong ảnh so): hàng chiêu to + hàng vật phẩm tách riêng (_xepO), cần lên cao lệch vào giữa, nút Chat
+// điều chỉnh vị trí, bị cấn quá" — chọn kiểu B trong ảnh so): hàng chiêu to + hàng vật phẩm tách riêng (vòng kỹ năng _vong), cần lên cao lệch vào giữa, nút Chat
 // lên trên; nút Vứt món trong túi (_hanh / _lam); dòng tin đủ chữ (game.css .dt-tin).
 // Bật: điện thoại tự bật (anh 31/10 "cho phép mở link trên giao diện điện thoại" — laDienThoai); ?dt=0 tắt hẳn ở máy đó, ?dt=1 bật cả ở máy khác
 // (nhớ ở máy — localStorage vl_dt "1" / "0").
 // Máy tính dùng chuột (anh 02/11: "kéo hẹp trang web thì thay giao diện PC thành giao diện mobile — kéo vào thì quá nhỏ, khó đọc"): cửa sổ dựng
-// dọc và hẹp hơn MT_RONG -> giao diện điện thoại dọc, kéo rộng lại -> giao diện máy tính (this.mt — không có màn ngang, cỡ giao diện luôn 100%
-// vì trình duyệt máy tính bỏ qua viewport, cần điều khiển mặc định tắt). Chuột vẫn bấm NPC / vật trên đất như máy tính (main.js mouseAct).
+// dọc và hẹp hơn MT_RONG -> giao diện điện thoại (CHỈ bố cục ngang từ 01/12/2026, kể cả khi cửa sổ đang dọc), kéo rộng lại -> giao diện máy tính
+// (this.mt — cỡ giao diện luôn 100% vì trình duyệt máy tính bỏ qua viewport, cần điều khiển mặc định tắt). Chuột vẫn bấm NPC / vật trên đất như
+// máy tính (main.js mouseAct).
 //   DienThoai.bat() -> true | false;  DienThoai.cheDo() -> "dt" | "mt" | "" (main.js: dựng D khi khác "", api.mt khi "mt")
 //   const D = new DienThoai(api); D.tick() mỗi khung; D.neoY() -> chỗ nhân vật theo chiều dọc màn hình (0..1)
 //   D.can / D.datCan(true | false) — cần điều khiển (Trợ Thủ → Khác)
@@ -44,13 +44,11 @@ import { TDH } from "./thuong-de.js"; // nút Thượng đế / Ghi hình trên 
 
 const A = "assets/";
 const TREN = 68, TAB = 58; // cao thanh trên / dải thẻ dưới
-const HT_W = 432, HT_H = 474; // Túi tử mẫu + Hành trang cạnh nhau: rộng 2 khung client (+ 4 điểm hở), cao khung Hành trang
 const O_TUI = 28; // 1 ô lưới túi / rương (windows.js UNIT)
 const NOI_R = 200; // nút Nói chuyện: NPC trong tầm này (khoảng cách bản đồ như World — trục dọc × 2)
 const NHAT_R = 300; // nút Nhặt: vật trên đất trong tầm này (đo như NOI_R)
 const TIN_HIEN = 6000; // dòng tin trên cảnh (trên nút Chat) hiện chừng này ms kể từ tin mới nhất rồi mờ đi
 const LECH = 40; // món đang kéo nổi trên ngón tay chừng này điểm (ngón khỏi che món + ô sẽ thả)
-const NGANG_CAO = 500; // xoay ngang mà bề cao ≤ chừng này = điện thoại -> màn ngang; máy tính bảng / màn to: giao diện máy tính
 const MT_RONG = 800; // máy tính: cửa sổ dựng dọc hẹp hơn chừng này -> giao diện điện thoại (giao diện máy tính 1024 phải thu dưới ~78%)
 const RAY = 72; // màn ngang: cột thẻ bên trái của trang chức năng
 // màn ngang — vòng kỹ năng góc phải dưới (tâm cách góc 62 điểm): [chọn ô, cỡ, vòng (0 giữa · 1 trong · 2 ngoài), góc (180 = bên trái tâm, 90 = trên)]
@@ -61,9 +59,8 @@ const RAY = 72; // màn ngang: cột thẻ bên trái của trang chức năng
 const O_VONG = [['.jx-skill[data-skill="left"]', 70, 0, 0], ['.jx-skill[data-skill="right"]', 52, 2, 176], ['.jx-slot[data-slot="0"]', 42, 1, 174],
   ['.jx-slot[data-slot="1"]', 42, 1, 138], ['.jx-slot[data-slot="2"]', 46, 1, 102], ['.jx-slot[data-slot="3"]', 46, 1, 66],
   ['.jx-slot[data-slot="4"]', 42, 2, 152], ['.jx-slot[data-slot="5"]', 42, 2, 90]];
-// nút Lên / xuống ngựa (anh 10/11: "đưa nút lên xuống ngựa, thu nhỏ xíu ra màn hình chính để tiện thao tác trên mobile ngang dọc"): màn ngang = ô
-// tròn vòng ngoài, chỗ nút Tự đánh cũ (Tự đánh lên thanh dưới tên bãi như màn dọc — anh: "chỗ bật/tắt tự đánh chưa có trên màn hình chính");
-// màn dọc = bên trái nút khóa ô kỹ năng (--dt-ngr / --dt-ngt — _xepO). Chỉ hiện khi nhân vật đang mặc ngựa
+// nút Lên / xuống ngựa (anh 10/11: "đưa nút lên xuống ngựa, thu nhỏ xíu ra màn hình chính để tiện thao tác trên mobile"): ô tròn vòng ngoài,
+// chỗ nút Tự đánh cũ (Tự đánh lên thanh dưới tên bãi — anh: "chỗ bật/tắt tự đánh chưa có trên màn hình chính"). Chỉ hiện khi nhân vật đang mặc ngựa
 const NGUA_VONG = [40, 2, 118]; // Huy 29/11/2026: góc 128 -> 118 (vòng ngoài co 150 -> 130, giữ khe với slot 4/5)
 const OK_VONG = [36, 2, 198]; // nút khóa ô kỹ năng (datOKhoa): vòng ngoài, dưới ô 1 — góc 194 -> 198 (giữ khe với chiêu phải, khỏi chạm mép dưới)
 // ổ khóa của nút khóa ô kỹ năng: quai đóng (.k — khóa: chỉ dùng) / quai nhấc, chân trái ra khỏi thân (.m — mở: chỉ gắn); game.css .dt-okhoa
@@ -103,7 +100,6 @@ const LUOI = [
   ["Khóa an toàn", "khoaat", (D) => D.nut("KhoaAnToan")], // anh 10/11 — mật khẩu cấp 2 / đổi mật khẩu (src/game/khoaantoan.js); luôn là ô cuối (setKhoaAnToan)
 ]; // Chợ Trời (anh 02/11 — "dùng 1 icon mở giao diện chợ trời") thay chỗ Phòng chat (khung phòng chat cần máy chủ chưa làm — vẫn mở ở thẻ Phòng của khung chat)
 const L_GIAODICH = 6, L_NGOI = 8, L_NGUA = 9, L_HETHONG = 11, L_NHANTHUONG = 12;
-const LUOI_CAO = 220; // cao bảng Giang hồ (tiêu đề + 2 hàng nút + Việc cần làm) — đo lại khi bảng hiện (_doLuoi)
 // dải thẻ dưới: [chữ, icon, cửa sổ, nút của thanh dưới máy tính]
 const THE = [["Giang hồ", "giangho"], ["Nhân vật", "nhanvat", "status", "Status"], ["Võ công", "vocong", "skills", "Skills"], ["Hành trang", "hanhtrang", "items", "Items"], ["Trợ Thủ", "trothu", "trothu"]];
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -113,11 +109,6 @@ function ic(k, s, f = 0) {
   const o = IC[k], nen = o.n > 1 ? `background-size:${o.n * 100}% 100%;background-position:${(Math.min(f, o.n - 1) / (o.n - 1)) * 100}% 0` : "background-size:contain;background-position:center";
   return `<i class="dt-ic${o.n === 3 ? " f3" : ""}" style="width:${s}px;height:${s}px;background-image:url('${o.src}');${nen}"></i>`;
 }
-// 8 ô của thanh dưới máy tính giữ lại trên cảnh (góc phải dưới, 2 hàng × 4): hàng trên ô T, P, 5, 6 (anh 31/10 "2 ô trái phải nên để vào đây
-// cho dễ" — chỗ ô 3, 4 cũ: kéo ngắm chiêu từ đó còn chỗ cho vòng điều khiển), hàng dưới ô 1–4; [chọn ô, chữ góc, cột tính từ phải, hàng tính từ dưới]
-// — chỗ, cỡ: _xepO
-const O_NHANH = [['.jx-slot[data-slot="3"]', "4", 0, 0], ['.jx-slot[data-slot="2"]', "3", 1, 0], ['.jx-slot[data-slot="1"]', "2", 2, 0], ['.jx-slot[data-slot="0"]', "1", 3, 0],
-  ['.jx-slot[data-slot="5"]', "6", 0, 1], ['.jx-slot[data-slot="4"]', "5", 1, 1], ['.jx-skill[data-skill="right"]', "P", 2, 1], ['.jx-skill[data-skill="left"]', "T", 3, 1]];
 // nút việc làm của món (anh 29/10: "chưa mang được đồ — quy tắc trên máy tính khác trên điện thoại, thiết kế cách mang đồ khác"): đọc từ dòng
 // gợi ý của ô xem món (windows.js tipHint) — "Bấm: cầm lên · Chuột phải: mặc · Ctrl + chuột phải: bán" -> [Mặc] [Cầm lên] [Bán]; bấm nút =
 // gửi đúng sự kiện chuột đó vào món (việc của chuột phải lên đầu). "Cầm lên" không thành nút: kéo món (30/10 — _cham)
@@ -177,7 +168,7 @@ function datZoom(z) {
 }
 
 // máy là điện thoại: trình duyệt di động (Android … Mobile, iPhone) hoặc màn cảm ứng có cạnh ngắn < 600 điểm; máy tính bảng lớn (cạnh ngắn ≥ 600)
-// giữ giao diện máy tính như trước (màn ngang thấp ≤ 500 vẫn theo _datMode)
+// giữ giao diện máy tính như trước
 function laDienThoai() {
   const ua = navigator.userAgent || "", nho = Math.min(screen.width, screen.height) < 600;
   return nho && (/iPhone|iPod|Android.+Mobile|Windows Phone|Mobile.+Safari/i.test(ua) || (navigator.maxTouchPoints > 0 && matchMedia("(pointer: coarse)").matches));
@@ -193,16 +184,16 @@ export class DienThoai {
       return v === "1" || (v !== "0" && laDienThoai());
     } catch { return q === "1" || (q !== "0" && laDienThoai()); }
   }
-  // "dt": điện thoại / link ?dt=1 (như trước); "mt": máy tính dùng chuột chưa tắt bằng ?dt=0 — chỉ bật khi cửa sổ dọc hẹp; "": không dựng (đã tắt,
-  // máy tính bảng lớn giữ giao diện máy tính như trước)
+  // "dt": điện thoại / link ?dt=1 (như trước); "mt": máy tính dùng chuột chưa tắt bằng ?dt=0 — chỉ bật khi cửa sổ dọc hẹp (giao diện vẫn chỉ
+  // bố cục ngang từ 01/12/2026); "": không dựng (đã tắt, máy tính bảng lớn giữ giao diện máy tính như trước)
   static cheDo() {
     if (DienThoai.bat()) return "dt";
     let tat = false; try { tat = localStorage.getItem("vl_dt") === "0"; } catch { /* không đọc được: coi như chưa tắt */ }
     return !tat && matchMedia("(pointer: fine)").matches ? "mt" : "";
   }
   constructor(api) {
-    this.api = api; this.mode = ""; this.on = false; this.chat = false; this.sig = {}; this.luoiCao = LUOI_CAO; this.chatTab = "Tất cả"; this.neo = null;
-    this.mt = !!api.mt; // máy tính: chỉ giao diện dọc khi cửa sổ hẹp (tick)
+    this.api = api; this.mode = ""; this.on = false; this.chat = false; this.sig = {}; this.chatTab = "Tất cả"; this.neo = null; this._xoayDang = false;
+    this.mt = !!api.mt; // máy tính: chỉ bật giao diện điện thoại khi cửa sổ dọc hẹp (tick) — bố cục luôn ngang từ 01/12/2026
     this.thuTu = new Map(); this.soMo = 0; // thứ tự mở của cửa sổ trong bảng dưới (_xepCuaSo)
     try { this.can = this.mt ? localStorage.getItem("vl_dtCan") === "1" : localStorage.getItem("vl_dtCan") !== "0"; this.canKhoa = localStorage.getItem("vl_dtCanKhoa") === "1"; this.canCo = +localStorage.getItem("vl_dtCanCo") || 1; this.co = +localStorage.getItem("vl_dtCo") || CO_MD; const kh = localStorage.getItem("vl_dtKhung"); this.khung = kh == null ? KHUNG_MD : +kh; } catch { this.can = true; this.co = CO_MD; this.khung = KHUNG_MD; this.canCo = 1; }
     if (!KHUNG.includes(this.khung)) this.khung = KHUNG_MD;
@@ -232,7 +223,6 @@ export class DienThoai {
 <div class="dt-ngua" data-a="ngua">${ic("ngua", 28)}</div>
 <div class="dt-bcua" data-a="baucua">${XUC_XAC}<span></span></div>
 <div class="dt-kat" data-a="khoaat"></div>
-<div class="dt-tmnut" data-a="tumau"><i></i><span>Túi tử mẫu</span></div>
 <div class="dt-tin" data-a="chat"></div>
 <input class="dt-go" maxlength="${H.M.input.max || 80}" spellcheck="false" autocomplete="off" enterkeyhint="send" placeholder="Nói gì thì nói đi…">
 <div class="dt-nv"><div class="dt-nv-dau"><span>Nhiệm vụ</span><i class="dt-nv-nut"></i></div><div class="dt-nv-than"><div class="jx-nv-dong trong">Đang chờ dữ liệu nhiệm vụ…</div></div></div>
@@ -288,10 +278,11 @@ export class DienThoai {
       if (cgo) cgo.focus();
     });
     if (!document.fullscreenEnabled) el.querySelector('[data-a="toan"]').style.display = "none"; // iPhone: trình duyệt không cho toàn màn hình
-    // ô dùng nhanh / ô kỹ năng của thanh dưới máy tính: giữ nguyên phần tử (hud.js vẫn vẽ icon, số bình, hồi chiêu), chỉ đặt chỗ mới (game.css .dt-o)
-    for (const [sel, chu, , hang] of O_NHANH) {
+    // ô dùng nhanh / ô kỹ năng của thanh dưới máy tính: giữ nguyên phần tử (hud.js vẫn vẽ icon, số bình, hồi chiêu), chỉ đặt chỗ mới theo vòng
+    // kỹ năng (game.css .dt-o, _vong đặt --ng-r / --ng-b / --ng-s); chữ góc T / P / 1–6 lấy từ chính ô đó
+    for (const [sel] of O_VONG) {
       const o = H.bot.querySelector(sel); if (!o) continue;
-      o.classList.add("dt-o"); o.dataset.dt = chu; o.dataset.hang = hang;
+      o.classList.add("dt-o"); o.dataset.dt = o.dataset.skill ? (o.dataset.skill === "left" ? "T" : "P") : String(+o.dataset.slot + 1);
     }
     // nút thừa (đã có Đóng ✕ của bảng dưới): Trở lại của bảng Hệ thống (anh 29/10 "các nút đừng dư thừa")
     const tl = this.api.P.win.get("system").node("ContiumeGame"); if (tl) tl.classList.add("dt-thua");
@@ -304,7 +295,7 @@ export class DienThoai {
     this._cham();
     this._chongPhong();
     this._ngam();
-    document.addEventListener("fullscreenchange", () => this._zoomToan());
+    document.addEventListener("fullscreenchange", () => { this._zoomToan(); if (document.fullscreenElement) this._xoayNgang(); });
     if (window.visualViewport) visualViewport.addEventListener("resize", () => this._zoomToan());
     document.body.classList.toggle("dt-cankhoa", !!this.canKhoa);
     document.body.style.setProperty("--dt-cc", this.canCo);
@@ -316,7 +307,7 @@ export class DienThoai {
   // ---------- việc của nút ----------
   get H() { return this.api.P.hud; }
   nut(k) { this.H.cb.onButton(k, this.H.toggles[k]); }
-  // mở cửa sổ của nút k (đóng cửa sổ khác trước — màn dọc chỉ đủ chỗ cho 1 bảng)
+  // mở cửa sổ của nút k (đóng cửa sổ khác trước)
   mo(k) { const GW = this.api.GW(); if (GW) GW.closeAll(); this.nut(k); }
   // nút bật / tắt của thanh dưới máy tính (Ngồi, Ngựa)
   bat(k) { const on = !this.H.toggles[k]; this.H.setToggle(k, on); this.H.cb.onButton(k, on); }
@@ -370,14 +361,15 @@ export class DienThoai {
     const vv = window.visualViewport, z = this.on && document.fullscreenElement && vv ? Math.min(1, Math.max(0.5, this.coHien / vv.scale)) : 1;
     datZoom(Math.round(z * 1000) / 1000);
   }
-  // vào game (main.js vaoGame): thu gọn — dọc: bảng Giang hồ, ngang: hàng icon (anh 30/10 "vào game mặc định thu gọn, người chơi cần thì mở")
-  vaoGame() { this.gon = true; this.chat = false; this.gh = false; this.hang = false; this._moBdl(false); this.tick(); }
+  // vào game (main.js vaoGame): thu gọn — hàng icon (anh 30/10 "vào game mặc định thu gọn, người chơi cần thì mở"); đồng thời xin xoay ngang
+  // (Huy 00:39 01/12/2026: đăng nhập là tự động xoay ngang — _xoayNgang best-effort, không chặn vào game khi thất bại)
+  vaoGame() { this.gon = true; this.chat = false; this.gh = false; this.hang = false; this._moBdl(false); this._xoayNgang(); this.tick(); }
   _bam(e) {
     const a = e.target.closest("[data-a]"); if (!a) return;
     const k = a.dataset.a, GW = this.api.GW(), P = this.api.P, so = /^([a-z]+?)(\d+)$/.exec(k);
     if (so) return this._bamSo(so[1], +so[2]);
     if (k === "hang") { P.audio.ui("click"); this.hang = !this.hang; return this.tick(); } // màn ngang: hàng icon Mở rộng / Thu gọn
-    if (k === "toan") { P.audio.ui("click"); return document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: "hide" }).catch(() => {}); }
+    if (k === "toan") { P.audio.ui("click"); if (document.fullscreenElement) return document.exitFullscreen(); document.documentElement.requestFullscreen({ navigationUI: "hide" }).then(() => this._xoayNgang(), () => {}); return; }
     if (k === "tudanh") return this.api.toggleAuto();
     if (k === "autonhanh") return this.api.moAutoNhanh && this.api.moAutoNhanh(); // bảng Auto nhanh (auto-nhanh.js): 6 công tắc to, cả dọc lẫn ngang
     if (k === "zalo") { P.audio.ui("click"); return this.nut("NhomZalo"); } // nút Zalo nhanh màn ngang (cùng hàng AUTO dưới bản đồ nhỏ) — như ô Nhóm Zalo bảng Giang hồ
@@ -388,7 +380,7 @@ export class DienThoai {
     if (k === "tdcong") { P.audio.ui("click"); return TDH.cur && TDH.cur.doiZoomNut(1); } // nút + trong #dt (nếu có)
     if (k === "ngua") { P.audio.ui("click"); return this.bat("Horse"); } // lên / xuống ngựa (main.js toggleHorse — như ô Lên ngựa của bảng Giang hồ)
     if (k === "baucua") { P.audio.ui("click"); return this.nut("BauCua"); } // biểu tượng Bầu Cua: bàn cược (anh 10/11 lần 3 "icon đặt mọi nơi")
-    if (k === "khoaat") { P.audio.ui("click"); return this.nut("KhoaAnToan"); } // ổ khóa an toàn (anh 10/11 — mật khẩu cấp 2): dọc dưới nút Tự đánh, ngang cạnh nút Mở rộng
+    if (k === "khoaat") { P.audio.ui("click"); return this.nut("KhoaAnToan"); } // ổ khóa an toàn (anh 10/11 — mật khẩu cấp 2): cạnh nút Mở rộng (bố cục ngang)
     if (k === "tumau") return this._moTuMau();
     if (k === "okhoa") { P.audio.ui("click"); return this.datOKhoa(!this.oKhoa, true); }
     if (k === "chat") { P.audio.ui("click"); this.chat = !this.chat; return this.tick(); }
@@ -403,13 +395,9 @@ export class DienThoai {
     if (k === "sondong") { P.audio.ui("click"); return this.H.moHang && this.H.moHang(); } // nút Sơn động ở đầu khung bản đồ lớn: bản đồ toàn bãi đang đứng (hud.js — như nút CaveMapBtn ở máy tính; "hang" đã là khóa Mở rộng/Thu gọn hàng icon ở trên)
     // chạm chân dung thanh trên: khung chọn chân dung (anh 29/10), chạm lần nữa: đóng
     if (k === "chan") { P.audio.ui("click"); const w = P.win.get("portrait"); if (w.visible) return w.hide(); if (GW) GW.closeAll(); return w.show(); }
-    if (k === "gon") {
+    if (k === "gon") { // Đóng ✕ = về cảnh: đóng hết cửa sổ, tắt chat, thu hàng icon
       P.audio.ui("click");
-      if (this.ngang) { if (GW) GW.closeAll(); this.chat = false; this.gh = false; return this.tick(); } // màn ngang: Đóng ✕ = về cảnh
-      if (this.mode === "cs") return GW && GW.closeAll();
-      if (this.mode === "chat") { this.chat = false; return this.tick(); }
-      this.gon = !this.gon;
-      return this.tick();
+      if (GW) GW.closeAll(); this.chat = false; this.gh = false; return this.tick();
     }
     if (k === "kenh") { P.audio.ui("click"); return this.el.querySelector(".dt-chatp").classList.toggle("mo"); }
     if (k === "ghimAn") { P.audio.ui("click"); this.H.anGhim(!!this.sig.ghimBh); return this.tick(); } // × dòng ghim của quản trị / công cáo bang (thẻ Bang hội — anh 14/11)
@@ -432,24 +420,21 @@ export class DienThoai {
     if (k === "kn") { P.audio.ui("click"); this.H._setChannel(this.kenhDs[i]); this.el.querySelector(".dt-chatp").classList.remove("mo"); return; }
     if (k !== "t") return;
     const nut = THE[i][3];
-    // màn ngang: Giang hồ = trang Giang hồ (đang mở thì về cảnh)
-    if (!i && this.ngang) { P.audio.ui("click"); this.gh = this.mode !== "luoi"; this.chat = false; if (GW) GW.closeAll(); return this.tick(); }
-    if (!i) { P.audio.ui("click"); if (this.mode === "cs" || this.mode === "chat") { if (GW) GW.closeAll(); this.chat = false; this.gon = false; } else this.gon = !this.gon; return this.tick(); }
-    // chạm thẻ đang mở: đóng; thẻ khác: đổi sang (màn ngang — Trang bị nằm trong trang Hành trang: chạm Nhân vật lúc đó là đổi trang, không đóng)
+    // Giang hồ = trang Giang hồ (đang mở thì về cảnh)
+    if (!i) { P.audio.ui("click"); this.gh = this.mode !== "luoi"; this.chat = false; if (GW) GW.closeAll(); return this.tick(); }
+    // chạm thẻ đang mở: đóng; thẻ khác: đổi sang (Trang bị nằm trong trang Hành trang: chạm Nhân vật lúc đó là đổi trang, không đóng)
     const TT = this.api.TT();
     if (this.mode === "cs" && this.sig.the === i) { P.audio.ui("click"); return GW && GW.closeAll(); }
     if (GW) GW.closeAll();
     this.gh = false;
-    // Hành trang: màn ngang = Trang bị + Túi tử mẫu + Hành trang cạnh nhau (mẫu 2 — kéo đồ thẳng vào ô trang bị; mở Túi tử mẫu trước -> bên trái như máy
-    // tính); màn dọc chỉ Hành trang (anh 03/11 lượt 18 — bản 30/10 mẫu A mở cả Túi tử mẫu), Túi tử mẫu mở bằng nút ở lề trái (_moTuMau)
-    if (i === 3 && this.ngang) { const s = P.win.get("status"); s.show(); s.it.BtnEquipPage.fn(); }
-    const tm = i === 3 && this.ngang && P.win.get("tumau"); if (tm) { tm.show(); if (GW) GW.refresh(true); }
+    // Hành trang = Trang bị + Túi tử mẫu + Hành trang cạnh nhau (mẫu 2 — kéo đồ thẳng vào ô trang bị; mở Túi tử mẫu trước -> bên trái như máy tính)
+    if (i === 3) { const s = P.win.get("status"); s.show(); s.it.BtnEquipPage.fn(); }
+    const tm = i === 3 && P.win.get("tumau"); if (tm) { tm.show(); if (GW) GW.refresh(true); }
     this.theMo = i; // thẻ đang mở trang (_dau — chạm cửa sổ khác trong trang không đổi thẻ sáng)
     if (nut) return this.nut(nut);
     P.audio.ui("click"); if (TT) TT.open();
   }
-  // nút Túi tử mẫu (màn dọc, đang mở Hành trang — _xepCuaSo đặt chỗ): mở túi tử mẫu bên trái túi đồ (thứ tự mở nhỏ hơn túi đồ), mở rồi thì đóng bằng nút
-  // Đóng của nó (nút này ẩn)
+  // nút Túi tử mẫu (đang mở Hành trang): mở túi tử mẫu bên trái túi đồ (thứ tự mở nhỏ hơn túi đồ), mở rồi thì đóng bằng nút Đóng của nó (nút này ẩn)
   _moTuMau() {
     const P = this.api.P, GW = this.api.GW(), tm = P.win.get("tumau"), it = P.win.get("items");
     if (!tm || !GW) return;
@@ -468,7 +453,7 @@ export class DienThoai {
   }
   // ---------- bản đồ lớn (anh 30/10: "bản đồ đang thu nhỏ thì không bấm chọn điểm cho nhân vật tự chạy được — thay vào đó phóng to bản đồ, kéo
   // bản đồ nếu bản đồ đó là đầy đủ, rồi bấm vị trí thì nhân vật chạy tới") ----------
-  // Chạm bản đồ nhỏ -> khung bản đồ lớn (dọc: cả bề ngang, từ dưới thanh trên tới trên dải thẻ; ngang: khung to giữa màn). Vẽ từ ảnh bản đồ nhỏ của
+  // Chạm bản đồ nhỏ -> khung bản đồ lớn (khung to giữa màn). Vẽ từ ảnh bản đồ nhỏ của
   // bãi (hud.js mmImg — như drawMinimap: quái đỏ, trùm cam, người chơi khác xanh, mình trắng, đường đang đi). Bản đồ bãi luyện công (ảnh 224 × 224)
   // phóng vừa khung, không kéo; bản đồ đầy đủ (Ba Lăng 1056 × 640, Phong Lăng Độ 1216 × 896…) to hơn khung -> giữ 1 : 1, kéo bằng ngón (không
   // quá mép ảnh); mở ra thì nhân vật ở giữa. Chạm (không kéo quá 10 điểm) = chạy tới chỗ đó + cờ đích; khung còn mở tới khi bấm ✕.
@@ -594,7 +579,7 @@ export class DienThoai {
     return best;
   }
   _nutSap(w, mode) {
-    const s = (mode === "gon" || (mode === "luoi" && !this.ngang)) && w.player.hp > 0 ? this._sapGan(w) : null;
+    const s = mode === "gon" && w.player.hp > 0 ? this._sapGan(w) : null;
     if (this.sig.sap === s) return;
     this.sig.sap = this.sapNoi = s;
     const b = this.el.querySelector(".dt-sap");
@@ -603,7 +588,7 @@ export class DienThoai {
     if (s) b.querySelector("em").textContent = "Sạp của " + s.ten;
   }
   _nutNoi(w, mode) {
-    const n = (mode === "gon" || (mode === "luoi" && !this.ngang)) && w.player.hp > 0 ? this._npcGan(w) : null;
+    const n = mode === "gon" && w.player.hp > 0 ? this._npcGan(w) : null;
     if (this.sig.noi === n) return;
     this.sig.noi = this.npcNoi = n;
     const b = this.el.querySelector(".dt-noi");
@@ -633,7 +618,7 @@ export class DienThoai {
   }
   // hiện khi có vật trong tầm: "Nhặt (số vật)" + tên vật sẽ nhặt (màu như tên trên đất)
   _nutNhat(w, mode) {
-    const v = (mode === "gon" || (mode === "luoi" && !this.ngang)) && w.player.hp > 0 ? this._vatGan(w) : null, d = v && v.d, n = v ? v.n : 0;
+    const v = mode === "gon" && w.player.hp > 0 ? this._vatGan(w) : null, d = v && v.d, n = v ? v.n : 0;
     if (this.sig.nhat === d && this.sig.nhatN === n) return;
     this.sig.nhat = this.vatNhat = d; this.sig.nhatN = n;
     const b = this.el.querySelector(".dt-nhat");
@@ -647,28 +632,22 @@ export class DienThoai {
   // ---------- mỗi khung ----------
   // chỗ nhân vật (điểm màn hình từ đỉnh): như nhau ở mọi bảng — bảng đè lên cảnh, hình game không đổi (anh 29/10 "bấm Giang hồ thì hình game
   // không đổi", 30/10 "tất cả các tab cũng vậy"): nhân vật đứng ngay trên bảng Giang hồ, đầu + tên không bị che, ~giữa màn hình
-  _dayLuoi(H) { return Math.max(TREN + 150, H - TAB - this.luoiCao); }
-  _neoMuc(H) {
-    const d = this._dayLuoi(H);
-    return Math.max((TREN + d) / 2, Math.min((TREN + H - TAB) / 2, d - 80));
-  }
   neoY() { return this.on && this.neo != null ? this.neo / innerHeight : 0.55; } // giao diện máy tính: 0.55 như cũ (main.js camTarget)
   tick() {
-    const doc = innerHeight > innerWidth, ngang = !this.mt && !doc && innerHeight * this.coHien <= NGANG_CAO; // bề cao thật (cỡ giao diện làm trang cao ra)
-    const bat = this.mt ? doc && innerWidth < MT_RONG : doc || ngang;
-    if (bat) { if (!this.on || ngang !== this.ngang) this._apDung(true, ngang); } else if (this.on) this._apDung(false, false);
+    // Chỉ còn bố cục ngang (01/12/2026): điện thoại thật luôn bật, cầm dọc hay ngang cũng vậy; máy tính (mt) chỉ bật khi cửa sổ dọc hẹp.
+    const bat = this.mt ? innerHeight > innerWidth && innerWidth < MT_RONG : true;
+    if (bat) { if (!this.on) this._apDung(true); } else if (this.on) this._apDung(false);
     if (!this.on) return;
     const P = this.api.P, h = this.api.hero(), w = this.api.world();
     // chế độ bảng dưới: cửa sổ đang mở (cs) · khung chat (chat) · bảng Giang hồ (luoi) · thu gọn (gon). Màn ngang: chơi = gon, trang Giang hồ =
     // luoi (chỉ khi chạm thẻ Giang hồ), trang cửa sổ = cs
     const ws = P.win.open(), bang = ws.filter((x) => !GIUA.has(x.key)), H = innerHeight;
-    const mode = bang.length ? "cs" : this.chat ? "chat" : this.ngang ? (this.gh ? "luoi" : "gon") : this.gon ? "gon" : "luoi";
-    this.day = this.ngang ? H : mode === "cs" || mode === "chat" ? this._dayCs(H) : mode === "luoi" ? this._dayLuoi(H) : H - TAB;
+    const mode = bang.length ? "cs" : this.chat ? "chat" : this.gh ? "luoi" : "gon";
     if (mode !== this.mode) {
       document.body.classList.remove("dt-" + this.mode); document.body.classList.add("dt-" + mode);
       if (mode === "chat") { this.sig.chat = null; this.sig.chatCuoi = true; } else this.el.querySelector(".dt-chatp").classList.remove("mo");
       this.mode = mode;
-      this.el.querySelector(".dt-nutda").textContent = this.ngang && mode === "cs" ? "✕" : mode === "cs" || mode === "chat" || this.ngang ? "Đóng ✕" : "Thu gọn ▾";
+      this.el.querySelector(".dt-nutda").textContent = mode === "cs" ? "✕" : "Đóng ✕";
     }
     // tầng chung mặc định (Huy 13:56 28/11/2026): bất kỳ cửa sổ/popup/bảng nào mở lên (kể cả khung hỏi
     // giữa màn hình trong GIUA) hay khung chat/bản đồ lớn mở thì cụm nút nổi (Zalo/khóa/CAM/Tự đánh/AUTO)
@@ -676,21 +655,16 @@ export class DienThoai {
     // không thuộc cụm này. Khung xếp chồng: thứ tự tự nhiên theo z của win (P.win.open đã xếp).
     const khungMo = ws.length > 0 || this.chat || this.bdlMo;
     if (this.sig.khungMo !== khungMo) { this.sig.khungMo = khungMo; document.body.classList.toggle("dt-khungmo", khungMo); }
-    // cần: lúc thu gọn và lúc bảng Giang hồ mở (màn thấp — iPhone SE có thanh Safari — chỉ lúc thu gọn: không đủ chỗ cho cần + dòng tin + nút Chat)
-    const can = this.can && (mode === "gon" || (!this.ngang && mode === "luoi" && this.day - 346 >= TREN + 30));
+    // cần: lúc thu gọn (đang chơi)
+    const can = this.can && mode === "gon";
     if (this.sig.can !== can) { this.sig.can = can; document.body.classList.toggle("dt-cando", can); if (!can) this._thaCan(); }
-    if (this.sig.day !== this.day) {
-      this.sig.day = this.day; document.body.style.setProperty("--dt-day", this.day + "px");
-      document.body.classList.toggle("dt-thap", !this.ngang && this.day - TREN < 300); // màn thấp (iPhone SE…): bỏ hàng ô trên, khỏi đè nút Tự đánh
-    }
-    if (this.ngang && this.sig.vongH !== H) { this.sig.vongH = H; this._vong(H); }
-    if (!this.ngang && this.sig.oW !== innerWidth) { this.sig.oW = innerWidth; this._xepO(innerWidth); }
+    if (this.sig.vongH !== H) { this.sig.vongH = H; this._vong(H); }
     // bề ngang / cao của game (toàn màn hình có zoom: 100vw trong CSS bị thu theo zoom — CSS dùng --vw100 / --vh100)
     if (this.sig.vw100 !== innerWidth || this.sig.vh100 !== H) { this.sig.vw100 = innerWidth; this.sig.vh100 = H; const S = document.body.style; S.setProperty("--vw100", innerWidth + "px"); S.setProperty("--vh100", H + "px"); }
     const hang = this.ngang && this.hang; // màn ngang: hàng icon đang mở rộng
     if (this.sig.hang !== hang) { this.sig.hang = hang; document.body.classList.toggle("dt-hang", hang); }
     // nhân vật trượt dần tới chỗ mới (~0,2 giây — không nhảy: đo lại cao bảng Giang hồ); xoay / đổi cỡ màn hình thì đặt ngay. Màn ngang: như máy tính
-    const muc = this.ngang ? H * 0.55 : this._neoMuc(H), t = performance.now();
+    const muc = H * 0.55, t = performance.now();
     this.neo = this.neo == null || this.sig.neoH !== H ? muc : this.neo + (muc - this.neo) * Math.min(1, ((t - this.tNeo) / 1000) * 12);
     this.tNeo = t; this.sig.neoH = H;
     if (this.joyD) this.api.joy(this.joyD);
@@ -700,7 +674,7 @@ export class DienThoai {
     // bảng nhiệm vụ màn ngang (Huy 16:12 27/11/2026): mirror nội dung THẬT từ bảng nhiệm vụ PC (hud.setNhiemVu) —
     // chưa có dữ liệu thì giữ dòng chờ trong template, không bịa; bảng Mộc nhân neo ngay dưới bảng nhiệm vụ
     if (!this.nvEl) this.nvEl = this.el.querySelector(".dt-nv");
-    if (this.ngang && this.nvEl) {
+    if (this.nvEl) {
       const src = this.H && this.H.nvBang && this.H.nvBang.querySelector(".jx-nv-than");
       const html = src ? src.innerHTML : "";
       if (html && this.sig.nvHtml !== html) { this.sig.nvHtml = html; this.nvEl.querySelector(".dt-nv-than").innerHTML = html; }
@@ -712,7 +686,7 @@ export class DienThoai {
           this.mn.style.maxHeight = Math.max(80, H - top - 8) + "px";
         }
       }
-    } else if (this.mn && (this.mn.style.top || this.mn.style.maxHeight)) { this.mn.style.top = ""; this.mn.style.maxHeight = ""; }
+    }
     const tieuDe = mode === "cs" ? bang[0].def.n || "" : mode === "chat" ? "Chat" : "Giang hồ";
     this._chu(".dt-bien", tieuDe === "Đồ dùng" ? "Hành trang" : tieuDe);
     this._xepCuaSo(ws, bang);
@@ -726,24 +700,6 @@ export class DienThoai {
     this._nutSap(w, mode);
     this._nutNhat(w, mode);
     this._dau(h, ws);
-    if (mode === "luoi" && !this.ngang && !this.daDo) this._doLuoi();
-  }
-  // ô thanh dưới trên cảnh dọc (anh 31/10 lần 3 chọn kiểu B "Hai hàng to" trong ảnh so bố cục): hàng chiêu T P 5 6 to, hàng vật phẩm 1–4 bên dưới
-  // tách riêng (hở HO), nút khóa bên trái hàng vật phẩm; màn hẹp thì ô nhỏ lại cho cần còn chỗ. Mỗi ô: --dt-r (cách mép phải), --dt-y (đỉnh ô cách
-  // đáy cảnh), --dt-s (cỡ); nút khóa: --dt-okr / --dt-okt; --dt-cum = bề rộng cụm tính từ mép phải (vùng cần dừng trước đó — game.css)
-  _xepO(W) {
-    const S = W >= 440 ? 56 : W >= 400 ? 52 : 48, I = W >= 400 ? 46 : 44, GS = 6, GI = 8, LE = 8, K = 34, DAY = 14, HO = 16;
-    for (const [sel, , cot, hang] of O_NHANH) {
-      const o = this.H.bot.querySelector(sel); if (!o) continue;
-      const s = hang ? S : I;
-      o.style.setProperty("--dt-s", s + "px"); o.style.setProperty("--dt-r", LE + cot * (s + (hang ? GS : GI)) + "px");
-      o.style.setProperty("--dt-y", (hang ? DAY + I + HO + S : DAY + I) + "px");
-    }
-    const vat = 4 * I + 3 * GI, B = document.body.style;
-    B.setProperty("--dt-vat", vat + "px"); // be rong hang vat pham/buff (nut khoa dat sat phai hang nay khi len tren — anh 26/11)
-    B.setProperty("--dt-okr", LE + vat + GI + "px"); B.setProperty("--dt-okt", DAY + (I + K) / 2 + "px");
-    B.setProperty("--dt-cum", LE + Math.max(4 * S + 3 * GS, vat + GI + K) + "px");
-    B.setProperty("--dt-ngr", LE + vat + GI + K + 6 + "px"); B.setProperty("--dt-ngt", DAY + (I + 36) / 2 + "px"); // nút ngựa: trái nút khóa, giữa hàng vật phẩm
   }
   // màn ngang: chỗ các ô của vòng kỹ năng (--ng-r / --ng-b = cách mép phải / mép dưới, --ng-s = cỡ) quanh tâm cách góc phải dưới 62 điểm; vòng
   // ngoài co lại khi màn thấp (thanh trình duyệt) cho khỏi đè tên bãi dưới bản đồ nhỏ; vòng trong co theo để giữ khe 50 giữa 2 vòng
@@ -759,32 +715,36 @@ export class DienThoai {
     dat(this.el.querySelector(".dt-ngua"), ...NGUA_VONG);
     dat(this.el.querySelector(".dt-okhoa"), ...OK_VONG);
   }
-  // đáy phần cảnh (= đỉnh bảng) khi mở cửa sổ / khung chat: 1 chỗ cho mọi thẻ (anh 30/10 "cố định kích thước các tab, đổi tab không bị lệch
-  // lên lệch xuống"): đủ cho Túi tử mẫu + Hành trang rộng hết bề ngang (cảnh còn ít nhất 100), màn cao thì ~1/4 phần giữa (ít nhất 150)
-  _dayCs(H) {
-    const goc = TREN + Math.max(150, Math.round((H - TREN - TAB) * 0.25));
-    return Math.max(TREN + 100, Math.min(goc, H - TAB - 42 - Math.ceil(HT_H * Math.min(1.3, (innerWidth - 8) / HT_W))));
-  }
-  // cao thật của bảng Giang hồ (đáy dòng Việc cần làm — đã có chữ) khi bảng đang hiện
-  _doLuoi() {
-    const v = this.el.querySelector(".dt-viec");
-    if (v.offsetHeight && v.textContent) { this.luoiCao = v.offsetTop + v.offsetHeight + 8; this.daDo = true; }
-  }
-  // xoay dọc: giao diện điện thoại dọc; xoay ngang: điện thoại -> màn ngang (body.dt-ngang), màn to -> về giao diện máy tính (bỏ biến đổi đã đặt
-  // cho cửa sổ — uiwin.js layout đặt lại). Đổi dọc <-> ngang: đặt lại hết (chế độ, chỗ cửa sổ) theo bố cục mới
-  _apDung(on, ngang) {
+  // bật / tắt giao diện điện thoại (chỉ bố cục ngang — body.dt-ngang luôn đi cùng body.dt; tắt: về giao diện máy tính, bỏ biến đổi đã đặt
+  // cho cửa sổ — uiwin.js layout đặt lại)
+  _apDung(on) {
     const doi = this.on && on;
-    this.on = on; this.ngang = !!ngang; this.neo = null;
+    this.on = on; this.ngang = !!on; this.neo = null;
     document.body.classList.toggle("dt", on);
-    document.body.classList.toggle("dt-ngang", this.ngang);
+    document.body.classList.toggle("dt-ngang", on);
     this._datCo(on && !this.mt ? this.co : 1);
     if (!on || doi) {
-      document.body.classList.remove("dt-" + this.mode, "dt-thap", "dt-cando", "dt-hang", "dt-noi-co", "dt-sap-co", "dt-nhat-co", "dt-khungmo"); this.mode = ""; this.sig = {}; this._thaCan(); this._thoiKeo(true);
+      document.body.classList.remove("dt-" + this.mode, "dt-cando", "dt-hang", "dt-noi-co", "dt-sap-co", "dt-nhat-co", "dt-khungmo"); this.mode = ""; this.sig = {}; this._thaCan(); this._thoiKeo(true);
       for (const w of Object.values(this.api.P.win.wins)) { w.el.style.transform = ""; w.el._dtTf = ""; w.el._dtAn = false; w.el.classList.remove("dt-an"); }
       this.hanhEl.style.display = "none"; this.thuTu.clear();
-      if (!on) this._moBdl(false); // về giao diện máy tính: đóng bản đồ lớn (dọc <-> ngang: giữ, tự vẽ lại theo khung mới)
+      if (!on) this._moBdl(false); // về giao diện máy tính: đóng bản đồ lớn
     }
     dispatchEvent(new Event("resize"));
+  }
+
+  // Xoay ngang lúc vào game (Huy 00:39 01/12/2026 — bỏ hẳn bản đứng, đăng nhập là tự động xoay ngang): từ cử chỉ vào game / nút Toàn màn,
+  // xin toàn màn hình rồi khóa screen.orientation.lock('landscape'); mọi reject đều bắt hết, best-effort, không chặn vào game khi thất bại.
+  // Không hỗ trợ lock (iOS Safari): chỉ giữ bố cục ngang, không gợi ý gì thêm (Huy 02:07 01/12/2026: bỏ hẳn bản đứng, không gợi ý xoay). Máy tính hẹp (mt): không xin gì cả.
+  _xoayNgang() {
+    if (this.mt || this._xoayDang) return;
+    const o = screen.orientation;
+    if (!o || typeof o.lock !== "function") return;
+    this._xoayDang = true;
+    const xong = () => { this._xoayDang = false; };
+    const khoa = () => { try { Promise.resolve(o.lock("landscape")).then(() => xong(true), () => xong(false)); } catch { xong(false); } };
+    if (document.fullscreenElement) return khoa();
+    if (!document.fullscreenEnabled) return khoa();
+    try { Promise.resolve(document.documentElement.requestFullscreen({ navigationUI: "hide" })).then(khoa, khoa); } catch { khoa(); }
   }
   _chu(sel, t) { const e = this.el.querySelector(sel); if (e && e.textContent !== t) e.textContent = t; }
   // cửa sổ trong bảng dưới: 2 cửa sổ trên cùng cạnh nhau theo thứ tự mở (mở trước bên trái — bấm vào cửa sổ đưa nó lên trên cùng mà không
@@ -797,35 +757,23 @@ export class DienThoai {
       const t = `translate(${Math.round(x)}px,${Math.round(y)}px) scale(${k.toFixed(4)})`;
       if (w.el._dtTf !== t) { w.el._dtTf = t; w.el.style.transform = t; }
     };
-    const rieng = bang.length > 0 && RIENG.has(bang[0].key), tmNut = this.el.querySelector(".dt-tmnut");
-    let tmHien = false;
+    const rieng = bang.length > 0 && RIENG.has(bang[0].key);
     for (const w of Object.values(this.api.P.win.wins)) {
       const an = rieng && w !== bang[0] && bang.includes(w);
       if (!!w.el._dtAn !== an) { w.el._dtAn = an; w.el.classList.toggle("dt-an", an); }
     }
-    if (bang.length && this.ngang) {
-      // màn ngang — trang chức năng: mọi cửa sổ cạnh nhau theo thứ tự mở (Hành trang: Trang bị · Túi tử mẫu · Hành trang), cao hết màn, giữa
+    if (bang.length) {
+      // trang chức năng: mọi cửa sổ cạnh nhau theo thứ tự mở (Hành trang: Trang bị · Túi tử mẫu · Hành trang), cao hết màn, giữa
       // khoảng từ cột thẻ tới nút ✕ góc phải
       const L = rieng ? [bang[0]] : bang.slice().sort((a, b) => this.thuTu.get(a) - this.thuTu.get(b)), co = (w) => [w.el.offsetWidth || 1, w.el.offsetHeight || 1];
       const x0 = RAY + 6, x1 = W - 48, tong = L.reduce((t, w) => t + co(w)[0], 0) + (L.length - 1) * 6, cao = Math.max(...L.map((w) => co(w)[1]));
       const k = Math.min(1.3, (x1 - x0) / tong, (H - 8) / cao), y = Math.max(4, (H - cao * k) / 2);
       let x = x0 + (x1 - x0 - tong * k) / 2;
       for (const w of L) { dat(w, x, y, k); x += (co(w)[0] + 6) * k; }
-    } else if (bang.length) {
-      const y0 = this.day + 38, cao = H - TAB - 4 - y0, hai = rieng ? [bang[0]] : bang.slice(0, 2).sort((a, b) => this.thuTu.get(a) - this.thuTu.get(b)), co = (w) => [w.el.offsetWidth || 1, w.el.offsetHeight || 1];
-      const tong = hai.reduce((t, w) => t + co(w)[0], 0) + (hai.length - 1) * 4, k = Math.min(1.3, (W - 8) / tong, cao / Math.max(...hai.map((w) => co(w)[1])));
-      let x = (W - tong * k) / 2;
-      // chỉ mở Hành trang (túi tử mẫu chưa mở): nút Túi tử mẫu ở lề trái, ngang phần trên túi đồ
-      if (!rieng && hai.length === 1 && hai[0].key === "items") { tmHien = true; Object.assign(tmNut.style, { left: Math.max(2, Math.round(x - 54)) + "px", top: Math.round(y0 + 34) + "px" }); }
-      for (const w of hai) { dat(w, x, y0, k); x += (co(w)[0] + 4) * k; }
-      if (!rieng) for (const w of bang.slice(2)) dat(w, (W - co(w)[0] * k) / 2, y0, k);
     }
-    if (tmNut && tmNut.style.display !== (tmHien ? "block" : "none")) tmNut.style.display = tmHien ? "block" : "none";
     for (const w of ws.filter((x) => GIUA.has(x.key))) {
       const cw = w.el.offsetWidth || 1, ch = w.el.offsetHeight || 1;
-      if (this.ngang) { const k = Math.min(1.15, (W - 8) / cw, (H - 8) / ch); dat(w, (W - cw * k) / 2, (H - ch * k) / 2, k); continue; } // màn ngang: giữa màn
-      const k = Math.min(1.15, (W - 4) / cw, (H - TREN - TAB - 20) / ch);
-      dat(w, (W - cw * k) / 2, Math.max(TREN + 6, Math.min(H - TAB - ch * k - 6, (H - ch * k) / 2 - 30)), k);
+      const k = Math.min(1.15, (W - 8) / cw, (H - 8) / ch); dat(w, (W - cw * k) / 2, (H - ch * k) / 2, k); // giữa màn
     }
   }
   // khung chat (anh 29/10: "thiếu nút, bố cục chưa đẹp"): thẻ lọc ở trên, tin ở giữa (vuốt để cuộn), hàng gõ chữ ở đáy — nút kênh nói, ô chữ,
@@ -973,7 +921,7 @@ export class DienThoai {
     so(luoi[L_NHANTHUONG], nt ? String(nt) : ""); so(the[0], nt ? String(nt) : "");
     // thẻ sáng: thẻ đã mở trang (cửa sổ của nó còn mở) — không thì theo cửa sổ trên cùng; màn ngang lúc chơi: không thẻ nào
     const top = ws[0], moTheo = this.mode === "cs" && this.theMo && ws.some((x) => x.key === THE[this.theMo][2]);
-    const dang = moTheo ? this.theMo : top ? (top.key === "trothu" ? 4 : top.key === "tumau" ? 3 : THE.findIndex((x) => x[2] === top.key)) : this.mode === "cs" || (this.ngang && this.mode === "gon") ? -1 : 0;
+    const dang = moTheo ? this.theMo : top ? (top.key === "trothu" ? 4 : top.key === "tumau" ? 3 : THE.findIndex((x) => x[2] === top.key)) : this.mode === "cs" || this.mode === "gon" ? -1 : 0;
     if (this.sig.the !== dang) { this.sig.the = dang; the.forEach((el, i) => el.classList.toggle("on", i === dang)); }
     luoi[L_NGOI].classList.toggle("bat", !!this.H.toggles.Sit); luoi[L_NGUA].classList.toggle("bat", !!this.H.toggles.Horse);
     const ng = this.el.querySelector(".dt-ngua"); ng.classList.toggle("co", !!(h && h.looks && h.looks.horse)); ng.classList.toggle("bat", !!this.H.toggles.Horse); // nút ngựa trên cảnh: có ngựa mới hiện, đang cưỡi thì sáng

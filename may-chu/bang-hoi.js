@@ -1,5 +1,5 @@
 // Bang hội đợt 1 — khôi phục tối thiểu (27/11/2026).
-//   Bản chia sẻ Chien - Vo Lam Xua không có tính năng này; tệp cũ chỉ còn vỏ.
+//   Bản chia sẻ Chien Vo Lam Xua không có tính năng này; tệp cũ chỉ còn vỏ.
 //   Bản này làm lại phần tối thiểu đủ để: lập bang, xin / mời / duyệt vào bang,
 //   rời / đuổi / bổ nhiệm / chuyển vị / giải tán, danh hiệu + công cáo + tin chiêu mộ,
 //   nhãn bang trên đầu (the-gioi.js), kênh bang (CH_TONG), xếp hạng bang, bền dữ liệu.

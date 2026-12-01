@@ -3371,7 +3371,7 @@ export class GameWindows {
   // nội dung bên phải MessageList — cong-cu/dung-khung-cua-hang.mjs ghép, xóa chữ vẽ sẵn của nền). Tin: assets/data/tin-cap-nhat.json (api.tin()),
   // mới nhất trên cùng; tin chưa xem (id > api.tinXem()) có chữ "Mới" đỏ; mở khung = đã xem hết (api.daXemTin() — chữ Mới còn tới lần mở sau)
   _tin() {
-    if (kyChuan() >>> 16 !== 0x65a0) voKy("cửa sổ"); // ấn ký mới (câu cảnh báo đổi 23/11/2026)
+    if (kyChuan() >>> 16 !== 0x14e4) voKy("cửa sổ"); // ấn ký mới (thương hiệu đổi 01/12/2026)
     const w = this.W.get("tin"); if (!w) return;
     const api = this.api, { idx, msg } = this._dsMuc(w, "TitleList", "MessageList");
     const cuon = [ganCuon(this.W, w, "TitleList", "Title_Scroll"), ganCuon(this.W, w, "MessageList", "Content_Scroll")].filter(Boolean);

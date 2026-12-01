@@ -37,7 +37,7 @@ const GD = () => require("./giao-dich");
 const N = DO.NOI;
 const NG = require("./nguon-mon"); // nguồn gốc món (anh 18/11 tối)
 const CF = { thue: 20, cap: 10, qc: 16, cach: 40, gan: 300, ...(N.CFG.choTroi || {}) };
-const W = 6, H = 10, HINH = 3; // lưới sạp 摆摊物品.ini ItemBox 6 × 10; số hình NPC trông sạp (src/game/main.js SAP_HINH)
+const W = 6, H = 10, HINH = 2; // lưới sạp 摆摊物品.ini ItemBox 6 × 10; số hình NPC trông sạp (src/game/main.js SAP_HINH) — chỉ 2 hình ĐỨNG (01/12/2026: bỏ hình ngồi chiếu, sạp mở không bao giờ ngồi bày bán)
 // câu client (lang\vn\stringtable_core.txt); %d / %s thay lúc dùng
 const CAU = {
   chuaGia: "Ngươi chưa định giá món nào cả!", chuaQc: "Lời rao dài khoảng 1-%d chữ. Viết cho đúng.",

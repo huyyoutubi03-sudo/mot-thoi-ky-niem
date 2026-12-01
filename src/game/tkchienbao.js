@@ -434,16 +434,15 @@ export const ChienBao = {
   },
   // ---------- chỗ đặt ----------
   // cbA: chỗ client trong khung 1024 × 768 giữa màn (màn hẹp thu như uiwin.js), đè bảng gọn thì dịch trái (không đủ chỗ thì thu nhỏ); kqA: giữa màn;
-  // cbB / kqB (điện thoại): vừa bề ngang, chiến báo ở y 150 (dưới bản đồ nhỏ — như mẫu), kết quả giữa phần cảnh (--dt-day = đỉnh bảng dưới)
+  // cbB / kqB (điện thoại): vừa bề ngang, chiến báo ở y 150 (dưới bản đồ nhỏ — như mẫu), kết quả giữa màn hình (chỉ bố cục ngang từ 01/12/2026)
   datCho(el, kieu, ngay) {
     const t = performance.now();
     if (!ngay && t - (el._choLuc || 0) < CHO_MS) return;
     el._choLuc = t;
     const vw = innerWidth, vh = innerHeight, Q = kieu === "cbA" ? CBA : kieu === "kqA" ? KQA : kieu === "cbB" ? KB1 : KB2, W = Q.w, H = Q.h;
-    let tl = 0, day = 0;
+    let tl = 0;
     if (kieu === "cbA") { const tt = document.getElementById("tktt"); if (tt && tt.style.display !== "none") tl = Math.round(tt.getBoundingClientRect().left); }
-    if (kieu === "kqB") day = parseFloat(getComputedStyle(document.body).getPropertyValue("--dt-day")) || 0;
-    const k = `${kieu}|${vw}|${vh}|${tl}|${day}`;
+    const k = `${kieu}|${vw}|${vh}|${tl}`;
     if (el._cho === k) return;
     el._cho = k;
     let s = 1, x = 0, y = 0;
@@ -457,7 +456,7 @@ export const ChienBao = {
       s = Math.min(1, vw / 1024, (vh - 8) / H); x = (vw - W * s) / 2; y = Math.max(4, (vh - H * s) / 2);
     } else {
       s = Math.min(1, (vw - 8) / W, (vh - 16) / H); x = (vw - W * s) / 2;
-      y = kieu === "cbB" ? 150 : (70 + (day > 0 ? day : vh) - H * s) / 2;
+      y = kieu === "cbB" ? 150 : (70 + vh - H * s) / 2;
       y = Math.max(4, Math.min(y, vh - H * s - 4));
     }
     const S = el.style;

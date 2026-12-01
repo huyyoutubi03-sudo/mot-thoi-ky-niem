@@ -85,33 +85,15 @@ export function taoThuongDe(api) {
     if (elDtWrap) { elDtWrap.classList.remove("mo"); elDtWrap.classList.remove("pop"); }
   }
   // NEO cụm camera về chỗ Huy đánh dấu (lệnh 13:08 27/11/2026) — THAY neo bản đồ nhỏ cũ:
-  //  - Màn NGANG: ô CAM sát bên phải khung trạng thái nhân vật (#dt .dt-tren), cùng hàng trên (top = top khung).
-  //  - Màn DỌC: ô CAM ngay dưới hàng khóa/Zalo (#dt .dt-kat/.dt-zalo) — đúng vị trí nút "Thượng đế" của
-  //    cụm cũ; nếu Bầu Cua (.dt-bcua.hien, chỉ hiện quanh giờ mở) đang hiện thì CAM xuống dưới nó.
-  // Đo trực tiếp rect mỗi lần đổi trạng thái/resize/đổi class body/đổi hiện Bầu Cua, đặt qua biến CSS
-  // --td-cam-left (ngang) / --td-cam-top (dọc); hộp mở + chấm đỏ + popup ăn theo cùng biến trong game.css.
+  // ô CAM sát bên phải khung trạng thái nhân vật (#dt .dt-tren), cùng hàng trên (chỉ bố cục ngang từ 01/12/2026).
+  // Đo trực tiếp rect mỗi lần đổi trạng thái/resize/đổi class body, đặt qua biến CSS --td-cam-left; hộp mở +
+  // chấm đỏ + popup ăn theo cùng biến trong game.css.
   function neoCum() {
     if (!elDtWrap) return;
-    if (document.body.classList.contains("dt-ngang")) {
-      const tren = document.querySelector("#dt .dt-tren");
-      const r = tren && tren.getBoundingClientRect();
-      if (!r || r.width <= 0) { elDtWrap.style.removeProperty("--td-cam-left"); return; }
-      elDtWrap.style.setProperty("--td-cam-left", Math.round(r.right + 6) + "px");
-      return;
-    }
-    let day = 0;
-    const bc = document.querySelector("#dt .dt-bcua.hien");
-    const rb = bc && bc.getBoundingClientRect();
-    if (rb && rb.height > 0) day = rb.bottom;
-    if (!day) {
-      for (const sel of ["#dt .dt-kat", "#dt .dt-zalo"]) {
-        const el = document.querySelector(sel);
-        const r = el && el.getBoundingClientRect();
-        if (r && r.height > 0) day = Math.max(day, r.bottom);
-      }
-    }
-    if (!day) { elDtWrap.style.removeProperty("--td-cam-top"); return; }
-    elDtWrap.style.setProperty("--td-cam-top", Math.round(day + 6) + "px");
+    const tren = document.querySelector("#dt .dt-tren");
+    const r = tren && tren.getBoundingClientRect();
+    if (!r || r.width <= 0) { elDtWrap.style.removeProperty("--td-cam-left"); return; }
+    elDtWrap.style.setProperty("--td-cam-left", Math.round(r.right + 6) + "px");
   }
   function ganNeo() {
     if (daGanNeo) return; daGanNeo = true;

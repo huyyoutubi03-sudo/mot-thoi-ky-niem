@@ -94,7 +94,7 @@ async function guiMa(req, res) {
     return loi(res, 429, "Gửi mã nhiều quá rồi. Thử lại sau 1 giờ.");
   const ma = String(crypto.randomInt(100000, 1000000));
   try {
-    await MAIL.guiMail(gmail, "Mã đăng ký Chiến - Võ Lâm Xưa",
+    await MAIL.guiMail(gmail, "Mã đăng ký Chiến Võ Lâm Xưa",
       `Mã đăng ký tài khoản "${ten}" là: ${ma}\n\nMã chỉ dùng được trong 10 phút. Nhập mã vào trang đăng ký để tạo tài khoản.\nKhông đăng ký thì bỏ qua thư này.`);
   } catch (e) {
     return loi(res, 502, e.message || "Không gửi được mail xác minh. Thử lại sau.");

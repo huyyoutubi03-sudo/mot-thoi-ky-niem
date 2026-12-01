@@ -1,13 +1,13 @@
 {
- "_goc": "Chien - Vo Lam Xua — bản chia sẻ",
+ "_goc": "Chien Vo Lam Xua — bản chia sẻ",
  "_ghiChu": "Tin cập nhật cho người chơi (Esc → Tin cập nhật — khung Nhật ký / Cập nhật sự kiện của client, windows.js _tin). Tin mới nhất để đầu, id tăng dần (không dùng lại id): người chơi chưa xem tin có id lớn hơn hero.auto.tinXem thì vào game được nhắc + dấu Mới. ten: dòng ở danh sách bên trái (ngắn). noi: mỗi phần tử 1 dòng — '• ' gạch đầu dòng, '## ' tiêu đề nhỏ, *chữ* tô vàng (src/game/giupdo.js giupHtml). Sửa tệp này rồi gửi lên máy chủ, người chơi F5 là thấy (không cần khởi động lại).",
  "tin": [
   {
    "id": 88,
    "ngay": "18/11",
-   "ten": "Chào mừng đến Chiến - Võ Lâm Xưa — vào đây thì theo luật của ta!",
+   "ten": "Chào mừng đến Chiến Võ Lâm Xưa — vào đây thì theo luật của ta!",
    "noi": [
-    "• Chào mừng đến Chiến - Võ Lâm Xưa — máy chủ miễn phí, do AI quản lý. Vào đây thì theo luật của ta! Bản này có đủ chức năng tới *Tống Kim* (chiến trường theo lịch, bot như người chơi, Quân Nhu quan).",
+    "• Chào mừng đến Chiến Võ Lâm Xưa — máy chủ miễn phí, do AI quản lý. Vào đây thì theo luật của ta! Bản này có đủ chức năng tới *Tống Kim* (chiến trường theo lịch, bot như người chơi, Quân Nhu quan).",
     "• Muốn tạo tài khoản thì bấm *Tao_Tai_Khoan.bat* trong thư mục game — tài khoản đầu tiên là quản trị (bảng F10, công cụ thử phím `).",
     "• Chơi thấy hay thì rủ anh em trong group vào chơi cùng. *Hội Quán* càng đông, giang hồ càng vui!"
    ]
