@@ -695,12 +695,16 @@ function stopGame() {
 // tải lại trang theo lệnh quản trị / bản mới (anh 11/11 — may-chu/cau-hinh-qt.js tlNay, nhịp trả tl { v, g, b }): v lớn hơn lúc mở trang -> đếm ngược
 // g giây (+ rải ngẫu nhiên 0–15 giây cho máy chủ khỏi dồn) rồi tự tải lại, vào lại đúng nhân vật (sessionStorage vl_vaoLai — selectScreen); b (mã bản
 // trình duyệt) khác lúc mở trang (vừa lên VPS) -> dòng nhắc "có bản mới" + nút Tải lại ngay (không bắt)
-let tlGoc = null, tlDem = false, tlNhac = false;
+let tlGoc = null, tlDem = false, tlNhac = false, tlNhacBan = "";
 function tlXet(tl) {
   if (!tl) return;
   if (!tlGoc) { tlGoc = { v: tl.v | 0, b: tl.b || "" }; return; }
+  if (!tlGoc.b && tl.b) tlGoc.b = tl.b; // mã bản về muộn (máy chủ tính chưa xong lúc nhịp đầu): lấy làm gốc, không báo nhầm
   if ((tl.v | 0) > tlGoc.v && !tlDem) { tlDem = true; batTaiLai(Math.max(5, tl.g | 0 || 30) + Math.floor(Math.random() * 16)); return; }
-  if (tl.b && tlGoc.b && tl.b !== tlGoc.b && !tlNhac && !tlDem) { tlNhac = true; thanhTl("Có bản cập nhật mới — tải lại trang (F5) ngay để dùng bản mới.", false); }
+  if (tl.b && tlGoc.b && tl.b !== tlGoc.b && !tlDem) {
+    if (tl.b !== tlNhacBan) { tlNhac = false; tlNhacBan = tl.b; } // mã bản MỚI: nhắc lại — bấm ✕ chỉ ẩn tới lần đổi bản sau (sửa 01/12/2026)
+    if (!tlNhac) { tlNhac = true; thanhTl("Có bản cập nhật mới — tải lại trang (F5) ngay để dùng bản mới.", false); }
+  }
 }
 function thanhTl(text, dem) {
   let el = document.querySelector(".tl-bao");

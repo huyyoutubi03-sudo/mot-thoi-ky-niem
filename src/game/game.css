@@ -1181,6 +1181,7 @@ body.dt.dt-ngang .mn { top: 116px; max-width: 330px; }
 #btg.gon { min-width: 0; padding: 2px 8px; }
 #btg .btg-ten { color: rgb(255,217,78); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #btg .btg-ten em { margin-left: 4px; font-style: normal; color: #9fd8ff; }
+#btg .jx-toa { pointer-events: auto; text-decoration: underline; } /* tọa độ bấm được trên bảng boss (01/12/2026): #btg vốn pointer-events:none (chỉ nút Chi tiết có auto) nên span phải bật lại auto thì bấm mới tới được handler .jx-toa; gạch chân cho rõ là bấm được; màu #2E6BF0 đặt inline như link tọa độ trong chat */
 #btg .btg-mau { position: relative; height: 14px; margin: 3px 0 2px; background: #2a0b0b; border: 1px solid #000; }
 #btg .btg-mau i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(#e0412f, #8f1d12); }
 #btg .btg-mau span { position: relative; font: 12px/14px var(--jx); color: #fff; }

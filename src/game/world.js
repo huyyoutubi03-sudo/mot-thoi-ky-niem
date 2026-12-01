@@ -285,7 +285,8 @@ function bangChu() {
 }
 // chữ mới -> ô trong bảng { c, sx, sy, w, h, ox, oy (điểm neo trong ô, điểm ảnh màn), tw (bề ngang chữ) } | null (vẽ thẳng); k = tỉ lệ canvas đích
 function oChu(B, khoa, s, font, color, px, al, bl, k) {
-  if (!document.fonts.check(font, s)) { if (!NAP.has(font + s)) { if (NAP.size > 500) NAP.clear(); NAP.add(font + s); document.fonts.load(font, s).catch(() => {}); } return null; }
+  let coFont = false; try { coFont = document.fonts.check(font, s); } catch { coFont = false; } // chuỗi phông hỏng không được ném (từng giết vòng vẽ)
+  if (!coFont) { if (!NAP.has(font + s)) { if (NAP.size > 500) NAP.clear(); NAP.add(font + s); try { document.fonts.load(font, s).catch(() => {}); } catch {} } return null; }
   const N = NHAP, g = N.g;
   g.setTransform(1, 0, 0, 1, 0, 0); g.font = font; g.textAlign = al; g.textBaseline = bl;
   const m = g.measureText(s), tw = m.width;
@@ -933,8 +934,8 @@ export class World {
       let D = this._dhBot, nho = 1;
       if (!D || ts <= D.last - 10 || ts - D.last > 10) { // đổi chủ trận / mất tin lâu: đồng hồ mới (mã tăng mãi — tongkim.js có thể xóa _dhBot); bỏ mốc cũ của mọi bot
         D = this._dhBot = { id: (this._dhBotN = (this._dhBotN || 0) + 1), off: now - ts, lag: 0.15, gap: 0.1, last: ts, lastReg: ts, vt: null, luc: null };
-        if (this.tk && this.tk.bots) for (const b of this.tk.bots.values()) if (b.dhBot !== D.id) { b.buf = []; b.dhBot = D.id; } // soát 06/11: con không có trong tin này giữ mốc đồng hồ cũ -> vẽ sai
-        if (this.tk && this.tk.binh) for (const b of this.tk.binh.values()) if (b.dhBot !== D.id) { b.buf = []; b.dhBot = D.id; } // + quân NPC trận thật (cùng đồng hồ)
+        if (this.tk && this.tk.bots) for (const b of this.tk.bots.values()) if (b.dhBot !== D.id) { b.buf = []; b.dhBot = D.id; b.vuaDat = 1; } // soát 06/11: con không có trong tin này giữ mốc đồng hồ cũ -> vẽ sai; vuaDat: mốc mới sau reset thì updateOther không kẹp (như người)
+        if (this.tk && this.tk.binh) for (const b of this.tk.binh.values()) if (b.dhBot !== D.id) { b.buf = []; b.dhBot = D.id; b.vuaDat = 1; } // + quân NPC trận thật (cùng đồng hồ)
       }
       else if (ts > D.last) {
         // tin theo nhịp 100 ms (không có dấu tin báo đòn d, cách tin theo nhịp trước ≥ 80 ms — chủ trận bản cũ không đánh dấu): đo khoảng cách mốc +
@@ -944,10 +945,16 @@ export class World {
         nho = BOT_NHO ** Math.min(10, kc / 0.1); D.last = ts;
       }
       const age = now - ts; D.off = Math.min(D.off, age); D.lag = Math.max(D.lag * nho, age - D.off);
-      if (e.dhBot !== D.id) { e.dhBot = D.id; e.buf = []; }
+      if (e.dhBot !== D.id) { e.dhBot = D.id; e.buf = []; e.vuaDat = 1; } // xóa buf (đổi đồng hồ): mốc mới sau reset thì updateOther không kẹp, như người
       const z = e.buf[e.buf.length - 1];
       if (z && ts <= z.ts) continue; // mốc đã có / tin cũ
-      if (z && ts - z.ts > D.gap * 1.5 + 0.05 && (z.x !== x || z.y !== y)) e.buf.push({ ...z, ts: ts - D.gap });
+      // Snap dịch chuyển (mở rộng lưới snap của _moc sang bot TK, 01/12): mốc mới nhảy xa > NHAY_XA khỏi mốc trước trong ≤ 1,05 giây
+      // (đúng nhịp tin) thì đặt thẳng tới mốc mới, bỏ nội suy — chết về doanh / dịch chuyển không lướt. Ngựa nhanh nhất 310 px/s: nhảy
+      // > 600 đòi hỏi dt > 1,94 giây, vượt cửa 1,05 giây nên đợt tin thưa không bao giờ snap nhầm; ngưỡng 600 đã kiểm lại bằng tốc tối đa ×
+      // nhịp tin dài nhất (đo _dhBot lượt sosanh: lag max 1,31 giây, gap tb 0,28 — không có nhịp 2 giây; xem thêm BAO-CAO.md).
+      let snapMoi = false;
+      if (z && ts > z.ts && Math.hypot(x - z.x, (y - z.y) * 2) > NHAY_XA && ts - z.ts <= 1.05) { e.buf = []; e.vuaDat = 1; snapMoi = true; }
+      if (!snapMoi && z && ts - z.ts > D.gap * 1.5 + 0.05 && (z.x !== x || z.y !== y)) e.buf.push({ ...z, ts: ts - D.gap });
       e.buf.push({ ts, x, y, dir, act, atkN, atk: atk === 2 ? "Attack2" : atk === 3 ? "Magic" : "Attack1", fight: !!fight, ngua: !!ngua });
     }
     if (e.buf.length > 60) e.buf.splice(0, e.buf.length - 60);
@@ -983,8 +990,8 @@ export class World {
       if (moving) e.chayLuc = this.time;
       if (moving) e.dir = dirOf(b.x - a.x, (b.y - a.y) * 2);
     } else { e.x = a.x; e.y = a.y; }
-    // Kẹp tốc độ vẽ (độ mượt bước 2, 29/11): vị trí vẽ nhảy quá VE_CAP trong 1 bước thì giữ lại ở VE_CAP và lùi đồng hồ vẽ theo tỉ lệ để đuổi êm ở bước sau; bot Tống Kim (đồng hồ riêng _veBot) và mốc mới sau reset thì không kẹp.
-    if (!e.tkb && !e.vuaDat && vtCu != null) { const dd = Math.hypot(e.x - xCu, e.y - yCu); if (dd > VE_CAP) { const kk = VE_CAP / dd; e.x = xCu + (e.x - xCu) * kk; e.y = yCu + (e.y - yCu) * kk; e.vt = vtCu + (e.vt - vtCu) * kk; } } else e.vuaDat = 0;
+    // Kẹp tốc độ vẽ (độ mượt bước 2, 29/11): vị trí vẽ nhảy quá VE_CAP trong 1 bước thì giữ lại ở VE_CAP và lùi đồng hồ vẽ theo tỉ lệ để đuổi êm ở bước sau; mốc mới sau reset thì không kẹp. Bot Tống Kim cũng bị kẹp như người (gộp luật vẽ 01/12): bot không có e.vt riêng — đồng hồ vẽ là _dhBot chung (_veBot), e.vt không tồn tại (tkTaoBot không đặt) nên điều kiện vtCu != null cũ làm kẹp không bao giờ chạy cho bot; kẹp bot chỉ theo vị trí vẽ, không lùi đồng hồ chung (lùi chung sẽ làm chậm cả trận). Mốc mới sau reset (vuaDat do _mocBot đặt khi xóa buf) thì không kẹp, như người.
+    if (!e.vuaDat && (vtCu != null || e.tkb)) { const dd = Math.hypot(e.x - xCu, e.y - yCu); if (dd > VE_CAP) { const kk = VE_CAP / dd; e.x = xCu + (e.x - xCu) * kk; e.y = yCu + (e.y - yCu) * kk; if (vtCu != null) e.vt = vtCu + (e.vt - vtCu) * kk; } } else e.vuaDat = 0;
     // Pha chạy theo quãng đường THẬT SỰ ĐÃ VẼ trong bước này (sau kẹp VE_CAP): e.t vẫn chạy theo giờ thật cho đòn / nhảy / đứng,
     // còn e.tChay chỉ nhích theo ldist đã vẽ — chân không chạy tại chỗ lúc bị kẹp / chờ mốc, không reset về khung 0 mỗi lần
     // chạy -> đứng -> chạy (setAct vẫn reset e.t như cũ). Mốc mới sau reset thì pha về 0, khỏi nhảy khung.
@@ -2799,7 +2806,7 @@ export class World {
     const ten = m.name + this.mobStatus(m);
     const mauQ = m.mauTen || (m.nhim ? NHIM_MAU : m.boss || m.sat || m.vaBoss || m.mcv ? "#ffb74d" : m.ta ? TA_MAU : "#ffffff");
     if (coCapQ && _tangTen === 0) this.label(ctx, m.x, ly - 13, `Cấp ${m.lvl | 0}`, mauQ);
-    const w = _anTen ? 0 : m.btg || m.tenBtg ? this.label2(ctx, m.x, ly, [m.sk ? "Siêu boss sự kiện - " : "Boss Hoàng Kim - ", BTG_TIEN], [ten, BTG_MAU])
+    const w = _anTen ? 0 : m.btg || m.tenBtg ? this.label2(ctx, m.x, ly, 13, [m.sk ? "Siêu boss sự kiện - " : "Boss Hoàng Kim - ", BTG_TIEN], [ten, BTG_MAU])
       : this.label(ctx, m.x, ly, ten, mauQ); // nhím Săn Nhím: vàng; Phong Hỏa: m.mauTen (phonghoa.js)
     this.lifeBar(ctx, m.x, ly, m.hp / m.hpMax, !!m.tkq && this.tkDichVe(m)); // quân NPC Tống Kim phe kia: thanh đỏ
     // số máu "còn/tối đa" một dòng trên tên, màu thanh máu (anh 28/10: cọc đảo Tẩy Tủy "500000/500000" — mocnhan.js datCocDao soMau; rồi

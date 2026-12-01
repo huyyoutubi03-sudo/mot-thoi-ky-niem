@@ -37,7 +37,15 @@ import { kyChuan, voKy } from "./an-ky.js"; // ấn ký bản gốc (anh 11/11):
 
 const BASE = "assets/ui/hud/";
 const css = (o) => Object.entries(o).map(([k, v]) => `${k}:${typeof v === "number" ? v + "px" : v}`).join(";");
-const rgb = (c) => `rgb(${c.join(",")})`;
+// Màu có thể là mảng [r, g, b] (chuẩn) hoặc chuỗi CSS ("#ffd54a", "red"...):
+// chuỗi từng làm tvKetThuc vỡ giữa chừng (c.join của chuỗi -> TypeError),
+// bên thua nằm luôn không hồi sinh (thấy 01/12/2026). Chuỗi thì dùng nguyên
+// (CSS hợp lệ sẵn); thiếu/không phải mảng hay chuỗi thì trắng cho khỏi vỡ nhịp.
+const rgb = (c) => {
+  if (Array.isArray(c)) return `rgb(${c.join(",")})`;
+  if (typeof c === "string" && c) return c;
+  return "rgb(255,255,255)";
+};
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 // viền chữ 1 điểm (client: TextBorderColor / DrawFontWithBorder). Kênh không ghi màu viền (CH_SYSTEM — tin báo cả máy chủ: nhặt đồ 6 dòng,
 // qua Vượt Ải) thì không viền — bản trước rgb(null) lỗi giữa nhịp, mất luôn kết quả giết quái của nhịp đó (thấy 28/10)

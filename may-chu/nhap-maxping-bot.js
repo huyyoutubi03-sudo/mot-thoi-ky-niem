@@ -58,8 +58,8 @@ function demHK(cfgBot) {
   }
   return n;
 }
-// Chỗ túi cần thêm: bộ đồ theo phái 12 món không xếp chồng + 2 chồng sách + bộ HK.
-const CHO_CAN = (cfgBot) => 12 + 2 + demHK(cfgBot);
+// Chỗ túi cần thêm: bộ đồ theo phái 13 món không xếp chồng + 2 chồng sách + bộ HK.
+const CHO_CAN = (cfgBot) => 13 + 2 + demHK(cfgBot);
 
 function docMaQuaTho() {
   try { const j = JSON.parse(fs.readFileSync(MA_FILE, "utf8")); return j && j.ma && typeof j.ma === "object" ? j : null; }
@@ -209,7 +209,7 @@ if (lenh === "sao-luu") {
   if (!chayThat) {
     let tien = 0, xu = 0, hk = 0;
     for (const co of lam) { tien += 500000000; xu += 5000; hk += demHK(co.cfgBot); }
-    console.log(`SẼ NHẬP (nếu chạy thật): ${lam.length} bot → +${tien.toLocaleString("en-US")} lượng, +${xu.toLocaleString("en-US")} Xu, ${lam.length * 12} món đồ theo phái, ${hk} món Hoàng Kim, ${lam.length * 30} sách.`);
+    console.log(`SẼ NHẬP (nếu chạy thật): ${lam.length} bot → +${tien.toLocaleString("en-US")} lượng, +${xu.toLocaleString("en-US")} Xu, ${lam.length * 13} món đồ theo phái, ${hk} món Hoàng Kim, ${lam.length * 30} sách.`);
     process.exit(0);
   }
   const ketQua = { nhap: [], boQua: boQua.map((b) => `${b.h.name}: ${b.lyDo}`), loi: [], tong: { tien: 0, xu: 0, mon: 0, hk: 0, sach: 0 } };
@@ -219,7 +219,7 @@ if (lenh === "sao-luu") {
       if (!kq.ok) { ketQua.loi.push(`${kq.ten}: KIỂM SAU GHI THẤT BẠI (reborn ${kq.sau.rb}, buoc ${kq.sau.cs && kq.sau.cs.buoc}) — DỪNG, khôi phục từ sao lưu ngay`); break; }
       ketQua.nhap.push(`${kq.ten}: ${kq.truoc.rb} → 9, cấp ${kq.truoc.lvl} → ${kq.sau.lvl}, +${(kq.sau.gold - kq.truoc.gold).toLocaleString("en-US")} lượng, +${kq.sau.xu - kq.truoc.xu} Xu, túi ${kq.truoc.tui} → ${kq.sau.tui} món (HK ${kq.sau.hk}), tiềm năng thêm ${kq.sau.tiemNangThem}`);
       ketQua.tong.tien += kq.sau.gold - kq.truoc.gold; ketQua.tong.xu += kq.sau.xu - kq.truoc.xu;
-      ketQua.tong.mon += 12; ketQua.tong.hk += kq.sau.hk; ketQua.tong.sach += 30;
+      ketQua.tong.mon += 13; ketQua.tong.hk += kq.sau.hk; ketQua.tong.sach += 30;
     } catch (e) {
       ketQua.loi.push(`${co.h.name}: ${e.message} — file bot này KHÔNG ghi, lượt dùng KHÔNG ghi, chạy lại sau khi sửa được`);
     }

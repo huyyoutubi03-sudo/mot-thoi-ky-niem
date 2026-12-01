@@ -51,7 +51,7 @@ const CHE_DO_THU = !!process.env.VL_NPC_CHOI_CONFIG; // cấu hình thử riêng
 // Không danh sách cứng riêng: túi bot đầy rất nhanh trong lúc chơi nên phạm vi 24 bot
 // cũ là sai; dọn phải bao hết dàn bot trong cùng cửa sổ đóng băng với lúc nhập.
 const ACCTS = (CFG.bots || []).map((b) => b.acct);
-const MUC_TIEU = 23; // số ô trống cần có để nhập MAXPING (12 món phái + 2 chồng sách + 8–9 món HK)
+const MUC_TIEU = 24; // số ô trống cần có để nhập MAXPING (13 món phái + 2 chồng sách + 8–9 món HK)
 const S2_TOI_DA_MOI_BOT = 200; // trần mô phỏng S2 mỗi bot (vượt thì giữ món lại, báo rõ — không đoán)
 
 const BY = DO.NOI.BY;

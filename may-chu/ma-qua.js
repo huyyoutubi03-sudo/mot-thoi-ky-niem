@@ -69,7 +69,7 @@ const doTheoPhai = (h, eqt) => { // bộ đồ cấp 10 như mã MAXPING từng 
     { k: nu ? "amulet:10" : "amulet:20", n: 1, dong: 6, he: heN() }, { k: nu ? "boot:40" : "boot:20", n: 1, dong: 6, he: heN() },
     { k: "belt:20", n: 1, dong: 6, he: heN() }, { k: mu, n: 1, dong: 6, he: heN() },
     { k: nu ? "cuff:10" : "cuff:20", n: 1, dong: 6, he: heN() }, { k: nu ? "pendant:10" : "pendant:20", n: 1, dong: 6, he: heN() },
-    { k: "horse:10", n: 1, dong: 6, he: heN() }, { k: "horse:55", n: 1, dong: 6, he: heN() }, { k: "ms:26", n: 15 }, { k: "ms:22", n: 15 }); // ngựa nhanh nhất (25/11/2026): Chiếu Dạ Ngọc Sư Tử, tốc độ 100, cấp 80, không giới hạn hệ/giới/trùng sinh — thêm 1 con, giữ nguyên horse:10
+    { k: "horse:10", n: 1, dong: 6, he: heN() }, { k: "horse:55", n: 1, dong: 6, he: heN() }, { k: "horse:131", n: 1, dong: 6, he: heN() }, { k: "ms:26", n: 15 }, { k: "ms:22", n: 15 }); // ngựa nhanh nhất (25/11/2026): Chiếu Dạ Ngọc Sư Tử, tốc độ 100, cấp 80, không giới hạn hệ/giới/trùng sinh — thêm 1 con, giữ nguyên horse:10; Siêu Quang (horse:131) thêm theo lệnh Huy 01/12/2026: tốc độ 100, cấp 150, dùng được ở cấp 200
   return mon;
 };
 const sach = (s, n) => String(s || "").replace(/[\u0000-\u001f\u007f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
