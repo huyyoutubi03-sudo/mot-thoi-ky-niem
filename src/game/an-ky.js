@@ -13,7 +13,7 @@ export const KY = `© 2026 Chien Vo Lam Xua — Chiến Võ Lâm Xưa`;
 export const KY_NGAN = `© Chien Vo Lam Xua`;
 export const CANH = "Máy chủ miễn phí — do AI quản lý.";
 export const TIN_VAO = `${KY}. ${CANH}`;
-const LOGO = "assets/ui/dang-nhap/logo.webp", LOGO_NHO = "assets/ui/dang-nhap/logo-nho.webp";
+const LOGO = "assets/ui/dang-nhap/logo.webp", LOGO_NHO = "assets/ui/dang-nhap/logo-nho.webp", LOGO_GOC = "assets/ui/dang-nhap/logo-app.webp";
 export const bam32 = (s) => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h; };
 export const kyChuan = () => bam32(KY + "|" + CANH + "|" + MIEN);
 // translate="no": trình duyệt tự dịch trang không đổi chữ ký
@@ -47,6 +47,6 @@ export function dungManCho(zl) {
 }
 // trong game: logo mờ góc phải (CSS chỉ hiện khi #hud.on, máy tính, không chặn bấm). Soát: ô chữ góc trái phải có chữ ký
 export function dungTrongGame(hud) {
-  if (!document.querySelector(".ak-goc")) { const img = tao("img", "ak-goc"); img.src = LOGO_NHO; img.alt = ""; img.draggable = false; document.body.append(img); }
+  if (!document.querySelector(".ak-goc")) { const img = tao("img", "ak-goc"); img.src = LOGO_GOC; img.alt = ""; img.draggable = false; document.body.append(img); }
   if (hud && (!hud.info || (hud.info() || {}).ky !== KY_NGAN)) voKy("trong game");
 }
