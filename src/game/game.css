@@ -114,6 +114,12 @@ html, body, button, input, select { font-family: var(--font); }
 .csel .cs-ut { color: #9be39b; text-align: center; font-size: 13px; line-height: 1.5; margin-top: 8px; }
 .csel .cs-ut b { color: #ffe27a; }
 .csel .cs-info .wide { grid-column: span 3; }
+/* 0.1.8 (b): màn ngang thấp — hàng nhân vật cao hơn phần còn lại của cột csel thì .cs-row (flex:1, min-height:0, align flex-end) tràn LÊN trên, sprite đè tiêu đề + banner rủ anh em. Chỉ màn ngang thấp: cột chảy từ trên xuống, hàng cao theo nội dung (thừa thì cuộn dọc), sprite kẹp theo vh giữ đúng tỉ lệ. Bản dọc / màn cao không đổi. */
+@media (orientation: landscape) and (max-height: 620px) {
+  .screen.csel { justify-content: flex-start; }
+  .csel .cs-row { flex: none; }
+  .csel .cs-char { width: 34vh; max-height: 34vh; }
+}
 
 /* ---------- màn tạo nhân vật (theo bản 2 js/ui.js pickFaction) ---------- */
 /* nền: ảnh anh chọn 28/10 (assets/ui/tao_nv/newchar.webp — sân đá tròn giữa cảnh núi lúc hoàng hôn; bản trước v3/nen_tao_nv.webp); mép trên /
@@ -1065,7 +1071,8 @@ body.dt-hang #dt .dt-mo > i::before { content: "»"; }
 body.dt-hang #dt .dt-mo::after { content: "Thu gọn"; }
 body.dt.dt-ngang.dt-gon:not(.dt-hang) #dt .dt-tab, body.dt.dt-ngang:not(.dt-hang) #dt .dt-nt { display: none; }
 /* hàng 5 thẻ lúc chơi */
-body.dt.dt-ngang.dt-gon #dt .dt-tab { left: auto; right: 150px; top: 6px; bottom: auto; width: 296px; height: 58px; grid-template-columns: repeat(5, 56px); gap: 0 4px; background: none; box-shadow: none; }
+/* 0.1.8 (a): .dt-tab chưa từng có display:grid — grid-template-columns bị bỏ qua nên khi dt-hang hiện lại, 5 thẻ xếp thành cột dọc đè cụm trên-phải. Thêm display:grid để hàng nằm ngang đúng thiết kế (lúc thu gọn vẫn display:none theo luật trên). */
+body.dt.dt-ngang.dt-gon #dt .dt-tab { display: grid; left: auto; right: 150px; top: 6px; bottom: auto; width: 296px; height: 58px; grid-template-columns: repeat(5, 56px); gap: 0 4px; background: none; box-shadow: none; }
 body.dt.dt-ngang.dt-gon #dt .dt-tab > div { justify-content: flex-start; color: #e9e3cf; text-shadow: 1px 1px 0 #000; font-size: 12px; line-height: 14px; }
 body.dt.dt-ngang.dt-gon #dt .dt-tic { width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid #7f9f90; background: linear-gradient(#22302b, #0d1512); box-shadow: 0 0 0 1px #000; }
 body.dt.dt-ngang.dt-gon #dt .dt-tab > .on { background: none; }
