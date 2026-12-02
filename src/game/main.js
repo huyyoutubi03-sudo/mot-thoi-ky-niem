@@ -348,6 +348,8 @@ function doiMkScreen() {
 function loginScreen(err = "") {
   dungDangNhap();
   show("s-login");
+  // Tống Kim (02/12/2026): nút 2 kiếm + các khung Chiến báo gắn ngoài #hud, vòng lặp trận dừng thì không ai giấu chúng nữa — giấu hết ngay khi về màn đăng nhập (CB chưa tải thì chưa có nút nào, không làm gì).
+  try { const C = TongKim && TongKim.CB; if (C && typeof C.boHet === "function") C.boHet(); } catch (e) {}
   $("#lg-err").textContent = err;
   // máy chủ đang bảo trì (anh 31/10 khuya — may-chu/bao-tri.js): báo giờ mở ngay trên màn đăng nhập (tài khoản quản trị vẫn vào được)
   // chế độ duyệt (anh 11/11 khuya — may-chu/duyet.js): báo máy chủ chỉ cho tài khoản được duyệt
@@ -679,6 +681,7 @@ function stopGame() {
   if (dev) dev.toggle(false);
   qt.toggle(false);
   Net.wsDong(); BossTG.thoat(); SanNhim.thoat(); QuaiCanh.thoat(); VaDoi.thoat(); VdDoi.thoat(); LoiDai.thoat(); DuaNgua.thoat(); // kênh tức thời + bảng boss thế giới + phòng Vượt Ải tổ đội + thanh tỉ số lôi đài + thanh đua ngựa
+  try { const C = TongKim && TongKim.CB; if (C && typeof C.boHet === "function") C.boHet(); } catch (e) {} // Tống Kim (02/12/2026): nút 2 kiếm + các khung Chiến báo gắn ngoài #hud — giấu hết khi rời game, khỏi sót lại ở màn chọn nhân vật / đăng nhập / đổi mật khẩu
   if (HD) { HD.dong(); HD.L = null; HD.api.chamDo(false); } // Hướng dẫn hoạt động: lịch của nhân vật cũ
   if (mocNhan) mocNhan.update(null); // bảng mộc nhân Ba Lăng: không còn ở lại màn đăng nhập / chọn nhân vật
   P.hud.keoBang(false); // đang kéo thả bảng mà thoát: bỏ phần chưa lưu (vào lại lấy bố cục đã lưu — vaoGame)
