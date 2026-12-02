@@ -222,20 +222,40 @@ export class GameMap {
     if (I.im.complete && I.im.naturalWidth) ctx.drawImage(I.im, o.x, o.y);
   }
 
-  // Lót ngoài biên map: kéo dãn điểm ảnh mép của ảnh lót (mini.jpg / ảnh bản đồ) ra cho kín khung nhìn — camera không
-  // còn kẹp ở biên nên khung nhìn có thể thò ra ngoài biên map; chỗ đó thấy mép ảnh kéo dãn thay vì nền đen.
+  // Lót ngoài biên map: SOI GƯƠNG toàn ảnh lót ra 4 phía (lát gạch gương xen kẽ) rồi PHAI
+  // dần sang tối ở rìa ngoài, không còn vệt sọc của cách kéo dãn 1px cũ. Camera không còn
+  // kẹp ở biên nên khung nhìn có thể thò ra ngoài biên map.
   lotBien(ctx, img, iw, ih, cam, vw, vh) {
     const w = +this.w, h = +this.h;
+    if (!w || !h || !iw || !ih) return;
     const x0 = Math.round(-cam.x), y0 = Math.round(-cam.y), x1 = x0 + w, y1 = y0 + h;
-    const band = (sx, sy, sw, sh, dx, dy, dw, dh) => { if (dw > 0 && dh > 0) ctx.drawImage(img, sx, sy, sw, sh, Math.round(dx), Math.round(dy), Math.round(dw), Math.round(dh)); };
-    band(0, 0, 1, ih, 0, y0, x0, h); // trái
-    band(iw - 1, 0, 1, ih, x1, y0, vw - x1, h); // phải
-    band(0, 0, iw, 1, x0, 0, w, y0); // trên
-    band(0, ih - 1, iw, 1, x0, y1, w, vh - y1); // dưới
-    band(0, 0, 1, 1, 0, 0, x0, y0); // 4 góc
-    band(iw - 1, 0, 1, 1, x1, 0, vw - x1, y0);
-    band(0, ih - 1, 1, 1, 0, y1, x0, vh - y1);
-    band(iw - 1, ih - 1, 1, 1, x1, y1, vw - x1, vh - y1);
+    if (x0 >= 0 && y0 >= 0 && x1 <= vw && y1 <= vh) return; // khung nhìn nằm gọn trong map
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, vw, vh);
+    ctx.rect(x0, y0, w, h);
+    ctx.clip("evenodd"); // chỉ vẽ phần ngoài biên map, không đè lên vùng map
+    // Ô (0,0) là map; ô kề mép lật 1 trục, ô xa hơn xen kẽ — mép giáp map luôn nối liền.
+    const i0 = Math.floor((0 - x0) / w), i1 = Math.floor((vw - x0) / w);
+    const j0 = Math.floor((0 - y0) / h), j1 = Math.floor((vh - y0) / h);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      if (!i && !j) continue;
+      const dx = x0 + i * w, dy = y0 + j * h;
+      const fx = (Math.abs(i) % 2 === 1), fy = (Math.abs(j) % 2 === 1);
+      ctx.save();
+      ctx.translate(fx ? dx + w : dx, fy ? dy + h : dy);
+      ctx.scale(fx ? -1 : 1, fy ? -1 : 1);
+      ctx.drawImage(img, 0, 0, iw, ih, 0, 0, w, h);
+      ctx.restore();
+    }
+    // Phai dần sang tối: trong suốt ở mép map -> màu lót tối ở rìa khung nhìn.
+    const TOI = "#0b0d0e";
+    const grad = (xA, yA, xB, yB) => { const g = ctx.createLinearGradient(xA, yA, xB, yB); g.addColorStop(0, "rgba(11,13,14,0)"); g.addColorStop(1, TOI); return g; };
+    ctx.fillStyle = grad(x0, 0, 0, 0); ctx.fillRect(0, 0, x0, vh); // trái
+    ctx.fillStyle = grad(x1, 0, vw, 0); ctx.fillRect(x1, 0, vw - x1, vh); // phải
+    ctx.fillStyle = grad(0, y0, 0, 0); ctx.fillRect(0, 0, vw, y0); // trên
+    ctx.fillStyle = grad(0, y1, 0, vh); ctx.fillRect(0, y1, vw, vh - y1); // dưới
+    ctx.restore();
   }
 
   // nền trong khung nhìn (cam = góc trên-trái, vw × vh px bản đồ)
