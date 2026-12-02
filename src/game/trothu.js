@@ -592,13 +592,12 @@ export class TroThu {
   }
   // Ngũ hành (anh 03/11: "chỉ cho cách người chơi mang đồ ngũ hành, giao diện như trang bị nhân vật, người chơi sẽ chọn hệ vũ khí, sau đó hệ thống sẽ tự
   // điền các ô khác, trang bị cần hệ gì" — anh xem 3 bản, chọn bản 1 khung trang bị): nút chọn hệ vũ khí (mặc định hệ vũ khí đang cầm — gạch chân), nền
-  // trang Trang bị của client (nam / nữ — ô in sẵn tên) với chữ hệ cần đặt cạnh từng ô như ảnh anh gửi (cột trái: bên trái ô; cột giữa, cột phải: bên phải
-  // ô) — hệ cần mỗi ô: heCacO (bảng kích của game); cắt dòng Tên / PK trên đầu và hàng dưới (mặt nạ, phi phong, ấn — không kích dòng ẩn); dòng cuối: hệ
-  // được ngũ hành nhân vật kích thêm 1 dòng
+  // trang Trang bị của client (nam / nữ — ô in sẵn tên), không còn chữ hệ cạnh ô (bỏ theo lệnh 02/12/2026); hệ cần mỗi ô vẫn tính bằng heCacO cho danh sách nhóm hệ;
+  // dòng cuối: hệ được ngũ hành nhân vật kích thêm 1 dòng
   _nguHanh(A, h) {
     const E = h.equip || {}, vk = E.Weapon && E.Weapon.s != null ? E.Weapon.s : null, w = A.nh.he >= 0 ? A.nh.he : vk ?? 0, he = heCacO(w), out = [];
     // chữ gợi ý chỉ ở nhãn, ngắn (anh 03/11 "cái này hơi vướng": bản đầu gắn cả hàng — rê chuột lên nút hệ là khung gợi ý 6 dòng che mất hình)
-    const r = this._row(this._tip(Object.assign(document.createElement("span"), { textContent: "Vũ khí hệ:" }), "Các ô hiện hệ cần mặc để kích đủ dòng ẩn. Hệ gạch chân: vũ khí đang cầm, đừng nhầm."));
+    const r = this._row(this._tip(Object.assign(document.createElement("span"), { textContent: "Vũ khí hệ:" }), "Danh sách bên dưới cho biết từng ô cần mặc hệ gì để kích đủ dòng ẩn. Hệ gạch chân: vũ khí đang cầm, đừng nhầm."));
     HE.forEach((t, i) => {
       const b = document.createElement("span"); b.className = "tt-he" + (i === w ? " on" : "") + (i === vk ? " cam" : ""); b.textContent = t; b.style.color = HE_MAU[i]; b.dataset.click = 1;
       b.onclick = () => { A.nh.he = i; this._save(); this.api.P.audio.ui("click"); this.render(); };
@@ -608,12 +607,6 @@ export class TroThu {
     const S = this.W.M.status.pages.equip.sec, nen = S[h.sex === "f" ? "Female" : "Male"], W0 = 296, k = W0 / nen.img.w, Y0 = 44, cao = Math.round((296 - Y0) * k);
     const d = document.createElement("div"); d.className = "tt-nh1";
     Object.assign(d.style, { height: cao + "px", backgroundImage: `url(assets/ui/win/${nen.img.file})`, backgroundSize: `${W0}px auto`, backgroundPosition: `0 ${-Math.round(Y0 * k)}px` });
-    for (const o of Object.keys(TEN_O)) {
-      const s = S[o], l = document.createElement("b"); if (!s) continue;
-      l.textContent = HE[he[o]].toUpperCase(); l.style.color = HE_MAU[he[o]];
-      Object.assign(l.style, s.x < 100 ? { right: Math.round(W0 - s.x * k + 3) + "px" } : { left: Math.round((s.x + s.w) * k + 3) + "px" }, { top: Math.round((s.y - Y0 + s.h / 2) * k - 8) + "px" });
-      d.append(l);
-    }
     out.push(d);
     const sh = h.series != null ? SINH[h.series] : null;
     if (sh != null) out.push(this._g(`Nhân vật hệ ${HE[h.series]}: món hệ ${HE[sh]} kích thêm 1 dòng ẩn`));

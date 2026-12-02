@@ -41,7 +41,7 @@ export function dungDangNhap() {
 // màn chờ (loading.js ZoneLoading): logo nhỏ giữa trên + chữ ký dưới thanh tải
 export function dungManCho(zl) {
   if (!zl || zl.querySelector(".ak-cho")) return;
-  const img = tao("img", "ak-cho"); img.src = LOGO_NHO; img.alt = ""; img.draggable = false;
+  const img = tao("img", "ak-cho"); img.src = LOGO_GOC; img.alt = ""; img.draggable = false;
   const ky = tao("div", "ak-ky-cho"); ky.textContent = KY;
   zl.append(img); const bot = zl.querySelector(".zl-bot"); (bot || zl).append(ky);
 }

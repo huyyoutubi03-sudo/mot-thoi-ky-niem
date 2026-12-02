@@ -500,13 +500,6 @@ body.dt .bc-chon > div > i { transform: scale(1.5); }
 #jxwin .jw-it.jw-he { box-shadow: inset 0 0 0 1px var(--he); background: color-mix(in srgb, var(--he) 14%, transparent); }
 #jxwin .jw-it.jw-he:hover { box-shadow: inset 0 0 0 2px var(--he); }
 #jxwin .jw-slot.jw-he-v, #jxwin .jw-it.jw-he-v { box-shadow: inset 0 0 0 1px var(--he); }
-/* G1 (Huy chốt 23:38 30/11/2026): nhãn hệ ngũ hành trên ô lắp trang bị F3 — 1 chữ hệ, màu do windows.js đặt inline theo MAU_HE, nằm ở mép dưới
-   trong ô, không chặn bấm/chạm (pointer-events: none) để hành vi ô đồ giữ nguyên; viền đen như số bình để đọc được trên mọi nền ô. */
-#jxwin .jw-slot .jw-he-nhan { position: absolute; left: 0; right: 0; bottom: 1px; text-align: center; font: bold 12px/13px var(--jx); pointer-events: none; z-index: 2; text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000, 1px 1px #000, -1px -1px #000, 1px -1px #000, -1px 1px #000; }
-/* Nhãn hệ kích dưới tên ô (Huy chốt 19:55 01/12/2026): cùng kiểu chữ/viền với .jw-he-nhan, đặt ở mép trên trong ô
-   (tên ô như "Y Phục" in trong hình nền khung ở vùng trên của ô, nhãn này nằm sát mép trên, không đè hình món ở
-   giữa ô và không đè nhãn hệ món ở đáy ô), không chặn bấm/chạm để hành vi ô đồ giữ nguyên. */
-#jxwin .jw-slot .jw-he-kich { position: absolute; left: 0; right: 0; top: 0; text-align: center; font: bold 12px/12px var(--jx); pointer-events: none; z-index: 2; text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000, 1px 1px #000, -1px -1px #000, 1px -1px #000, -1px 1px #000; }
 /* số bình của chồng thuốc: góc dưới phải ô */
 #jxwin .jw-box .jw-n, #jxwin .gd-xem .jw-n, #jxwin .jw-slot[data-kham] > .jw-n { position: absolute; right: 2px; bottom: 1px; font: 13px/13px var(--jx); font-weight: normal; color: #fff; pointer-events: none; text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000, 1px 1px #000, -1px -1px #000, 1px -1px #000, -1px 1px #000; }
 /* ô số lượng của khung mua bán (买卖确认.ini BuyNumber) */
@@ -722,19 +715,26 @@ body.jxcur input, body.jxcur textarea { cursor: text !important; }
 #jxwin .hd-nh.hd-nh-doc .hd-nh-o b { font-size: 15px; line-height: 20px; }
 #jxwin .hd-nh.hd-nh-doc .hd-nh-o div { font-size: 14px; line-height: 20px; }
 #jxwin .hd-nh.hd-nh-doc .hd-nh-ghi { font-size: 13px; line-height: 18px; }
+/* 36 (anh 02/12: danh sach chat, phai keo, khong khop khung game) — tab Ngu hanh hien het, khong cuon: bo khoi khung art
+   (chi la mang den, hinh nhan vat da co o tab Trang bi ben canh), danh sach choan het trang; chu giu nguyen 15/14px, chi that padding hang */
+#jxwin .hd-nh.hd-nh-doc { padding: 8px 9px 6px; }
+#jxwin .hd-nh.hd-nh-doc > .tt-r { margin: 0 0 4px; }
+#jxwin .hd-nh.hd-nh-doc .hd-nh-bang { display: none; }
+#jxwin .hd-nh.hd-nh-doc .hd-nh-ds { margin-top: 6px; }
+#jxwin .hd-nh.hd-nh-doc .hd-nh-tieu { line-height: 24px; margin-bottom: 4px; }
+#jxwin .hd-nh.hd-nh-doc .hd-nh-o { padding: 3px 10px; margin-bottom: 4px; }
+#jxwin .hd-nh.hd-nh-doc .hd-nh-ghi { margin-top: 6px; }
 /* thẻ con (anh 03/11 — Đánh quái: Quái thường / Boss Hoàng Kim; Tiện ích: Ngũ hành / Nhiệm vụ ngày): dính trên đầu khi cuộn */
 #jxwin .tt-con { position: sticky; top: 0; z-index: 1; display: flex; gap: 4px; padding: 0 0 4px; margin-bottom: 2px; background: rgba(16,13,8,.92); }
 #jxwin .tt-con > span { flex: 1 1 0; text-align: center; font: 12px/18px var(--jx); color: rgb(169,211,190); background: #1a1610; border: 1px solid #6a5a35; cursor: pointer; }
 #jxwin .tt-con > span:hover { color: #fff; border-color: rgb(255,217,78); }
 #jxwin .tt-con > span.on { color: rgb(255,250,0); background: linear-gradient(#5a4a26, #2a2214); border-color: #c9a95a; cursor: default; }
-/* Tiện ích → Ngũ hành: nút hệ vũ khí (chữ màu hệ; cam = hệ vũ khí đang cầm — gạch chân), khung trang bị client + chữ hệ cạnh ô (anh chọn bản 1) */
+/* Tiện ích → Ngũ hành: nút hệ vũ khí (chữ màu hệ; cam = hệ vũ khí đang cầm — gạch chân), khung trang bị client (anh chọn bản 1) */
 #jxwin .tt-he { font: bold 12px/16px var(--jx); padding: 0 6px; background: #1a1610; border: 1px solid #4a3f28; cursor: pointer; }
 #jxwin .tt-he:hover { border-color: #a8893f; }
 #jxwin .tt-he.on { border-color: rgb(255,217,78); background: linear-gradient(#4f4224, #241d10); box-shadow: 0 0 4px rgba(255,217,78,.6); }
 #jxwin .tt-he.cam { text-decoration: underline; text-underline-offset: 2px; }
 #jxwin .tt-nh1 { position: relative; width: 296px; margin: 4px 0 2px; background-repeat: no-repeat; border: 1px solid #3a3020; box-sizing: border-box; }
-#jxwin .tt-nh1 > b { position: absolute; font: bold 13px/16px var(--jx); letter-spacing: .2px; white-space: nowrap; pointer-events: none;
-  text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000, 1px 1px #000, -1px -1px #000, 1px -1px #000, -1px 1px #000; }
 
 /* khung Nhiệm vụ — thẻ Nhiệm vụ (anh 03/11 "nhiệm vụ trên mobile … nội dung thì hơi chán" — windows.js taskVe; anh chọn bản "ô nhiệm vụ như client"): phủ phần
    trong khung (x 18–400, y 44–412 của nền 新任务系统窗口), chữ client như Trợ Thủ; đoạn xanh bấm được gạch chân; thanh tiến độ vàng */

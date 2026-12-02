@@ -399,8 +399,6 @@ export class GameWindows {
       el.querySelector("img")?.remove();
       if (x && x.ic) { const im = document.createElement("img"); im.src = "assets/web/icon/" + x.ic; im.className = "jw-icon"; el.appendChild(im); }
       this._toHe(el, eq[s], x, true); // mẫu A trên ô trang bị đang mặc: chỉ viền hệ (ô đã có nền riêng của khung)
-      this._nhanHe(el, x ? eq[s] : null, x); // G1 (Huy chốt 23:38 30/11/2026): nhãn hệ ngũ hành trên ô đang mặc; món đang cầm trên tay thì ô để trống nên không nhãn
-      this._nhanKich(el, h); // nhãn hệ kích dưới tên ô (Huy chốt 19:55 01/12/2026): hệ kích theo bảng SINH, hiện cả khi ô trống
     }
   }
 
@@ -468,8 +466,6 @@ export class GameWindows {
       el.querySelector("img")?.remove();
       if (x && x.ic) { const im = document.createElement("img"); im.src = "assets/web/icon/" + x.ic; im.className = "jw-icon"; el.appendChild(im); }
       this._toHe(el, w.soi.equip[s], x, true); // mẫu A trên ô trang bị của người được xem: chỉ viền hệ
-      this._nhanHe(el, w.soi.equip[s], x); // G1: nhãn hệ lấy từ đồ của người được xem, không lấy đồ của mình
-      this._nhanKich(el, nv); // nhãn hệ kích theo người được xem, không lấy hệ của mình
     }
     // thẻ Thuộc tính (mẫu B)
     this._suaNen(w, "Thông tin nhân vật");
@@ -1362,19 +1358,6 @@ export class GameWindows {
     el.style.setProperty("--he", MAU_HE[s]);
     el.classList.add(chiVien ? "jw-he-v" : "jw-he");
   }
-  // G1 (Huy chốt 23:38 30/11/2026) — nhãn hệ ngũ hành trên ô lắp trang bị (F3): 1 chữ hệ (Kim/Mộc/Thủy/Hỏa/Thổ), màu MAU_HE của hệ,
-  // đặt ở mép dưới bên trong ô (cạnh dưới tên món khi xem món; tên ô như "Y Phục" nằm trong hình nền khung nên không gắn nhãn vào đó được).
-  // Nguồn hệ: _heCua — it.s của món đang mặc, dự phòng pack.s (ngựa có hệ cố định trong kho). Ô trống / món không hệ: không nhãn, giữ nguyên như cũ.
-  // 5 ô ngoài bảng KICH (Mask/Mantle/Signet/Shipin/Horse) vẫn hiện nhãn như các ô khác: nhãn chỉ cần hệ của món, không cần cặp ô liên kết kích
-  // dòng ẩn — patch này không hiện số kích nào. Chỉ dùng ở 2 chỗ vẽ khung lắp trang bị (_fillEquip, soiDo); không đụng _toHe (túi/rương/giao dịch giữ nguyên).
-  _nhanHe(el, inst, pack) {
-    el.querySelector(".jw-he-nhan")?.remove();
-    const s = this._heCua(inst, pack);
-    if (s < 0) return;
-    const b = document.createElement("span");
-    b.className = "jw-he-nhan"; b.textContent = SERIES[s]; b.style.color = MAU_HE[s];
-    el.appendChild(b);
-  }
   // Hệ ngũ hành của nhân vật: chỉ khi đã vào phái (fac != null) — chưa vào phái thì không hệ, không đoán.
   // h.series nếu hợp lệ, thiếu thì tra h.fac -> factions[].series (skills.json). Không rõ: -1 (không nhãn).
   _seriesCua(hero) {
@@ -1385,22 +1368,6 @@ export class GameWindows {
     const f = (this.api.P.factions || []).find((x) => x.id === hero.fac);
     s = f ? +f.series : -1;
     return (s >= 0 && s < 5) ? s : -1;
-  }
-  // Nhãn hệ kích dưới tên ô (Huy chốt 19:55 01/12/2026 — "tham chiếu sao cho hợp lý và ghi sẵn cho dễ mang đồ"):
-  // ghi HỆ KÍCH theo đúng bảng kích itemdb.js — hệ của món được +1 kích cơ bản ở mọi ô: SERIES[SINH[series của nhân vật]]
-  // (vd phái Kim ghi "Thủy", phái Hỏa ghi "Thổ"). Viết sẵn cố định theo phái, hiện luôn cả khi ô trống vì đây là hệ
-  // của phái, không phải của món; chưa vào phái thì không nhãn (xem _seriesCua). Chuỗi KICH giữa các ô là động (phụ thuộc đồ đang mặc ở ô liên kết) nên không làm
-  // nhãn tĩnh được — nhãn này chỉ ghi điều kiện kích cơ bản. Giữ nguyên _nhanHe (hệ của món ở đáy ô).
-  // Chỉ dùng ở 2 chỗ vẽ khung lắp trang bị (_fillEquip, soiDo); không đụng _toHe (túi/rương/giao dịch giữ nguyên).
-  _nhanKich(el, hero) {
-    el.querySelector(".jw-he-kich")?.remove();
-    const s = this._seriesCua(hero);
-    if (s < 0) return;
-    const k = SINH[s];
-    if (!(k >= 0 && k < 5)) return;
-    const b = document.createElement("span");
-    b.className = "jw-he-kich"; b.textContent = SERIES[k]; b.style.color = MAU_HE[k];
-    el.appendChild(b);
   }
 
   // 1 món của lưới (túi / rương): nền từng ô (trang bị: xanh mặc được / đỏ sậm không mặc được), icon, số bình (món xếp chồng)
