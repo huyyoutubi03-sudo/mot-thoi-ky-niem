@@ -27,6 +27,9 @@
 //   (trừ bot <80 hoặc túi <6 chỗ). Lượt dọn này BỎ QUA lượt chờ đó — vì Huy ra lệnh dọn đủ
 //   23 chỗ ngay, món đã qua đủ S1 (<80% đồ đang mặc) + S2 (mô phỏng thua), và kế hoạch bán
 //   được in hết ở lệnh kiểm tra trước để soát trước khi ghi. Không có ngoại lệ nào khác.
+// - Ngưỡng ngon 6 dòng (Huy lệnh 23:32 01/12/2026, đồng bộ bot-kinh-te.js / npc-choi.js):
+//   dưới 6 dòng bán hết, 6 dòng trở lên giữ bày sạp / xét thừa. Script dọn ngoại tuyến không có
+//   chu kỳ bày sạp nên không áp dụng nhánh "ế lần 2" của banThua live — giữ doctrine dọn 1 lượt.
 // - Nếu rác + thừa không đủ 23 chỗ ở bot nào thì DỪNG TOÀN BỘ trước khi ghi file nào, báo rõ
 //   bot đó + số chỗ còn thiếu + món đang giữ chặn lại — KHÔNG tự xóa/cất món khác.
 // - Bắt buộc có bản sao lưu + manifest khớp md5 mới được chạy thật (mẫu migration-bot-chuyen-sinh-9.js).
@@ -89,8 +92,8 @@ function mobMau(zone, mobId, mobLv) {
 }
 
 // ---------- luật phân loại (chép đúng từ may-chu/bot-kinh-te.js bản làm việc) ----------
-const NGON_DONG_KT = 3; // cùng ngưỡng moSap (npc-choi.js)
-const NGON_CHAT_KT = 0.7;
+const NGON_DONG_KT = 6; // cùng ngưỡng moSap (npc-choi.js) — Huy lệnh 23:32 01/12/2026: 6 dòng trở lên mới để bày sạp
+const NGON_CHAT_KT = 0.7; // giữ lại cho đủ bộ với bot-kinh-te.js; laDoNgonKT không còn dùng (lệnh mới chỉ xét số dòng)
 let _DX_TRAN = null;
 function dxTran() {
   if (_DX_TRAN) return _DX_TRAN;
@@ -119,18 +122,11 @@ function laTrangBi(it) {
   if (x.dung && x.dung.loai === "sach") return false;
   return true;
 }
-function laDoNgonKT(h, it) {
+function laDoNgonKT(h, it) { // đủ 6 dòng trở lên mới để bày sạp (Huy lệnh 23:32 01/12/2026)
   if (!laTrangBi(it)) return false;
   if (!slotsCua(h, it).length) return false;
   const d = it.d || [];
-  if (d.length >= NGON_DONG_KT) return true;
-  if (d.length === 2) {
-    const DX_TRAN = dxTran();
-    let q = 0;
-    for (const [k, v] of d) { const hh = DX_TRAN.get(k); if (hh) q = Math.max(q, v / hh); }
-    if (q >= NGON_CHAT_KT) return true;
-  }
-  return false;
+  return d.length >= NGON_DONG_KT;
 }
 function laRacBanDuoc(h, it) {
   if (!laTrangBi(it)) return false;

@@ -75,7 +75,7 @@ export class TanThu {
     if (sig === this.dtSig) return;
     this.dtSig = sig;
     const doan = ([t, mau, k]) => `<span${k ? ` class="bam" data-k="${esc(k)}"` : ""}${mau ? ` style="color:${rgb(mau)}"` : ""}>${esc(t)}</span>`;
-    this.dtEl.innerHTML = `<b>Tân thủ ${B.so}/${B.tong}:</b> ${L.map(doan).join("")}<i class="dt-chidan-x" data-k="tt:tat">✕</i>`;
+    this.dtEl.innerHTML = `<b>Tân thủ ${B.so}/${B.tong}:</b> ${L.map(doan).join("")}<i class="dt-chidan-x" data-k="tt:tat">Tắt chỉ dẫn</i>`;
   }
 
   bam(a, x) {

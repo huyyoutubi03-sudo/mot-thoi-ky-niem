@@ -184,7 +184,7 @@ function htmlBxh(b, ctx, rong) {
     if (me && !hien.includes(me)) than += `<div class="r cach"><span>…</span></div>` + hang(me, b.rows.indexOf(me));
   }
   if (!b.rows.length) than += `<div class="r cach"><span>Chưa có ai lập công.</span></div>`;
-  return `<div class="dau"><span class="mo">${rong ? "Thu gọn ▴" : "Mở rộng ▾"}</span><span class="tieu">Bảng xếp hạng Tống Kim</span><span class="x">✕</span></div>`
+  return `<div class="dau"><span class="mo">${rong ? "Thu gọn ▴" : "Mở rộng ▾"}</span><span class="tieu">Bảng xếp hạng Tống Kim</span><span class="x">Đóng</span></div>`
     + `<div class="than">${than}</div>`
     + `<div class="chan">${tenP("Tống " + so(b.diem[0]), 0)} — ${tenP(so(b.diem[1]) + " Kim", 1)} · ${b.tong} người</div>`;
 }

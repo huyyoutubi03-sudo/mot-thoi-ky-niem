@@ -1048,7 +1048,7 @@ export class Hud {
     this._dongPanel();
     const el = document.createElement("div");
     el.className = "jx-bdlon";
-    el.innerHTML = `<div class="jx-bdlon-dau"><b></b><span></span><i>✕</i></div><canvas></canvas>`;
+    el.innerHTML = `<div class="jx-bdlon-dau"><b></b><span></span><i>Đóng</i></div><canvas></canvas>`;
     el.querySelector("i").onclick = () => this._dongPanel();
     document.body.appendChild(el);
     const cv = el.querySelector("canvas"), dpr = Math.min(2, devicePixelRatio || 1);

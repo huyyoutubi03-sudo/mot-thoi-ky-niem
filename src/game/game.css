@@ -450,6 +450,15 @@ body.dt .bc-chon > div > i { transform: scale(1.5); }
 #jxwin { position: fixed; left: 50%; top: 0; width: 1024px; height: 768px; transform-origin: top center; pointer-events: none; z-index: 4; }
 #jxwin .jw { position: absolute; pointer-events: auto; background-repeat: no-repeat; user-select: none; color: #fff; }
 #jxwin .jw-page, #jxwin .jw-i { position: absolute; background-repeat: no-repeat; }
+/* trang con không chặn bấm (17-trangbi-day, BUG A): nền trang (Male / Female của trang Trang bị) chỉ là hình nền — phải để
+   nút Main (Item / Đồ dùng) nằm dưới trang bấm được, ô trang bị trên trang vẫn bấm được, kéo khung bằng nền vẫn được (bấm
+   lọt xuống khung cha). Chỉ nền (.jw-bg) là không nhận bấm; mọi phần tử khác trong trang vẫn nhận như cũ. */
+#jxwin .jw-page { pointer-events: none; }
+/* không dùng #jxwin ở 2 dòng dưới: để các luật pointer-events: none đã có (màn che soi đồ .soi-phu, nhãn ô, icon…)
+   vẫn thắng — chỉ nền trang (.jw-bg, không có luật riêng) là mất bấm. */
+.jw-page *:not(.jw-t) { pointer-events: auto; }
+.jw-page .jw-bg { pointer-events: none; }
+#jxwin .soi-phu, #jxwin .soi-phu *, #jxwin .soi-tt, #jxwin .soi-tt * { pointer-events: none; } /* màn che số liệu soi đồ (2 lớp anh em: nền .soi-phu + nội dung .soi-tt): chỉ để xem, không chặn bấm/kéo */
 /* chân dung NPC ở ô Image của khung Describe (src/game/npcdlg.js datChanDung — dải khung hình đứng của client, cong-cu/dung-chan-dung-npc.mjs):
    canh giữa, sát đáy ô, chạy lặp các khung (steps … jump-none: khung đầu tới khung cuối) */
 #jxwin .jw-npcanh { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); background-repeat: no-repeat; pointer-events: none;
@@ -458,16 +467,8 @@ body.dt .bc-chon > div > i { transform: scale(1.5); }
 #jxwin .jw-t { display: block; width: 100%; height: 100%; overflow: hidden; box-sizing: border-box; pointer-events: none; }
 #jxwin .jw-btn, #jxwin .jw-link { cursor: pointer; }
 #jxwin .jw-btn.dis { cursor: default; }
-/* nút đóng chung mọi khung (Huy lệnh 23:15–23:16/30/11: nút thoát dễ nhìn, dễ bấm — PC + mobi): ✕ góc trên-phải, cùng một chỗ
-   mọi khung, tương phản rõ, vùng bấm to; giao diện điện thoại (body.dt) thì 44px cho dễ trúng bằng tay. Nút đóng của ini ở đáy
-   khung vẫn giữ nguyên. */
-#jxwin .jw-x { position: absolute; top: 4px; right: 6px; z-index: 60; width: 28px; height: 28px; padding: 0; box-sizing: border-box;
-  border: 2px solid #ffd94d; border-radius: 6px; background: rgba(20, 12, 4, .88); color: #ffe98a; box-shadow: 0 1px 6px rgba(0, 0, 0, .7);
-  font: 700 18px/1 var(--jx, sans-serif); display: flex; align-items: center; justify-content: center; cursor: pointer; }
-#jxwin .jw-x:hover { background: rgba(80, 55, 10, .95); color: #fff3b0; }
-#jxwin .jw-x:active { background: rgba(0, 0, 0, .95); }
-#jxwin .jw-x:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
-body.dt #jxwin .jw-x { width: 44px; height: 44px; font-size: 24px; line-height: 40px; }
+/* Huy 23:17 01/12/2026: BỎ nút ✕ chung (.jw-x, tự thêm 30/11) — toàn bộ quy tắc cũ đã xóa.
+   Đợt gộp sau phải LOẠI hunk ✕ 32px của demo 17 (sửa đúng các dòng này). Đóng khung bằng nút Đóng của ini / phím Esc. */
 /* nút Đóng khung Nhân vật (Huy 01/12/2026 — chữ "Đóng" to lên): chữ vẽ sẵn trong ảnh nút nên phóng to cả nút bằng transform
    (khung 3 trạng thái của _paint không bị lệch); chỉ cao lên 27 điểm, vừa khít giữa hàng nút Khóa/Đính/Tháo và mép dưới khung */
 #jxwin .jw-i.jw-dong-to { transform: scale(1.35); }
@@ -710,6 +711,17 @@ body.jxcur input, body.jxcur textarea { cursor: text !important; }
 /* tab Ngũ hành trong khung Nhân vật (redirect 23:52 ngày 01/12 "lấy nguyên bản nó dời qua"): panel gốc 612×373 dời nguyên bản, co theo chiều ngang trang */
 #jxwin .jw-nh-tab { padding: 0; box-sizing: border-box; }
 #jxwin .jw-nh-go { position: relative; overflow: hidden; }
+/* 21D (anh 02/12: mobi chữ nhỏ quá) — tab Ngũ hành xếp dọc: hàng nút hệ + khung art ở trên, danh sách "Mặc đồ theo hệ" xuống dưới, chữ to, không co nhỏ toàn panel; trang cuộn dọc nếu dài */
+#jxwin .hd-nh.hd-nh-doc { position: relative; left: auto; top: auto; width: auto; height: auto; padding: 10px 9px 14px; box-sizing: border-box; }
+#jxwin .hd-nh.hd-nh-doc > .tt-r { position: static; width: auto; margin: 0 0 8px; }
+#jxwin .hd-nh.hd-nh-doc .hd-nh-bang { position: relative; left: auto; top: auto; width: 296px; height: auto; margin: 0 auto; overflow: hidden; }
+#jxwin .hd-nh.hd-nh-doc .hd-nh-bang .tt-nh1 { transform: scale(1); }
+#jxwin .hd-nh.hd-nh-doc .hd-nh-ds { position: static; width: auto; margin-top: 10px; }
+#jxwin .hd-nh.hd-nh-doc .hd-nh-tieu { font-size: 15px; line-height: 26px; }
+#jxwin .hd-nh.hd-nh-doc .hd-nh-o { padding: 9px 10px; margin-bottom: 8px; }
+#jxwin .hd-nh.hd-nh-doc .hd-nh-o b { font-size: 15px; line-height: 20px; }
+#jxwin .hd-nh.hd-nh-doc .hd-nh-o div { font-size: 14px; line-height: 20px; }
+#jxwin .hd-nh.hd-nh-doc .hd-nh-ghi { font-size: 13px; line-height: 18px; }
 /* thẻ con (anh 03/11 — Đánh quái: Quái thường / Boss Hoàng Kim; Tiện ích: Ngũ hành / Nhiệm vụ ngày): dính trên đầu khi cuộn */
 #jxwin .tt-con { position: sticky; top: 0; z-index: 1; display: flex; gap: 4px; padding: 0 0 4px; margin-bottom: 2px; background: rgba(16,13,8,.92); }
 #jxwin .tt-con > span { flex: 1 1 0; text-align: center; font: 12px/18px var(--jx); color: rgb(169,211,190); background: #1a1610; border: 1px solid #6a5a35; cursor: pointer; }
@@ -772,7 +784,7 @@ body.jx-pick-mo #dt .dt-go { pointer-events: none !important; }
 .jx-bdlon-dau { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; background: linear-gradient(#22302b, #0d1512); }
 .jx-bdlon-dau b { font-weight: normal; color: #ffe48a; white-space: nowrap; }
 .jx-bdlon-dau span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #cfc3a6; }
-.jx-bdlon-dau i { font-style: normal; font-size: 18px; color: #ffe48a; cursor: pointer; padding: 0 6px; }
+.jx-bdlon-dau i { font-style: normal; font-size: 14px; font-weight: bold; color: #ffe48a; cursor: pointer; padding: 0 6px; }
 .jx-bdlon canvas { display: block; width: 100%; height: auto; cursor: pointer; }
 
 /* màn chờ chuyển bản đồ (src/game/loading.js): ảnh nền phủ kín, tên bản đồ + thanh tải ở dưới; phủ trên mọi khung -> chờ thì không bấm được */
@@ -852,7 +864,7 @@ body.dt.dt-ngang:not(.dt-gon) #dt .dt-mang { display: none; } /* mở trang ch�
 #dt .dt-bdl-dau { position: relative; flex: none; height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 48px 0 10px; background: linear-gradient(#22302b, #0d1512);
   border-bottom: 1px solid #58756a; color: #ffe48a; font: 16px/32px "VK Sans Serif 16", monospace; white-space: nowrap; overflow: hidden; }
 #dt .dt-bdl-dau em { font: 13px/32px var(--jx); font-style: normal; color: #9fd8ff; }
-#dt .dt-bdl-dau b { position: absolute; right: 0; top: 0; width: 44px; height: 32px; display: grid; place-items: center; font: 18px/32px var(--jx); color: #ffe48a; cursor: pointer;
+#dt .dt-bdl-dau b { position: absolute; right: 0; top: 0; width: auto; height: 32px; display: grid; place-items: center; padding: 0 12px; font: bold 14px/32px var(--jx); color: #ffe48a; cursor: pointer;
   border-left: 1px solid #58756a; background: #0c1210; }
 #dt .dt-bdl-dau i { height: 32px; display: grid; place-items: center; padding: 0 10px; font-style: normal; font: 13px/32px var(--jx); color: #ffe48a; cursor: pointer;
   border-left: 1px solid #58756a; background: #0c1210; }
@@ -1015,6 +1027,9 @@ body.dt #dt-hanh { position: fixed; left: 50%; transform: translateX(-50%) scale
 #dt-hanh .dt-hn.dt-hphu, #cg-hanh .dt-hn.dt-hphu { color: rgb(169,211,190); }
 #dt-hanh .dt-hn:active, #cg-hanh .dt-hn:active { background-position: calc(var(--w) * -2) 0; color: rgb(124,255,125); }
 #dt-hanh .dt-hn::before, #cg-hanh .dt-hn::before { content: ""; position: absolute; inset: -9px -2px; }
+/* màn ngang, hàng nút đã xuống sát đáy (17-trangbi-day, BUG C): thu vùng bấm trên của nút để khỏi đè lên hàng nút đáy khung
+   (vùng ::before -9px phóng 1.35× = 12px lấn lên trên); dưới và 2 bên giữ nguyên. */
+body.dt-ngang #dt-hanh .dt-hn::before { inset: -4px -2px -9px; }
 #dt-hanh .dt-hgo { color: #ffe48a; padding: 0 6px; font: 13px/20px var(--jx); text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000, 1px 1px #000, -1px -1px #000, 1px -1px #000, -1px 1px #000; }
 /* kéo món (dienthoai.js _cham — anh 30/10): khung vàng = chỗ món sẽ nằm khi nhả, đỏ = lòi ra ngoài lưới (nhả thì món về chỗ cũ); lưới và ô
    trang bị không để trình duyệt nhận kéo làm cuộn trang. #jw-dat: cùng khung khi cầm món bằng chuột trên máy tính (windows.js _oDat — anh 04/11;
@@ -1026,10 +1041,10 @@ body.dt #jxwin .jw-box, body.dt #jxwin .jw-slot { touch-action: none; }
    mở / màn thấp: trên hàng dưới); hình con trỏ nói chuyện của client + tên NPC. Nút Nhặt (_nutNhat — anh 30/10 "thiếu nút nhặt đồ"): cùng kiểu,
    hình con trỏ nhặt của client + tên vật; cùng chỗ, nút Nói chuyện đang hiện (body.dt-noi-co) thì nằm ngay trên */
 /* chỉ dẫn tân thủ trên điện thoại (src/game/tanthu.js — anh 10/11): dòng dưới nút Tự đánh; màn ngang giữa mép trên */
-#dt .dt-chidan { position: absolute; left: 6px; right: auto; top: 96px; width: min(300px, 36vw); transform: none; box-sizing: border-box; padding: 4px 24px 4px 8px; background: #000b; border: 1px solid #7d6a3a; color: #efe6c8; font: 13px/17px var(--jx); pointer-events: auto; }
+#dt .dt-chidan { position: absolute; left: 6px; right: auto; top: 96px; width: min(300px, 36vw); transform: none; box-sizing: border-box; padding: 4px 84px 4px 8px; background: #000b; border: 1px solid #7d6a3a; color: #efe6c8; font: 13px/17px var(--jx); pointer-events: auto; }
 #dt .dt-chidan b { color: #ffd84e; font-weight: normal; }
 #dt .dt-chidan .bam { text-decoration: underline; }
-#dt .dt-chidan-x { position: absolute; right: 0; top: 0; width: 22px; line-height: 25px; text-align: center; font-style: normal; color: #b9b2a0; }
+#dt .dt-chidan-x { position: absolute; right: 0; top: 0; width: auto; padding: 0 8px; line-height: 25px; text-align: center; font-style: normal; font-weight: bold; color: #ffe48a; cursor: pointer; }
 body.dt.dt-ngang #dt .dt-chidan { left: 50%; right: auto; top: 6px; width: min(420px, 48vw); transform: translateX(-50%); }
 body.dt-cs #dt .dt-chidan, body.dt-chat #dt .dt-chidan, body.dt-luoi #dt .dt-chidan { display: none !important; }
 #dt .dt-sap { position: absolute; }
@@ -1113,7 +1128,7 @@ body.dt.dt-ngang:not(.dt-gon):not(.dt-chat) #dt .dt-tab { left: 0; top: 0; botto
 body.dt.dt-ngang:not(.dt-gon):not(.dt-chat) #dt .dt-tab > .on::before { left: 0; right: auto; top: 12px; bottom: 12px; width: 3px; height: auto; }
 body.dt.dt-ngang #dt .dt-dau { margin: 6px 6px 0 80px; }
 body.dt.dt-ngang.dt-cs #dt .dt-bien { visibility: hidden; }
-body.dt.dt-ngang.dt-cs #dt .dt-nutda { width: 36px; height: 36px; padding: 0; text-align: center; font: 20px/34px "VK Sans Serif 16", monospace; }
+body.dt.dt-ngang.dt-cs #dt .dt-nutda { width: auto; height: 36px; padding: 0 12px; text-align: center; font: bold 13px/34px "VK Sans Serif 16", monospace; }
 body.dt.dt-ngang #dt .dt-luoi { margin-left: 80px; padding: 14px 16px 0 0; gap: 12px 0; }
 body.dt.dt-ngang #dt .dt-viec { margin: 16px 16px 0 80px; }
 body.dt.dt-ngang.dt-chat #dt .dt-bang { right: auto; width: 46%; box-shadow: 2px 0 0 #7f9f90, 3px 0 0 #000, 6px 0 12px #000c; }
@@ -1419,8 +1434,8 @@ body.dt #tkcb-nut { z-index: 4; padding: 4px 0; text-align: center; }
 #tkkq.b .dong:active { background-position: -151px 0; }
 #phkq { position: fixed; z-index: 6; left: 50%; top: 96px; transform: translateX(-50%); min-width: 360px; max-width: calc(100vw - 16px); max-height: 60vh; overflow: auto; box-sizing: border-box;
   padding: 6px 10px 8px; background: rgba(8,8,8,.88); border: 1px solid #8a7440; box-shadow: 0 0 0 1px #000; font: 13px/18px var(--jx); color: #e9e3cf; text-shadow: 1px 1px 0 #000; }
-#phkq .tt { color: #ffd54a; text-align: center; padding: 0 18px 2px; position: relative; }
-#phkq .x { position: absolute; right: 0; top: -2px; cursor: pointer; color: #e9e3cf; padding: 0 4px; }
+#phkq .tt { color: #ffd54a; text-align: center; padding: 0 56px 2px 18px; position: relative; }
+#phkq .x { position: absolute; right: 0; top: 0; cursor: pointer; color: #ffe48a; padding: 0 6px; font-size: 13px; font-weight: bold; line-height: 18px; }
 #phkq .ly { color: #9fd8ff; text-align: center; margin-bottom: 4px; }
 #phkq table { border-collapse: collapse; width: 100%; }
 #phkq th { font-weight: normal; color: #c9b27a; border-bottom: 1px solid #5a4a26; padding: 1px 6px; text-align: right; }
@@ -1443,7 +1458,7 @@ body.dt #phkq { top: 140px; font-size: 12px; min-width: 0; }
 #tkbxh .dau { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-bottom: 1px solid #5a4a26; cursor: pointer; user-select: none; }
 #tkbxh .dau .tieu { flex: 1; text-align: center; color: #ffd54a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #tkbxh .dau .mo { color: #c9b27a; white-space: nowrap; }
-#tkbxh .dau .x { padding: 0 4px; color: #e9e3cf; }
+#tkbxh .dau .x { padding: 0 4px; color: #ffe48a; font-size: 12px; font-weight: bold; }
 #tkbxh .dau .x:hover { color: #fff; }
 #tkbxh .than { overflow: hidden; max-height: 224px; }
 #tkbxh.rong .than { overflow-y: auto; max-height: 70vh; }
@@ -2240,7 +2255,7 @@ body.dt .poster .pt-goi { font-size: 11px; }
   right: 40px; bottom: 100px; max-height: calc(100vh - 120px); overflow-y: auto; overscroll-behavior: contain; animation: an-vao .16s ease-out; touch-action: manipulation; }
 @keyframes an-vao { from { opacity: 0; transform: translateY(8px); } }
 .an-dau { display: flex; align-items: center; justify-content: space-between; padding: 9px 12px 7px; color: #ffe48a; font-size: 16px; text-shadow: 1px 1px 0 #000; }
-.an-dong { cursor: pointer; width: 30px; height: 26px; line-height: 26px; text-align: center; color: #d8cba0; font-size: 15px; }
+.an-dong { cursor: pointer; width: auto; height: 26px; line-height: 26px; text-align: center; padding: 0 10px; color: #d8cba0; font-size: 14px; font-weight: bold; }
 .an-dong:active { color: #fff; }
 .an-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 12px; border-top: 1px solid rgba(214,172,84,.25); cursor: pointer; min-height: 44px; box-sizing: border-box; }
 .an-row.tat { opacity: .45; }
@@ -2351,7 +2366,7 @@ body.dt.dt-ngang .mn th, body.dt.dt-ngang .mn td { padding: 1px 3px; }
 /* 6. Khung chat khi mở: BỎ khung bảng bự ngoài (.dt-bang), chỉ giữ khung chat NHỎ (tab + tin + ô nhập), nút đóng gắn trên khung nhỏ */
 body.dt-chat #dt .dt-bang { display: none; }
 body.dt.dt-ngang.dt-chat #dt .dt-chatp { left: 50%; right: auto; top: auto; bottom: 0; width: min(320px, 38vw); height: min(230px, 64vh); transform: translateX(-50%); }
-#dt .dt-ctab > span.dt-cdong { flex: none; width: 30px; color: #ffd9a0; }
+#dt .dt-ctab > span.dt-cdong { flex: none; width: auto; padding: 0 8px; font-size: 11px; color: #ffd9a0; }
 
 /* 7. Màn NGANG: joystick (nút di chuyển) ra vị trí khung đỏ Huy đánh dấu — tâm ở 13,0% bề ngang, 75,6% bề cao */
 body.dt.dt-ngang #dt .dt-can > b { left: calc(var(--vw100, 100vw) * 0.13 - 53px * var(--dt-cc, 1)); bottom: calc(var(--vh100, 100vh) * 0.244 - 53px * var(--dt-cc, 1)); }
@@ -2593,6 +2608,6 @@ body.dt.dt-ngang #dt .dt-muctieu { top: 88px; }
 #dt .dt-muctieu .dt-avtt b { color: #ffe48a; font: 16px/18px "VK Sans Serif 16", monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #dt .dt-muctieu .dt-avtt span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #dt .dt-muctieu .dt-avtt em { font-style: normal; color: #9aa79f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#dt .dt-muctieu .dt-avx { position: absolute; right: 0; top: 0; width: 26px; height: 26px; display: grid; place-items: center; color: #ffe48a; font-size: 15px; }
+#dt .dt-muctieu .dt-avx { position: absolute; right: 0; top: 0; width: auto; height: 26px; display: grid; place-items: center; padding: 0 8px; color: #ffe48a; font-size: 12px; font-weight: bold; }
 #dt .dt-muctieu:active { filter: brightness(1.25); }
 .jx-menu.dt-avbang { min-width: 210px; }

@@ -4484,7 +4484,7 @@ function avHien(o) {
   el.className = "dt-muctieu";
   const src = avAnh(o), gdChu = o.gd === 1 ? "" : o.gd === 2 ? "đang giao dịch" : "chưa mở giao dịch";
   const dongDuoi = [o.bh || "", o.tkb ? "" : gdChu].filter(Boolean).join(" · ");
-  el.innerHTML = `<div class="dt-avanh"${src ? ` style="background-image:url('${src}')"` : ""}>${src ? "" : esc((o.name || "?")[0])}</div><div class="dt-avtt"><b>${esc(o.name)}</b><span>Cấp ${o.lvl | 0} · ${esc(world.tenPhai(o.fac))}${o.rb ? " · ×" + (o.rb | 0) : ""}</span><em>${esc(dongDuoi)}</em></div><span class="dt-avx" title="Đóng">✕</span>`;
+  el.innerHTML = `<div class="dt-avanh"${src ? ` style="background-image:url('${src}')"` : ""}>${src ? "" : esc((o.name || "?")[0])}</div><div class="dt-avtt"><b>${esc(o.name)}</b><span>Cấp ${o.lvl | 0} · ${esc(world.tenPhai(o.fac))}${o.rb ? " · ×" + (o.rb | 0) : ""}</span><em>${esc(dongDuoi)}</em></div><span class="dt-avx" title="Đóng">Đóng</span>`;
   el.addEventListener("click", (e) => { if (e.target.closest(".dt-avx")) { avAn(); return; } try { P.audio.ui("click"); } catch {} avBang(); });
   host.appendChild(el);
   avChon = { o, name: o.name, w: world, zone: world.zone, el, bang: null };

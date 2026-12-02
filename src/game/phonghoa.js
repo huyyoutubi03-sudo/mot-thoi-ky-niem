@@ -232,7 +232,7 @@ export const PhongHoa = {
     if (!dt && this.api && this.api.duoiMM && tl - (this.mmLuc || 0) > 300) { this.mmLuc = tl; const y = Math.round(this.api.duoiMM()) + 6; if (y > 6 && this.mmY !== y) { this.mmY = y; this.el.style.top = y + "px"; } }
     if (dt && this.mmY) { this.mmY = 0; this.el.style.top = ""; }
     if (this.el.dataset.sig !== out) { this.el.dataset.sig = out; this.el.style.display = ""; this.el.innerHTML = out; }
-    // bảng kết quả lúc xong trận (bấm × để ẩn)
+    // bảng kết quả lúc xong trận (bấm Đóng để ẩn)
     if (!p.ket || !p.bang) return;
     if (!this.kq) {
       this.kq = document.createElement("div"); this.kq.id = "phkq"; document.body.appendChild(this.kq);
@@ -243,7 +243,7 @@ export const PhongHoa = {
     const sig = p.u + "|" + p.ket + "|" + p.bang.length;
     if (this.kq.dataset.sig === sig) { if (this.kq.style.display === "none") this.kq.style.display = ""; return; }
     this.kq.dataset.sig = sig; this.kq.style.display = "";
-    this.kq.innerHTML = `<div class="tt">Phong Hỏa Liên Thành — ${p.ket === "thang" ? "thủ thành thành công" : p.ket === "huy" ? "trận đã hủy" : "thủ thành thất bại"}<span class="x">×</span></div>`
+    this.kq.innerHTML = `<div class="tt">Phong Hỏa Liên Thành — ${p.ket === "thang" ? "thủ thành thành công" : p.ket === "huy" ? "trận đã hủy" : "thủ thành thất bại"}<span class="x">Đóng</span></div>`
       + `<div class="ly">${esc(p.lyDo || "")}</div><table><tr><th>Nhân vật</th><th>Hạ</th><th>Kinh nghiệm trong trận</th><th>Thưởng thắng trận</th></tr>`
       + p.bang.map(([n, g, k, t]) => `<tr${n === ten ? ' class="toi"' : ""}><td>${esc(n)}</td><td>${g}</td><td>${vn(k)}</td><td>${t ? vn(t) : "—"}</td></tr>`).join("") + `</table>`;
   },

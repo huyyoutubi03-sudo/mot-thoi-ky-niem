@@ -333,7 +333,8 @@ export class GameWindows {
     w.pages.nguhanh = { el: pg, it: {} };
   }
   // tab Ngũ hành trong khung Nhân vật: dời NGUYÊN BẢN panel Hướng dẫn (huongdan.js _veNh cũ, mẫu C: hàng nút chọn hệ + khung trang bị
-  // vẽ lại + danh sách "Mặc đồ theo hệ" + dòng ghi hệ kích) vào làm trang của tab, chỉ co theo chiều ngang trang, không vẽ lại bố cục
+  // vẽ lại + danh sách "Mặc đồ theo hệ" + dòng ghi hệ kích) vào làm trang của tab. 21D (anh 02/12: mobi chữ nhỏ quá): XẾP DỌC — khung art trên,
+  // danh sách xuống dưới, chữ to, không co nhỏ toàn panel nữa; trang cuộn dọc nếu dài
   _nhVe() {
     const nd = this._nhEl; if (!nd) return;
     const st = this.W.get("status");
@@ -342,7 +343,7 @@ export class GameWindows {
     if (!h || !h.auto || !this.api.nguHanh) { nd.replaceChildren(); return; }
     const N = this.api.nguHanh(h, () => this._nhVe());
     if (!N || !N.bang) { nd.replaceChildren(); return; }
-    const o = document.createElement("div"); o.className = "hd-nh"; // bố cục gốc: khung trang bị + danh sách theo hệ
+    const o = document.createElement("div"); o.className = "hd-nh hd-nh-doc"; // 21D: xếp dọc — khung art trên, danh sách xuống dưới
     const bang = document.createElement("div"); bang.className = "hd-nh-bang"; bang.append(N.bang);
     const ds = document.createElement("div"); ds.className = "hd-nh-ds";
     ds.innerHTML = `<div class="hd-nh-tieu">Mặc đồ theo hệ</div>` + N.nhom.map((x) => `<div class="hd-nh-o" style="border-left-color:${x.mau}"><b style="color:${x.mau}">${esc(x.ten.toUpperCase())}</b><div>${x.o.map(esc).join(" · ")}</div></div>`).join("");
@@ -350,11 +351,8 @@ export class GameWindows {
     o.append(N.hang, bang, ds);
     const go = document.createElement("div"); go.className = "jw-nh-go"; go.append(o);
     nd.replaceChildren(go);
-    const s = Math.min(1, (nd.clientWidth || 314) / 612); // panel gốc 612×373, co vừa chiều ngang trang tab
-    // transform đặt trên chính .hd-nh (không đặt trên khung cắt go): go chỉ cắt phần thừa theo khung đã co, nội dung gốc không bị cắt mất
-    o.style.transform = `scale(${s})`;
-    o.style.transformOrigin = "0 0";
-    go.style.height = Math.ceil(373 * s) + "px";
+    // khung art giữ tỉ lệ 1:1 (296px); khung bọc cao đúng khung để không thừa/khuyết, trang cuộn dọc phần còn lại
+    bang.style.height = N.bang.offsetHeight + "px";
   }
   _fillAttr(h, wd) {
     const w = this.W.get("status"), A = "attr", p = wd.player, P = this.api.P;
@@ -3313,6 +3311,53 @@ export class GameWindows {
     t.style.left = Math.round(Math.max(4, Math.min(innerWidth - Wd - 4, e.clientX + 16))) + "px";
     t.style.top = Math.round(Math.max(4, Math.min(innerHeight - Ht - 4, e.clientY + 12))) + "px";
   }
+  // 17B (Huy 22:59 01/12/2026: "tạo code cho nó luôn tự định dạng bám theo nằm phía dưới") — mép trên hàng
+  // nút đáy của khung Nhân vật / Soi đồ đang mở, đo thật mỗi lần đặt ô xem (không số Y cứng): hàng Khóa / Đính /
+  // Tháo của trang Trang bị nếu đang hiện, không thì nút Đóng (Main, luôn hiện) của khung đó. Không có khung
+  // nào mở thì null (đặt ô xem như cũ). Chỉ đọc W.wins — không gọi W.get (nó tự tạo khung mới).
+  // 30A (Huy 01:43 02/12/2026, 3 ảnh: khung so sánh đè nút đáy dù đã có 17B) — 17B chỉ neo theo hàng Khóa của
+  // status/soido, bỏ sót 2 chỗ cũng là nút đáy: (1) nút Đồ dùng (Item, Main, y=369) của status nằm TRÊN hàng Khóa
+  // (đo thật 882×412: Item top 318,5, Khóa top 336,4 — khung bám theo Khóa vẫn đè nửa trên nút Item); (2) hàng nút
+  // đáy của khung Hành trang (MakeAdv/MarkPrice/MakeStall y=390 + GetMoney/OpenStatus/CloseBtn y=414) — cùng cao độ
+  // với hàng Khóa trong bố cục _xepCuaSo hiện tại nhưng không được đo, đổi bố cục là sai. Neo mới = mép trên CAO
+  // NHẤT trên màn hình (top nhỏ nhất) trong TẤT CẢ nút đáy đang hiện của status/soido/items; đáy khung = neo − khe
+  // nên không đè bất kỳ nút đáy nào. Chỉ lấy nút đáy theo danh sách tường minh — không lấy thẻ trang/ô đồ phía trên.
+  _neoTipDay() {
+    const W = this.W;
+    if (!W || !W.wins) return null;
+    let neo = null;
+    const hien = (el) => { if (!el) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+    const xet = (it) => { if (it && hien(it.el)) { const t = it.el.getBoundingClientRect().top; if (neo == null || t < neo) neo = t; } };
+    for (const k of ["status", "soido"]) {
+      const w = W.wins[k];
+      if (!w || !w.visible || !w.el) continue;
+      const pg = w.pages && w.pages.equip;
+      if (pg && pg.it) xet(pg.it.BtnLock);
+      if (w.it) { xet(w.it.Item); xet(w.it.Close); }
+    }
+    const itw = W.wins.items;
+    if (itw && itw.visible && itw.el && itw.it) {
+      for (const k of ["MakeAdvBtn", "MarkPriceBtn", "MakeStallBtn", "GetMoneyBtn", "OpenStatus", "CloseBtn"]) xet(itw.it[k]);
+    }
+    return neo;
+  }
+  // 17B — đặt khung so sánh gộp trên điện thoại: mép dưới khung LUÔN bám sát hàng nút đáy (neo đo thật ở
+  // _neoTipDay), bất kể nội dung dài hay ngắn, bất kể cỡ màn hình. Cơ chế: co khung cho vừa khoảng trống từ
+  // mép trên màn hình tới neo (chừa khe dưới), rồi đặt đáy khung = neo − khe; nội dung ngắn thì khung tự
+  // xuống thấp, nội dung dài thì khung vươn lên trên (co nhỏ thêm nếu cần). Không có neo / chỗ quá hẹp thì
+  // như _placeFrame cũ.
+  _placeFrameNeo(t, e) {
+    const neo = document.body.classList.contains("dt") ? this._neoTipDay() : null;
+    if (neo == null) return this._placeFrame(t, e);
+    const KHE = 6, caoCho = neo - 4 - KHE; // khe giữa đáy khung và hàng nút (hằng số khe chung, không phải tọa độ của trường hợp nào)
+    if (caoCho < 120) return this._placeFrame(t, e);
+    Object.assign(t.style, { display: "block", transform: "none" });
+    const s = Math.min(1, (innerWidth - 8) / t.offsetWidth, caoCho / t.offsetHeight);
+    t.style.transform = s < 1 ? `scale(${s})` : "none";
+    const Wd = t.offsetWidth * s, Ht = t.offsetHeight * s;
+    t.style.left = Math.round((innerWidth - Wd) / 2) + "px";
+    t.style.top = Math.round(Math.max(4, neo - KHE - Ht)) + "px";
+  }
 
   // ---------- Nhiệm vụ (新任务系统窗口.ini) ----------
   // Thẻ Nhiệm vụ (anh 03/11: "nhiệm vụ trên mobile chỉ hiển thị như này khá xấu, khung thì ok rồi, mà nội dung thì hơi chán; hiển thị text cũng dư cái
@@ -3626,7 +3671,7 @@ export class GameWindows {
     const doc = innerWidth < 560; // màn hẹp/dọc: 2 cột xếp chồng (báo cáo §4.5); màn ngang: cạnh nhau
     const key = `ss6|${it.u || 0}|${it.k}|${it.kbh || 0}:${gioMoKhoa(it)}|${JSON.stringify(it.d || [])}|${it.ben ?? ""}|${eq ? `${eq.u || 0}|${eq.k}|${eq.kbh || 0}:${gioMoKhoa(eq)}|${JSON.stringify(eq.d || [])}|${eq.ben ?? ""}` : "trong"}|${h.lvl}|${JSON.stringify(h.attr || {})}|${kMac}|${khe}|${doc ? "doc" : "ngang"}`;
     if (t.dataset.k !== key) { t.dataset.k = key; t.querySelector(".b").innerHTML = this._khungSoSanh(T, px, pm, it, eq, khe, doc); this._crisp2(t, T.box, doc); }
-    this._placeFrame(t, e);
+    this._placeFrameNeo(t, e); // 17B: mép dưới khung bám sát hàng nút đáy (đo thật), không căn giữa như ô xem cũ
     return true;
   }
   // MẢNH 6: HTML khung gộp. Trái ĐANG XEM (viền/nền Gold của tip.json), phải ĐANG MẶC (viền/nền Green); nhãn chữ + hậu tố

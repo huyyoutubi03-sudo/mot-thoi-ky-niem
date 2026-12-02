@@ -376,16 +376,19 @@ function doTheoPhai(h, eqt) {
 const QC = "Đồ ngon, tới xem"; // lời rao sạp, 15 chữ (giới hạn chợ trời 16)
 const LOOK_KEYS = ["helm", "armor", "weapon", "horse", "mantle"];
 
-// ---------- lọc đồ ngon bày sạp (Huy lệnh 26/11/2026: chỉ bày đồ chỉ số ngon, không bán đồ rác) ----------
+// ---------- lọc đồ ngon bày sạp (Huy lệnh 26/11/2026: chỉ bày đồ chỉ số ngon, không bán đồ rác;
+// ĐỔI LUẬT Huy lệnh 23:32 01/12/2026: chỉ bày đồ từ 6 dòng trở lên, còn lại bán hết cho shop NPC) ----------
 // Thang của game sẵn có, không bịa thang mới:
 //  - số dòng xanh it.d (gieoDong — do.js): đồ rơi thường 0–6 dòng, Bảo rương đồ xanh tối thiểu 3 dòng,
 //    Trợ Thủ "Bán đồ trong túi" cũng lấy số dòng làm mốc giữ / bán (h.locDo, do.js banTuBan).
 //  - chất từng dòng: giá trị dòng / mức cao nhất của thuộc tính đó trong bảng client
 //    (assets/data/dong-xanh.json — cùng bảng gieoDong dùng; chỉ tính dòng có khoảng biến thiên).
-// NGON = từ NGON_DONG dòng trở lên, hoặc đúng 2 dòng mà có 1 dòng đạt >= NGON_CHAT trần thuộc tính đó.
-// Mô phỏng 30.000 món rơi thật ở bãi bot (quái 165–195): ~5,1% món đạt — sạp thưa nhưng toàn đồ ngon.
-// Món rác ở lại túi bot (KHÔNG vứt, KHÔNG bán cho NPC, KHÔNG xóa); chỉ là không bày lên sạp.
-const NGON_DONG = Math.max(1, +process.env.VL_NPC_CHOI_DONG || 3);
+// NGON = từ NGON_DONG dòng trở lên (mặc định 6). Ngoại lệ cũ "đúng 2 dòng mà có 1 dòng đạt >= NGON_CHAT
+// trần" ĐÃ BỎ theo lệnh mới: dưới 6 dòng thì bán shop NPC hết, kể cả 2 dòng chất cao.
+// NGON_CHAT/chatLuongMon giữ nguyên cho harness ngoài dùng (export), laDoNgon không còn xét chất dòng.
+// Mô phỏng cũ (ngưỡng 3 dòng, 30.000 món rơi thật ở bãi bot, quái 165–195): ~5,1% món đạt.
+// Món rác bán cho NPC ở viecThanh (banRac/banThua — lệnh Huy 01:49 27/11/2026 + 23:32 01/12/2026).
+const NGON_DONG = Math.max(1, +process.env.VL_NPC_CHOI_DONG || 6);
 const NGON_CHAT = Math.min(1, Math.max(0, +process.env.VL_NPC_CHOI_CHAT || 0.7));
 const CHAT_CHUNG_MS = Math.max(1000, +process.env.VL_NPC_CHOI_CHAT_CHUNG || 30000); // kênh chung: cả bầy bot gộp lại tối đa 1 tin trả lời / 30 giây (lệnh Huy 12:39 26/11 — không làm loãng kênh)
 const DX_TRAN = (() => { // khóa thuộc tính -> mức cao nhất (chỉ dòng biến thiên: trần > sàn)
@@ -522,7 +525,8 @@ function capNhatBai(bot) {
 // Đưa bot về đúng chỗ train hiện tại (bãi theo cấp), ghi hiện diện.
 function veBaiTrain(bot) {
   const T = baiTrain(bot);
-  bot.zone = T.zone; bot.x = T.cx; bot.y = T.cy; bot.dir = 2;
+  const kpB = tkKep(T.zone, T.cx, T.cy);
+  bot.zone = T.zone; bot.x = kpB[0]; bot.y = kpB[1]; bot.dir = 2;
   try { DO.baiNay(bot.key, T.zone); } catch {}
   hienDien(bot);
 }
@@ -922,9 +926,9 @@ function laDoFarm(it) {
   const x = BY.get(it.k);
   return !!(x && typeof x.t === "number" && x.t <= 10 && !it.kbh && !it.het && giaCua(it) > 0);
 }
-function laDoNgon(it) { // chỉ bày đồ ngon: đủ dòng, hoặc 2 dòng mà có dòng đạt trần (xem khối lọc đồ ngon ở trên)
+function laDoNgon(it) { // chỉ bày đồ ngon: đủ 6 dòng trở lên (Huy lệnh 23:32 01/12/2026 — xem khối lọc đồ ngon ở trên)
   const d = it.d || [];
-  return laDoFarm(it) && (d.length >= NGON_DONG || (d.length === 2 && chatLuongMon(it) >= NGON_CHAT));
+  return laDoFarm(it) && d.length >= NGON_DONG;
 }
 
 function moSap(bot, dich) { // H2 (ket-sap): dich = xoay diem bat dau — bot cham tran mo lai sap thi doi cho, khoi ngoi 1 diem ca ngay; mac dinh 0 (duong cu khong doi)
@@ -958,7 +962,8 @@ function moSap(bot, dich) { // H2 (ket-sap): dich = xoay diem bat dau — bot ch
   try { CHO.lam(bot.fakeTk, bot.h, 0, { viec: "loiRao", qc: QC }); } catch (e) { log(`đặt lời rao lỗi (${bot.h.name}):`, e.message); return false; }
   const dsDiem = thanhCua(bot).stalls;
   for (let i = 0; i < dsDiem.length; i++) {
-    const [sx, sy] = dsDiem[(i + (dich | 0)) % dsDiem.length];
+    const [sx0, sy0] = dsDiem[(i + (dich | 0)) % dsDiem.length];
+    const kpM = tkKep(thanhCua(bot).zone, sx0, sy0); const sx = kpM[0], sy = kpM[1]; // 23: điểm sạp phải là ô đi được theo lưới client
     bot.x = sx; bot.y = sy; hienDien(bot); // chỗ mở sạp = chỗ đang đứng (nhịp gần nhất của máy chủ)
     try {
       const r = CHO.lam(bot.fakeTk, bot.h, 0, { viec: "mo", on: 1, bai: thanhCua(bot).zone, x: sx, y: sy });
@@ -1138,7 +1143,8 @@ function tickBot(bot) {
       if (!DO_MODE && hetTran(bot)) {
         boMucTieu(bot);
         const th = thanhCua(bot);
-        bot.mode = "nghi"; bot.zone = th.zone; bot.x = th.stalls[0][0]; bot.y = th.stalls[0][1];
+        const kpN = tkKep(th.zone, th.stalls[0][0], th.stalls[0][1]);
+        bot.mode = "nghi"; bot.zone = th.zone; bot.x = kpN[0]; bot.y = kpN[1];
         bot.dir = 2; bot.act = (bot.h.sap && bot.h.sap.mo) ? "stand" : "sit"; bot.daMoSapNghi = false; bot.nghiDiLai = false; bot.nghiDen = 0; // H2: reset chu ky sap/di-lai cua "nghi" — kiểm lại mảnh 2 (01/12): sạp đang mở thì đứng như nhánh "nghi" dưới, không ngồi
         try { DO.baiNay(bot.key, th.zone); } catch {}
         hienDien(bot); viecThanh(bot, true); luu(bot);
@@ -1193,7 +1199,8 @@ function tickBot(bot) {
       if (Date.now() - bot.chetLuc >= 3000) { bot.mode = "ve"; hoiDay(bot); log(`hồi sinh ở ${thanhCua(bot).ten} (${bot.h.name}), máu / nội lực đầy`); }
     } else if (bot.mode === "ve") {
       const th = thanhCua(bot);
-      bot.zone = th.zone; bot.x = th.stalls[0][0]; bot.y = th.stalls[0][1]; bot.dir = 2; bot.act = "stand";
+      const kpV = tkKep(th.zone, th.stalls[0][0], th.stalls[0][1]);
+      bot.zone = th.zone; bot.x = kpV[0]; bot.y = kpV[1]; bot.dir = 2; bot.act = "stand";
       // Về thành là DỊCH TỨC THỜI (Huy lệnh 06:43 01/12/2026: bot chết về thẳng
       // thành tức thì, KHÔNG ĐƯỢC LƯỚT về): reset mốc nội suy về đúng chỗ mới
       // TRƯỚC khi gửi hiện diện, kẻo snapshot() thấy đoạn nhảy > 600 mà phát mốc
@@ -1250,7 +1257,8 @@ function tickBot(bot) {
         if (Date.now() >= (bot.nghiDen || 0)) { bot.nghiDiLai = false; bot.daMoSapNghi = false; } // het pha di lai: thu mo sap lai
       } else {
         if (!(bot.h.sap && bot.h.sap.mo) && !bot.daMoSapNghi) {
-          bot.x = th.stalls[0][0]; bot.y = th.stalls[0][1];
+          const kpL = tkKep(bot.zone, th.stalls[0][0], th.stalls[0][1]);
+          bot.x = kpL[0]; bot.y = kpL[1];
           bot.daMoSapNghi = true;
           napLai(bot); // như nhánh "ban": nạp lại trước khi mở sạp (chưa kiểm đường "nghi" — cần bot chạm trần ngày)
           if (moSap(bot, bot.stallVong || 0)) { bot.stallDen = Date.now() + STALL_MS; bot.raoDen = Date.now() + ri(5, 15) * 1000; bot.stallVong = (bot.stallVong || 0) + 1; } // ĐX-1: rao lần đầu 5–15 giây sau khi mở sạp
@@ -2007,6 +2015,7 @@ function docTin(bot, ds) {
 // phong-hoa, tong-kim). Hết hoạt động thì về train/sạp như cũ. Mọi lỗi đều bắt, không kẹt.
 const ngayVN = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
 function dichChuyen(bot, zone, x, y) {
+  const kp = tkKep(zone, x, y); x = kp[0]; y = kp[1]; // 23: đích dịch chuyển phải là ô đi được theo lưới client
   bot.zone = zone; bot.x = x; bot.y = y; bot.mucTieu = null; bot._gnKhoa = null; bot._gnChoDen = 0; bot._gnDanhKhoa = null; // toi noi moi: cho tuong tac tinh lai tu dau
   try { DO.baiNay(bot.key, zone); } catch {}
   hienDien(bot);
@@ -2053,8 +2062,8 @@ function buocToi(bot, x, y, buoc = 160) {
     for (let i = 1; i <= n; i++) {
       if (!tkDiDuoc(bot.zone, bot.x + (dx * i) / n, bot.y + ((y - bot.y) * i) / n)) { thong = false; break; }
     }
-    if (thong) { bot.x = x; bot.y = y; _coTheNghi(bot); return true; }
-    // Bị chặn giữa đường: rơi xuống bước từng phần có trượt bên dưới.
+    if (thong && tkThong(bot.zone, bot.x, bot.y, x, y)) { bot.x = x; bot.y = y; _coTheNghi(bot); return true; }
+    // Bị chặn giữa đường (kể cả chỉ cắt góc 1 ô tường — tkThong bắt): rơi xuống bước từng phần có trượt bên dưới.
   }
   const goc = Math.atan2(dy, dx);
   const dai = Math.min(d, buoc); // nhánh xa: dai = buoc như cũ; đoạn ngắn bị chặn: không vượt đích
@@ -2067,7 +2076,12 @@ function buocToi(bot, x, y, buoc = 160) {
     for (let i = 1; i <= n; i++) {
       if (!tkDiDuoc(bot.zone, bot.x + (sx * i) / n, bot.y + (sy * i) / n)) { k = i - 1; break; }
     }
-    if (k > 0) { bot.x += (sx * k) / n; bot.y += (sy * k) / n; _coTheNghi(bot); return false; }
+    // Lùi bước cho tới khi đoạn thẳng đi được đúng luật client (chặn cắt góc tường).
+    if (k > 0) {
+      const ox0 = bot.x, oy0 = bot.y;
+      while (k > 0 && !tkThong(bot.zone, ox0, oy0, ox0 + (sx * k) / n, oy0 + (sy * k) / n)) k--;
+      if (k > 0) { bot.x += (sx * k) / n; bot.y += (sy * k) / n; _coTheNghi(bot); return false; }
+    }
   }
   bot.buocKet = true; return false;
 }
@@ -2219,17 +2233,118 @@ function diemTan(bot, x, y, phe, keyMuc, R0) {
 }
 // ---- chỗ đứng chờ Tống Kim (Huy lệnh 22:03 27/11/2026): mỗi bot 1 chỗ RIÊNG, tản ra, đứng yên như người chơi thật ----
 // Ô đi được phía máy chủ: đọc đúng lưới j.obs như client map.js (bit 1 = vật cản, ô 24×12), qua N.ZONES[].jmo như cho-troi.js đọc jmo.an.
-const TK_JMO = (() => { try { const F = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "assets/web/map/full/index.json"), "utf8")); return F && F.jmo ? F.jmo : null; } catch { return null; } })();
-const TK_OBS = new Map();
+// Lưới đi được ĐÚNG LUẬT CLIENT (23 — bot xuyên tường trong thành): GameMap (src/game/map.js)
+// chỉ giữ vùng liên thông LỚN NHẤT + các vùng m.giu (8 hướng, chéo khi 2 ô kề cạnh trống);
+// lưới thô j.obs còn cho đi cả vùng pocket (ô trống nhưng tách rời) mà client vẽ là tường —
+// bot đứng/đi trong pocket thì người chơi thấy lướt xuyên tường. tkDiDuoc + BFS bẫy + kẹp đích
+// đều dùng lưới lọc này; map không có jmo thì giữ hành vi cũ (đi tự do trong khung).
+const TK_FULL = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, "..", "assets/web/map/full/index.json"), "utf8")); } catch { return null; } })();
+const TK_LUOI = new Map(); // jmoKey -> { gw, gh, cw, ch, grid, comp } (grid: 1 = đi được theo client)
+function tkLuoi(jmoKey) {
+  if (!jmoKey) return null;
+  let g = TK_LUOI.get(jmoKey);
+  if (g) return g;
+  const J = TK_FULL && TK_FULL.jmo && TK_FULL.jmo[jmoKey];
+  if (!J || !J.obs) return null;
+  const gw = J.gw, gh = J.gh, cw = J.cw, ch = J.ch, n = gw * gh;
+  const b = Buffer.from(J.obs, "base64");
+  const free = new Uint8Array(n);
+  for (let i = 0; i < n; i++) free[i] = (b[i >> 3] >> (i & 7)) & 1 ? 0 : 1;
+  const nb = (i) => {
+    const x = i % gw, y = (i / gw) | 0, out = [];
+    const ok = (X, Y) => X >= 0 && Y >= 0 && X < gw && Y < gh && free[Y * gw + X];
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dy) continue;
+      const X = x + dx, Y = y + dy;
+      if (!ok(X, Y)) continue;
+      if (dx && dy && !(ok(x + dx, y) && ok(x, y + dy))) continue;
+      out.push(Y * gw + X);
+    }
+    return out;
+  };
+  const comp = new Int32Array(n).fill(-1), sizes = [];
+  const q = new Int32Array(n);
+  for (let s = 0; s < n; s++) {
+    if (!free[s] || comp[s] >= 0) continue;
+    const c = sizes.length; let head = 0, tail = 0; q[tail++] = s; comp[s] = c;
+    while (head < tail) { const i = q[head++]; for (const k of nb(i)) if (comp[k] < 0) { comp[k] = c; q[tail++] = k; } }
+    sizes.push(tail);
+  }
+  let giu = new Set([sizes.indexOf(Math.max(...sizes))]);
+  const m = TK_FULL && TK_FULL.maps && Object.values(TK_FULL.maps).find((mm) => mm.jmo === jmoKey);
+  if (m && m.giu && m.giu.length) {
+    const k = new Set();
+    for (const [x, y] of m.giu) {
+      const cx = Math.floor(x / cw), cy = Math.floor(y / ch); let c = -1, bd = Infinity;
+      for (let dy = -24; dy <= 24; dy++) for (let dx = -12; dx <= 12; dx++) {
+        const X = cx + dx, Y = cy + dy, d = Math.hypot(dx * cw, dy * ch * 2);
+        if (X >= 0 && Y >= 0 && X < gw && Y < gh && free[Y * gw + X] && d < bd) { bd = d; c = comp[Y * gw + X]; }
+      }
+      if (c >= 0) k.add(c);
+    }
+    if (k.size) giu = k;
+  }
+  const grid = new Uint8Array(n);
+  for (let i = 0; i < n; i++) grid[i] = free[i] && giu.has(comp[i]) ? 1 : 0;
+  g = { gw, gh, cw, ch, grid, comp };
+  TK_LUOI.set(jmoKey, g);
+  return g;
+}
 function tkDiDuoc(bai, x, y) {
-  const Z = N.ZONES.get(bai | 0), J = Z && TK_JMO && TK_JMO[Z.jmo];
-  if (!J || !J.obs) return x >= 0 && y >= 0; // không lưới: trong khung như client khi grid null (vùng gọi đã giới hạn)
-  let g = TK_OBS.get(Z.jmo);
-  if (!g) TK_OBS.set(Z.jmo, (g = { b: Buffer.from(J.obs, "base64"), gw: J.gw, gh: J.gh, cw: J.cw, ch: J.ch }));
+  const Z = N.ZONES.get(bai | 0), g = Z && tkLuoi(Z.jmo);
+  if (!g) return x >= 0 && y >= 0; // không lưới: trong khung như client khi grid null (vùng gọi đã giới hạn)
   const cx = Math.floor(x / g.cw), cy = Math.floor(y / g.ch);
   if (!(cx >= 0 && cy >= 0 && cx < g.gw && cy < g.gh)) return false;
-  const i = cy * g.gw + cx;
-  return ((g.b[i >> 3] >> (i & 7)) & 1) === 0;
+  return g.grid[cy * g.gw + cx] === 1;
+}
+// Đoạn thẳng a -> b có đi được không, đúng luật map.clear() của client (Amanatides–Woo;
+// qua đúng góc ô thì 2 ô kề cũng phải đi được). Mẫu điểm mỗi 6 đơn vị của buocToi có thể
+// lọt qua góc 1 ô tường (đo 23C: 3/227 bước) — kiểm này chặn nốt.
+function tkThong(bai, ax, ay, bx, by) {
+  const Z = N.ZONES.get(bai | 0), g = Z && tkLuoi(Z.jmo);
+  if (!g) return true; // không lưới: mẫu điểm của buocToi đã kiểm, không có dữ liệu tường để đối chiếu
+  const W = g.gw, H = g.gh, grid = g.grid, cw = g.cw, ch = g.ch;
+  const ok = (x, y) => x >= 0 && y >= 0 && x < W && y < H && grid[y * W + x] === 1;
+  let x = Math.floor(ax / cw), y = Math.floor(ay / ch);
+  const x1 = Math.floor(bx / cw), y1 = Math.floor(by / ch), dx = bx - ax, dy = by - ay, sx = Math.sign(dx), sy = Math.sign(dy);
+  if (!ok(x, y) || !ok(x1, y1)) return false;
+  const tdx = dx ? Math.abs(cw / dx) : Infinity, tdy = dy ? Math.abs(ch / dy) : Infinity;
+  let tx = dx ? (sx > 0 ? (x + 1) * cw - ax : ax - x * cw) / Math.abs(dx) : Infinity;
+  let ty = dy ? (sy > 0 ? (y + 1) * ch - ay : ay - y * ch) / Math.abs(dy) : Infinity;
+  for (let guard = W + H + 4; (x !== x1 || y !== y1) && guard > 0; guard--) {
+    if (Math.abs(tx - ty) < 1e-9) {
+      if (!ok(x + sx, y) || !ok(x, y + sy)) return false;
+      x += sx; y += sy; tx += tdx; ty += tdy;
+    } else if (tx < ty) { x += sx; tx += tdx; } else { y += sy; ty += tdy; }
+    if (!ok(x, y)) return false;
+  }
+  return true;
+}
+// Kẹp đích đặt bot (dịch chuyển / sạp / sinh) về tâm ô đi được gần nhất theo lưới client
+// (như nearestCell + center của client). Đích đã đi được thì giữ nguyên; không lưới thì giữ
+// nguyên; sâu trong vùng tường thì giữ nguyên đích (không bịa chỗ khác).
+const TK_KEP_CACHE = new Map();
+function tkKep(bai, x, y) {
+  const Z = N.ZONES.get(bai | 0), g = Z && tkLuoi(Z.jmo);
+  if (!g) return [x, y];
+  const cx = Math.floor(x / g.cw), cy = Math.floor(y / g.ch);
+  if (cx >= 0 && cy >= 0 && cx < g.gw && cy < g.gh && g.grid[cy * g.gw + cx] === 1) return [x, y];
+  const key = (Z.jmo || bai) + "|" + Math.round(x) + "|" + Math.round(y);
+  const hit = TK_KEP_CACHE.get(key);
+  if (hit) return hit;
+  let best = null, bd = Infinity;
+  for (let r = 1; r <= 40 && !best; r++) {
+    for (let dy = -r * 2; dy <= r * 2; dy++) for (let dx = -r; dx <= r; dx++) {
+      const X = cx + dx, Y = cy + dy;
+      if (X < 0 || Y < 0 || X >= g.gw || Y >= g.gh || g.grid[Y * g.gw + X] !== 1) continue;
+      const d = Math.hypot(dx * g.cw, dy * g.ch * 2);
+      if (d < bd) { bd = d; best = [(X + 0.5) * g.cw, (Y + 0.5) * g.ch]; }
+    }
+  }
+  const out = best || [x, y];
+  if (TK_KEP_CACHE.size > 2000) TK_KEP_CACHE.clear();
+  TK_KEP_CACHE.set(key, out);
+  return out;
 }
 function tkHash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 
@@ -2265,14 +2380,12 @@ function tkBayDuLieu(D, phe) {
     const vg = T.hau && Array.isArray(T.hau.vung) ? T.hau.vung[0] : null;
     if (vg && vg.length >= 4) e.rect = [+vg[0], +vg[1], +vg[2], +vg[3]];
     if (!e.bay.length || !e.toi.length) return e;
-    const Z = N.ZONES.get(D.bai | 0), J = Z && TK_JMO && TK_JMO[Z.jmo];
-    if (!J || !J.obs) return e;
-    let g = TK_OBS.get(Z.jmo);
-    if (!g) TK_OBS.set(Z.jmo, (g = { b: Buffer.from(J.obs, "base64"), gw: J.gw, gh: J.gh, cw: J.cw, ch: J.ch }));
-    const { b, gw, gh, cw, ch } = g;
+    const Z = N.ZONES.get(D.bai | 0), g = Z && tkLuoi(Z.jmo);
+    if (!g) return e;
+    const { gw, gh, cw, ch, grid } = g;
     e.gw = gw; e.gh = gh; e.cw = cw; e.ch = ch;
     const di = (cx, cy) => cy * gw + cx;
-    const trong = (cx, cy) => cx >= 0 && cy >= 0 && cx < gw && cy < gh && ((b[di(cx, cy) >> 3] >> (di(cx, cy) & 7)) & 1) === 0;
+    const trong = (cx, cy) => cx >= 0 && cy >= 0 && cx < gw && cy < gh && grid[di(cx, cy)] === 1;
     const dist = new Int32Array(gw * gh).fill(-1);
     const q = new Int32Array(gw * gh);
     let head = 0, tail = 0;
@@ -2460,13 +2573,11 @@ const TK_BFS_CELL_TOI_DA = 60000; // chặn flood vô hạn
 const TK_THONG_KE = { bfsTinh: 0, bfsBuoc: 0, bfsHong: 0, camBo: 0 }; // chỉ đếm phục vụ đo, không đổi hành vi
 function tkBfsBuoc(bot, D, phe, sx, sy) { // 1 bước (tâm ô kề) theo trường BFS; null = không có đường/không lưới
   if (sx == null || sy == null) return null;
-  const Z = N.ZONES.get(D.bai | 0), J = Z && TK_JMO && TK_JMO[Z.jmo];
-  if (!J || !J.obs) return null;
-  let g = TK_OBS.get(Z.jmo);
-  if (!g) TK_OBS.set(Z.jmo, (g = { b: Buffer.from(J.obs, "base64"), gw: J.gw, gh: J.gh, cw: J.cw, ch: J.ch }));
-  const { b, gw, gh, cw, ch } = g;
+  const Z = N.ZONES.get(D.bai | 0), g = Z && tkLuoi(Z.jmo);
+  if (!g) return null;
+  const { gw, gh, cw, ch, grid } = g;
   const di = (cx, cy) => cy * gw + cx;
-  const trong = (cx, cy) => cx >= 0 && cy >= 0 && cx < gw && cy < gh && ((b[di(cx, cy) >> 3] >> (di(cx, cy) & 7)) & 1) === 0;
+  const trong = (cx, cy) => cx >= 0 && cy >= 0 && cx < gw && cy < gh && grid[di(cx, cy)] === 1;
   const dcx = Math.floor(sx / cw), dcy = Math.floor(sy / ch);
   const bcx = Math.floor(bot.x / cw), bcy = Math.floor(bot.y / ch);
   const canCell = bcx >= 0 && bcy >= 0 && bcx < gw && bcy < gh ? di(bcx, bcy) : -1;
@@ -4238,7 +4349,8 @@ function khoiTaoBot(cfg, idx, nameSet) {
   chuanChieu(bot);
   capNhatBai(bot);
   const T = baiTrain(bot);
-  bot.zone = T.zone; bot.x = T.cx; bot.y = T.cy; bot.gocX = T.cx; bot.gocY = T.cy; bot.px = T.cx; bot.py = T.cy;
+  const kpK = tkKep(T.zone, T.cx, T.cy);
+  bot.zone = T.zone; bot.x = kpK[0]; bot.y = kpK[1]; bot.gocX = kpK[0]; bot.gocY = kpK[1]; bot.px = kpK[0]; bot.py = kpK[1];
   DO.baiNay(bot.key, bot.zone);
   tinhChiSo(bot);
   return bot;
@@ -4430,6 +4542,8 @@ module.exports = {
     botAt: (i) => bots[i] || null,
     // Chống xuyên tường (chỉ kiểm chứng): lưới đi được + bước thật + đặt vị trí bot.
     diDuocI: (bai, x, y) => tkDiDuoc(bai, x, y),
+    kepI: (bai, x, y) => tkKep(bai, x, y), // 23: kẹp đích về ô đi được theo lưới client
+    thongI: (bai, ax, ay, bx, by) => tkThong(bai, ax, ay, bx, by), // 23: đoạn thẳng có thông theo luật client không
     diemTanI: (i, x, y, phe, key) => { const b = bots[i]; return b ? diemTan(b, x, y, phe, key) : null; },
     tkKetI: (i) => { const b = bots[i]; return b && b.hd ? (b.hd.tkKet | 0) : 0; },
     tkThongKeI: () => ({ ...TK_THONG_KE, bfsCache: TK_BFS.size, soaiToiDa: TK_SOAI_TOI_DA }), // B1/B2 (chỉ đo)

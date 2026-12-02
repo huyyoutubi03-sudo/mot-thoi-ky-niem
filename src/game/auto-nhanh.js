@@ -27,7 +27,7 @@ export class AutoNhanh {
     nen.addEventListener("click", () => this.close());
     const el = (this.el = document.createElement("div"));
     el.className = "an-panel";
-    el.innerHTML = `<div class="an-dau"><span>Auto</span><b class="an-dong" title="Đóng">✕</b></div>
+    el.innerHTML = `<div class="an-dau"><span>Auto</span><b class="an-dong" title="Đóng">Đóng</b></div>
       <div class="an-row an-tong"><div class="an-chu"><b>Bật / Tắt tất cả</b><em>6 công tắc bên dưới</em></div><i class="an-sw" data-sw="all"></i></div>
       <div class="an-list">${ROWS.map((r) => `<div class="an-row" data-row="${r.id}"><div class="an-chu"><b>${r.ten}</b><em>${r.ghi}</em></div><i class="an-sw" data-sw="${r.id}"></i></div>`).join("")}</div>
       <div class="an-ghi"></div>

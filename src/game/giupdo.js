@@ -87,7 +87,7 @@ export const MUC_GIUP = [
     "• *Esc* đóng cửa sổ trên cùng; không còn cửa sổ nào thì mở bảng hệ thống.",
     "## Di chuyển, bản đồ",
     "• *Tab* bản đồ lớn / nhỏ (giữ chuột phải trên bản đồ để kéo xem chỗ khác) · *+ / −* phóng to / thu nhỏ.",
-    "• Điện thoại: chạm bản đồ nhỏ góc phải = bản đồ lớn (bản đồ đầy đủ như Ba Lăng: kéo để xem chỗ khác); chạm chỗ nào nhân vật chạy tới đó, *✕* để đóng.",
+    "• Điện thoại: chạm bản đồ nhỏ góc phải = bản đồ lớn (bản đồ đầy đủ như Ba Lăng: kéo để xem chỗ khác); chạm chỗ nào nhân vật chạy tới đó, nút Đóng để đóng.",
     "• Phím số bên phải (*Num*) đi theo hướng · *M* lên / xuống ngựa · *V* ngồi thiền.",
     "## Đánh, dùng đồ",
     "• *Space* tự đánh · *1–9* thanh dùng nhanh (thuốc, chiêu, Thổ Địa Phù) · *Q W E A S D Z X C* dùng chiêu trong 9 ô đó · chuột phải thuốc trong túi = uống.",

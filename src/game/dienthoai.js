@@ -234,14 +234,14 @@ export class DienThoai {
 <div class="dt-nhat" data-a="nhat"><i style="background-image:url('${A}ui/hud/cursor/3.png')"></i><span><b></b><em></em></span></div>
 <div class="dt-zalo" data-a="zalo" title="Nhóm Zalo"><i style="background-image:url('${A}ui/hud/btn/zalo.png')"></i></div>
 <div class="dt-mo" data-a="hang"><i></i></div>
-<div class="dt-bdl"><div class="dt-bdl-dau"><span></span><em></em><i data-a="thegioi">Thế giới</i><i data-a="sondong">Sơn động</i><b data-a="bdl">✕</b></div><div class="dt-bdl-cv"><canvas></canvas></div></div>
+<div class="dt-bdl"><div class="dt-bdl-dau"><span></span><em></em><i data-a="thegioi">Thế giới</i><i data-a="sondong">Sơn động</i><b data-a="bdl">Đóng</b></div><div class="dt-bdl-cv"><canvas></canvas></div></div>
 <div class="dt-bang">
   <div class="dt-dau"><span class="dt-bien"></span><span class="dt-nutda" data-a="gon"></span></div>
   <div class="dt-luoi">${LUOI.map(([t, k], i) => `<div class="dt-o" data-a="l${i}"><div class="dt-khung">${ic(k, 36)}<b class="dt-so"></b></div><span>${t}</span></div>`).join("")}</div>
   <div class="dt-viec"></div>
 </div>
 <div class="dt-chatp">
-  <div class="dt-ctab">${this.chatTabs.map((label, i) => `<span data-a="kt${i}">${esc(label)}</span>`).join("")}<span class="dt-cdong" data-a="gon" title="Đóng">✕</span></div>
+  <div class="dt-ctab">${this.chatTabs.map((label, i) => `<span data-a="kt${i}">${esc(label)}</span>`).join("")}<span class="dt-cdong" data-a="gon" title="Đóng">Đóng</span></div>
   <div class="dt-ghim" style="display:none"></div>
   <div class="dt-clist"></div>
   <div class="dt-cin"><span class="dt-ckenh" data-a="kenh"></span><input class="dt-cgo" maxlength="${H.M.input.max || 80}" spellcheck="false" autocomplete="off" enterkeyhint="send" placeholder="Nói gì thì nói đi…"><span class="dt-cbtn bieucam" data-a="bieucam"></span><span class="dt-cbtn gui" data-a="gui"></span></div>
@@ -647,7 +647,7 @@ export class DienThoai {
       document.body.classList.remove("dt-" + this.mode); document.body.classList.add("dt-" + mode);
       if (mode === "chat") { this.sig.chat = null; this.sig.chatCuoi = true; } else this.el.querySelector(".dt-chatp").classList.remove("mo");
       this.mode = mode;
-      this.el.querySelector(".dt-nutda").textContent = mode === "cs" ? "✕" : "Đóng ✕";
+      this.el.querySelector(".dt-nutda").textContent = "Đóng";
     }
     // tầng chung mặc định (Huy 13:56 28/11/2026): bất kỳ cửa sổ/popup/bảng nào mở lên (kể cả khung hỏi
     // giữa màn hình trong GIUA) hay khung chat/bản đồ lớn mở thì cụm nút nổi (Zalo/khóa/CAM/Tự đánh/AUTO)
@@ -883,7 +883,11 @@ export class DienThoai {
     // ngay dưới ô xem (và ô món đang mặc để so, nếu nằm dưới); không đủ chỗ thì sát trên dải thẻ
     let y = TREN + 4;
     if (!giu) for (const x of [t, G.itTip2]) if (x && x.style.display === "block") y = Math.max(y, x.getBoundingClientRect().bottom + 6);
-    y = Math.round(Math.min(y, innerHeight - TAB - b.getBoundingClientRect().height - 6)); // cao đã phóng (game.css #dt-hanh scale)
+    const caoH = b.getBoundingClientRect().height; // cao đã phóng (game.css #dt-hanh scale)
+    // màn ngang: dải đáy trống (không có dải thẻ TAB như màn dọc) — hàng nút xuống sát đáy (sát mép dưới, vì vùng bấm
+    // ::before của nút còn lấn lên trên 12px — 17-trangbi-day, BUG C), khỏi đè lên hàng nút đáy của khung (Khóa / Đính /
+    // Tháo, Đồ dùng, Gửi tiền / Trang bị); màn dọc giữ như cũ.
+    y = !giu && innerWidth > innerHeight ? innerHeight - caoH : Math.round(Math.min(y, innerHeight - TAB - caoH - 6));
     if (this.sig.hanhY !== y) { this.sig.hanhY = y; b.style.top = y + "px"; }
   }
   _nutClient(b) { nutClient(this.api.P.win, b); }

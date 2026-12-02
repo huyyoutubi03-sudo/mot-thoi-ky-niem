@@ -42,11 +42,10 @@ export function moBangCapNhat(d) {
   el.setAttribute("role", "dialog");
   el.setAttribute("aria-modal", "true");
   el.innerHTML = `<div class="cn-bang"><div class="cn-dau"><h2>${esc(d.tieuDe || "Vừa cập nhật những gì")}</h2>` +
-    `<button class="cn-dong" type="button" aria-label="Đóng">✕</button></div>` +
+    `</div>` +
     (d.ngay ? `<p class="cn-ngay">Ngày ${esc(d.ngay)}</p>` : "") +
     `<ul class="cn-muc">${d.muc.map((m) => `<li>${esc(m)}</li>`).join("")}</ul>` +
     `<div class="cn-chan"><button class="cn-ro" type="button">Đã rõ</button></div></div>`;
-  el.querySelector(".cn-dong").onclick = () => dongBang(el, d);
   el.querySelector(".cn-ro").onclick = () => dongBang(el, d);
   document.body.appendChild(el);
   return el;
