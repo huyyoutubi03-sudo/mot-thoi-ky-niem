@@ -519,7 +519,7 @@ export class DienThoai {
     }
     const cham = (x, y, r, mau) => { const a = Math.round(X(x)), b = Math.round(Y(y)); g.fillStyle = "#000"; g.fillRect(a - r - dpr, b - r - dpr, 2 * (r + dpr), 2 * (r + dpr)); g.fillStyle = mau; g.fillRect(a - r, b - r, 2 * r, 2 * r); };
     for (const m of w.mobs) if (m.alive) { const r = (m.boss || m.sat ? 2 : 1) * dpr; g.fillStyle = m.boss || m.sat ? "#ffb000" : "#ff3030"; g.fillRect(Math.round(X(m.x) - r), Math.round(Y(m.y) - r), 2 * r, 2 * r); }
-    for (const o of w.others.values()) cham(o.x, o.y, 2 * dpr, "#4fc3ff");
+    for (const o of w.others.values()) { if (w.tv && o.name === w.tv.doiThu) { const r = 1 * dpr; g.fillStyle = "#ff3030"; g.fillRect(Math.round(X(o.x) - r), Math.round(Y(o.y) - r), 2 * r, 2 * r); } else cham(o.x, o.y, 2 * dpr, "#4fc3ff"); } // tỷ võ (40-tyvo-cham-do): đối thủ chấm đỏ như quái (đúng kiểu chấm quái của vòng mobs: đỏ #ff3030, không viền)
     // cờ đích: vòng vàng ở chỗ vừa chạm — tới nơi thì bỏ
     if (B.dich && Math.hypot(p.x - B.dich[0], (p.y - B.dich[1]) * 2) < 40) B.dich = null;
     if (B.dich) {

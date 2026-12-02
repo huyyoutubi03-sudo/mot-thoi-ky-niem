@@ -4489,14 +4489,14 @@ function avHien(o) {
   host.appendChild(el);
   avChon = { o, name: o.name, w: world, zone: world.zone, el, bang: null };
 }
-function avBang() { // bảng hành động: cùng điều kiện + cùng hàm gọi với menuNguoi, chỉ khác vỏ; không có dòng Tỷ võ
+function avBang() { // bảng hành động (mobi, chạm thẻ avatar): cùng điều kiện + cùng hàm gọi với menuNguoi, chỉ khác vỏ; dòng Tỷ võ theo tvCoTheMoi (33-tyvo-webmobi — trước đây không có, mobi chạm không mời được)
   if (!avChon) return;
   const o = avChon.o;
   if (avChon.bang && avChon.bang.isConnected) { avChon.bang.remove(); avChon.bang = null; return; }
-  const sap = o.tkb ? null : sapCuaTen(o.name), ld = !!world && laLd(world.zone);
+  const sap = o.tkb ? null : sapCuaTen(o.name), ld = !!world && laLd(world.zone), tt = tvCoTheMoi(o); // tỷ võ (33): hiện khi đang ở thành, chưa đấu, không phải bot Tống Kim — như menuNguoi
   const m = document.createElement("div");
   m.className = "jx-menu jx-nguoi dt-avbang";
-  m.innerHTML = `<div class="dau">${esc(o.name)}${o.lvl ? ` · cấp ${o.lvl}` : ""}</div>${sap ? `<div data-v="sap">Xem sạp</div>` : ""}${ld ? "" : `<div data-v="gd">Giao dịch${o.gd === 1 ? "" : o.gd === 2 ? " <small>(đang giao dịch)</small>" : " <small>(chưa mở giao dịch)</small>"}</div><div data-v="doi">Tổ đội</div>`}${o.tkb ? "" : `<div data-v="mat">Nhắn tin mật</div>`}<div data-v="xem">Xem thông tin</div>`;
+  m.innerHTML = `<div class="dau">${esc(o.name)}${o.lvl ? ` · cấp ${o.lvl}` : ""}</div>${sap ? `<div data-v="sap">Xem sạp</div>` : ""}${ld ? "" : `<div data-v="gd">Giao dịch${o.gd === 1 ? "" : o.gd === 2 ? " <small>(đang giao dịch)</small>" : " <small>(chưa mở giao dịch)</small>"}</div><div data-v="doi">Tổ đội</div>`}${tt ? `<div data-v="tt">Tỷ võ</div>` : ""}${o.tkb ? "" : `<div data-v="mat">Nhắn tin mật</div>`}<div data-v="xem">Xem thông tin</div>`;
   m.addEventListener("click", (e) => {
     const d = e.target.closest("[data-v]"); if (!d) return;
     const v = d.dataset.v; avAn(); try { P.audio.ui("click"); } catch {}
@@ -4504,6 +4504,11 @@ function avBang() { // bảng hành động: cùng điều kiện + cùng hàm g
   });
   avChon.bang = m;
   popup(m, avChon.el.getBoundingClientRect(), "down");
+  // Màn ngang thấp (33-tyvo-webmobi): bảng mở xuống có thể tràn khỏi mép dưới khung nhìn
+  // (popup không kẹp mép dưới) khiến các dòng dưới — trong đó có Tỷ võ — không chạm tới được.
+  // Kéo bảng lên cho vừa khung nhìn, giữ nguyên thứ tự + nội dung các dòng.
+  const rB = m.getBoundingClientRect();
+  if (rB.bottom > innerHeight - 4) m.style.top = Math.max(4, innerHeight - m.offsetHeight - 4) + "px";
 }
 function avLam(o, v, sap) {
   if (o.tkb) return menuBot(o, v); // bot Tống Kim: như menuNguoi (xem / giao dịch / tổ đội giả lập)
@@ -4514,6 +4519,7 @@ function avLam(o, v, sap) {
     if (DT && DT.on) { if (GW) GW.closeAll(); DT.chat = true; DT.tick(); const go = document.querySelector("body.dt .dt-cgo"); if (go) go.focus(); } // mở khung chat mobi để gõ ngay (datMat chỉ focus ô gõ)
   }
   else if (v === "gd") gdLam({ viec: "xin", ten: o.name });
+  else if (v === "tt") moiTyVo(o); // tỷ võ (33-tyvo-webmobi): bảng avatar mobi gọi cùng hàm chung với menuNguoi; moiTyVo tự kiểm lại tvCoTheMoi
   else doiLam({ viec: "moi", ten: o.name });
 }
 // Bấm ra ngoài thẻ/bảng (kể cả bấm lên cảnh) thì ẩn thẻ — trừ chính thẻ/bảng. Gắn 1 lần;
@@ -4607,6 +4613,7 @@ function tvBatDau(tv) {
   // chạy lại đếm ngược mỗi nhịp). Không có dem (máy chủ cũ) thì hết ngay.
   const demMs = Math.max(0, +tv.dem || 0);
   tvTrang = { id: tv.id, doiThu: tv.doiThu, ten: tv.ten || "", hetAt: Date.now() + Math.max(0, +tv.con || 0), demHet: (moi || !tvTrang || !tvTrang.demHet) ? Date.now() + demMs : tvTrang.demHet, hen: tvTrang ? tvTrang.hen : null, chetDa: 0 };
+  if (moi && diXe) { diXe = null; if (world) world.holdMove = false; } // tỷ võ (40-tyvo-cham-do): trận mới bắt đầu thì thôi đi Xa phu — đang đi dở cũng dừng lại đánh, kẻo xeTick khóa mục tiêu
   tvApDungWorld();
   let el = document.getElementById("tvTrang");
   if (!el) {
@@ -5389,6 +5396,7 @@ function coQuaiThatGan(w) {
 }
 function tuVeBai(boMoc) { // boMoc: đi luôn dù đứng cạnh mộc nhân (Ủy thác → Ra bãi rồi tự ủy thác — utRaBai)
   const w = world, p = w.player;
+  if (w.tv) return; // tỷ võ (40-tyvo-cham-do): đang đấu thì không kéo đi Xa phu — ở lại đánh đối thủ, hết trận mới đi tiếp
   if (!TOWN_KINDS.has(w.zone.kind) || w.zone.id === TK_BD.z || !xaPhuNpc(w) || zoneLoad || p.hp <= 0 || thanh || diXe || bossDi || TuLam.dang || w.bossGan(false) || w.nhimGan(false)) return; // điểm báo danh Tống Kim: không kéo người đang chờ trận đi
   if (!boMoc && coQuaiThatGan(w)) return; // có quái thật gần: ở lại đánh, không ra Xa phu
   if (!boMoc && w.mobs.some((m) => m.dummy && !m.coc && Math.hypot(m.x - p.x, m.y - p.y) < MOC_GAN)) return P.hud.msg("Đang đứng cạnh mộc nhân: đánh mộc nhân để thử chiêu, không có kinh nghiệm đâu.");
@@ -5459,9 +5467,23 @@ function camTarget() {
 function snapCam() { [cam.x, cam.y] = camTarget(); }
 
 // chuột trên cảnh theo bảng client: LButton Mouse_Action (đi / đánh), RButton + Shift+L/R Mouse_Force (đánh quái dưới chuột — võ công
-// tay phải / trái làm ở M3); Ctrl + chuột phải Mouse_Menu = menu người chơi (giao dịch, tổ đội — anh 30/10); Ctrl + chuột trái / Alt + chuột (mật
+// tay phải / trái làm ở M3); Ctrl + chuột phải Mouse_Menu = menu người chơi (giao dịch, tổ đội — anh 30/10); chuột phải TRƠN vào người chơi
+// khác trong thành cũng mở menu người chơi (33-tyvo-webmobi: trước đây chỉ Ctrl + chuột phải mới vào được menu, chuột thường không có lối
+// vào tỷ võ) — ngoài thành / đang đấu / dưới chuột có quái thì chiêu tay phải như cũ. Ctrl + chuột trái / Alt + chuột (mật
 // đàm, đồng hành, biểu cảm) -> báo chưa có
 const mouseAt = (e) => [e.clientX / zoom + cam.x, e.clientY / zoom + cam.y];
+// Chuột phải trơn vào người chơi khác trong thành -> mở menu người chơi (có dòng Tỷ võ) thay vì ra chiêu tay phải (33-tyvo-webmobi).
+// Chỉ khi: chuột thật, không phím bổ trợ, dưới chuột không có quái/NPC/vật (m), đúng người chơi mà tvCoTheMoi cho mời. Mọi trường hợp
+// khác trả false để nhánh Mouse_Force1 chạy như cũ; Ctrl + chuột phải (Mouse_Menu) không qua đây.
+function menuTyVoChuottPhai(e, x, y, m) {
+  if (m) return false;
+  if (e.pointerType && e.pointerType !== "mouse") return false;
+  if (e.ctrlKey || e.shiftKey || e.altKey) return false;
+  const k = world.otherAt(x, y) || world.botAt(x, y);
+  if (!k || !tvCoTheMoi(k)) return false;
+  menuNguoi(k, e.clientX, e.clientY);
+  return true;
+}
 // sạp chợ trời dưới chuột (anh 11/11 "trên pc treo bán như này bấm vào hay nhầm lắm, e đổi thành ctrl + chuột trái mới click xem sạp"): NPC trông sạp
 // (chủ vắng — sapTick) -> { npc }; người đang ngồi bày bán (bảng hiệu trên đầu — World.bangHieu) -> { k }; không có -> null
 function sapDuoi(x, y) {
@@ -5513,7 +5535,7 @@ function mouseAct(e) {
   // chợ trời: bấm thường vào sạp (người ngồi bày bán / NPC trông sạp) = bấm đất (anh 11/11 — trước mở sạp ngay, hay bấm nhầm); lần đầu nhắc Ctrl + chuột trái
   if (!sapNhac && !chamDt && e.pointerType === "mouse" && /^Mouse_Action/.test(cmd) && !n && !m && !d && sapDuoi(x, y)) { sapNhac = true; P.hud.msg("Xem sạp: giữ Ctrl rồi bấm chuột trái vào sạp"); }
   if (/^Mouse_Action/.test(cmd)) { avAn(); if (n) world.clickNpc(n); else if (m) world.clickMob(m); else if (d) world.clickDrop(d); else { if (!world.clickGround(x, y, true)) P.hud.msg("Không tới được chỗ đó"); world.clickFx = { x, y, at: world.time }; holdStart(e); } }
-  else if (/^Mouse_Force1/.test(cmd)) { if (!world.useRight(m, x, y) && m) world.clickMob(m); } // chiêu tay phải (bùa: lên mình; đánh: quái dưới chuột / điểm)
+  else if (/^Mouse_Force1/.test(cmd)) { if (menuTyVoChuottPhai(e, x, y, m)) return; if (!world.useRight(m, x, y) && m) world.clickMob(m); } // chiêu tay phải (bùa: lên mình; đánh: quái dưới chuột / điểm) — chuột phải trơn vào người chơi trong thành thì mở menu (33), xem menuTyVoChuottPhai
   else if (/^Mouse_Force0/.test(cmd)) world.useLeft(m, x, y); // Shift + chuột trái: chiêu tay trái vào quái dưới chuột / khoảng không chỗ trỏ
   else if (/^Mouse_Force/.test(cmd)) { if (m) world.clickMob(m); }
   else if (/^Mouse_Menu/.test(cmd)) { const k = world.otherAt(x, y) || world.botAt(x, y); if (k) menuNguoi(k, e.clientX, e.clientY); } // + bot Tống Kim (anh 06/11)
@@ -5682,7 +5704,7 @@ function loop(now) {
   const t1 = performance.now(); // P4: đo phần còn lại của khung ngoài world.draw
   hud();
   const p = world.player;
-  P.hud.drawMinimap({ player: p, mobs: world.mobs, npcs: world.npcs.filter((n) => n.name && n.role !== "dummy" && !(P.settings.anSap && n.sap) && (n.key || n.ld || n.tk || n.bh || n.viec || n.sat || n.pq || n.bc || n.vd || n.mc || n.dn || n.pld || n.tay || n.ldRa || (typeof n.script === "string" && /(路人_礼官|驿站车夫对话)\.lua$/.test(n.script)))), others: [...world.others.values()].filter((e) => !e.an || world.thayAn(e)), /* ẩn thân: không hiện chấm (anh 12/11) */ path: p.path, dong: world.dongMinh, tk: TongKim.laTo() && TongKim.st ? { phe: TongKim.st.phe, pheNguoi: TongKim.pheNguoi } : LoiDai.mm(), diem: DuaNgua.mm() }); // Tống Kim: màu chấm theo phe (hud.js); lôi đài: tuyển thủ còn sống — bên kia đỏ, bên mình xanh lá (loidai.js mm); đường đua: hộp vàng, đích xanh lá (duangua.js mm)
+  P.hud.drawMinimap({ player: p, mobs: world.mobs, npcs: world.npcs.filter((n) => n.name && n.role !== "dummy" && !(P.settings.anSap && n.sap) && (n.key || n.ld || n.tk || n.bh || n.viec || n.sat || n.pq || n.bc || n.vd || n.mc || n.dn || n.pld || n.tay || n.ldRa || (typeof n.script === "string" && /(路人_礼官|驿站车夫对话)\.lua$/.test(n.script)))), others: [...world.others.values()].filter((e) => !e.an || world.thayAn(e)), /* ẩn thân: không hiện chấm (anh 12/11) */ tv: world.tv ? world.tv.doiThu : null, /* tỷ võ (40-tyvo-cham-do): tên đối thủ — bản đồ nhỏ vẽ chấm đỏ như quái, hết trận world.tv null nên tự hết */ path: p.path, dong: world.dongMinh, tk: TongKim.laTo() && TongKim.st ? { phe: TongKim.st.phe, pheNguoi: TongKim.pheNguoi } : LoiDai.mm(), diem: DuaNgua.mm() }); // Tống Kim: màu chấm theo phe (hud.js); lôi đài: tuyển thủ còn sống — bên kia đỏ, bên mình xanh lá (loidai.js mm); đường đua: hộp vàng, đích xanh lá (duangua.js mm)
   if (DT) DT.tick();
   fps.khac += performance.now() - t1; // P4
   requestAnimationFrame(loop);

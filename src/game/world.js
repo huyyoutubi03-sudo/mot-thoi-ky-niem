@@ -804,6 +804,8 @@ export class World {
   // Tỷ võ (mảnh 7): entity đối thủ đang tỷ võ — chỉ đúng người này mới đánh được trong vùng an toàn, chỉ đúng người này đạn mới trúng.
   laTv(e) { return !!(this.tv && e && e.name === this.tv.doiThu); }
   tvDoiThu() { const e = this.tv && this.others.get(this.tv.doiThu); return e || null; }
+  // Tỷ võ (40-tyvo-cham-do): đối thủ còn sống trong trận — Tự đánh nhắm như quái. world.tv đã xóa ngay khi hết trận (tvApDungWorld) nên hết trận là hết làm mục tiêu, không cần dọn thêm.
+  tvDoiThuSong() { const e = this.tvDoiThu(); return e && e.alive !== false ? e : null; }
   tvDoiThuTai(x, y) { const e = this.tvDoiThu(); if (!e) return null; return this.otherAt(x, y) === e || this.npcChoiAt(x, y) === e ? e : null; }
   // bot Tống Kim dưới chuột / ngón tay (anh 06/11 "cho xem thông tin của bot như xem người chơi khác" — main.js menuNguoi): cả 2 phe, còn sống, vùng
   // bấm như người (cưỡi ngựa cao hơn)
@@ -1146,7 +1148,7 @@ export class World {
     // tamDung (main.js loadZone — anh 31/10 khuya "về thành nó chạy thẳng ra mộc nhân Ba Lăng"): vào thành lúc tự đánh đang bật thì tạm
     // dừng như thế tới khi bấm bật lại (đánh mộc nhân) hoặc ra bãi. Boss thế giới ở thôn / thành (anh 02/11 — ngoài cổng Ba Lăng / Biện Kinh):
     // đang tạm dừng mà boss còn sống đứng gần (bossGan) thì vẫn tự đánh, chỉ nhắm boss (nearestMob)
-    const tu = this.auto && !this.holdMove && (!this.tamDung || !!this.bossGan(false) || !!this.nhimGan(false));
+    const tu = this.auto && !this.holdMove && (!this.tamDung || !!this.bossGan(false) || !!this.nhimGan(false) || !!this.tvDoiThuSong()); // tỷ võ (40-tyvo-cham-do): đang đấu thì tự đánh vẫn chạy trong thành — chỉ nhắm đối thủ (nearestMob), không đánh mộc nhân
     if (this.P.vc && tu && p.atkT <= 0 && this.autoBuff()) return; // Trợ Thủ: tự dùng bùa / bật vòng sáng / bùa hại trước
     // đang đi tới NPC: đủ gần (70 logic) hoặc đã tới ô đi được gần NPC nhất thì đứng lại, quay mặt, mở hội thoại
     if (p.talkTo) {
@@ -1168,7 +1170,7 @@ export class World {
     }
     const theoDi = tu && !p.manual && this.theoSau(p); // theo sau: đang chạy lại gần người đang theo thì chưa tìm đồ / quái
     // đánh cùng mục tiêu ở bãi quái chung / Vượt Ải (anh 02/11): đội trưởng đổi con thì đổi theo ngay (giữa 2 đòn, không đang nhặt đồ)
-    if (!theoDi && tu && !p.manual && !p.loot && p.target && p.act !== "attack" && !p.cast) { const muc = this.mucDoi(); if (muc && muc !== p.target) { p.target = muc; p.tgtT = 0; p.tgtD = null; p.path = null; } }
+    if (!theoDi && tu && !p.manual && !p.loot && p.target && p.act !== "attack" && !p.cast) { const muc = this.mucDoi(); if (muc && muc !== p.target && !this.laTv(p.target)) { p.target = muc; p.tgtT = 0; p.tgtD = null; p.path = null; } } // tỷ võ (40): đang nhắm đối thủ thì không đổi sang mục tiêu đội — giữ đối thủ tới hết trận
     if (!theoDi && !PK && !p.loot && !p.goal && tu && !p.manual && this.drops.length && (!p.target || p.hp > p.hpMax * NHAT_MAU)) {
       const th = this.theo ? this.theo() : null, d = this.nearestLoot(th && th.theo ? [th.x, th.y, THEO_NHAT - 60] : null); // theo sau: vật gần người đang theo
       if (d) this.goLoot(d, false);
@@ -1310,6 +1312,9 @@ export class World {
   // bãi — m.boss; loại quái đặc biệt về sau gắn m.dacBiet), không có mới tới quái thường
   nearestMob() {
     const p = this.player, A = this.hero.auto && this.hero.auto.danh, pt = this.diemTd(), th = this.auto && this.theo ? this.theo() : null;
+    // Tỷ võ (40-tyvo-cham-do): đang đấu thì Tự đánh chỉ nhắm đối thủ — như quái, kể cả trong thành đang tamDung. Bỏ qua theo đúng cơ chế boQua của quái (không tới được thì thôi 1 lúc). Hết trận: tvDoiThuSong() null nên không còn là mục tiêu.
+    const tv = this.tvDoiThuSong();
+    if (tv && !this.boQua(tv)) return tv;
     // Hoạt động (anh 04/11 lượt 25 — "vào phong hoả hay các hoạt động như boss, khi nào mình bật auto chuyên biệt cho hoạt động lên, thì nó chỉ tự đánh
     // trong phạm vi 500-600 thôi, như v ng chơi kéo đi đâu cũng k bị khựng, khi nào quái tới phạm vi mới đánh"; "auto trong phong hoả rất lạ, nó cứ chạy
     // đi đâu ấy"): Phong Hỏa có bật Trợ Thủ "ở lại trận" / đứng gần boss thế giới (hoatDong) -> chỉ con trong hdR() quanh chỗ nhân vật đang đứng — không
