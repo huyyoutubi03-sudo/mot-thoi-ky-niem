@@ -19,6 +19,7 @@ import { taoThuongDe, TDH } from "./thuong-de.js"; // camera góc thượng đ�
 import { taoTangHinh } from "./tang-hinh.js"; // tàng hình — chỉ acc test1/test2 (Huy 27/11)
 import { taoChiHuy } from "./chi-huy.js"; // bảng chỉ huy tổ đội Tống Kim — chỉ acc test1/test2 (Huy 27/11)
 import { FxPack } from "./fx.js";
+import { ThichNghi } from "./thich-nghi.js"; // bo dieu khien tu thich nghi: mac dinh che do bong (khong tac dong num) cho toi khi hieu chuan dat — xem BAO-CAO-FIXES.md muc 2
 import { RoiPack } from "./roi.js";
 import { ItemDB, looksOf, syncRanged, isPotion, isPhu, benMax, benCua, weaponKind, laVatTk, laHoan } from "./itemdb.js";
 import { NpcDialog, setTextColors, richText } from "./npcdlg.js";
@@ -752,6 +753,7 @@ const coHanP = (p, ms, ten, L) => {
 };
 function gotoZone(zone, opt = {}) {
   if (zoneLoad) return zoneLoad;
+  try { TN.baoTaiMap(); } catch {} // GOP-3B: đóng băng đếm bậc 2 s khi đổi bãi (điểm nối chặng 3a)
   const L = LOADING.start(zone.n);
   zoneToi = zone.id; chungToi = !!opt.chung && laQc(zone);
   zoneLoad = loadZone(zone, opt, L)
@@ -5624,9 +5626,14 @@ cv.addEventListener("lostpointercapture", (e) => { if (hold && e.pointerId === h
 addEventListener("blur", holdEnd);
 // con trỏ: trên NPC -> nói chuyện (CursorList 2), trên quái -> tấn công (1), trên đồ / tiền nằm đất -> nhặt đồ (3 拣物品), còn lại thường (0)
 let curMob = null, mouseC = null; // mouseC: chỗ con trỏ trên cảnh lần cuối (tọa độ màn hình) — phím ô dùng nhanh ra chiêu theo đó
-cv.addEventListener("pointermove", (e) => {
-  mouseC = [e.clientX, e.clientY];
-  if (!world) return;
+// CHAN1: gộp pointermove theo khung — chỉ giữ sự kiện mới nhất, xử lý trong rAF; mouseC (chỗ trỏ cho phím/phím tắt) vẫn cập nhật ngay.
+// pointerup / pointercancel / lostpointercapture xử lý ngay như cũ, không qua hàng chờ. Ảnh chụp sự kiện giữ đủ trường mà
+// chamNguoiXong / mouseAct / holdStart / datConTro đọc (type, clientX/Y, ctrl/alt/shift, pointerType/Id, buttons/button).
+let pmCho = null, pmLich = false;
+function pmXuLy() {
+  pmLich = false;
+  const e = pmCho; pmCho = null;
+  if (!e || !world) return;
   if (chamNguoi && chamNguoiXong(e, true)) return;
   if (hold && e.pointerId === hold.id) {
     hold.cx = e.clientX; hold.cy = e.clientY;
@@ -5634,6 +5641,12 @@ cv.addEventListener("pointermove", (e) => {
     if (!(e.buttons & 1)) holdEnd(); // nhả chuột trái mà chuột phải còn giữ: pointerup chỉ tới khi nhả hết nút
   }
   datConTro(e.clientX, e.clientY, e.ctrlKey, e.pointerType === "touch");
+}
+cv.addEventListener("pointermove", (e) => {
+  mouseC = [e.clientX, e.clientY];
+  if (!world) return;
+  pmCho = { type: e.type, clientX: e.clientX, clientY: e.clientY, ctrlKey: e.ctrlKey, altKey: e.altKey, shiftKey: e.shiftKey, pointerType: e.pointerType, pointerId: e.pointerId, buttons: e.buttons, button: e.button };
+  if (!pmLich) { pmLich = true; requestAnimationFrame(pmXuLy); }
 });
 // con trỏ ở chỗ (cx, cy) màn hình. Sạp chợ trời (anh 11/11): chỉ khi giữ Ctrl mới thành con trỏ xem sạp 摆摊察看 (CursorList 9); không giữ Ctrl sạp như
 // đất (bấm thường = đi tới). Nhấn / nhả Ctrl lúc chuột đứng yên trên sạp: tính lại (keydown / keyup bên dưới)
@@ -5685,45 +5698,82 @@ const khungNenNay = () => (!coFocus && khungNen && !(DT && DT.on && !DT.mt) ? kh
 let rafDem = 0, rafMoc = 0, rafHz = 0;
 function loop(now) {
   if (!world) { looping = false; return; }
+  TN.batDauKhung(); // mốc gap: cuối callback trước -> đầu callback này
   rafDem++;
   if (now - rafMoc >= 1000) { if (now - rafMoc < 2000) rafHz = Math.round((rafDem * 1000) / (now - rafMoc)); rafDem = 0; rafMoc = now; }
   // điện thoại: vẽ tối đa DT.khung khung / giây (anh 30/10 lần 2: "black shark hao pin, nóng máy" — màn 90–144 Hz thì trình duyệt gọi vẽ bấy nhiêu
   // lần mỗi giây; mặc định 60, Trợ Thủ → Khác chọn 30 / không giới hạn — DT.khung 0). Trận đấu vẫn theo thời gian thật (simulate bù phần đã trôi)
   const kDt = DT && DT.on && DT.khung ? DT.khung : 0, kNen = khungNenNay(), kh = kNen && (!kDt || kNen < kDt) ? kNen : kDt; // + cửa sổ không dùng
-  if (kh && now - veLuc < 1000 / kh - 3) { requestAnimationFrame(loop); return; }
+  if (kh && now - veLuc < 1000 / kh - 3) { TN.ketKhungBo(); requestAnimationFrame(loop); return; }
   veLuc = now;
   rafAt = now;
   holdTick(now);
   const tL = performance.now();
   simulate(now);
-  fps.logic += performance.now() - tL; // logic (não bot, quân, đạn…) — dòng FPS (anh 06/11 Tống Kim "giật 3–9 fps": cần biết chậm ở logic hay vẽ)
+  const msLogic = performance.now() - tL; fps.logic += msLogic; // logic (não bot, quân, đạn…) — dòng FPS (anh 06/11 Tống Kim "giật 3–9 fps": cần biết chậm ở logic hay vẽ)
   snapCam();
   if (rsCho != null) { rs = rsCho; rsCho = null; resize(); } // tỉ lệ vẽ mới (rsTick): đổi cỡ canvas rồi vẽ ngay trong cùng khung
   ctx.setTransform(dpr * rs * zoom, 0, 0, dpr * rs * zoom, 0, 0);
   ctx.imageSmoothingEnabled = zoom <= 1; // phóng cảnh (+): vẽ điểm ảnh gần nhất cho nhân vật/ô không bị mờ; zoom 1 giữ nguyên như cũ
+  // FIXES (muc 2): che do bong thi KHONG ap anh chup — world/net nhan null va
+  // dung hanh vi B0 (TN_SNAP_B0 / xu ly WS ngay). Anh chup chi ap khi cheDo
+  // "tac-dong" (sau hieu chuan). Anh chup doc 1 lan/khung, dong bang cho ca
+  // khung ve (S5.2); xa hang cho chum WS (K7) truoc draw de trang thai moi vao
+  // dung khung nay.
+  const _snapTN = TN.cheDo === "bong" ? null : TN.anhChup();
+  world._tnSnap = _snapTN;
+  Net._tnSnap = _snapTN;
+  Net.xaHangWs();
   const t0 = performance.now();
   world.draw(ctx, cam, vw / zoom, vh / zoom);
-  fpsTick(now, performance.now() - t0);
+  const msVe = performance.now() - t0; fpsTick(now, msVe);
   const t1 = performance.now(); // P4: đo phần còn lại của khung ngoài world.draw
   hud();
+  // FIXES (muc 5): domMs that — ms khung TE NHAT cua cot "khac"
+  // (hud()+drawMinimap()+DT.tick(), bao gom chat + Chien Bao qua TongKim.tick()
+  // trong hud()) trong cua so. Ghi nhan o fpsTick (cua so 500 ms).
   const p = world.player;
+  // FIXES (muc 6 — sua spec cho khop code): K5 CHI cong tickInfo (text phu) o
+  // hud() ben tren; drawMinimap() VAN GOI DU MOI KHUNG — nhip cham vi tri
+  // khong doi theo bac trong v1 (quyet H3, BAO-CAO-THICH-NGHI.md S3.4). Cum tu
+  // "khoi hud()/drawMinimap" o S3.4 duoc sua thanh: K5 noi khoi hud() qua
+  // tickInfo; drawMinimap khong thuoc K5. Cong drawMinimap can quyet H3 rieng.
   P.hud.drawMinimap({ player: p, mobs: world.mobs, npcs: world.npcs.filter((n) => n.name && n.role !== "dummy" && !(P.settings.anSap && n.sap) && (n.key || n.ld || n.tk || n.bh || n.viec || n.sat || n.pq || n.bc || n.vd || n.mc || n.dn || n.pld || n.tay || n.ldRa || (typeof n.script === "string" && /(路人_礼官|驿站车夫对话)\.lua$/.test(n.script)))), others: [...world.others.values()].filter((e) => !e.an || world.thayAn(e)), /* ẩn thân: không hiện chấm (anh 12/11) */ tv: world.tv ? world.tv.doiThu : null, /* tỷ võ (40-tyvo-cham-do): tên đối thủ — bản đồ nhỏ vẽ chấm đỏ như quái, hết trận world.tv null nên tự hết */ path: p.path, dong: world.dongMinh, tk: TongKim.laTo() && TongKim.st ? { phe: TongKim.st.phe, pheNguoi: TongKim.pheNguoi } : LoiDai.mm(), diem: DuaNgua.mm() }); // Tống Kim: màu chấm theo phe (hud.js); lôi đài: tuyển thủ còn sống — bên kia đỏ, bên mình xanh lá (loidai.js mm); đường đua: hộp vàng, đích xanh lá (duangua.js mm)
   if (DT) DT.tick();
-  fps.khac += performance.now() - t1; // P4
+  const _tMm1 = performance.now();
+  const msKhac = _tMm1 - t1; fps.khac += msKhac; // P4
+  _domMsToiDa = Math.max(_domMsToiDa, _tMm1 - t1);
+  TN.ketKhung({ logic: msLogic, ve: msVe, khac: msKhac }); // mẫu khung cho bộ điều khiển bóng
   requestAnimationFrame(loop);
 }
+let _domMsToiDa = 0; // FIXES (muc 5): domMs khung te nhat trong cua so hien tai, fpsTick doc + reset
 // bộ đo FPS góc trái trên (anh muốn 23/10): khung hình / giây, thời gian 1 khung, thời gian vẽ cảnh, số quái đang sống
 const fpsEl = document.createElement("div");
 fpsEl.id = "fps";
 document.body.appendChild(fpsEl);
 const fps = { n: 0, at: 0, draw: 0, logic: 0, khac: 0 }; // khac: hud + bản đồ nhỏ + DT.tick sau world.draw (đo 30/11/2026, P4 — ngoài cột "vẽ")
 let fpsLast = 0;
+// Bo dieu khien tu thich nghi — FIXES (muc 2): MAC DINH CHE DO BONG cho toi khi
+// hieu chuan S0-S5 + A/B >=3 lan khoa nguong/K1a (review bo sung S4.2). Che do
+// bong chi do + tinh bac + ghi log, khong tac dong num nao. Huy duyet huong
+// 14:18 + H8 18:35 ngay 02/12/2026 van giu cho che do tac-dong KHI hieu chuan
+// dat; drill bat tac-dong tam trong trang bang __TN.cheDo = "tac-dong".
+// Bac doi chi co hieu luc tu khung sau (anh chup dong bang dau khung).
+const TN = new ThichNghi({ cheDo: "bong" });
+addEventListener("resize", () => { TN.baoResize(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) TN.baoAn(); else TN.baoHien(); });
 function fpsTick(now, drawMs) {
   fps.n++; fps.draw += drawMs;
   if (!fps.at) fps.at = now;
   if (now - fps.at < 500) return;
   const f = (fps.n * 1000) / (now - fps.at);
   fpsLast = Math.round(f); // điện thoại: dòng FPS + mạng dưới thanh nhân vật (dienthoai.js _mang)
+  const _wsMsTN = Net._wsMsCuaSo || 0; Net._wsMsCuaSo = 0; // ms xử lý WS dồn trong cửa sổ (K7) -> tín hiệu GAP_WORK
+  const _domMsTN = _domMsToiDa; _domMsToiDa = 0; // FIXES (muc 5): domMs that, khung te nhat trong cua so
+  // FIXES (muc 3): hangDoiRong THAT — hang cho WS rong VA khong con luot ve lai
+  // lop sang nao bi doi (K1b) o khung ve gan nhat; khong con luon true nhu truoc.
+  const _hangDoiRongTN = (Net._wsHang || []).length === 0 && !(world && (world._tnK1bDoiSo || 0) > 0);
+  TN.danhGiaCuaSo({ rafHz, soThucThe: world ? world.mobs.length + world.others.size : 0, wsMs: _wsMsTN, domMs: _domMsTN, hangDoiRong: _hangDoiRongTN }); // đánh giá cửa sổ: tính bậc + ghi log + (3b) nối núm qua ảnh chụp
   // + vì sao ít khung (anh 03/11): cửa sổ không dùng (khungNen) / trình duyệt chỉ gọi vẽ ít lần (rafHz — Edge / Windows hãm, không phải game)
   // P4 — chất lượng tự thích ứng (chỉ giảm HIỆU ỨNG, CẤM hạ độ phân giải): 3 mức 0/1/2 trên
   // world.mucChatLuong. Chỉ đổi trong trận Tống Kim (như rsTick); ngoài trận về 0. Xuống mức
@@ -5748,7 +5798,7 @@ function fpsTick(now, drawMs) {
   rsTick(f, (fps.logic + fps.draw) / fps.n);
   fpsEl.textContent = `FPS ${Math.round(f)} · ${(1000 / f).toFixed(1)} ms · logic ${(fps.logic / fps.n).toFixed(1)} ms · vẽ ${(fps.draw / fps.n).toFixed(1)} ms · khác ${(fps.khac / fps.n).toFixed(1)} ms · quái ${world.mobs.filter((m) => m.alive).length}`
     + (rs < 1 ? ` · nét ${Math.round(rs * 100)}%` : "")
-    + (khungNenNay() ? ` · cửa sổ không dùng: tối đa ${khungNen}` : "") + (rafHz && rafHz < 30 ? ` · trình duyệt chỉ cho ${rafHz} lần / giây` : "");
+    + (khungNenNay() ? ` · cửa sổ không dùng: tối đa ${khungNen}` : "") + (rafHz && rafHz < 30 ? ` · trình duyệt chỉ cho ${rafHz} lần / giây` : "") + TN.hauToFps();
   fpsEl.classList.toggle("low", f < 30);
   fps.n = 0; fps.draw = 0; fps.logic = 0; fps.khac = 0; fps.at = now;
   datFps();
@@ -5772,11 +5822,17 @@ henGio(() => {
 }, 250);
 
 let mocNhan = null;
+let _hudDemK5 = 0; // GOP-3B/K5: đếm lần gọi hud() để nhịp text phụ theo bậc
 function hud() {
   if (!hudMounted) return; // vào game: bãi đã chạy (world có) mà thanh giao diện chưa dựng xong
   avHetHan(); // thẻ avatar mảnh 5: ẩn khi người được chọn rời bãi / đổi map / tắt giao diện điện thoại
   if (GW) GW.refresh();
-  P.hud.tickInfo(performance.now());
+  // GOP-3B/K5: text phụ (dải thông tin xoay) cập nhật mỗi N khung ở bậc 2–3
+  // (B2: 2, B3: 3, sàn 100 ms — tickInfo tự hãm 500 ms nên cổng này chỉ là
+  // điểm nối đúng bảng; thanh máu/chỉ số chính (P.hud.update) KHÔNG đổi nhịp).
+  _hudDemK5++;
+  const _k5 = (world && world._tnSnap && world._tnSnap.K5) || 1;
+  if (_k5 <= 1 || _hudDemK5 % _k5 === 0) P.hud.tickInfo(performance.now());
   // nút Ngồi theo trạng thái nhân vật (đi / đánh / bị đánh thì tự đứng dậy)
   if (!!P.hud.toggles.Sit !== !!world.player.sit) P.hud.setToggle("Sit", !!world.player.sit);
   const riding = world.riding(); // tự dưỡng sức ở thành thì tự xuống ngựa (World.updateHero)

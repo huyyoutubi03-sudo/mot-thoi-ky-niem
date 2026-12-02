@@ -1,12 +1,13 @@
 // Bảng chỉ huy tổ đội Tống Kim (Huy lệnh 22:09/22:11/22:13/22:21 ngày 27/11/2026).
-//   - Chỉ test1/test2 thấy nút (đúng cổng camera/ẩn thân: thuong-de.js TEN_DUOC_CAMERA, tang-hinh.js DUOC_TANG_HINH).
-//   - Máy chủ chặn tuyệt đối ở /api/chi-huy-tk (api.js) — client chỉ giấu nút.
-//   - Nút gắn vào cụm #td-btns (cụm CAM sẵn có); bảng nổi tự tải lại mỗi 10 giây khi đang mở.
+//   - Chỉ test1/test2 thấy mục (đúng cổng camera/ẩn thân: thuong-de.js TEN_DUOC_CAMERA, tang-hinh.js DUOC_TANG_HINH).
+//   - Máy chủ chặn tuyệt đối ở /api/chi-huy-tk (api.js) — client chỉ giấu mục.
+//   - Huy 13:09 02/12/2026: GỘP VÀO NÚT CAM — mục nằm trong hộp của cụm #td-btns (hộp mở sang trái
+//     khi bấm CAM, vá 39), không còn nút riêng; bảng nổi tự tải lại mỗi 10 giây khi đang mở.
 //   - Lệnh bấm: Công/Thủ/Giữ/Rút + chọn neo, hoặc Tự động (trả đội về giáo án). Chia lại đội: tính lại từ danh sách hiện tại.
 //
 //   const CH = taoChiHuy({ me, msg, goi });
-//   CH.capNhat() — vào game: có nút khi là test1/test2, không thì gỡ hết
-//   CH.thoat() — thoát game: đóng bảng, gỡ nút
+//   CH.capNhat() — vào game: có mục khi là test1/test2, không thì gỡ hết
+//   CH.thoat() — thoát game: đóng bảng, gỡ mục
 "use strict";
 
 export const TEN_DUOC_CHI_HUY = new Set(["test1", "test2"]);
@@ -26,14 +27,18 @@ export function taoChiHuy(api) {
   function goNut() {
     if (elNut) elNut.remove();
     elNut = null;
-    const cum = document.querySelector("#td-btns");
-    if (!cum || !duoc()) return;
+    // Mục trong hộp CAM: gắn vào .td-hop của cụm #td-btns (thuong-de.js dựng 1 lần, gồm cả hộp);
+    // hộp đóng thì mục ẩn theo, hộp mở thì mục hiện. Không có hộp (cụm chưa dựng) thì không gắn.
+    // Không đặt data-td: bộ xử lý click của cụm bỏ qua nút không có data-td nên không đụng camera/ghi hình.
+    const hop = document.querySelector("#td-btns .td-hop");
+    if (!hop || !duoc()) return;
     elNut = document.createElement("button");
     elNut.type = "button";
-    elNut.textContent = "CHỈ HUY";
+    elNut.className = "td-chihuy";
+    elNut.textContent = "Chỉ huy Tống Kim";
     elNut.title = "Bảng chỉ huy tổ đội Tống Kim (chỉ test1/test2)";
     elNut.addEventListener("click", () => { dangMo ? dongBang() : moBang(); });
-    cum.appendChild(elNut);
+    hop.appendChild(elNut);
   }
 
   function ve(j) {

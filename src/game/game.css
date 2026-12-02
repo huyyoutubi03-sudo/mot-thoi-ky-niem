@@ -2375,7 +2375,7 @@ body.dt.dt-ngang #dt .dt-can > b { left: calc(var(--vw100, 100vw) * 0.13 - 53px 
 /* Huy 12:14 02/12/2026: doi nut CAM sang goc phai tren (tren ban do nho, trai nut khoa);
    CHU HUY + dong debug (#fps) giu cho cu; hop mo sang trai de khong tran mep phai. */
 #td-btns { position: fixed; left: auto; right: 160px; top: 22px; z-index: 9; display: flex; flex-direction: row-reverse; gap: 6px; pointer-events: none; }
-#td-btns > button:not(.td-cum) { position: fixed; left: 55px; top: 22px; } /* nut CHI HUY: giu dung cho cu (sau nut CAM 45px + khe 6px) */
+#td-btns .td-hop .td-chihuy { white-space: nowrap; } /* mục Chỉ huy Tống Kim trong hộp CAM: khỏi ngắt dòng */
 #td-btns button { pointer-events: auto; font: 13px/13px "VK Sans Serif 13", "IBM Plex Mono", monospace; color: #ffe9b0; background: linear-gradient(#3a2f16, #191204); border: 1px solid #8a6d2f; border-radius: 4px; padding: 6px 10px; cursor: pointer; }
 #td-btns button.on { color: #7dff9a; border-color: #3f9a55; }
 #td-btns button:active { filter: brightness(1.4); }

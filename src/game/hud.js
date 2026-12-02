@@ -96,6 +96,7 @@ export class Hud {
     this.msgs = []; this.tab = "Tất cả"; this.channel = "CH_NEARBY"; this.lastSend = {}; this.matToi = null; // matToi: người nhận tin mật (datMat)
     this.mmImg = null; this.mmMap = null; this.mmBig = false; this.mmAn = false; // mmAn: ô bản đồ nhỏ đang tắt (Esc — Huy lệnh 23:15/30/11)
     this._tg = null; this._tgImgs = new Map(); this._panel = null; this._sCuoi = null; // bản đồ lớn: thế giới + sơn động (xem _moPanel)
+    this._chatMidCuoi = 0; this._chatCanAppend = true; this._chatLich = false; this._chatTheHe = 0; // CHAN1-K6: watermark tin da ve / append duoc / lich flush / the he dung lai
   }
 
   mount(parent, cb = {}) {
@@ -836,8 +837,8 @@ export class Hud {
     // tin chat, thông báo (TIN) và dòng nhận kinh nghiệm / tiền (TIN nhan) giữ riêng mỗi loại tối đa list.max dòng — dòng nhận dồn dập khi đánh
     // quái không đẩy mất thông báo nhặt đồ / tin chat
     const loai = (m) => (m.ch === "TIN" ? (m.nhan ? 2 : 1) : 0), cung = this.msgs.filter((m) => loai(m) === loai(moi));
-    if (cung.length > this.M.chat.list.max) this.msgs.splice(this.msgs.indexOf(cung[0]), 1);
-    this._renderChat();
+    if (cung.length > this.M.chat.list.max) { this.msgs.splice(this.msgs.indexOf(cung[0]), 1); this._chatCanAppend = false; } // cắt tin cũ: lần flush tới phải dựng lại toàn bộ để không sót nút đã cắt trong DOM
+    this._chatChoDong(); // CHAN1-K6: gộp các tin trong 1 khung -> 1 lần dựng, append dòng mới
   }
   send() {
     const input = this.bot.querySelector(".jx-input"), t = input.value.trim();
@@ -881,15 +882,49 @@ export class Hud {
     else if (k === "sysOpen") this.chatBox.querySelector(".jx-sys").style.visibility = on ? "visible" : "hidden";
     else if (k === "sysUp" || k === "sysDown") this.chatBox.querySelector(".jx-sys").scrollTop += k === "sysUp" ? -15 : 15;
   }
-  _renderChat() {
-    const C = this.M.chat, box = this.chatBox.querySelector(".jx-chat");
+  _capNhatTabChat() { // mau/vien the tab + co tin moi — dung chung cho dung lai toan bo va flush append
+    const C = this.M.chat;
     this.chatBox.querySelectorAll(".jx-tab").forEach((el) => {
       if (el.dataset.t === "Khác" && this.tab === "Khác") this.tinMoi = false;
       const on = el.dataset.t === this.tab, moi = el.dataset.t === "Khác" && this.tinMoi && !on, c = on ? C.tabs.sel : moi ? C.tabs.special : C.tabs.color, b = on ? C.tabs.selBorder : C.tabs.border;
       el.style.cssText = el.style.cssText.replace(/;?color:[^;]*|;?text-shadow:[^;]*/g, "") + `;color:${rgb(c)};${border(b)}`;
     });
+  }
+  _renderChat() {
+    this._chatTheHe = (this._chatTheHe || 0) + 1; this._chatLich = false;
+    this._capNhatTabChat();
+    const box = this.chatBox.querySelector(".jx-chat");
     const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 4;
     box.innerHTML = this.chatHtml(this.tab);
+    if (atBottom || !this._chatInit) box.scrollTop = box.scrollHeight;
+    this._chatInit = true;
+    let mx = 0; for (const m of this.msgs) if (m._mid > mx) mx = m._mid; this._chatMidCuoi = mx; this._chatCanAppend = true;
+  }
+  // CHAN1-K6: hen flush gop trong 1 khung (rAF; tab an thi rAF khong chay nen dung setTimeout du phong). Tin khong cham qua 1 khung.
+  _chatChoDong() {
+    if (this._chatLich) return; this._chatLich = true;
+    const th = this._chatTheHe || 0;
+    const chay = () => {
+      if (!this._chatLich) return; this._chatLich = false;
+      if ((this._chatTheHe || 0) !== th) return; // đã có dựng lại toàn bộ (đổi tab / xóa): tin đã trong DOM
+      this._chatFlush();
+    };
+    if (typeof document !== "undefined" && document.hidden) setTimeout(chay, 16);
+    else if (typeof requestAnimationFrame === "function") requestAnimationFrame(chay);
+    else setTimeout(chay, 0);
+  }
+  _chatFlush() {
+    const box = this.chatBox && this.chatBox.querySelector(".jx-chat");
+    if (!box) return;
+    this._capNhatTabChat();
+    if (!this._chatCanAppend) { this._renderChat(); return; }
+    const f = TAB_FILTER[this.tab] || TAB_FILTER["Tất cả"], C = this.M.chat, cuoi = this._chatMidCuoi || 0;
+    let html = "", mx = cuoi;
+    for (const m of this.msgs) { if (m._mid > mx) mx = m._mid; if (m._mid > cuoi && f(m)) html += this._chatDongHtml(m, C); }
+    this._chatMidCuoi = mx;
+    if (!html) return;
+    const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 4;
+    box.insertAdjacentHTML("beforeend", html); // append: khong thay innerHTML nen giu nguyen focus + vi tri cuon khi dang xem tin cu
     if (atBottom || !this._chatInit) box.scrollTop = box.scrollHeight;
     this._chatInit = true;
   }
@@ -897,15 +932,18 @@ export class Hud {
   chatHtml(tab) {
     const C = this.M.chat, f = TAB_FILTER[tab] || TAB_FILTER["Tất cả"];
     this._khoeByKid = new Map(); // mã link món -> món (dựng lại mỗi lần vẽ — mã ổn định theo _mid của tin)
-    return this.msgs.filter(f).map((m) => {
+    return this.msgs.filter(f).map((m) => this._chatDongHtml(m, C)).join("");
+  }
+  // 1 dòng tin -> HTML, dùng chung cho dựng lại toàn bộ và append (link/khoe/toa độ giống hệt nhau qua _linkHtml/_khoeByKid)
+  _chatDongHtml(m, C) {
+    if (!this._khoeByKid) this._khoeByKid = new Map();
       if (m.ch === "TIN") return `<div style="color:${rgb(m.mau || C.sys.color)};${border([0, 0, 0])}">${m.parts ? m.parts.map(([t, c]) => (c ? `<span style="color:${rgb(c)}">${esc(t)}</span>` : esc(t))).join("") : esc(m.text)}</div>`;
       const c = m.ch === "PRIVATE" ? (m.self ? C.self : C.stranger) : C.channels[m.ch] || C.channels.CH_NEARBY;
       const ic = m.ch === "PRIVATE" ? c.img : m.self && C.self.img && m.ch === "CH_NEARBY" ? C.self.img : c.textImg;
       // chữ chat: mã biểu cảm (":)", "(kl)"…) thành hình động như client (bieucam.js)
       // tin hệ thống: thẻ màu (tên người, phần thưởng — anh 13/11); tin của bang không tên người nói (vào / rời, bổ nhiệm, khảo nghiệm, công cáo — anh 14/11) cũng vậy
       // link chat (Huy lệnh 21:35 27/11/2026): tên món + tọa độ thành link — _linkHtml
-      return `<div style="color:${rgb(m.ch === "CH_SYSTEM" ? MAU_HE_THONG : c.color)};${border(c.border)}">${ic ? `<i style="${css({ "background-image": `url(${BASE}${ic.file})`, width: ic.w, height: ic.h })}"></i>` : ""}${this._dauTin(m)}${this._linkHtml(m)}</div>`;
-    }).join("");
+    return `<div style="color:${rgb(m.ch === "CH_SYSTEM" ? MAU_HE_THONG : c.color)};${border(c.border)}">${ic ? `<i style="${css({ "background-image": `url(${BASE}${ic.file})`, width: ic.w, height: ic.h })}"></i>` : ""}${this._dauTin(m)}${this._linkHtml(m)}</div>`;
   }
   // đầu dòng tin: tên người nói — Ctrl + bấm (điện thoại: chạm) để nhắn tin mật (anh 13/11); tin mật: "Bạn nói với X: " / "X nói với bạn: " (GM giữ "GM: ")
   _dauTin(m) {

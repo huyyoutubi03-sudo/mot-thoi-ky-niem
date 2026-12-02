@@ -148,23 +148,36 @@ export class VoCongPack {
     i = ((i % n) + n) % n;
     let f = e.fr[i];
     if (!f) {
+      // GOP-3B/K4: ngân sách giải mã khung SPR mới / khung vẽ (world.draw đặt lại
+      // 1 lần đầu khung qua datNganSach). Hết ngân sách thì trả null — khung chưa
+      // giải, không vẽ khung này (đúng hành vi tải lười hiện tại); khung sau ngân
+      // sách đặt lại thì giải tiếp, không mất hình. Chưa đặt ngân sách thì không
+      // giới hạn như cũ. Khung đã cache thì không tốn ngân sách.
+      if (this._giaiHan != null) {
+        if (this._giaiCon <= 0) return null;
+        this._giaiCon--;
+      }
       const d = e.o.frame(i), cv = d.w && d.h ? mkCanvas(d.w, d.h) : null;
       if (cv) cv.getContext("2d").putImageData(new ImageData(d.rgba, d.w, d.h), 0, 0);
       f = e.fr[i] = { cv, w: d.w, h: d.h, ox: d.ox, oy: d.oy };
     }
     return f;
   }
+  // GOP-3B/K4: đặt lại ngân sách giải mã khung mới cho khung vẽ mới (world.draw gọi
+  // 1 lần đầu khung; giá trị theo bậc từ ảnh chụp núm). null = không giới hạn.
+  datNganSach(k) { this._giaiHan = k; this._giaiCon = k; }
   // vẽ khung i của hình k: điểm neo (cx, cy) của file đặt vào (x, y), nâng h (đơn vị client)
   draw(ctx, k, i, x, y, h = 0, alpha = 1, to = 1) {
     const f = this.frame(k, i); if (!f || !f.cv) return;
     const m = this.M.spr[k], s = (this.M.scale || SCALE) * to; // to: phóng hình (vòng Vô Hình Độc dưới chân siêu boss — bosstg.js vongVhd)
     let cx = m.cx, cy = m.cy;
     if (!cx && !cy) { cx = m.w / 2; cy = m.h * 0.6; } // file không ghi điểm neo (vd mag_bz_bin1 爆炸效果): giữa ngang, 60 % dọc — TẠM
-    const pa = ctx.globalAlpha, pc = ctx.globalCompositeOperation;
+    const pa = ctx.globalAlpha; // CHAN1-K2: chi cham composite khi blend add; khong thi de nguyen (khoi phuc = gia tri hien tai)
+    let pc = null;
     if (alpha !== 1) ctx.globalAlpha = pa * alpha;
-    if (m.blend === "add") ctx.globalCompositeOperation = "lighter";
+    if (m.blend === "add") { pc = ctx.globalCompositeOperation; ctx.globalCompositeOperation = "lighter"; }
     ctx.drawImage(f.cv, Math.round(x + (f.ox - cx) * s), Math.round(y + (f.oy - cy - h) * s), Math.round(f.w * s), Math.round(f.h * s));
-    ctx.globalAlpha = pa; ctx.globalCompositeOperation = pc;
+    ctx.globalAlpha = pa; if (pc !== null) ctx.globalCompositeOperation = pc;
   }
   sound(k) { const f = k && this.M.snd[k]; return f ? "../vocong/snd/" + f : null; } // GameAudio.play tính từ assets/web/sound/
   // nạp sẵn hình của chiêu id (vận công, đạn, chiêu con / sự kiện, hình trạng thái) — lúc chọn chiêu, để lần ra chiêu đầu có hình
@@ -1540,15 +1553,25 @@ export function installVoCong(World) {
       // đúng pha, không nhảy hình. Mình + mục tiêu + kẻ đang đánh mình luôn đủ (qua _tangXa).
       // Đặt TRƯỚC dòng bỏ trạng thái tkb xa sẵn có để không chồng lấp hunk P4 (đổi ngưỡng dòng đó).
       if (e.kind !== "hero") {
-        const _tang = this._tangXa(e);
+        const _tang = typeof this._tangVeCua === "function" ? this._tangVeCua(e) : this._tangXa(e); // CHAN1-A1: doc tang da tinh 1 lan/khung (fallback khi goi ngoai draw)
         if (_tang === 2) return;
         if (_tang === 1 && Math.floor(this.time * 18) % 2 !== 0) return;
+        // GOP-3B/H8 (Huy duyệt 18:35 02/12/2026): bậc 3 ẩn hẳn aura của thực thể
+        // tầng >= 1 (mạnh hơn luật LOD sẵn có: tầng 2 bỏ, tầng 1 thưa). Bậc 2 giữ
+        // luật cũ (auraTu null). Không có snapshot thì không lược thêm (B0/B1).
+        const _h8 = this._tnSnap && this._tnSnap.H8;
+        if (_h8 && _h8.auraTu != null && _tang >= _h8.auraTu) return;
       }
       // Tống Kim: hình bùa / vòng sáng của bot, quân ở xa mình (> TK_BUA_XA) không vẽ (cùng lý do TK_FX — 40 bot mỗi con 2–4 hình trạng thái)
       // P4: ngưỡng bỏ trạng thái xa tăng theo mức (0: 420, 1: 520, 2: 650).
       if (this.tk && e.tkb && ldist(e.x, e.y, this.player.x, this.player.y) > (this.mucChatLuong === 2 ? 650 : this.mucChatLuong === 1 ? 520 : TK_BUA_XA)) return;
       const VC = this.P.vc, hero = e.kind === "hero", ride = hero && this.riding();
-      for (const id of this.vcStateList(e)) {
+      // CHAN1-A2: vcStateList tinh 1 lan/thuc the/khung (cache theo dau _soKhung cua draw); 2 luot back=false/true doc lai cung danh sach.
+      // Luot dau ve som (tang 2 / tang 1 le khung / xa TK) thi khong tinh — nhu cu. Ngoai draw() thi tinh moi moi lan.
+      let _vcL;
+      if (this._soKhung != null && e._vcKhung === this._soKhung) _vcL = e._vcL;
+      else { _vcL = this.vcStateList(e); if (this._soKhung != null) { e._vcL = _vcL; e._vcKhung = this._soKhung; } }
+      for (const id of _vcL) {
         const st = VC.st(id); if (!st || !st.spr) continue;
         const n = Math.max(1, st.n || VC.frames(st.spr) || 1), f = Math.floor((this.time + (e.uid || 0) * 0.37) / TICK) % n;
         const behind = st.part === "Foot" || (st.part === "Body" && st.behind && f >= st.behind[0] && f < st.behind[1]);

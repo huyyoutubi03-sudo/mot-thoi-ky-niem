@@ -15,6 +15,9 @@
 //   await Net.quanTri(việc, dữ liệu)   bảng quản trị (src/game/quantri.js — may-chu/quan-tri.js): ds | tk | xu-ly | qua | mon | thong-bao | nhat-ky
 
 import { kyChuan, voKy } from "./an-ky.js"; // ấn ký bản gốc (anh 11/11): đăng nhập soát chữ ký
+import { KNOB } from "./thich-nghi.js"; // FIXES (J8/muc 7): gioi han K7 lay tu KNOB — mot nguon su that, khong chuoi lap + so cung
+const K7_HAN = (k7) => { const m = /^dot<=(\d+)\/khung$/.exec(k7 || ""); return m ? +m[1] : Infinity; }; // "ngay" -> Infinity (xa het)
+const K7_LA_DOT = (k7) => k7 === KNOB.K7[2] || k7 === KNOB.K7[3];
 const SAVE_DELAY = 1500;
 const MAT_PHIEN = new Set(["het-phien", "bi-da", "bi-khoa", "bao-tri", "chua-duyet"]); // bao-tri: máy chủ bảo trì, chỉ tài khoản quản trị (may-chu/bao-tri.js); chua-duyet: chế độ duyệt, tài khoản chưa được duyệt (may-chu/duyet.js — anh 11/11 khuya)
 // Khóa an toàn (may-chu/bao-mat.js — anh 10/11): mỗi lần tải trang 1 mã ngẫu nhiên gửi kèm mọi yêu cầu (đầu x-trang) — mở khóa mật khẩu cấp 2 chỉ
@@ -32,7 +35,16 @@ export const Net = {
   // kênh tức thời WebSocket (may-chu/ws.js — anh 31/10, boss thế giới máu chung): wsMo({ t: "vao", o, zone }) lúc vào game / đổi bãi (tự nối
   // lại, chờ 1 → 30 giây), wsGui(obj) -> đã gửi chưa (chưa mở thì false — người gọi gửi kèm nhịp), wsNghe(loại, fn(tin)), wsDong() lúc thoát
   ws: null, wsOk: false, _wsVao: null, _wsLan: 0, _wsNghe: new Map(),
+  // GOP-3B/K7: hàng chờ chùm tin WS (chỉ khi bậc 2–3). _tnSnap do main.js gán mỗi
+  // khung từ ảnh chụp núm; không có snapshot thì xử lý ngay như cũ (B0/B1).
+  _wsHang: [], _tnSnap: null, _wsMsCuaSo: 0,
   wsMo(vao) {
+    // FIXES/F6a (muc 7): KHONG BO tin dang cho khi vao/doi bai — XA HET theo
+    // FIFO truoc khi mo socket moi. Trong hang co tin mot lan (gd/tt/tkk,
+    // chieu...) ma nhip khong gui lai; bo hang la rot tin. Trang thai cu se bi
+    // tin moi nhat ghi de ngay sau do (capNhat), nen xa het la an toan.
+    this.xaHangWs(Infinity);
+    this._wsHang.length = 0; // xa het xong hang da rong; giu dong nay lam bao ve
     this._wsVao = vao;
     if (this.ws && this.ws.readyState <= 1) { if (this.wsOk) this.ws.send(JSON.stringify(vao)); return; }
     const u = new URL("api/ws", location.href);
@@ -41,15 +53,48 @@ export const Net = {
     try { ws = new WebSocket(u); } catch { return; }
     this.ws = ws;
     ws.onopen = () => { this.wsOk = true; this._wsLan = 0; if (this._wsVao) ws.send(JSON.stringify(this._wsVao)); };
-    ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } const fn = m && this._wsNghe.get(m.t); if (fn) fn(m); };
+    ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } const fn = m && this._wsNghe.get(m.t); if (!fn) return;
+      // GOP-3B/K7: bậc 2–3 thì chùm tin xếp hàng FIFO, main.js xả mỗi khung
+      // (xaHangWs); bậc 0–1 xử lý ngay như cũ, không qua hàng chờ.
+      const _k7 = this._tnSnap && this._tnSnap.K7;
+      if (K7_LA_DOT(_k7)) { this._wsHang.push({ m, doi: 0 }); return; }
+      fn(m); };
     ws.onclose = () => {
       if (this.ws === ws) { this.ws = null; this.wsOk = false; }
       if (this._wsVao && this.me && !this.ws) setTimeout(() => { if (this._wsVao && !this.ws) this.wsMo(this._wsVao); }, Math.min(30000, 1000 * 2 ** this._wsLan++));
     };
   },
+  // GOP-3B/K7: xả hàng chờ chùm WS, main.js gọi 1 lần/khung (trước draw).
+  // FIFO giữ thứ tự; mỗi lần xả tối đa N tin (B2: 8, B3: 4; bậc 0–1: xả hết);
+  // tin chờ quá 3 lần xả thì xả hết không kể hạn (sàn 3 khung). Mỗi handler bọc
+  // try/catch riêng: handler ném lỗi không được làm gãy vòng loop (draw/rAF).
+  // Cộng dồn ms xử lý WS vào _wsMsCuaSo để fpsTick báo cho bộ điều khiển.
+  // hanEp: gioi han ep buoc (wsMo truyen Infinity de xa het, khong rot tin).
+  xaHangWs(hanEp) {
+    const q = this._wsHang; if (!q.length) return;
+    const _k7 = this._tnSnap && this._tnSnap.K7;
+    const han = hanEp != null ? hanEp : K7_HAN(_k7);
+    const t0 = typeof performance !== "undefined" ? performance.now() : 0;
+    // doi = số lần xả đã trôi qua kể từ khi xếp hàng: tăng cho MỌI tin đang chờ
+    // mỗi lần xả (không chỉ tin ở đầu hàng — nếu không, tin ở sâu trong hàng dài
+    // không bao giờ đủ 3 lần chờ và sàn chống đói bên dưới thành mã chết).
+    for (const it of q) it.doi++;
+    let n = 0;
+    while (q.length) {
+      const it = q[0];
+      if (n >= han && it.doi <= 3) break;
+      q.shift();
+      const fn = this._wsNghe.get(it.m.t);
+      if (fn) { try { fn(it.m); } catch (e) { try { console.error("[K7] handler tin WS loi:", it.m && it.m.t, e); } catch {} } }
+      n++;
+    }
+    this._wsMsCuaSo += (typeof performance !== "undefined" ? performance.now() : 0) - t0;
+  },
   wsGui(obj) { if (this.wsOk && this.ws && this.ws.readyState === 1) { this.ws.send(JSON.stringify(obj)); return true; } return false; },
   wsNghe(loai, fn) { this._wsNghe.set(loai, fn); },
-  wsDong() { this._wsVao = null; const ws = this.ws; this.ws = null; this.wsOk = false; if (ws) try { ws.close(); } catch {} },
+  // Thoat game: bo hang cho la dung — khong handler nao duoc goi sau khi thoat;
+  // trang thai dong bo lai tu dau khi vao lai qua nhip + socket moi (khac wsMo).
+  wsDong() { this._wsVao = null; this._wsHang.length = 0; const ws = this.ws; this.ws = null; this.wsOk = false; if (ws) try { ws.close(); } catch {} },
   me: null, online: 0, ping: null, onLost: null, onWarn: null, onBaoMat: null, onBatDoiMk: null, trang: TRANG,
   tinId: null, // mã tin chat cuối đã nhận (null: lần nhịp đầu nhận các tin gần nhất)
   _dirty: new Set(), _busy: false, _again: false, _timer: 0, _warnAt: 0,

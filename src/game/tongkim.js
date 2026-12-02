@@ -310,7 +310,8 @@ export const TongKim = {
     if (phe !== st.phe || !st.daBao) { st.daBao = 1; st.phe = phe; st._dich = null; this.api.msg(`${st.tran ? "Chiến trường" : "Bãi thử"} Tống Kim: ngươi ở phe ${PHE[phe]}`, MAU[phe]); }
     const chu = p.chu === me;
     if (chu !== st.chu) this.doiChu(chu);
-    if (Array.isArray(p.chucHs) && Array.isArray(p.chucHs[0])) { const cu = JSON.stringify(st.chucHs || null); st.chucHs = p.chucHs; if (cu !== JSON.stringify(p.chucHs)) w.refreshStats(false); } // [sinh lực %, kháng %] theo chức (cau-hinh chucMau / chucThu)
+    // HOIST-NO-CHANG5: chuỗi JSON của chucHs cũ chỉ tính 1 lần lúc gán (st._chucHsChuoi), không stringify lại mỗi lần capNhat; ngữ nghĩa giữ nguyên (so chuỗi như cũ, gán st.chucHs vô điều kiện).
+    if (Array.isArray(p.chucHs) && Array.isArray(p.chucHs[0])) { const moi = JSON.stringify(p.chucHs); const cu = st._chucHsChuoi !== undefined ? st._chucHsChuoi : JSON.stringify(st.chucHs || null); st.chucHs = p.chucHs; st._chucHsChuoi = moi; if (cu !== moi) w.refreshStats(false); } // [sinh lực %, kháng %] theo chức (cau-hinh chucMau / chucThu)
     // tin trong trận (máy chủ D.tin — Nguyên soái ra / bị hạ, sắp hết giờ…): [[mã, câu, màu]] — chỉ câu mới; báo trước câu "Về Biện Kinh sau … giây" của
     // capNhatTran (anh 06/11 hạ Nguyên soái là kết thúc ngay: "Nguyên Soái … bị hạ" -> "Trận … kết thúc" -> "Về Biện Kinh sau 30 giây")
     for (const r of Array.isArray(p.tin) ? p.tin : []) if (Array.isArray(r) && +r[0] > (this.tinDa | 0)) { this.tinDa = +r[0]; this.api.msg(String(r[1] || ""), typeof r[2] === "string" ? r[2] : "#ffd54a"); }

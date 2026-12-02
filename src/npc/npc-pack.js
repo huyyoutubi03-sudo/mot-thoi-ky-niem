@@ -34,6 +34,7 @@ export class NpcPack {
     this._lc = new Map(Object.keys(meta.types).map((k) => [k.toLowerCase(), k]));
     this._sheets = new Map(); // khóa file -> { canvas, rects, file }
     this._load = new Map();   // khóa file -> { p, failed }
+    this._typeCache = new Map(); // CHAN1-A5(b): chuoi loai hinh -> doi tuong type (meta tinh)
   }
 
   // Giải SPR (giữ tên cũ cho tools/verify/npc-fidelity.html)
@@ -41,7 +42,7 @@ export class NpcPack {
 
   // ---------- tra cứu ----------
   key(type) { return this._lc.get(String(type).toLowerCase()) || null; }
-  type(type) { const k = this.key(type); return k ? this.meta.types[k] : null; }
+  type(type) { const k = String(type); let v = this._typeCache.get(k); if (v === undefined) { const kk = this.key(type); v = kk ? this.meta.types[kk] : null; this._typeCache.set(k, v); } return v; }
   // Động tác thật sẽ vẽ (thiếu -> fightStand); null nếu loại hình không có file nào
   act(type, act) {
     const T = this.type(type);
@@ -99,6 +100,7 @@ export class NpcPack {
     for (const t of types) { const T = this.type(t); if (T) for (const A of Object.values(T.acts)) keep.add(A.file); }
     for (const k of [...this._sheets.keys()]) if (!keep.has(k)) this._sheets.delete(k);
     for (const k of [...this._load.keys()]) if (!keep.has(k)) this._load.delete(k);
+    this._typeCache.clear(); // CHAN1-A5(b): meta thay doi theo vung thi tra cuu lai
   }
 
   // ---------- vẽ ----------

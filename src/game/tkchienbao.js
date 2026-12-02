@@ -307,6 +307,10 @@ export const ChienBao = {
   // số người mỗi phe (người thật p.ng + bot — danh sách bot của tongkim.js / p.b): đếm lúc chưa xong (xong thì máy chủ bỏ bot)
   demNguoi(p) {
     if (p.pha === "xong") return;
+    // CHAN1-K8: dem lai chi khi dau vao doi — capNhat tao mang ng/b moi moi tin, p moi moi tin, rows doi qua capNhat; pha xong da tra som o tren.
+    const R0 = TongKim.rows, khoa = [p, p.ng, p.b, R0, R0 ? R0.size : 0, p.pha], cu = this._demKhoa;
+    if (cu && cu[0] === khoa[0] && cu[1] === khoa[1] && cu[2] === khoa[2] && cu[3] === khoa[3] && cu[4] === khoa[4] && cu[5] === khoa[5]) return;
+    this._demKhoa = khoa;
     const d = [0, 0];
     for (const r of dsDong(p.ng)) d[p01(r[1])]++;
     const R = TongKim.rows;
@@ -327,7 +331,13 @@ export const ChienBao = {
     if (b._chu !== chu) { b._chu = chu; b.textContent = chu; }
     if (t - this._nutLuc < CHO_MS && b.style.display !== "none") return;
     this._nutLuc = t;
-    const tt = document.getElementById("tktt"), r = tt && tt.style.display !== "none" ? tt.getBoundingClientRect() : null;
+    const tt = document.getElementById("tktt");
+    let r = null;
+    if (tt && tt.style.display !== "none") { // CHAN1-K8: doc layout 1 lan toi khi khoa doi (co man, che do DT, noi dung/kieu cua bang, lop body, DPR)
+      const khoaRect = [innerWidth, innerHeight, window.devicePixelRatio || 1, this.dt, tt.className, tt.style.display, tt.textContent, tt.innerHTML.length, tt.childElementCount, document.body.className].join("\u0001");
+      if (this._rectKhoa === khoaRect && this._rectTt) r = this._rectTt;
+      else { const rr = tt.getBoundingClientRect(); r = this._rectTt = { bottom: rr.bottom, right: rr.right, width: rr.width, height: rr.height }; this._rectKhoa = khoaRect; }
+    }
     if (!r || !r.height) { if (b.style.display !== "none") b.style.display = "none"; if (this.bxhAvt && this.bxhAvt.style.display !== "none") this.bxhAvt.style.display = "none"; return; }
     let day = Math.round(r.bottom + (this.dt ? 2 : 3)), man = innerWidth + "x" + innerHeight;
     if (man !== this._man) { this._man = man; this._day = 0; } // đổi cỡ màn: đặt lại ngay
@@ -345,10 +355,16 @@ export const ChienBao = {
       n.addEventListener("click", (e) => { e.stopPropagation(); if (this.bxhMo) this.dongBxh(); else this.moBxh(); this._nutLuc = 0; this.veNut(); });
       document.body.appendChild(n);
     }
-    const av = this.bxhAvt, rn = b.getBoundingClientRect();
-    let avTop = Math.round(rn.bottom) + 6;
+    const av = this.bxhAvt; // CHAN1-K8: day nut chi doi khi chu/vi tri/rong/co man/che do DT doi
+    const khoaNut = [chu, top, phai, rong, innerWidth, innerHeight, this.dt].join("\u0001");
+    let rnBottom;
+    if (this._nutKhoa === khoaNut && this._nutBottom != null) rnBottom = this._nutBottom;
+    else { rnBottom = b.getBoundingClientRect().bottom; this._nutKhoa = khoaNut; this._nutBottom = rnBottom; }
+    let avTop = Math.round(rnBottom) + 6;
     if (avTop + 48 > innerHeight - 4) { // màn ngang: cột phải đã hết chỗ — neo dưới bản đồ nhỏ, khỏi đè vòng chiêu / ô nhập
-      const mm = document.querySelector("#dt .dt-mm"), mr = mm ? mm.getBoundingClientRect() : null;
+      const mm = document.querySelector("#dt .dt-mm"); // CHAN1-K8: rect ban do nho cache theo co man/che do DT/lop
+      let mr = null;
+      if (mm) { const khoaMm = [innerWidth, innerHeight, this.dt, mm.className, document.body.className].join("\u0001"); if (this._rectMmKhoa === khoaMm && this._rectMm) mr = this._rectMm; else { const rr2 = mm.getBoundingClientRect(); mr = this._rectMm = { bottom: rr2.bottom, height: rr2.height }; this._rectMmKhoa = khoaMm; } }
       avTop = mr && mr.height ? Math.round(mr.bottom) + 6 : 100;
       if (avTop + 48 > innerHeight - 4) avTop = Math.max(4, innerHeight - 52);
     }
@@ -499,6 +515,7 @@ export const ChienBao = {
     for (const el of [this.nut, this.cb, this.kq, this.bxh, this.bxhAvt]) if (el) el.style.display = "none";
     this.cbMo = false; this.kqMo = false; this.bxhMo = false; this.bxhRong = false; this.ganPhim(); this._avtMo();
     this.p = null; this.ket = null; this._cbP = null; this._day = 0; this.dem = [0, 0];
+    this._demKhoa = null; this._rectKhoa = null; this._rectTt = null; this._nutKhoa = null; this._nutBottom = null; this._rectMmKhoa = null; this._rectMm = null; // CHAN1-K8: roi tran thi bo het cache
   },
 };
 export default ChienBao;
