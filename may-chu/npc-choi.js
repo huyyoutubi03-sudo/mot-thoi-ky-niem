@@ -82,9 +82,40 @@ const Z_TOWN = 37; // Biện Kinh (thành, được bày sạp)
 const Z_BL = 53; // Ba Lăng huyện (thôn, được bày sạp — 1 mớ bot bày ở đây cho vui, lệnh Huy 14:38 28/11/2026)
 const TEN_THANH = { 37: "Biện Kinh", 53: "Ba Lăng" };
 const O_THANH = (z) => z === Z_TOWN || z === Z_BL; // vùng an toàn thành/thôn: không bị đánh / không chọn làm mục tiêu
-function thanhCua(bot) { // thành/thôn bot về bày sạp: có stalls53 trong config thì Ba Lăng, không thì Biện Kinh (mặc định cũ)
+function thanhCua(bot) { // thành/thôn bot về: có stalls53 trong config thì Ba Lăng, không thì Biện Kinh (mặc định cũ). stalls chỉ còn là hình học thành (tâm + vùng), KHÔNG còn là điểm sạp (bỏ bày bán 14:05 02/12/2026).
   if (bot.cfg && Array.isArray(bot.cfg.stalls53) && bot.cfg.stalls53.length) return { zone: Z_BL, stalls: bot.cfg.stalls53, ten: TEN_THANH[Z_BL] };
   return { zone: Z_TOWN, stalls: bot.cfg.stalls, ten: TEN_THANH[Z_TOWN] };
+}
+// Điểm vào thành TẢN RA (bỏ bày bán 14:05 02/12/2026): tâm hình học của thành (trung bình các điểm stalls cũ trong config) + lệch xác định theo acct — mỗi bot 1 điểm riêng, ổn định qua các chuyến, kẹp về ô đi được. Không dùng stalls[i] làm đích nữa. Cứng hóa 02/12: thử tối đa 8 lệch (muối theo lượt thử), lấy điểm đã kẹp đầu tiên cách MỌI điểm stalls cũ > 150 (kẻo kẹp lưới rơi trúng điểm sạp cũ như npc051, hoặc lệch rơi gần điểm như npc045); không điểm nào đạt thì lấy điểm xa nhất đã thử.
+function diemVaoThanh(bot) {
+  const th = thanhCua(bot), ds = th.stalls || [];
+  if (!ds.length) return [bot.x, bot.y];
+  let cx = 0, cy = 0; for (const q of ds) { cx += q[0]; cy += q[1]; }
+  cx /= ds.length; cy /= ds.length;
+  const h = tkHash(String((bot.cfg && bot.cfg.acct) || bot.idx || 0));
+  const cach = (x, y) => { let m = Infinity; for (const q of ds) m = Math.min(m, Math.hypot(q[0] - x, (q[1] - y) * 2)); return m; };
+  let tot = null, totCach = -1;
+  for (let lan = 0; lan < 8; lan++) {
+    const hh = tkHash(String(h) + "|" + lan);
+    const kp = tkKep(th.zone, Math.round(cx + ((hh % 1400) - 700)), Math.round(cy + (((hh >> 8) % 1000) - 500)));
+    const c = cach(kp[0], kp[1]);
+    if (c > totCach) { tot = kp; totCach = c; }
+    if (c > 150) return kp;
+  }
+  return tot;
+}
+// Điểm lang thang TẢN RA trong thành (bỏ bày bán): tâm thành + lệch ngẫu nhiên mỗi chặng, kẹp về ô đi được, cách chỗ đứng > 400.
+function diemTanThanh(bot) {
+  const th = thanhCua(bot), ds = th.stalls || [];
+  if (!ds.length) return [bot.x, bot.y];
+  let cx = 0, cy = 0; for (const q of ds) { cx += q[0]; cy += q[1]; }
+  cx /= ds.length; cy /= ds.length;
+  for (let i = 0; i < 6; i++) {
+    const x = Math.round(cx + (Math.random() * 2 - 1) * 3200), y = Math.round(cy + (Math.random() * 2 - 1) * 1600);
+    const kp = tkKep(th.zone, x, y);
+    if (Math.hypot(kp[0] - bot.x, (kp[1] - bot.y) * 2) > 400) return kp;
+  }
+  return tkKep(th.zone, Math.round(cx), Math.round(cy));
 }
 const ZONES = CFG.zones || {};
 const SO_TOI_DA = Math.max(1, Math.min(CFG.bots.length, +process.env.VL_NPC_CHOI_SO || CFG.bots.length)); // mặc định theo đúng số trong config (170 -> 200 khi thêm bot; VL_NPC_CHOI_SO vẫn đè được)
@@ -931,7 +962,8 @@ function laDoNgon(it) { // chỉ bày đồ ngon: đủ 6 dòng trở lên (Huy 
   return laDoFarm(it) && d.length >= NGON_DONG;
 }
 
-function moSap(bot, dich) { // H2 (ket-sap): dich = xoay diem bat dau — bot cham tran mo lai sap thi doi cho, khoi ngoi 1 diem ca ngay; mac dinh 0 (duong cu khong doi)
+function moSap(bot, dich) { // BỎ HẲN bày bán của BOT (Huy lệnh 14:05 02/12/2026): bot không mở sạp dưới bất kỳ đường nào. Sạp của NGƯỜI CHƠI không đụng (cho-troi.js "mo" giữ nguyên). Mọi chỗ gọi moSap đều rơi về đường không-sạp (ban -> luyen, nghi -> lang thang tản ra).
+  return false;
   _gnXuongNguaNgay(bot); // bay sap thi xuong ngua + ngoi (luat client: ngoi = da xuong ngua)
   // Dọn món rác còn nằm trên sạp từ trước (bản cũ bày tất cả): thu về túi; túi đầy thì để lại chuyến sau.
   // Món ngon còn trên sạp: định giá lại theo chất nếu lệch ≥10% (công thức đổi / đồ đổi tay) — khỏi spam sạp vì lệch nhỏ.
@@ -1004,6 +1036,8 @@ function rutTinRao(mon, monDau, tenThanh) {
   return monDau; // tên/giá quá dài: chỉ món đầu nguyên vẹn
 }
 function raoBan(bot) {
+  // BỎ HẲN rao sạp của BOT (Huy lệnh 14:05 02/12/2026, cùng lệnh bỏ bày bán): không rao dưới bất kỳ đường nào, kể cả VL_NPC_CHOI_RAO=1. Sạp của người chơi không đụng.
+  return;
   // Huy lệnh 18:26 30/11/2026: TẮT rao bán thế giới. Chỉ bật lại khi VL_NPC_CHOI_RAO=1.
   // Sạp/bày bán, trả lời khi hỏi (traLoi) và chat tám giữ nguyên — chỉ đường quảng cáo định kỳ này chết.
   if (process.env.VL_NPC_CHOI_RAO !== "1") return;
@@ -1143,7 +1177,7 @@ function tickBot(bot) {
       if (!DO_MODE && hetTran(bot)) {
         boMucTieu(bot);
         const th = thanhCua(bot);
-        const kpN = tkKep(th.zone, th.stalls[0][0], th.stalls[0][1]);
+        const kpN = diemVaoThanh(bot); // tản ra: điểm vào thành riêng từng bot, không dồn về stalls[0]
         bot.mode = "nghi"; bot.zone = th.zone; bot.x = kpN[0]; bot.y = kpN[1];
         bot.dir = 2; bot.act = (bot.h.sap && bot.h.sap.mo) ? "stand" : "sit"; bot.daMoSapNghi = false; bot.nghiDiLai = false; bot.nghiDen = 0; // H2: reset chu ky sap/di-lai cua "nghi" — kiểm lại mảnh 2 (01/12): sạp đang mở thì đứng như nhánh "nghi" dưới, không ngồi
         try { DO.baiNay(bot.key, th.zone); } catch {}
@@ -1199,7 +1233,7 @@ function tickBot(bot) {
       if (Date.now() - bot.chetLuc >= 3000) { bot.mode = "ve"; hoiDay(bot); log(`hồi sinh ở ${thanhCua(bot).ten} (${bot.h.name}), máu / nội lực đầy`); }
     } else if (bot.mode === "ve") {
       const th = thanhCua(bot);
-      const kpV = tkKep(th.zone, th.stalls[0][0], th.stalls[0][1]);
+      const kpV = diemVaoThanh(bot); // tản ra: điểm vào thành riêng từng bot, không dồn về stalls[0]
       bot.zone = th.zone; bot.x = kpV[0]; bot.y = kpV[1]; bot.dir = 2; bot.act = "stand";
       // Về thành là DỊCH TỨC THỜI (Huy lệnh 06:43 01/12/2026: bot chết về thẳng
       // thành tức thì, KHÔNG ĐƯỢC LƯỚT về): reset mốc nội suy về đúng chỗ mới
@@ -1217,7 +1251,7 @@ function tickBot(bot) {
         bot.mode = "luyen"; capNhatBai(bot); veBaiTrain(bot); bot.act = "run"; luu(bot);
       } else {
         napLai(bot); // bán hàng trong lúc bày sạp ghi thẳng tệp (cho-troi.js "mua"): nạp lại trước khi mở sạp, khỏi bị luu() ghi đè mất tiền bán + khỏi bày lại món đã bán
-        bot.mode = (XOAY.bat && bot.xoayBatKip) ? "luyen" : (moSap(bot) ? "cho" : "luyen"); // bắt kịp 18:00: bỏ sạp dài, ra train ngay
+        bot.mode = (XOAY.bat && bot.xoayBatKip) ? "luyen" : (moSap(bot) ? "cho" : "luyen"); // bỏ bày bán 14:05 02/12: moSap luôn false -> ra train ngay, không qua "cho"
         if (bot.mode === "cho") { bot.stallDen = Date.now() + STALL_MS; bot.raoDen = Date.now() + ri(5, 15) * 1000; } // ĐX-1: rao đầu 5–15 giây sau khi mở sạp, trong cửa sạp mở (STALL_MS 120s)
         else { capNhatBai(bot); veBaiTrain(bot); bot.act = "run"; }
         luu(bot);
@@ -1247,29 +1281,20 @@ function tickBot(bot) {
         // Tap trung TK: tapVao da dong sap an toan; bot chuyen sang mode "tap".
         bot.nghiDiLai = false; bot.nghiDen = 0;
       } else if (bot.nghiDiLai) {
-        // Pha di lai: di BO quanh cac diem sap trong thanh, khong giet (khong nhan them exp).
-        const ds = th.stalls || [];
-        if (ds.length) {
-          const dich = ds[(bot.stallVong || 0) % ds.length];
-          if (Math.hypot(dich[0] - bot.x, (dich[1] - bot.y) * 2) <= 60) { bot.stallVong = (bot.stallVong || 0) + 1; bot.act = "stand"; bot.dir = ri(0, 7); }
-          else { const ox = bot.x, oy = bot.y; buocToi(bot, dich[0], dich[1], 200); bot.act = (bot.x !== ox || bot.y !== oy) ? "run" : "stand"; }
-        }
-        if (Date.now() >= (bot.nghiDen || 0)) { bot.nghiDiLai = false; bot.daMoSapNghi = false; } // het pha di lai: thu mo sap lai
+        // Pha di lai TẢN RA (bỏ bày bán): di BO tới điểm lang thang riêng trong thành, khong giet (khong nhan them exp). Không neo ở điểm sạp.
+        if (!bot.nghiDich) bot.nghiDich = diemTanThanh(bot);
+        const dich = bot.nghiDich;
+        if (Math.hypot(dich[0] - bot.x, (dich[1] - bot.y) * 2) <= 60) { bot.nghiDich = diemTanThanh(bot); bot.act = Math.random() < 0.5 ? "sit" : "stand"; bot.dir = ri(0, 7); }
+        else { const ox = bot.x, oy = bot.y; buocToi(bot, dich[0], dich[1], 200); bot.act = (bot.x !== ox || bot.y !== oy) ? "run" : "stand"; if (bot.buocKet) bot.nghiDich = diemTanThanh(bot); } // kẹt tường: chọn đích mới ngay như nhánh luyen, khỏi đứng chết tới hết chặng 60–90s
+        if (Date.now() >= (bot.nghiDen || 0)) { bot.nghiDiLai = false; bot.nghiDich = null; } // het pha di lai: bắt chặng lang thang mới
       } else {
-        if (!(bot.h.sap && bot.h.sap.mo) && !bot.daMoSapNghi) {
-          const kpL = tkKep(bot.zone, th.stalls[0][0], th.stalls[0][1]);
-          bot.x = kpL[0]; bot.y = kpL[1];
-          bot.daMoSapNghi = true;
-          napLai(bot); // như nhánh "ban": nạp lại trước khi mở sạp (chưa kiểm đường "nghi" — cần bot chạm trần ngày)
-          if (moSap(bot, bot.stallVong || 0)) { bot.stallDen = Date.now() + STALL_MS; bot.raoDen = Date.now() + ri(5, 15) * 1000; bot.stallVong = (bot.stallVong || 0) + 1; } // ĐX-1: rao lần đầu 5–15 giây sau khi mở sạp
-          else { bot.nghiDiLai = true; bot.nghiDen = Date.now() + 60 * 1000; bot.daMoSapNghi = false; } // khong mo duoc sap (het do ngon / vuong cho): di lai roi thu lai, khong latch vinh vien
+        // BỎ bày bán: không mở sạp, không rao — bắt chặng lang thang tản ra trong thành. Sạp cũ còn mở sót (từ trước lúc gỡ) thì đóng khi hết hẹn như cũ.
+        if (bot.h.sap && bot.h.sap.mo && Date.now() >= (bot.stallDen || 0)) {
+          napLai(bot); dongSap(bot);
+          log(`đóng sạp cũ còn sót, đi lại quanh thành (${bot.h.name})`);
         }
-        if (bot.h.sap && bot.h.sap.mo && Date.now() >= (bot.raoDen || 0)) raoBan(bot);
-        if (bot.h.sap && bot.h.sap.mo && Date.now() >= (bot.stallDen || 0)) { // HET HEN 120s: dong sap, chuyen pha di lai — khong giu sap mo toi ngay moi
-          napLai(bot); dongSap(bot); bot.daMoSapNghi = false;
-          bot.nghiDiLai = true; bot.nghiDen = Date.now() + 90 * 1000;
-          log(`đóng sạp nghỉ, đi lại quanh thành (${bot.h.name})`);
-        }
+        bot.nghiDich = diemTanThanh(bot);
+        bot.nghiDiLai = true; bot.nghiDen = Date.now() + ri(60, 90) * 1000;
       }
     }
     if (bot.mode === "cho" || bot.mode === "nghi") chatTam(bot); // rảnh hết ở thành thì tám 1 câu (tiết lưu trong chatTam)
@@ -1957,7 +1982,7 @@ function traLoi(bot, msg) {
     if (bot.h.sap && bot.h.sap.mo) {
       const ds = (bot.h.sap.ds || []).slice(0, 2).map((it) => `${DO.tenMon(it) || "?"} ${giaCua(it)} lượng`).join(", ");
       noi = ds ? `Sạp ta ở Biện Kinh đang bán: ${ds}. Muốn mua thì tới mà xem.` : "Sạp ta trống trơn. Đừng hỏi nữa.";
-    } else noi = "Chưa mở sạp. Ta đang train. Lát về thành mới bày — chờ đấy.";
+    } else noi = "Ta không bày sạp. Đồ thừa thì bán cửa hàng. Cần gì thì hỏi."; // bỏ bày bán: không hứa mở sạp
   } else if (/(o dau|o đâu|dang o dau|dang o đâu|o cho nao)/.test(t)) {
     const td = toaDoClient(bot); // ĐX-2: câu tọa độ đầy đủ, tính từ vị trí thật lúc trả lời
     if (td) { noi = `Ta đang ở ${DO.tenBai(bot.zone) || "bãi quái"} (${td}). Muốn gặp thì tự tới, đừng hỏi nhiều.`; coToaDo = true; }
@@ -1969,9 +1994,9 @@ function traLoi(bot, msg) {
     // nhánh chỉ dùng khi AI không nhận (tắt/hàng đầy) — không bao giờ im lặng.
     // Nhánh giá/ở đâu ở trên giữ nguyên (số liệu hệ thống, không qua AI).
     let mau;
-    if (/(giup|giúp|huong dan|hướng dẫn|lam gi|làm gì)/.test(t)) mau = "Muốn mua đồ thì ghé sạp ta ở Biện Kinh. Hỏi giá thì gõ 'giá'. Ta chỉ nói một lần.";
+    if (/(giup|giúp|huong dan|hướng dẫn|lam gi|làm gì)/.test(t)) mau = "Muốn hỏi đồ thì gõ 'giá'. Ta chỉ nói một lần."; // bỏ bày bán: không chỉ sạp
     else if (/(xin chao|xin chào|hello|chao|chào)/.test(t)) mau = "Ờ. Cần gì thì nói mau.";
-    else if (/(ban co|bạn có|may co|mày có|npc|bot|nguoi may|người máy|ai quan ly|ai quản lý)/.test(t)) mau = "Ta là nhân vật máy do máy chủ chạy. Train quái, bán đồ, đánh trả như người chơi. Có việc thì nói, không thì tránh ra.";
+    else if (/(ban co|bạn có|may co|mày có|npc|bot|nguoi may|người máy|ai quan ly|ai quản lý)/.test(t)) mau = "Ta là nhân vật máy do máy chủ chạy. Train quái, bán đồ cho cửa hàng, đánh trả như người chơi. Có việc thì nói, không thì tránh ra.";
     else mau = "Hỏi giá thì gõ 'giá', hỏi chỗ thì gõ 'ở đâu'. Đừng nói nhảm.";
     const guiAI = (t) => { guiTraLoi("trả lời AI", bot, chTraLoi, t, riengThat, n); };
     const nhan = AIQL.hoi({

@@ -249,7 +249,7 @@ function s2Thang(h, it, mob) {
   return tot || { thang: false, slot: null, cu: null, dDmg: 0, dHp: 0, dSurv: 0, gain: -Infinity };
 }
 
-// ---------- quyết định ở thành: món hơn thì MẶC (S2), còn lại để moSap bày / nằm túi ----------
+// ---------- quyết định ở thành: món hơn thì MẶC (S2), còn lại để banThua bán cửa hàng / nằm túi (bỏ bày bán 14:05 02/12/2026) ----------
 function laTrangBi(it) {
   const x = BY.get(it.k);
   if (!x || typeof x.t !== "number") return false;
@@ -416,13 +416,13 @@ function quetSapMua(bot) {
 }
 
 // ---------- bán đồ rác cho NPC (Huy lệnh 01:49 27/11/2026 — ĐỔI LUẬT: rác không còn ở lại túi) ----------
-// Rác = trang bị dưới ngưỡng đồ ngon của moSap (dưới 6 dòng — Huy lệnh 23:32 01/12/2026; ngoại lệ cũ
+// Rác = trang bị dưới ngưỡng đồ ngon (dưới 6 dòng — Huy lệnh 23:32 01/12/2026; ngoại lệ cũ
 // "2 dòng có 1 dòng ≥70% trần" đã bỏ: dưới 6 dòng bán hết),
 // không phải món mặc hơn đồ đang mặc. Bán bằng đúng đường "ban" của người chơi (DO.lam): giá NPC thu mua
 // giaBan, tiền vào túi, món vào danh sách mua lại — không bịa API. Ngưỡng: MỌI chuyến về thành (viecThanh),
 // bán hết rác trong túi — rác không còn đường dùng nào khác trong game (không hệ cường hóa, không lên sạp,
 // món nhiệm vụ/khóa đã loại). Chạy SAU quyetDinh (mặc đồ hơn trước) và TRƯỚC quetSapMua (trống ô + thêm vàng để mua).
-function laDoNgonKT(h, it) { // cùng ngưỡng laDoNgon/moSap (npc-choi.js): đủ 6 dòng trở lên mới để bày sạp
+function laDoNgonKT(h, it) { // cùng ngưỡng laDoNgon (npc-choi.js): đủ 6 dòng trở lên là đồ ngon — trước để bày sạp, nay chỉ để phân loại thừa/rác (bỏ bày bán 14:05 02/12/2026)
   if (!laTrangBi(it)) return false;
   if (!slotsCua(h, it).length) return false;
   const d = it.d || [];
@@ -481,16 +481,16 @@ function banRac(bot) {
 }
 
 // ---------- bán đồ THỪA cho NPC (Huy lệnh 23:53 28/11/2026: "thừa ra tự bán shop") ----------
-// Thừa = trang bị NGON (đủ ngưỡng bày sạp) nhưng bot này không bao giờ xài được, hoặc đã ế
-// sau khi bày sạp. Khác banRac (chỉ rác dưới ngưỡng ngon): đồ thừa vẫn có giá sạp nên chỉ bán
-// shop khi chắc chắn thừa, khỏi mất tiền sạp oan. Chạy SAU banRac, TRƯỚC muaBinh trong viecThanh
-// (tiền bán thừa mua được bình ngay trong chuyến này).
+// Thừa = trang bị NGON (đủ ngưỡng 6 dòng) nhưng bot này không bao giờ xài được, hoặc còn trong túi
+// sau 1 chuyến về thành. Khác banRac (chỉ rác dưới ngưỡng ngon): đồ thừa chỉ bán shop khi chắc
+// chắn thừa. Chạy SAU banRac, TRƯỚC muaBinh trong viecThanh (tiền bán thừa mua được bình ngay
+// trong chuyến này).
 // Giữ tuyệt đối: đồ đang mặc (không nằm túi nên không xét), đồ nhiệm vụ/khóa/Hoàng Kim/ngựa,
 // món bị khóa cấp (lớn lên sẽ mặc được), món ô đang trống (để quyetDinh mặc trước),
-// món ngang/better hơn đồ đang mặc (hàng bày sạp, không phải thừa).
-// ĐỔI LUẬT Huy lệnh 23:32 01/12/2026: NGON = 6 dòng trở lên. Món đủ 6 dòng + bot đủ cấp bày sạp
-// thì KHÔNG bán thẳng (kể cả không xài được / túi chật): để bày sạp, ế thì bán ở lần gặp thứ 2
-// (nhánh gặp-lại). Bot dưới cấp 80 không bày được nên vẫn bán thẳng như cũ.
+// món ngang/better hơn đồ đang mặc (không phải thừa).
+// ĐỔI LUẬT Huy lệnh 23:32 01/12/2026: NGON = 6 dòng trở lên. BỎ BÀY BÁN 14:05 02/12/2026: món ngon
+// thừa KHÔNG giữ chờ sạp nữa (giuSap=false) — bán cửa hàng theo luật gặp-lại/bán ngay dưới đây.
+// Bot dưới cấp 80 vẫn bán thẳng như cũ.
 function laDoHKMon(it) { return !!it.hk || String(it.k || "").startsWith("hk:"); }
 function laThuaBanDuoc(h, it, bot) {
   if (!laTrangBi(it)) return { thua: false };
@@ -527,8 +527,8 @@ function banThua(bot) {
   for (const u of Object.keys(bot._thuaThay)) if (!conTrongTui.has(+u)) delete bot._thuaThay[u];
   const gap = (h.lvl | 0) < 80; // dưới cấp 80 không bày sạp được (Q6): thừa thì bán thẳng
   const chat = N.oTrong(h) < 6; // túi sắp đầy: thừa thì bán thẳng, khỏi chờ ế (trừ món để bày sạp — xem giuSap)
-  // Món để bày sạp: đủ 6 dòng + đủ cấp bày + có u để đếm gặp-lại (thiếu u thì giữ hành vi cũ: bán thẳng).
-  const giuSap = (it) => (it.d || []).length >= NGON_DONG_KT && (h.lvl | 0) >= 80 && it.u != null;
+  // BỎ BÀY BÁN 14:05 02/12/2026: không giữ món chờ sạp nữa — thừa thì bán cửa hàng (gặp-lại/bán ngay dưới đây).
+  const giuSap = (it) => false;
   let s2 = 0, ban = 0, tien = 0;
   const ds = [];
   for (const it of [...(h.bag || [])]) {
@@ -540,7 +540,7 @@ function banThua(bot) {
     if (!deBay && (kq.lyDo === "khong-xai-duoc" || gap || chat)) banNgay = true;
     else if (it.u == null) continue; // không có u thì không đếm gặp-lại được: giữ cho chắc
     else {
-      // Đã ế: gặp lại lần 2 trong túi sau 1 chuyến bày sạp -> bán. Lần đầu chỉ ghi dấu.
+      // Còn trong túi sau 1 chuyến về thành: gặp lại lần 2 -> bán. Lần đầu chỉ ghi dấu.
       const dem = (bot._thuaThay[it.u] | 0) + 1;
       bot._thuaThay[it.u] = dem;
       if (dem < 2) continue;
