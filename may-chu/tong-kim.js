@@ -861,7 +861,8 @@ function batDau(t) {
     return;
   }
   D.batDau = true; D.cap = capCao() || +CF.cap || 100; D.ten = docTen(); D.thatTen = tenThat(); D.baoLuc = t; D.bdLuc = t; D.tgLuc = t;
-  for (const phe of [0, 1]) for (let i = 0; i < D.soBot; i++) themBot(phe);
+  // GỘP 1 DÀN — Huy lệnh 11:06 03/12/2026 ("bỏ ngay và luôn"): trận thật KHÔNG sinh bot giả nữa, chỉ dàn bot thật (130) đánh. Phiên thử (D.thu) giữ nguyên như cũ.
+  if (D.thu) for (const phe of [0, 1]) for (let i = 0; i < D.soBot; i++) themBot(phe);
   D.sv++;
   for (const phe of [0, 1]) for (let i = 0; i < Math.max(0, CF.binh.so | 0); i++) { const [x, y] = diemDong(phe); themBinh(phe, 0, x, y); }
   D.dot = lichDot();

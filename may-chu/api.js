@@ -594,10 +594,49 @@ function xoaNv(res, tk, o) {
 
 // p = đường dẫn đã giải mã (/api/…). Đọc hết dữ liệu gửi lên TRƯỚC khi đọc tài khoản: từ lúc đọc tới lúc ghi file tài khoản không
 // có await nào, nên 2 yêu cầu cùng tài khoản không ghi đè lên nhau.
+// ---------- API điều khiển bot train bằng khóa bí mật ----------
+// Khóa đọc từ biến môi trường VL_BOT_DIEU_KHIEN_KEY (đặt trên Railway — xem
+// HUONG-DAN-DAT-KHOA-RAILWAY.md). KHÔNG có trong code, không in ra log, không
+// trả về trong response. Chưa đặt khóa (hoặc khóa < 16 ký tự) thì API TẮT hẳn:
+// mọi lệnh đều 403. So sánh bằng SHA-256 + timingSafeEqual (không rò rỉ độ dài
+// / thời gian). Mọi lần gọi (đúng + sai) đều ghi nhật ký kiểm tra bền.
+function khoaBotDung(req, body) {
+  const khoa = process.env.VL_BOT_DIEU_KHIEN_KEY || "";
+  if (khoa.length < 16) return false;
+  let got = "";
+  const au = req.headers && req.headers.authorization;
+  if (typeof au === "string") { const m = /^bearer\s+(.+)$/i.exec(au.trim()); if (m) got = m[1].trim(); }
+  if (!got && body && typeof body.khoa === "string") got = body.khoa;
+  if (!got) return false;
+  const a = crypto.createHash("sha256").update(got).digest();
+  const b = crypto.createHash("sha256").update(khoa).digest();
+  return crypto.timingSafeEqual(a, b);
+}
+function botDieuKhien(req, res, body) {
+  const ip = diaChi(req);
+  const NPC = require("./npc-choi");
+  if (!khoaBotDung(req, body)) {
+    try { NPC.ghiKiemTra({ lenh: "tu-choi", nguon: "bot-api@" + ip, viec: String((body && body.viec) || "xem") }); } catch {}
+    try { NK.ghi("sai-mk", null, null, `API điều khiển bot: khóa không đúng từ ${ip}`); } catch {}
+    return loi(res, 403, "Khóa điều khiển bot không đúng, hoặc API chưa bật khóa. Đừng gọi bậy.");
+  }
+  try {
+    return guiJson(res, 200, NPC.dieuKhien(body, ip));
+  } catch (e) {
+    const so = Number.isInteger(e.code) && e.code >= 400 && e.code < 600;
+    return loi(res, so ? e.code : 500, so ? e.message : "Lỗi máy chủ: " + e.message);
+  }
+}
+
 async function xuLyApi(req, res, p) {
   try {
     const m = req.method, body = m === "POST" || m === "PUT" ? await docBody(req) : {};
     if (p === "/api/dang-nhap" && m === "POST") return dangNhap(req, res, body);
+    // API điều khiển bot train bằng khóa bí mật (Huy 09:28 03/12/2026 — để Muse
+    // điều khiển khi Huy lệnh, không cần Huy tự bấm): KHÔNG phiên, KHÔNG tài
+    // khoản — chỉ khóa trong biến môi trường VL_BOT_DIEU_KHIEN_KEY. Đặt TRƯỚC
+    // cổng phiên bên dưới: phiên người chơi thường KHÔNG BAO GIỜ qua được.
+    if (p === "/api/bot-dieu-khien" && m === "POST") return botDieuKhien(req, res, body);
     const tk = tkPhien(req);
     if (p === "/api/anh-cho" && m === "GET") return guiJson(res, 200, { anh: anhCho() });
     // công khai (màn đăng nhập): KHÔNG kèm bảng luật (lượt 61 — bản sao đọc số cân bằng qua đây); luật gửi lúc đăng nhập / /api/toi (thongTin sv)

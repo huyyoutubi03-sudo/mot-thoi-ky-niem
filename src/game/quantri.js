@@ -32,6 +32,7 @@ import { CauHinhQt } from "./qt-cauhinh.js"; // thẻ Cấu hình: sửa thông 
 import { HoatDongQt, HD_NHOM } from "./qt-hoatdong.js"; // Người chơi → Xem hoạt động: sổ riêng từng tài khoản (anh 11/11)
 import { TimMonQt } from "./qt-timmon.js"; // thẻ Tìm món: quét trang bị mọi tài khoản + nguồn gốc + món trùng mã (anh 18/11 tối)
 import { BotDieuKhienQt } from "./bot-dieu-khien.js"; // thẻ Bot điều khiển: bảng 170 bot + lệnh Dã Tẩu ngay (khảo sát bang-dieu-khien-bot, 28/11)
+import { BotTrainQt } from "./qt-bot-train.js"; // thẻ Bot train: cài đặt chia map/xoay tua/trần thành, lưu bền (Huy 09:26 03/12/2026)
 
 // anh 11/11 (máy chủ lag lúc ~130 người, ~530 tài khoản): mỗi lần tải danh sách máy chủ đọc lại toàn bộ tệp tài khoản (cả máy chủ đứng 0,1–0,6 giây),
 // nhật ký đọc lại cả ngày -> bảng mở thì 30 giây / 15 giây 1 lần (trước 10 / 5)
@@ -124,7 +125,7 @@ export class QuanTri {
     el.className = "dv qt";
     // tiêu đề + ✕ 1 dòng, các thẻ ở lưới đều bên dưới (soát 17/11 — anh "xem lại bố cục kích thước các tab … tránh vỡ form": trước thẻ xuống hàng tự do, dòng dưới lẻ
     // 2 thẻ + ✕; game.css .qt-tabs: 6 cột, khung hẹp / điện thoại 4 cột)
-    el.innerHTML = `<div class="dv-head"><b>Quản trị máy chủ</b><button data-act="dong" title="Đóng (F10)">✕</button><div class="qt-tabs">${[["nguoi", "Người chơi"], ["nk", "Nhật ký"], ["tb", "Thông báo"], ["ma", "Quà & mã"], ["lich", "Lịch hoạt động"], ["dk", "Điều khiển"], ["bot", "Bot mẫu"], ["botdk", "Bot điều khiển"], ["timmon", "Tìm món"], ["cauhinh", "Cấu hình"]]
+    el.innerHTML = `<div class="dv-head"><b>Quản trị máy chủ</b><button data-act="dong" title="Đóng (F10)">✕</button><div class="qt-tabs">${[["nguoi", "Người chơi"], ["nk", "Nhật ký"], ["tb", "Thông báo"], ["ma", "Quà & mã"], ["lich", "Lịch hoạt động"], ["dk", "Điều khiển"], ["bot", "Bot mẫu"], ["botdk", "Bot điều khiển"], ["bottrain", "Bot train"], ["timmon", "Tìm món"], ["cauhinh", "Cấu hình"]]
       .map(([k, n]) => `<button class="dv-tab" data-tab="${k}">${n}</button>`).join("")}</div></div>
       <div class="qt-may dv-note"></div><div class="qt-bao"></div><div class="dv-body"></div>`;
     // ngay trước lớp cửa sổ client (#jxwin, cùng z-index): bảng nằm trên HUD nhưng dưới khung hỏi xác nhận / cửa sổ client
@@ -180,6 +181,7 @@ export class QuanTri {
     else if (this.tab === "cauhinh") { if (!this.ch) this.ch = new CauHinhQt(this); this.ch.render(body); }
     else if (this.tab === "timmon") { if (!this.tm) this.tm = new TimMonQt(this); this.tm.render(body); } // anh 18/11 tối — src/game/qt-timmon.js
     else if (this.tab === "botdk") { if (!this.bdk) this.bdk = new BotDieuKhienQt(this); this.bdk.render(body); } // thẻ Bot điều khiển — src/game/bot-dieu-khien.js (khóa "botdk", không đụng tab "bot" Bot mẫu)
+    else if (this.tab === "bottrain") { if (!this.btt) this.btt = new BotTrainQt(this); this.btt.render(body); } // thẻ Bot train — src/game/qt-bot-train.js (Huy 09:26 03/12/2026)
     else if (this.tab === "bot") { body.innerHTML = `<div class="dv-note">Bot Tống Kim mặc đồ và đánh theo nhân vật mẫu. Thêm mẫu: thẻ Người chơi → chọn tài khoản → nút Làm mẫu bot ở nhân vật đó (chụp đồ, kỹ năng lúc bấm; bấm lại để cập nhật). Mỗi phái tối đa 3 mẫu, bot phái đó bốc ngẫu nhiên. Phái chưa có mẫu thì bot tự sinh như cũ. Áp dụng từ trận sau.</div><div class="qt-mau"></div>`; this.taiMau(); }
     else { body.innerHTML = this.tabTb(); this.xemTb(); }
     this.veMay();

@@ -82,6 +82,178 @@ const Z_TOWN = 37; // Biện Kinh (thành, được bày sạp)
 const Z_BL = 53; // Ba Lăng huyện (thôn, được bày sạp — 1 mớ bot bày ở đây cho vui, lệnh Huy 14:38 28/11/2026)
 const TEN_THANH = { 37: "Biện Kinh", 53: "Ba Lăng" };
 const O_THANH = (z) => z === Z_TOWN || z === Z_BL; // vùng an toàn thành/thôn: không bị đánh / không chọn làm mục tiêu
+// ---------- TRẦN 10 CON / THÀNH + TRAIN TRẢI MAP (Huy lệnh 07:34 03/12/2026) ----------
+// Trần thành là ĐẾM THEO NHỊP + CỔNG VÀO, không phải khóa cứng lúc dịch chuyển:
+//  - cổng vào: nhánh "ve" / chuyển "nghi" kiểm tra demThanh() TRƯỚC khi dịch vào
+//    thành; hết slot thì bot chết hồi sinh ngay tại bãi, bot về chuyến thì chờ ở
+//    điểm train của nó (mode "veCho", tối đa 60 giây) rồi quay ra bãi; bot chạm
+//    trần thì nghỉ chờ ngoài thành, không vào thành trong ngày.
+//  - quét an toàn: vòng timer mỗi 4 nhịp (~6 giây) gọi tranQuetThanh() — bot nào
+//    lọt vào thành bằng đường khác (hoạt động/_gn/dàn cảnh) mà vượt trần thì bị
+//    điều ra ngoài.
+//  - đếm CHỈ các mode ở thành làm việc/nghỉ (ve/ban/cho/nghi); bot đang hoạt động
+//    (hd/tap/tỷ võ) được miễn — tập trung sự kiện theo luật tapVao thắng hết, sau
+//    sự kiện ketThucHd đưa về bãi nên trần lại giữ được.
+//  - thành/thôn được đếm: 2 thành về của bot (37/53) + mọi City/Capital/Country
+//    trong maplist.json (bot có thể tới qua đường _gn/hoạt động thì vẫn đếm).
+const TRANH_THANH_MAC = Math.max(1, +process.env.VL_NPC_CHOI_TRANH_THANH || 10);
+// ---------- KHO CÀI ĐẶT BOT TRAIN — CHỈNH TRÊN BẢNG ĐIỀU KHIỂN, KHÔNG SỬA CODE ----------
+// Huy lệnh 09:26 + 09:28 ngày 03/12/2026: mọi thông số train/xoay tua/trần thành
+// chỉnh được trên bảng F10 (tab Bot train) và qua API khóa bí mật, áp dụng ngay
+// không cần khởi động lại, LƯU BỀN qua khởi động lại.
+//  - Nguồn: mặc định = biến môi trường lúc khởi động (VL_NPC_CHOI_TRANH_THANH cho
+//    trần thành; các thông số còn lại mặc định cứng dưới đây); tệp
+//    du-lieu/bot-train.json (trên volume bền /app/du-lieu của Railway) GHI ĐÈ
+//    mặc định khi có — tệp này KHÔNG nằm trong repo, gửi mã không ghi đè.
+//  - Đọc: cache trong bộ nhớ, kiểm lại mtime tệp tối đa 1 lần/giây; bảng/API lưu
+//    thì ghi tệp + cập nhật cache ngay (áp dụng trong nhịp sau, không cần restart).
+//  - Khóa bí mật của API KHÔNG nằm ở đây (biến môi trường VL_BOT_DIEU_KHIEN_KEY,
+//    xem may-chu/api.js) — tệp này chỉ có thông số vận hành, không có bí mật.
+// Vòng tròn map mặc định: 20 bãi chính theo cấp tăng dần (20 dải của BANDS —
+// bãi phụ chỉ làm tràn khi bãi chính đông, không nằm trong vòng tròn).
+const MAP_XOAY_MAC = [140, 2, 3, 92, 21, 42, 56, 319, 320, 225, 226, 93, 75, 227, 321, 322, 336, 340, 201, 205];
+const CD_TEP = path.join(D.ROOT, "bot-train.json");
+const CD_MAC_DINH = () => ({
+  xoayBat: true, // xoay tua map bật/tắt
+  xoayPhut: 60, // chu kỳ xoay: phút/vòng (1..720)
+  xoayLechMs: 0, // lệch pha mỗi party: ms (0 = cả dàn xoay cùng lúc; tối đa < chu kỳ)
+  tranThanh: TRANH_THANH_MAC, // trần bot/thành (1..50)
+  choNgoai: true, // chờ ngoài khi thành đầy (tắt = về kiểu cũ: vào thành bất kể trần)
+  vongTron: MAP_XOAY_MAC.slice(), // vòng tròn map: id zone theo thứ tự cấp tăng dần
+  chetGio: 3, // chết ≥ N lần/giờ ở cùng bãi thì hạ 1 bậc (1..20)
+  boToiDa: 5, // bị chặn ≥ N con mà 0 con tính thì nhảy xuống sàn khả thi (1..200) — mặc định 5 vì bot bị quái đánh trước nên ít rơi vào nhánh giết trừu tượng, số lần chặn tích chậm (~1/30-45 giây); cổng chính vẫn là "đứng đủ 2 phút + 0 con tính"
+  dichVong: 0, // lệnh "xoay ngay" dồn vào đây (vòng tay, giữ qua khởi động lại)
+});
+function tranThanh() { return Math.max(1, caiDat().tranThanh | 0); } // trần hiện hành (đọc động)
+const THANH_DEM = new Set([37, 53, 1, 11, 20, 54, 78, 80, 99, 100, 101, 121, 153, 162, 174, 175, 176]);
+const _MODE_O_THANH = new Set(["ve", "ban", "cho", "nghi"]);
+function demThanh(zone) {
+  let n = 0;
+  for (const b of bots) if (b.zone === zone && _MODE_O_THANH.has(b.mode) && !b.nghiCho) n++;
+  return n;
+}
+function demThanhTat() { const d = {}; for (const z of THANH_DEM) d[z] = demThanh(z); return d; }
+function coSlotThanh(zone) { return demThanh(zone) < tranThanh(); }
+// Điểm chờ ngoài thành: đúng điểm train riêng của bot (đã capNhatBai) — bot chờ ở
+// bãi của nó, không đứng ở cổng thành, không giết quái khi chờ/nghỉ.
+function diemChoNgoai(bot) {
+  const T = baiTrain(bot);
+  const kp = tkKep(T.zone, T.cx, T.cy);
+  return [T.zone, kp[0], kp[1]];
+}
+function duaVeBai(bot) { capNhatBai(bot); veBaiTrain(bot); bot.act = "run"; }
+function tranQuetThanh() {
+  if (!caiDat().choNgoai) return; // chờ ngoài TẮT: không quét đuổi bot thừa khỏi thành
+  try {
+    for (const z of THANH_DEM) {
+      const n = demThanh(z);
+      if (n <= tranThanh()) continue;
+      const ds = bots.filter((b) => b.zone === z && _MODE_O_THANH.has(b.mode) && !b.nghiCho);
+      // Giữ lại: ve trước (đang làm việc thành), rồi ban, cho, nghi sau; cùng mode giữ idx nhỏ.
+      const uu = { ve: 0, ban: 1, cho: 2, nghi: 3 };
+      ds.sort((a, b) => (uu[a.mode] - uu[b.mode]) || (a.idx - b.idx));
+      for (const b of ds.slice(tranThanh())) {
+        const truoc = b.mode;
+        if (truoc === "nghi") {
+          b.nghiCho = true; b.nghiDich = null;
+          const w = diemChoNgoai(b);
+          b.zone = w[0]; b.x = w[1]; b.y = w[2]; b.act = "stand";
+          try { DO.baiNay(b.key, b.zone); } catch {}
+          hienDien(b);
+        } else if (b._tuChet) {
+          b._tuChet = false; b.mode = "luyen"; b._gnViec = null; duaVeBai(b);
+        } else {
+          b.mode = "veCho"; b.veChoDen = b.veChoDen || Date.now() + 60000; b._gnViec = null;
+          const w = diemChoNgoai(b);
+          b.zone = w[0]; b.x = w[1]; b.y = w[2]; b.act = "stand";
+          try { DO.baiNay(b.key, b.zone); } catch {}
+          hienDien(b);
+        }
+        log(`trần-thành: điều ${b.h.name} khỏi ${TEN_THANH[z] || ("thành " + z)} (mode ${truoc} -> ${b.mode}, đang ${n}/${tranThanh()})`);
+      }
+    }
+  } catch (e) { log("trần-thành: quét lỗi:", e.message); }
+}
+// ---------- đọc / ghi / kiểm tra cài đặt (bảng F10 + API khóa) ----------
+let _CD = null, _CD_MT = 0, _CD_KT = 0;
+function caiDat() { // cài đặt hiện hành: cache + kiểm mtime tối đa 1 lần/giây
+  const now = Date.now();
+  if (_CD && now - _CD_KT < 1000) return _CD;
+  _CD_KT = now;
+  let mt = 0;
+  try { mt = fs.statSync(CD_TEP).mtimeMs; } catch {}
+  if (_CD && mt === _CD_MT) return _CD;
+  const mac = CD_MAC_DINH();
+  let doc = {};
+  try { doc = JSON.parse(fs.readFileSync(CD_TEP, "utf8")) || {}; } catch {}
+  const hop = kiemCaiDat({ ...mac, ...doc });
+  _CD = hop.ok ? hop.cd : mac;
+  _CD_MT = mt;
+  return _CD;
+}
+function kiemCaiDat(v) { // kiểm tra + chuẩn hóa 1 bộ cài đặt; khóa lạ thì bỏ qua (tương thích sau này)
+  const cd = CD_MAC_DINH();
+  const soNg = (x, min, max, mac) => { const n = Math.floor(+x); return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : mac; };
+  // Số do người gửi: thiếu thì mặc định; có mặt nhưng không phải số / ngoài khoảng thì LỖI (400) — không kẹp lặng lẽ, kẻo Huy tưởng đã lưu 999 mà thực ra là 50.
+  const soChat = (x, min, max, mac, ten) => {
+    if (x === undefined || x === null || x === "") return mac;
+    const n = Math.floor(+x);
+    if (!Number.isFinite(n)) return { err: `${ten} phải là số.` };
+    if (n < min || n > max) return { err: `${ten} phải từ ${min} tới ${max}.` };
+    return n;
+  };
+  if (typeof v.xoayBat === "boolean") cd.xoayBat = v.xoayBat;
+  else if (v.xoayBat === 0 || v.xoayBat === 1) cd.xoayBat = !!v.xoayBat;
+  if (typeof v.choNgoai === "boolean") cd.choNgoai = v.choNgoai;
+  else if (v.choNgoai === 0 || v.choNgoai === 1) cd.choNgoai = !!v.choNgoai;
+  let r = soChat(v.xoayPhut, 1, 720, 60, "Chu kỳ xoay (phút)"); if (r && r.err) return { ok: false, loi: r.err }; cd.xoayPhut = r;
+  r = soChat(v.tranThanh, 1, 50, TRANH_THANH_MAC, "Trần bot/thành"); if (r && r.err) return { ok: false, loi: r.err }; cd.tranThanh = r;
+  r = soChat(v.chetGio, 1, 20, 3, "Chết tối đa trước khi hạ bãi"); if (r && r.err) return { ok: false, loi: r.err }; cd.chetGio = r;
+  r = soChat(v.boToiDa, 1, 200, 5, "Quái bị chặn tối đa"); if (r && r.err) return { ok: false, loi: r.err }; cd.boToiDa = r;
+  cd.dichVong = soNg(v.dichVong, -1000000, 1000000, 0);
+  const ck = cd.xoayPhut * 60000;
+  cd.xoayLechMs = Math.max(0, Math.min(ck - 1, Math.floor(+v.xoayLechMs) || 0));
+  if (Array.isArray(v.vongTron) && v.vongTron.length) {
+    const thay = [];
+    for (const z of v.vongTron) {
+      const zi = Math.floor(+z);
+      if (!Number.isFinite(zi) || zi <= 0) return { ok: false, loi: `Map ${z} không phải id zone.` };
+      if (!ZONE_TRAIN || !ZONE_TRAIN[zi]) return { ok: false, loi: `Map ${zi} không có bãi train.` };
+      if (!thay.includes(zi)) thay.push(zi);
+    }
+    if (thay.length > 38) return { ok: false, loi: "Vòng tròn tối đa 38 map." };
+    cd.vongTron = thay;
+  }
+  return { ok: true, cd };
+}
+function luuCaiDat(cd, nguon) { // ghi bền (tmp + rename như lich-hd) + cập nhật cache ngay
+  try {
+    fs.mkdirSync(D.ROOT, { recursive: true });
+    const tmp = CD_TEP + "." + process.pid + ".tmp";
+    fs.writeFileSync(tmp, JSON.stringify(cd));
+    fs.renameSync(tmp, CD_TEP);
+    try { _CD_MT = fs.statSync(CD_TEP).mtimeMs; } catch {}
+  } catch (e) { log(`bot-train: ghi cài đặt lỗi (${nguon || "?"}):`, e.message); throw Object.assign(new Error("Ghi cài đặt lỗi, thử lại sau."), { code: 500 }); }
+  _CD = cd; _CD_KT = Date.now();
+  return cd;
+}
+// Nhật ký kiểm tra bền: mọi lệnh đổi cài đặt/điều khiển (cả bảng F10 lẫn API khóa)
+// ghi 1 dòng JSON vào du-lieu/bot-dieu-khien.log — thời gian + lệnh + tham số,
+// KHÔNG BAO GIỜ ghi khóa. Tệp chỉ để kiểm tra, xóa lúc nào cũng được.
+const CD_LOG = path.join(D.ROOT, "bot-dieu-khien.log");
+function nhatKyDK(o) {
+  try {
+    const dong = JSON.stringify({ t: Date.now(), ...(o || {}) }) + "\n";
+    fs.mkdirSync(D.ROOT, { recursive: true });
+    try {
+      if (fs.statSync(CD_LOG).size > 2 * 1024 * 1024) {
+        const l = fs.readFileSync(CD_LOG, "utf8").trim().split("\n").slice(-500);
+        fs.writeFileSync(CD_LOG, l.join("\n") + "\n");
+      }
+    } catch {}
+    fs.appendFileSync(CD_LOG, dong);
+  } catch {}
+}
 function thanhCua(bot) { // thành/thôn bot về: có stalls53 trong config thì Ba Lăng, không thì Biện Kinh (mặc định cũ). stalls chỉ còn là hình học thành (tâm + vùng), KHÔNG còn là điểm sạp (bỏ bày bán 14:05 02/12/2026).
   if (bot.cfg && Array.isArray(bot.cfg.stalls53) && bot.cfg.stalls53.length) return { zone: Z_BL, stalls: bot.cfg.stalls53, ten: TEN_THANH[Z_BL] };
   return { zone: Z_TOWN, stalls: bot.cfg.stalls, ten: TEN_THANH[Z_TOWN] };
@@ -523,34 +695,153 @@ function tamBai(zone, idx) { // 1 điểm đi được thật trong bãi (điể
   if (!zt || !Array.isArray(zt.pts) || !zt.pts.length) return null;
   return zt.pts[(idx | 0) % zt.pts.length];
 }
-// Chọn bãi theo cấp + cân tải: bãi chính tới khi đủ 9 con thì tràn sang phụ cùng dải.
-// Chỉ gọi ở ranh giới chuyến (vào train / hết hoạt động / hết nghỉ) — không dịch chuyển giữa trận.
+// ---------- TRAIN TRẢI MAP + XOAY TUA VÒNG TRÒN (Huy lệnh 07:34 + 09:22 03/12/2026) ----------
+// Không theo cấp: 130 bot chia đều khắp vòng tròn map, mỗi party (team) 1 map,
+// train ~1 giờ rồi xoay sang map kế tiếp, cứ thế hết vòng tròn; cả 18 party đều
+// xoay. Mỗi bãi nhiều điểm, 1 con/điểm, ≤9 con/map; chết về thành quay lại đúng
+// điểm trong cùng vòng; 65/65 phe, 18 party, 3 ca xoay giữ nguyên.
+//  - Vòng của party p ở thời điểm t: vị trí bắt đầu = (thứ tự party + số vòng
+//    đã qua − hạ bậc) trong vòng tròn; lệch pha từng party (xoayLechMs) để khỏi
+//    130 con chuyển cùng lúc — 0 = xoay đồng loạt đúng giờ VN.
+//  - Hạ bậc (chỉ khi bãi thật sự không ăn được — đo được, không đoán): chết
+//    ≥ chetGio lần/giờ ở cùng bãi thì hạ 1 bậc; giết bị chặn ≥ boToiDa con mà
+//    0 con tính (cửa capVao: cấp < cấp vào bãi) thì nhảy xuống sàn khả thi.
+//    Vòng mới thì thử lại từ đầu (hạ bậc reset), tránh kẹt vĩnh viễn ở map thấp.
+let _PARTY_TT = null;
+function partyThuTu() { // thứ tự party có trong config (0–8 Đại Tống, 13–21 Đại Kim)
+  if (!_PARTY_TT) _PARTY_TT = [...new Set((CFG.bots || []).map((c) => partyCuaBot(c.acct)).filter((p) => p != null))].sort((a, b) => a - b);
+  return _PARTY_TT;
+}
+function partyBase(bot) {
+  const ds = partyThuTu();
+  const i = ds.indexOf(bot.party);
+  return i >= 0 ? i : ((bot.idx | 0) % Math.max(1, ds.length));
+}
+function vongMapCua(bot) { // số vòng xoay hiện tại của party này (giờ VN + lệch pha + lệnh xoay ngay)
+  const cd = caiDat();
+  if (!cd.xoayBat) { // tắt xoay: đóng băng vòng — kể cả bot chưa từng gán bãi (trước đây _xmVong null thì vẫn chạy theo đồng hồ, drill P2b rớt)
+    if (bot._xmVong == null) bot._xmVong = Math.floor((Date.now() + GV.VN) / (Math.max(1, cd.xoayPhut | 0) * 60000)) + (cd.dichVong | 0);
+    return bot._xmVong;
+  }
+  const ck = Math.max(1, cd.xoayPhut | 0) * 60000;
+  const lech = Math.min(Math.max(0, cd.xoayLechMs | 0), ck - 1) * partyBase(bot);
+  return Math.floor((Date.now() + GV.VN + lech) / ck) + (cd.dichVong | 0);
+}
+function tronHien() { // vòng tròn hiện hành, chỉ giữ zone có dữ liệu bãi
+  const ds = caiDat().vongTron.filter((z) => ZONE_TRAIN && ZONE_TRAIN[z]);
+  if (ds.length) return ds;
+  return MAP_XOAY_MAC.filter((z) => ZONE_TRAIN && ZONE_TRAIN[z]);
+}
+function loCuaZone(z) { // cấp thấp nhất của bãi (cửa capVao) — ZONE_TRAIN, không thì dải BANDS
+  const zt = ZONE_TRAIN && ZONE_TRAIN[z];
+  if (zt && zt.lo != null) return zt.lo | 0;
+  for (const b of BANDS) if (b.chinh === z) return b.lo;
+  return 1;
+}
+function phuCuaTron(tron) { // bãi phụ làm tràn, sau vòng tròn, không trùng
+  const ds = [];
+  for (const b of BANDS) for (const z of b.phu) if (!tron.includes(z) && ZONE_TRAIN && ZONE_TRAIN[z] && !ds.includes(z)) ds.push(z);
+  return ds;
+}
+function ungVienXoay(bot, vong, ha) { // ứng viên theo thứ tự ưu tiên: từ vị trí vòng tròn, rồi bãi phụ
+  const tron = tronHien(), n = tron.length;
+  const tronPos = (((partyBase(bot) + vong) % n) + n) % n;
+  const batDau = Math.max(0, tronPos - (ha | 0)); // hạ bậc: lùi về map thấp hơn, không quấn lên map cao
+  return [...tron.slice(batDau), ...tron.slice(0, batDau), ...phuCuaTron(tron)];
+}
+function demChet(bot, zone) { // số lần chết ở zone này trong 60 phút qua
+  const lich = bot._chetLich || [], gio = Date.now() - 3600000;
+  let n = 0;
+  for (const c of lich) if (c.z === zone && c.t > gio) n++;
+  return n;
+}
+function viTriTron(bot) { // vị trí bãi hiện tại của bot trong vòng tròn (không có thì vị trí vòng)
+  const tron = tronHien();
+  const i = tron.indexOf(bot.baiTrain && bot.baiTrain.zone);
+  if (i >= 0) return i;
+  return (((partyBase(bot) + vongMapCua(bot)) % tron.length) + tron.length) % tron.length;
+}
+function sanKhaThi(bot) { // vị trí sàn khả thi: map thấp nhất mà cấp bot đủ cửa vào, không cao hơn vị trí hiện tại
+  const tron = tronHien(), lvl = bot.h.lvl | 0;
+  const vt = viTriTron(bot);
+  let j = -1;
+  for (let i = 0; i <= vt && i < tron.length; i++) if (loCuaZone(tron[i]) <= lvl) j = i;
+  return j < 0 || j === vt ? -1 : j;
+}
+// Chọn bãi + điểm riêng ổn định: vòng tròn xoay tua, trong bãi chọn ĐIỂM ÍT BOT
+// NHẤT (20 điểm/bãi). Áp cho mọi cách tạo bot. Chỉ gọi ở ranh giới chuyến / lúc
+// xoay vòng — không dịch chuyển giữa trận. Giữ bãi cũ trong cùng vòng nếu chưa
+// quá tải (≤12): chết về thành quay lại đúng điểm cũ, không nhảy bãi mỗi chuyến.
 function capNhatBai(bot) {
   const cfg = bot.cfg;
-  if (!ZONE_TRAIN || !CAP1 || DO_MODE) {
+  if (!ZONE_TRAIN || DO_MODE) {
     bot.baiTrain = { zone: cfg.zone, cx: cfg.cx, cy: cfg.cy, r: cfg.r || 320, mobs: cfg.mobs, mobLv: cfg.mobLv };
     return bot.baiTrain;
   }
-  const band = baiChoCap(bot.h.lvl | 0);
-  const cands = [band.chinh, ...band.phu];
-  const dem = new Map();
-  for (const b of bots) { const z = b.baiTrain && b.baiTrain.zone; if (z != null) dem.set(z, (dem.get(z) || 0) + 1); }
+  const lvl = bot.h.lvl | 0;
+  const cd = caiDat();
+  const vong = vongMapCua(bot);
+  const ep = bot._xmEp === true;
+  if (bot._xmVong !== vong) { bot._xmVong = vong; bot._xmHa = 0; } // vòng mới: thử lại từ đầu
+  let ha = bot._xmHa | 0;
+  let cands = ungVienXoay(bot, vong, ha);
+  // Chết nhiều ở bãi đầu danh sách thì hạ 1 bậc (tối đa 5 bậc/vòng, không hạ dưới sàn 0).
+  while (ha < 5) {
+    const z0 = cands[0];
+    const tron = tronHien();
+    const pos0 = tron.indexOf(z0);
+    if (pos0 <= 0 || demChet(bot, z0) < cd.chetGio) break;
+    ha++; bot._xmHa = ha; cands = ungVienXoay(bot, vong, ha);
+  }
+  const demZone = new Map(), demDiem = new Map();
+  for (const b of bots) {
+    const T = b.baiTrain; if (!T) continue;
+    if (b._xmVong !== vong) continue; // bãi của VÒNG CŨ (bot chưa sang vòng mới: đang hoạt động/về thành) — không chiếm chỗ vòng này, kẻo đếm ảo làm tràn dây chuyền (drill v2 P2: party 16 dạt sang 320/225)
+    demZone.set(T.zone, (demZone.get(T.zone) || 0) + 1);
+    const k = T.zone + ":" + (T.pt != null ? T.pt : (T.cx + "," + T.cy));
+    demDiem.set(k, (demDiem.get(k) || 0) + 1);
+  }
+  const cu = bot.baiTrain;
   let chon = cands[0], itNhat = Infinity;
-  for (const z of cands) {
-    const n = dem.get(z) || 0;
-    if (n < 9) { chon = z; break; }
-    if (n < itNhat) { itNhat = n; chon = z; }
+  if (ep || (bot._xmHa | 0) > 0) {
+    // GHIM bãi hạ bậc: bot đang bị ép gán lại do chết nhiều/bị chặn thì ở đúng
+    // bãi đã hạ, KHÔNG tràn lên bãi cao hơn khi bãi sàn đầy (drill v2 lượt 3:
+    // 26 lượt hạ bậc tràn ngược 322->336, 321->322 vì bãi sàn đủ 9 con).
+    chon = cands[0];
+  } else {
+    for (const z of cands) {
+      const n = demZone.get(z) || 0;
+      if (n < 9) { chon = z; break; }
+      if (n < itNhat) { itNhat = n; chon = z; }
+    }
+  }
+  if (!ep && cu && cu.zone === chon && (demZone.get(chon) || 0) <= 12) {
+    const Z0 = N.ZONES && N.ZONES.get ? N.ZONES.get(+cu.zone) : null;
+    if (Z0 && Array.isArray(Z0.m) && Z0.m.length) { cu.mobs = Z0.m; cu.mobLv = Math.max(Z0.lo | 0, Math.min(Z0.hi | 0, lvl)); }
+    return cu;
   }
   const zt = ZONE_TRAIN[chon];
   if (!zt || !Array.isArray(zt.pts) || !zt.pts.length) {
     bot.baiTrain = { zone: cfg.zone, cx: cfg.cx, cy: cfg.cy, r: cfg.r || 320, mobs: cfg.mobs, mobLv: cfg.mobLv };
     return bot.baiTrain;
   }
-  const pt = zt.pts[bot.idx % zt.pts.length];
+  let ptIdx = 0, ptIt = Infinity;
+  for (let i = 0; i < zt.pts.length; i++) {
+    const n = demDiem.get(chon + ":" + i) || 0;
+    if (n < ptIt) { ptIt = n; ptIdx = i; }
+  }
+  const pt = zt.pts[ptIdx];
   const Z = N.ZONES && N.ZONES.get ? N.ZONES.get(+chon) : null;
   const mobs = (Z && Array.isArray(Z.m) && Z.m.length) ? Z.m : cfg.mobs;
-  const mobLv = Z ? Math.max(Z.lo | 0, Math.min(Z.hi | 0, bot.h.lvl | 0)) : cfg.mobLv;
-  bot.baiTrain = { zone: chon, cx: pt[0], cy: pt[1], r: zt.r || 320, mobs, mobLv };
+  const mobLv = Z ? Math.max(Z.lo | 0, Math.min(Z.hi | 0, lvl)) : cfg.mobLv;
+  const zoneCu = cu && cu.zone;
+  bot.baiTrain = { zone: chon, cx: pt[0], cy: pt[1], r: zt.r || 320, mobs, mobLv, pt: ptIdx };
+  bot._xmEp = false;
+  // Thời gian đứng bãi chỉ reset khi bãi THẬT SỰ đổi: bot về thành rồi quay lại
+  // cùng bãi (gán lại mới nhưng cùng zone) thì vẫn tính tiếp, kẻo vòng lặp
+  // về thành/bị đánh hết thuốc reset clock 120 giây mãi, kiểm tra "bãi không
+  // ăn được" không bao giờ nổ (drill v2 lượt 4: 2/3 bot cấp 1 kẹt ở bãi 201).
+  if (zoneCu !== chon) { bot._baiTu = Date.now(); bot._baiGiet0 = bot.stats.giet | 0; bot._baiBo0 = bot.stats.bo | 0; }
   return bot.baiTrain;
 }
 // Đưa bot về đúng chỗ train hiện tại (bãi theo cấp), ghi hiện diện.
@@ -1177,13 +1468,48 @@ function tickBot(bot) {
       if (!DO_MODE && hetTran(bot)) {
         boMucTieu(bot);
         const th = thanhCua(bot);
+        if (caiDat().choNgoai && !coSlotThanh(th.zone)) {
+          // Trần thành: thành đầy thì nghỉ chờ NGOÀI, không vào thành trong ngày.
+          bot.mode = "nghi"; bot.nghiCho = true; bot.nghiDich = null;
+          bot.daMoSapNghi = false; bot.nghiDiLai = false; bot.nghiDen = 0;
+          duaVeBai(bot); luu(bot);
+          log(`chạm trần exp/ngày — thành ${th.ten} đầy, nghỉ chờ ngoài (${bot.h.name}, cấp ${bot.h.lvl})`);
+          return;
+        }
         const kpN = diemVaoThanh(bot); // tản ra: điểm vào thành riêng từng bot, không dồn về stalls[0]
-        bot.mode = "nghi"; bot.zone = th.zone; bot.x = kpN[0]; bot.y = kpN[1];
+        bot.mode = "nghi"; bot.nghiCho = false; bot.zone = th.zone; bot.x = kpN[0]; bot.y = kpN[1];
         bot.dir = 2; bot.act = (bot.h.sap && bot.h.sap.mo) ? "stand" : "sit"; bot.daMoSapNghi = false; bot.nghiDiLai = false; bot.nghiDen = 0; // H2: reset chu ky sap/di-lai cua "nghi" — kiểm lại mảnh 2 (01/12): sạp đang mở thì đứng như nhánh "nghi" dưới, không ngồi
         try { DO.baiNay(bot.key, th.zone); } catch {}
         hienDien(bot); viecThanh(bot, true); luu(bot);
         log(`chạm trần exp/ngày — về thành nghỉ (${bot.h.name}, cấp ${bot.h.lvl})`);
         return;
+      }
+      // Xoay tua map (v2): tới vòng mới thì chuyển map ngay khi đang rảnh (không
+      // mục tiêu), đi thẳng bãi mới bằng đường game có sẵn — không qua thành.
+      const cdX = caiDat();
+      if (cdX.xoayBat) {
+        const vg = vongMapCua(bot);
+        if (vg !== bot._xmVong && !bot.mucTieu) {
+          const T0 = capNhatBai(bot);
+          if (T0 && T0.zone !== bot.zone) { veBaiTrain(bot); log(`xoay map: ${bot.h.name} -> bãi ${T0.zone} (vòng ${vg})`); }
+        }
+      }
+      // Bãi không ăn được (v2): đứng đủ lâu mà 0 con tính + bị chặn nhiều (cửa
+      // capVao: cấp < cấp vào bãi) thì nhảy xuống sàn khả thi, khỏi đứng chết dí.
+      if ((tickN + bot.idx) % 20 === 0 && bot._baiTu && Date.now() - bot._baiTu >= 120000) {
+        const giet = (bot.stats.giet | 0) - (bot._baiGiet0 | 0), bo = (bot.stats.bo | 0) - (bot._baiBo0 | 0);
+        if (giet === 0 && bo >= cdX.boToiDa) {
+          const j = sanKhaThi(bot);
+          if (j >= 0) {
+            const tron = tronHien(), zCu = bot.zone;
+            const circPos = (((partyBase(bot) + vongMapCua(bot)) % tron.length) + tron.length) % tron.length;
+            bot._xmHa = Math.max(0, circPos - j); bot._xmEp = true;
+            boMucTieu(bot);
+            const T0 = capNhatBai(bot);
+            if (T0 && T0.zone !== bot.zone) veBaiTrain(bot);
+            log(`bãi không ăn được: ${bot.h.name} cấp ${bot.h.lvl} rời bãi ${zCu} (0 giết/${bo} chặn) -> sàn bãi ${T0 ? T0.zone : "?"}`);
+          }
+        }
       }
       const T = baiTrain(bot);
       if (!bot.mucTieu) {
@@ -1230,9 +1556,26 @@ function tickBot(bot) {
       }
     } else if (bot.mode === "chet") {
       bot.act = "die";
-      if (Date.now() - bot.chetLuc >= 3000) { bot.mode = "ve"; hoiDay(bot); log(`hồi sinh ở ${thanhCua(bot).ten} (${bot.h.name}), máu / nội lực đầy`); }
+      if (Date.now() - bot.chetLuc >= 3000) { bot.mode = "ve"; bot._tuChet = true; hoiDay(bot); log(`hồi sinh ở ${thanhCua(bot).ten} (${bot.h.name}), máu / nội lực đầy`); }
     } else if (bot.mode === "ve") {
       const th = thanhCua(bot);
+      if (bot.zone !== th.zone && caiDat().choNgoai && !coSlotThanh(th.zone)) {
+        // Trần thành (07:34 03/12/2026): hết slot thì KHÔNG dịch vào thành.
+        if (bot._tuChet) { // chết: hồi sinh ngay tại bãi, bỏ việc thành chuyến này
+          bot._tuChet = false; hoiDay(bot);
+          bot.mode = "luyen"; bot._gnViec = null; duaVeBai(bot); luu(bot);
+          log(`trần-thành: ${bot.h.name} chết, thành ${th.ten} đầy — hồi sinh tại bãi`);
+        } else { // về chuyến: chờ ở điểm train của nó, tối đa 60 giây (mode "veCho")
+          bot.mode = "veCho"; bot.veChoDen = bot.veChoDen || Date.now() + 60000; bot._gnViec = null;
+          const w = diemChoNgoai(bot);
+          bot.zone = w[0]; bot.x = w[1]; bot.y = w[2]; bot.dir = 2; bot.act = "stand";
+          bot.px = bot.x; bot.py = bot.y; bot._pxZone = bot.zone; bot._pxT = Date.now();
+          try { DO.baiNay(bot.key, bot.zone); } catch {}
+          hienDien(bot);
+          log(`trần-thành: ${bot.h.name} chờ ngoài thành ${th.ten} (đầy ${tranThanh()}/${tranThanh()})`);
+        }
+      } else {
+        bot._tuChet = false; bot.veChoDen = 0; // vào thành được: chuyến chờ kết thúc, xóa hạn chờ cũ
       const kpV = diemVaoThanh(bot); // tản ra: điểm vào thành riêng từng bot, không dồn về stalls[0]
       bot.zone = th.zone; bot.x = kpV[0]; bot.y = kpV[1]; bot.dir = 2; bot.act = "stand";
       // Về thành là DỊCH TỨC THỜI (Huy lệnh 06:43 01/12/2026: bot chết về thẳng
@@ -1246,6 +1589,16 @@ function tickBot(bot) {
       _gnXuongNguaNgay(bot); // ve thanh thi xuong ngua lam viec (quy uoc the hien; nhip dung do lich viecThanh)
       if (viecThanh(bot)) { bot.mode = "ban"; bot.kills = 0; luu(bot); }
       else bot.act = "stand"; // lich viec chua xong: dung o thanh, nhip sau lam viec tiep
+      } // het nhom "ve" co slot (tran thanh)
+    } else if (bot.mode === "veCho") {
+      // Chờ slot vào thành ở điểm train: có slot thì vào thành ở nhịp sau; quá
+      // 60 giây thì bỏ việc thành chuyến này, quay ra bãi train luôn.
+      const th = thanhCua(bot);
+      if (coSlotThanh(th.zone)) { bot.mode = "ve"; /* giữ veChoDen: thua xổ số slot mà bật lại veCho thì hạn chờ cũ vẫn tính tiếp, không reset */ }
+      else if (Date.now() >= (bot.veChoDen || 0)) {
+        bot.mode = "luyen"; bot.veChoDen = 0; bot._gnViec = null; duaVeBai(bot); luu(bot);
+        log(`trần-thành: ${bot.h.name} chờ quá 60 giây — bỏ việc thành, ra bãi`);
+      } else bot.act = "stand";
     } else if (bot.mode === "ban") {
       if (DO_MODE) { // đo lường: bỏ qua sạp, về train ngay để đo grind thuần
         bot.mode = "luyen"; capNhatBai(bot); veBaiTrain(bot); bot.act = "run"; luu(bot);
@@ -1270,6 +1623,24 @@ function tickBot(bot) {
     } else if (bot.mode === "nghi") {
       // H2 (ket-sap): nghi vi cham tran — o thanh, xoay filler NHIN THAY DUOC: sap 120s -> di lai quanh thanh ~90s -> sap lai (doi cho) -> ... Khong filler nao qua 30 phut (THIET-KE.md §3.6); sap khong bao gio mo qua hen. Bot cham tran VAN duoc keo ve TK 22:00 (cua xoayTkSapMo + tapVao) — truoc day nhanh nay khong bao gio goi hdKiemTra nen cua TK o hdKiemTra la code chet doi voi bot "nghi".
       const th = thanhCua(bot);
+      if (bot.nghiCho) {
+        // Nghỉ chờ NGOÀI thành (trần thành): không ép về thành, lang thang quanh
+        // điểm train của nó, không giết quái (không nhận thêm exp). Hết trần thì
+        // ra train như nhánh thường; ở ngoài tới ngày mới, không quay vào thành
+        // lại trong ngày (tránh vào-ra giằng co với trần).
+        if (!hetTran(bot)) {
+          bot.nghiCho = false; bot.nghiDich = null;
+          bot.mode = "luyen"; capNhatBai(bot); veBaiTrain(bot); bot.act = "run";
+          hoiDay(bot); luu(bot);
+          log(`hết nghỉ chờ ngoài — ra train tiếp (${bot.h.name}, cấp ${bot.h.lvl})`);
+        } else {
+          const T = baiTrain(bot);
+          if (!bot.nghiDich) bot.nghiDich = [Math.round(T.cx + ri(-T.r, T.r)), Math.round(T.cy + ri(-Math.round(T.r / 2), Math.round(T.r / 2)))];
+          const dich = bot.nghiDich;
+          if (Math.hypot(dich[0] - bot.x, (dich[1] - bot.y) * 2) <= 60) bot.nghiDich = null;
+          else { const ox = bot.x, oy = bot.y; buocToi(bot, dich[0], dich[1], 200); bot.act = (bot.x !== ox || bot.y !== oy) ? "run" : "stand"; if (bot.buocKet) bot.nghiDich = null; }
+        }
+      } else {
       bot.zone = th.zone; bot.act = (bot.h.sap && bot.h.sap.mo) ? "stand" : "sit"; // A4: sạp mở thì đứng; chưa mở sạp thì ngồi nghỉ như cũ
       if (!hetTran(bot)) { // ngày mới: đóng sạp (nếu có), ra train tiếp
         if (bot.h.sap && bot.h.sap.mo) { napLai(bot); dongSap(bot); }
@@ -1296,6 +1667,7 @@ function tickBot(bot) {
         bot.nghiDich = diemTanThanh(bot);
         bot.nghiDiLai = true; bot.nghiDen = Date.now() + ri(60, 90) * 1000;
       }
+      } // het nhom "nghi" trong thanh (tran thanh)
     }
     if (bot.mode === "cho" || bot.mode === "nghi") chatTam(bot); // rảnh hết ở thành thì tám 1 câu (tiết lưu trong chatTam)
     if ((tickN + bot.idx) % 20 === 0) { if (bot.mode === "cho" || bot.mode === "nghi") napLai(bot); luu(bot); } // ngồi bán / ngồi nghỉ: h không đổi trong bộ nhớ, nạp lại trước khi lưu để khỏi ghi đè mất tiền bán + món đã bán (ghi thẳng tệp lúc bày sạp)
@@ -1906,6 +2278,11 @@ function chetBot(bot, nguon) {
   if (bot.mode === "chet") return;
   bot.mode = "chet"; bot.chetLuc = Date.now(); bot.act = "die"; bot.hpCur = 0; bot._gnMuc = null; bot._gnDanhDen = 0; bot._gnKhoa = null; bot._gnChoDen = 0; bot._gnDanhKhoa = null;
   bot.potHp = bot.potMp = null;
+  // Lịch chết (v2): chết nhiều ở cùng bãi thì ép gán lại (hạ bậc) ở chuyến sau.
+  bot._chetLich = bot._chetLich || [];
+  bot._chetLich.push({ z: bot.zone, t: Date.now() });
+  if (bot._chetLich.length > 40) bot._chetLich.splice(0, bot._chetLich.length - 40);
+  if (demChet(bot, bot.zone) >= caiDat().chetGio) bot._xmEp = true;
   if (bot.tv) { delete bot.tv; try { TT().chetBot(bot.cfg.acct); } catch { /* trận đã hết */ } } // tỷ võ: chết thì trận kết thúc, người kia thắng (đợt 1)
   boMucTieu(bot);
   ghiDoLuong(bot, "chet", {});
@@ -4369,7 +4746,7 @@ function khoiTaoBot(cfg, idx, nameSet) {
     vongChieu: 0, danhBatDau: 0, danhTuChoi: 0, gocX: cfg.cx, gocY: cfg.cy, chetLuc: 0, lastTin: null, atkN: 0, px: cfg.cx, py: cfg.cy,
     traLoiDen: 0, traLoiChung: 0, stallDen: 0, stallSpot: null, lastDanhNguoi: null, potHp: null, potMp: null, buffs: new Map(),
     hd: null, hdNgay: {}, luyenDem: {}, knMoc: 0, hdSeq: 0, hdNhuong: "", hdNghi: {},
-    tabLvl: h.lvl | 0, capDaDongBo: h.lvl | 0, daMoSapNghi: false, baiTrain: null, nghiDiLai: false, nghiDen: 0, stallVong: 0, // H2: truong chu ky filler cua "nghi"
+    tabLvl: h.lvl | 0, capDaDongBo: h.lvl | 0, daMoSapNghi: false, baiTrain: null, nghiDiLai: false, nghiDen: 0, stallVong: 0, nghiCho: false, veChoDen: 0, _xmHa: 0, _xmEp: false, _chetLich: [], _baiTu: 0, _baiGiet0: 0, _baiBo0: 0, // H2: truong chu ky filler cua "nghi" + v2: xoay tua / ha bac
     stats: { giet: 0, kn: 0, nhat: 0, tienNhat: 0, bo: 0, thuoc: 0, ban: 0, danhThuong: 0, nhanDon: 0, gay: 0, gayNguoi: 0, gietThat: 0 }, moi };
   chuanChieu(bot);
   capNhatBai(bot);
@@ -4396,6 +4773,12 @@ function batDau() {
   // (bên 0 nhận phần lẻ khi tổng lẻ): 128 → 64/64, 170 → 85/85, 208 → 104/104. Giữ nguyên idx
   // gốc của từng bot nên party/sóng tập trung không đổi.
   const DS_CHON = (() => { const lay = [[], []]; const han = [Math.ceil(SO_TOI_DA / 2), Math.floor(SO_TOI_DA / 2)]; CFG.bots.forEach((c, i) => { const g = bangCuaCfg(c, i); if (lay[g].length < han[g]) lay[g].push(i); }); return [...lay[0], ...lay[1]]; })();
+  // Thứ tự party CHỈ tính trên dàn đang chạy (DS_CHON), không tính toàn config:
+  // config có 26 party mà vòng tròn chỉ có 20 map — tính theo toàn config thì
+  // base 20..25 đè lên base 0..5, 2 party chung 1 map rồi tràn dây chuyền
+  // (drill v2 P0/P2: 16 map, party 16/18/19 lệch bãi). Đặt TRƯỚC vòng tạo bot
+  // vì khoiTaoBot -> capNhatBai đã dùng partyBase ngay con đầu tiên.
+  _PARTY_TT = [...new Set(DS_CHON.map((i) => partyCuaBot(CFG.bots[i].acct)).filter((p) => p != null))].sort((a, b) => a - b);
   const created = [], loi = [];
   for (const i of DS_CHON) {
     const cfg = CFG.bots[i];
@@ -4426,7 +4809,7 @@ function batDau() {
   try { if (XOAY.bat) { let mn = 1e9, mx = -1; for (const b of bots) { xoayDongBo(b); if (b.xoayBatDauPhut < mn) mn = b.xoayBatDauPhut; if (b.xoayBatDauPhut > mx) mx = b.xoayBatDauPhut; } log(`xoay tua: BẬT — ${bots.length} bot, bắt đầu ${xoayHM(mn)}–${xoayHM(mx)} (pha party ${XOAY.phaBuoc} phút, tiểu đội ${XOAY.tieuDoiLech} phút, trong nhóm ${XOAY.trongNhomBuoc} phút), kết thúc ${xoayHM(XOAY.ketThucPhut)}`); } } catch (e) { log("xoay tua: đếm lỗi:", e.message); }
   timerBang = setInterval(() => { for (const b of bots) vaoBang(b); }, 60000);
   // Nhịp chung 1500ms cho tất cả bot (giết quái + trạng thái); hiện diện chia lát theo VL_NPC_CHOI_HIEN.
-  timer = setInterval(() => { tickN++; for (const b of bots) tickBot(b); }, 1500);
+  timer = setInterval(() => { tickN++; for (const b of bots) tickBot(b); if (tickN % 4 === 0) tranQuetThanh(); }, 1500);
   let latN = 0;
   timerHien = setInterval(() => {
     const lat = latN++ % LAT;
@@ -4529,12 +4912,101 @@ function raLenhBot(acctHoacIdx, lenh) {
   if (lenh == null) delete bot.lenhNgoai; else bot.lenhNgoai = lenh;
   return bot;
 }
+// ---------- ĐIỀU KHIỂN BOT TRAIN: bảng F10 (quanTri) + API khóa (dieuKhien) ----------
+// Cùng 1 bộ xử lý, 2 cổng khác nhau: F10 qua cổng tk.admin (api.js), API khóa qua
+// cổng VL_BOT_DIEU_KHIEN_KEY (api.js — không phiên, không tài khoản). Mọi lệnh GHI
+// đều ghi nhật ký kiểm tra bền (nhatKyDK + NK "qt"), KHÔNG ghi khóa.
+//   xem: trạng thái hiện tại (cài đặt + số bot/map + số bot/thành + vòng từng party + mode)
+//   luu: { caiDat: {...} } — gộp từng phần, kiểm tra, lưu bền, áp dụng ngay
+//   macDinh: về mặc định (giữ dichVong — vòng tay không bị kéo ngược)
+//   xoayNgay: cả dàn tiến 1 vòng ngay (dichVong++, lưu bền)
+//   veThanh: bot đang train thì về thành 1 chuyến (đường ve có sẵn, qua cổng trần)
+//   diTrain: bot đang ở thành (ve/ban/veCho) thì ra bãi train ngay
+function trangThaiBot() {
+  const cd = caiDat();
+  const demZone = {}, modeDem = {}, vongParty = {};
+  for (const b of bots) {
+    const z = b.baiTrain && b.baiTrain.zone;
+    if (z != null) demZone[z] = (demZone[z] || 0) + 1;
+    modeDem[b.mode] = (modeDem[b.mode] || 0) + 1;
+    vongParty[b.party] = vongMapCua(b);
+  }
+  const tenZone = {};
+  try { for (const z of tronHien()) { const zt = ZONE_TRAIN[z]; tenZone[z] = (zt && zt.ten) || ("bãi " + z); } } catch {}
+  return { chay: bots.length > 0, soBot: bots.length, caiDat: { ...cd }, demZone, demThanh: demThanhTat(), modeDem, vongParty, tenZone, tranThanh: tranThanh() };
+}
+const _loiCD = (msg, code = 400) => { throw Object.assign(new Error(msg), { code }); };
+function apCaiDat( patch, nguon ) {
+  if (!patch || typeof patch !== "object" || Array.isArray(patch)) _loiCD("Cài đặt gửi lên không đúng dạng.");
+  const hop = kiemCaiDat({ ...caiDat(), ...patch });
+  if (!hop.ok) _loiCD(hop.loi);
+  luuCaiDat(hop.cd, nguon);
+  nhatKyDK({ lenh: "luu", nguon: nguon || "?", caiDat: hop.cd });
+  try { NK.ghi("qt", nguon || "bot-api", null, `Bot train: đổi cài đặt (xoay ${hop.cd.xoayBat ? "bật" : "tắt"} ${hop.cd.xoayPhut} phút, lệch ${hop.cd.xoayLechMs}ms, trần ${hop.cd.tranThanh}/thành, chờ ngoài ${hop.cd.choNgoai ? "bật" : "tắt"}, ${hop.cd.vongTron.length} map)`); } catch {}
+  return { msg: "Đã lưu cài đặt bot train, áp dụng ngay, không cần khởi động lại.", caiDat: hop.cd };
+}
+function veThanhLenh(nguon) {
+  let n = 0;
+  for (const b of bots) {
+    if (b.mode !== "luyen") continue;
+    boMucTieu(b); b.mode = "ve"; b._gnViec = null; n++;
+  }
+  nhatKyDK({ lenh: "veThanh", nguon: nguon || "?", soBot: n });
+  try { NK.ghi("qt", nguon || "bot-api", null, `Bot train: gọi ${n} bot đang train về thành 1 chuyến`); } catch {}
+  return { msg: `Đã gọi ${n} bot đang train về thành 1 chuyến (qua cổng trần thành).`, soBot: n };
+}
+function diTrainLenh(nguon) {
+  let n = 0;
+  for (const b of bots) {
+    if (!["ve", "ban", "veCho"].includes(b.mode)) continue;
+    if (b.zone === thanhCua(b).zone || THANH_DEM.has(b.zone)) { boMucTieu(b); b.mode = "luyen"; b._gnViec = null; capNhatBai(b); veBaiTrain(b); n++; }
+  }
+  nhatKyDK({ lenh: "diTrain", nguon: nguon || "?", soBot: n });
+  try { NK.ghi("qt", nguon || "bot-api", null, `Bot train: cho ${n} bot đang ở thành ra bãi train ngay`); } catch {}
+  return { msg: `Đã cho ${n} bot đang ở thành ra bãi train ngay.`, soBot: n };
+}
+function quanTri(qt, b) {
+  const viec = String((b && b.viec) || "xem");
+  if (viec === "xem") return trangThaiBot();
+  if (viec === "luu") return { ...apCaiDat(b.caiDat, qt && qt.ten), ...trangThaiBot() };
+  if (viec === "macDinh") {
+    const giu = caiDat().dichVong;
+    const mac = CD_MAC_DINH(); mac.dichVong = giu;
+    luuCaiDat(mac, qt && qt.ten);
+    nhatKyDK({ lenh: "macDinh", nguon: (qt && qt.ten) || "?", caiDat: mac });
+    return { msg: "Đã về cài đặt mặc định (giữ nguyên vòng tay đã xoay).", ...trangThaiBot() };
+  }
+  if (viec === "xoayNgay") return { ...xoayNgayLenh(qt && qt.ten), ...trangThaiBot() };
+  if (viec === "veThanh") return { ...veThanhLenh(qt && qt.ten), ...trangThaiBot() };
+  if (viec === "diTrain") return { ...diTrainLenh(qt && qt.ten), ...trangThaiBot() };
+  _loiCD("Việc này không hợp lệ. Đừng bấm nữa.");
+}
+function xoayNgayLenh(nguon) {
+  const cd = caiDat();
+  const moi = { ...cd, dichVong: (cd.dichVong | 0) + 1 };
+  luuCaiDat(moi, nguon);
+  nhatKyDK({ lenh: "xoayNgay", nguon: nguon || "?", dichVong: moi.dichVong });
+  try { NK.ghi("qt", nguon || "bot-api", null, `Bot train: xoay ngay 1 vòng (vòng tay ${moi.dichVong})`); } catch {}
+  return { msg: "Cả dàn sẽ xoay sang map kế tiếp trong vòng tròn ngay khi rảnh (không qua thành).", dichVong: moi.dichVong };
+}
+function dieuKhien(b, ip) { // API khóa (api.js đã kiểm khóa): cùng việc như quanTri + ghi IP gọi
+  const viec = String((b && b.viec) || "xem");
+  const NGUON = "bot-api" + (ip && ip !== "?" ? "@" + ip : "");
+  if (viec === "xem") return { ok: 1, ...trangThaiBot() };
+  if (viec === "luu") return { ok: 1, ...apCaiDat(b.caiDat, NGUON), ...trangThaiBot() };
+  if (viec === "macDinh") return { ok: 1, ...quanTri({ ten: NGUON }, { viec: "macDinh" }) };
+  if (viec === "xoayNgay") return { ok: 1, ...xoayNgayLenh(NGUON), ...trangThaiBot() };
+  if (viec === "veThanh") return { ok: 1, ...veThanhLenh(NGUON), ...trangThaiBot() };
+  if (viec === "diTrain") return { ok: 1, ...diTrainLenh(NGUON), ...trangThaiBot() };
+  _loiCD("Việc này không hợp lệ.");
+}
 module.exports = {
   batDau, dung, trangThai, tuDong, nhanDon, nhanBaoDon, layDanhCho,
   soBot: () => bots.length, // số bot đang chạy (nhẹ, không dựng object trạng thái) — đếm online (Huy chốt 16:21 28/11/2026: bot như người chơi thật, tính bot luôn)
   layBotTheoTen: (ten, tenNv) => bots.find((b) => b.tk && b.tk.ten === ten && b.h && b.h.name === tenNv) || null,
   layTatBot, layBotTheoIdx, tomTatBot, raLenhBot, // bảng điều khiển bot (chỉ đọc + lệnh ngoài; không phơi batDau/dung)
   dichChuyen, buocToi, ketThucHd, dongSap, hoiDay, veBaiTrain, tkDiDuoc, // dàn cảnh test (dan-canh-test.js — chỉ thêm export, không đổi hàm)
+  quanTri, dieuKhien, caiDat, ghiKiemTra: (o) => nhatKyDK(o), // điều khiển bot train: bảng F10 (quan-tri.js) + API khóa (api.js)
   ACCT: ACCT0, TEN: TEN0,
   _test: {
     layS: () => B0(),
@@ -4553,6 +5025,7 @@ module.exports = {
     vongDanh: () => { const b = B0(); if (b) vongDanh(b); },
     quaiTanCong: () => { const b = B0(); if (b) quaiTanCong(b); },
     chetBot: (m) => { const b = B0(); if (b) chetBot(b, m); },
+    chetBotI: (i, m) => { const b = bots[i]; if (b) chetBot(b, m || "drill"); }, // drill v2: giết 1 bot theo đúng đường chết thật (ghi _chetLich)
     laDoNgon: (it) => laDoNgon(it),
     chatLuongMon: (it) => chatLuongMon(it),
     uongThat: (k) => { const b = B0(); return b ? uongThat(b, k) : false; },
@@ -4597,5 +5070,11 @@ module.exports = {
     muaNguaI: (i) => { const b = bots[i]; if (b) muaNgua(b); },
     thuocCapI: (i) => { const b = bots[i]; return b ? thuocCap(b) : null; },
     capNhatBaiI: (i) => { const b = bots[i]; return b ? capNhatBai(b) : null; },
+    baiTrainI: (i) => { const b = bots[i]; return b ? { ...(b.baiTrain || {}) } : null; },
+    tranDemI: () => ({ cap: tranThanh(), dem: demThanhTat() }),
+    ungVienI: (i) => { const b = bots[i]; return b ? ungVienXoay(b, vongMapCua(b), b._xmHa | 0) : []; },
+    xoayMapI: (i) => { const b = bots[i]; if (!b) return null; return { party: b.party, base: partyBase(b), vong: vongMapCua(b), ha: b._xmHa | 0, tron: tronHien(), bai: { ...(b.baiTrain || {}) }, chetLich: (b._chetLich || []).slice() }; },
+    caiDatI: () => ({ ...caiDat() }),
+    vongTronI: () => tronHien(),
   },
 };
