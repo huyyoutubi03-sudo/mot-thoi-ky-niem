@@ -18,7 +18,7 @@
 //   (TICK_MS = 1000/18 ms); game muốn khác thì truyền opt.ms (ms / khung) hoặc opt.duration (giây / lượt) hoặc opt.frame.
 
 import { decodeSpr, buildAtlas, anhLoc, TICK_MS } from "../jx/spr.js";
-import { layTep } from "../tai-tep.js"; // tải có hạn "khựng 15 giây thì bỏ" (anh 28/10 — thanh tải kẹt)
+import { layTep, banThuMuc } from "../tai-tep.js"; // tải có hạn "khựng 15 giây thì bỏ" (anh 28/10 — thanh tải kẹt)
 
 const RETRY_MS = 2000;
 // CHAN2: trần cache thân — 96 mục, 6.000.000 điểm ảnh (~24 MB RGBA), 1 mục tối đa 1.000.000, nướng tối đa 32/khung.
@@ -45,7 +45,9 @@ export const LE_PHUC = new Set([43, 44, 45, 46]);
 export class JxChar {
   static async load(base) {
     base = base.endsWith("/") ? base : base + "/";
-    const r = await fetch(base + "jxchar.json");
+    // Khóa như npc.json (Giai đoạn 1, mục 1; phương án 2): ?v= theo phiên bản thư mục khi có bảng + no-cache.
+    const v = await banThuMuc(base).catch(() => null);
+    const r = await fetch(base + "jxchar.json" + (v ? "?v=" + encodeURIComponent(v) : ""), { cache: "no-cache" });
     if (!r.ok) throw new Error(`Không đọc được ${base}jxchar.json (${r.status})`);
     const meta = await r.json();
     if (meta.format !== "vl-jxchar-pack" || meta.version !== 2) throw new Error("jxchar.json không đúng định dạng vl-jxchar-pack v2");

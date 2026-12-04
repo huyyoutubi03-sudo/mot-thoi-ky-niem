@@ -57,12 +57,17 @@ export class GameMap {
       return map;
     }
     const img = new Image(), url = base + "z/" + m.img;
-    // tải bằng fetch để đếm byte (máy chủ gửi Content-Length); trình duyệt không đọc được dòng byte thì gán thẳng như cũ. Cả tải lẫn đọc ảnh đều được thử lại; từ lần 2 đi thẳng máy chủ
-    // (service worker không đụng file có "?", no-store bỏ qua đệm trình duyệt) và xóa bản đã cất — bản lưu trong máy hỏng thì lần sau không vấp lại. Thông báo ghi mã HTTP / "không đọc được" để biết lỗi ở đâu
+    // tải bằng fetch để đếm byte (máy chủ gửi Content-Length); trình duyệt không đọc được dòng byte thì gán thẳng như cũ.
+    // Thử lại (Giai đoạn 1, mục 2): lỗi TẢI (mạng / mã HTTP / khựng) thì thử lại CÙNG URL trước — giữ được bản
+    // cất, không phá cache; CHỈ khi đã tải xong mà ảnh đọc/giải mã không nổi (lỗi thật của dữ liệu đã cất/tải về)
+    // thì lần sau mới phá cache: đổi URL (?l=), no-store, xóa bản đã cất trong kho service worker. Giữ 5 lần thử.
+    let phaCache = false;
     await thuLai(async (lan) => {
-      if (lan === 1 && self.caches) caches.open("vl-tn-1").then((c) => c.delete(new URL(url, location.href).pathname)).catch(() => {}); // KHO của src/sw.js
-      const u = lan ? `${url}?l=${Date.now()}` : url;
-      const blob = onp ? await layCoHan(u, lan ? "no-store" : "").then(async ({ r, keo }) => {
+      const bust = phaCache;
+      if (bust && self.caches) caches.open("vl-tn-1").then((c) => c.delete(new URL(url, location.href).pathname)).catch(() => {}); // KHO của src/sw.js
+      const u = bust ? `${url}?l=${Date.now()}` : url;
+      let blob = null;
+      blob = onp ? await layCoHan(u, bust ? "no-store" : "").then(async ({ r, keo }) => {
         try {
           if (!r.ok) throw new Error(`Tải không nổi ảnh bản đồ ${m.img} (mã ${r.status}) — mạng của ngươi có vấn đề, thử lại đi.`);
           const tot = +r.headers.get("content-length") || 0;
@@ -77,6 +82,9 @@ export class GameMap {
         await new Promise((ok, bad) => { img.onload = ok; img.onerror = () => bad(new Error(`Đọc không nổi ảnh bản đồ ${m.img} — thử lại đi.`)); img.src = src; });
         // giải mã trước để khung đầu không giật; decode() có lúc không bao giờ trả về (gặp khi nạp trang) -> chờ tối đa 2 giây
         await Promise.race([img.decode().catch(() => {}), new Promise((r) => setTimeout(r, 2000))]);
+      } catch (e) {
+        if (blob) phaCache = true; // đã tải xong mà đọc không nổi: dữ liệu hỏng thật -> lần sau phá cache
+        throw e;
       } finally { if (blob) URL.revokeObjectURL(src); } // ảnh đã nạp xong, giữ trong thẻ img
     });
     return new GameMap(key, m, m.jmo ? meta.jmo[m.jmo] : null, img, meta);

@@ -65,7 +65,10 @@ async function phat(req, u) {
   let r;
   const ctl = new AbortController(), het = setTimeout(() => ctl.abort(), TEP_MS);
   if (req.signal) { if (req.signal.aborted) ctl.abort(); else req.signal.addEventListener("abort", () => ctl.abort(), { once: true }); }
-  try { r = await fetch(req, { cache: "no-cache", signal: ctl.signal }); } catch (err) { if (co) return co; throw err; } // mất mạng / quá hạn: bản cũ còn hơn không
+  try { r = await fetch(req, { cache: "no-cache", signal: ctl.signal }); } catch (err) {
+    // Khóa Giai đoạn 1 mục 1: đã có bảng mới (x-ban của bản cất lệch phiên bản thư mục) thì KHÔNG trả
+    // bản cất cũ — thà lỗi còn hơn kẹt hình/bảng cũ. Chưa có bảng (mất mạng lúc hỏi bảng) thì bản cất còn hơn không.
+    if (co && (!v || co.headers.get("x-ban") === v)) return co; throw err; } // mất mạng / quá hạn
   finally { clearTimeout(het); }
   if (r.ok && r.status === 200 && v) {
     const h = new Headers({ "Content-Type": r.headers.get("Content-Type") || "application/octet-stream", "x-ban": v });
@@ -74,15 +77,19 @@ async function phat(req, u) {
   return r;
 }
 async function phatJson(req, u) {
+  // Khóa Giai đoạn 1 mục 1: bản cất .json mang nhãn x-ban = phiên bản thư mục (không còn nhãn "json"
+  // mù phiên bản). Lỗi/quá hạn mà đã có bảng mới thì không trả bản cất cũ lệch bảng. URL có "?v="
+  // (npc.json/jxchar.json đã khóa) không qua đây — fetch handler bỏ qua URL có "?" từ đầu.
   const c = await caches.open(KHO), ctl = new AbortController(), het = setTimeout(() => ctl.abort(), JSON_MS);
+  const T = await layThu().catch(() => null), dir = u.pathname.slice(1, u.pathname.lastIndexOf("/")), v = T && T[dir];
   if (req.signal) { if (req.signal.aborted) ctl.abort(); else req.signal.addEventListener("abort", () => ctl.abort(), { once: true }); }
   try {
     const r = await fetch(req, { cache: "no-cache", signal: ctl.signal });
     if (r.ok && r.status === 200) {
-      const h = new Headers({ "Content-Type": r.headers.get("Content-Type") || "application/json", "x-ban": "json" });
+      const h = new Headers({ "Content-Type": r.headers.get("Content-Type") || "application/json", "x-ban": v || "json" });
       r.clone().arrayBuffer().then((b) => c.put(u.pathname, new Response(b, { headers: h }))).catch(() => {});
     }
     return r;
-  } catch (err) { const co = await c.match(u.pathname); if (co) return co; throw err; } // mất mạng / quá hạn: bản đã cất
+  } catch (err) { const co = await c.match(u.pathname); if (co && (!v || co.headers.get("x-ban") === v)) return co; throw err; } // mất mạng / quá hạn: chỉ bản cất khớp bảng mới
   finally { clearTimeout(het); }
 }

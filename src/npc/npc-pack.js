@@ -11,7 +11,7 @@
 // Hướng 0..7 theo quy ước chung (src/dir.js). Khung của hướng h = khung h × (số khung / số hướng) + k (chia lấy nguyên, như engine).
 
 import { decodeSpr, buildAtlas, anhLoc, TICK_MS } from "../jx/spr.js";
-import { layTep } from "../tai-tep.js"; // tải có hạn "khựng 15 giây thì bỏ" (anh 28/10 — thanh tải kẹt)
+import { layTep, banThuMuc } from "../tai-tep.js"; // tải có hạn "khựng 15 giây thì bỏ" (anh 28/10 — thanh tải kẹt)
 export { TICK_MS };
 
 const RETRY_MS = 2000;
@@ -21,7 +21,12 @@ const RETRY_MS = 2000;
 export class NpcPack {
   static async load(base) {
     base = base.endsWith("/") ? base : base + "/";
-    const r = await fetch(base + "npc.json");
+    // Khóa npc.json (Giai đoạn 1, mục 1; phương án 2, Huy duyệt 04/12/2026): ?v= theo phiên bản thư mục
+    // khi có bảng + no-cache — URL có "?" vốn bỏ qua service worker, khỏi kẹt bản cũ như vụ rồng v4.
+    // no-cache: file không đổi thì máy chủ trả 304 qua If-Modified-Since (~0 byte), khỏi tốn 261 KB/lượt
+    // như chế độ cũ; file đổi thì ?v= đổi theo nên vẫn lấy mới. Không có bảng thì vẫn no-cache, chỉ mất ?v=.
+    const v = await banThuMuc(base).catch(() => null);
+    const r = await fetch(base + "npc.json" + (v ? "?v=" + encodeURIComponent(v) : ""), { cache: "no-cache" });
     if (!r.ok) throw new Error(`Không đọc được ${base}npc.json (${r.status})`);
     const meta = await r.json();
     if (meta.format !== "vl-npc-pack") throw new Error("npc.json không đúng định dạng vl-npc-pack");

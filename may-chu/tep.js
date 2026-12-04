@@ -22,19 +22,32 @@ const MIME = {
   ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp",
   ".gif": "image/gif", ".svg": "image/svg+xml", ".ico": "image/x-icon",
   ".mp3": "audio/mpeg", ".wav": "audio/wav", ".ogg": "audio/ogg",
-  ".woff": "font/woff", ".woff2": "font/woff2", ".ttf": "font/ttf",
+  ".woff": "font/woff", ".woff2": "font/woff2", ".ttf": "font/ttf", ".spr": "application/octet-stream", // sprite game: nhi phan rieng, MIME dung la octet-stream (truoc day roi vao truong hop mac dinh, cung gia tri nay)
 };
-const NEN = new Set([".html", ".js", ".css", ".json", ".svg"]);
+const NEN = new Set([".html", ".js", ".css", ".json", ".svg", ".spr"]); // Giai doan 1 muc 4: .spr vao nhom gzip (khi Accept-Encoding co gzip)
 const GIU = new Set([".png", ".jpg", ".jpeg", ".webp", ".gif", ".ico", ".mp3", ".wav", ".ogg", ".woff", ".woff2", ".ttf"]);
 const gz = new Map(); // file -> { t: mtimeMs, buf: bản gzip }
+// Giai doan 1 muc 4: cache ban nen CO GIOI HAN (truoc day khong gioi han — may chu tung max 2,52 GB tren limit 1 GB).
+// Toi da 200 muc / 64 MB; vuot thi duoi muc cu nhat (thu tu chen cua Map). Khong lat private->public, khong cache dai cho .spr.
+const GZ_MAX_MUC = 200, GZ_MAX_BYTE = 64 * 1024 * 1024;
+let gzByte = 0;
+function gzDat(file, st, buf) {
+  const cu = gz.get(file);
+  if (cu) gzByte -= cu.buf.length;
+  gz.delete(file); gz.set(file, { t: st.mtimeMs, buf }); gzByte += buf.length;
+  for (const [k, v] of gz) { if (gz.size <= GZ_MAX_MUC && gzByte <= GZ_MAX_BYTE) break; gz.delete(k); gzByte -= v.buf.length; }
+}
+// ETag (Giai đoạn 1, mục 3) đã gỡ theo phương án 2 (Huy duyệt 04/12/2026): 0 lượt 304 đo được
+// trong 12 lượt trình duyệt G0/G1 — giữ lại chỉ thêm header, không tiết kiệm đo được.
+// Tái thẩm tra vẫn qua If-Modified-Since -> 304 như cũ.
 
 function het(res, code) { res.writeHead(code, { "Content-Type": "text/plain; charset=utf-8" }); res.end(String(code)); }
 function banNen(file, st, cb) {
   const c = gz.get(file);
-  if (c && c.t === st.mtimeMs) return cb(null, c.buf);
+  if (c && c.t === st.mtimeMs) { gz.delete(file); gz.set(file, c); return cb(null, c.buf); } // dung lai: dua ve cuoi hang doi duoi
   fs.readFile(file, (err, b) => {
     if (err) return cb(err);
-    zlib.gzip(b, { level: 6 }, (e, buf) => { if (!e) gz.set(file, { t: st.mtimeMs, buf }); cb(e, buf); });
+    zlib.gzip(b, { level: 6 }, (e, buf) => { if (!e) gzDat(file, st, buf); cb(e, buf); });
   });
 }
 
