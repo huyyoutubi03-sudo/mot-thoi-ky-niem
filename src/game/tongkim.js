@@ -676,6 +676,7 @@ export const TongKim = {
       const kind = kindOf(s, db);
       if (kind === "buff") { if (k.pre) w.vfxAt(k.pre, null, goc, 0); continue; } // 7-hieu-ung-chieu: hinh van cong cua bua loi cho MOI nguoi ra chieu, khong chi bot mau (ban cu: nguoi that dung bua thi may khac khong thay gi)
       if (kind !== "attack" && kind !== "curse") continue;
+      if (kind === "attack" || kind === "curse") { if (typeof src === "string" && src[0] !== "#" && w.ghiDanhMinh) w.ghiDanhMinh(src); if (w.anHieuUngNguoi() && tgt !== me) continue; } // chặng A (H2): ẩn hiệu ứng người khác, giữ chiêu nhắm vào mình + bùa lợi (nhánh trên); vẫn ghi kẻ đánh mình
       // người phe kia mang cờ pv (bản mới — anh 12/11): máy họ đã tự tính trúng mình và gửi "tkt" -> ở đây chỉ vẽ (máy chủ trận: mang tkA ao để bot thấy vùng chiêu mà né)
       if (phe !== st.phe && pv === 1 && src[0] !== "#") {
         if (w.P.vc.warm) w.P.vc.warm(sk);

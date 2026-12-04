@@ -988,22 +988,80 @@ export class World {
     // của NPC khi đứng xa, soát 13/11): tìm lại A* nặng heuristic ×2, ngân sách 150000 nút (đo 13/11: mọi điểm hỏng đều ra đường, TB 4–11 ms, lâu nhất ~30 ms)
     p.target = null; p.loot = null; p.talkTo = n; p.goal = [gx, gy]; p.path = this.map.path(p.x, p.y, gx, gy) || this.map.path(p.x, p.y, gx, gy, 150000, 2) || []; p.manual = true;
   }
-  // ẩn bớt người chơi khác (anh 11/11 — người chơi kêu "về Tân Thủ Thôn lag quá"; Trợ Thủ → Khác → Hiển thị, P.settings.nguoiHien — nhớ ở máy):
-  // chưa đặt / < 0 = hiện hết; n = chỉ vẽ n người gần mình nhất; 0 = ẩn hết. Đồng đội và người đang nhắm luôn hiện; trận Tống Kim luôn hiện hết.
-  // -> Set tên người đang hiện (phân thân theo chủ), null = hiện hết. Tính lại mỗi 0,5 giây; người đang hiện được ưu tiên giữ chỗ (2 người cách
-  // ngang nhau không nhấp nháy đổi qua lại)
+  // CHẶNG A (H1/H3 — trần vẽ trận đông): MỘT bộ chọn duy nhất cho tầng vẽ.
+  // Trần chỉ map 380 (đang trong trận, zone.id === 380): N khởi điểm 40; ngoài 380 giữ hành vi cũ
+  // (chưa đặt / < 0 = hiện hết; n = N gần nhất; 0 = chỉ còn tập luôn-hiện).
+  // Trong 380: chọn -1 ("Hiện tất cả") vẫn giữ trần 40; chọn 30/20/10/5/0 thì lấy mức chặt hơn.
+  // Tập luôn-hiện (H1): mình (vẽ riêng), mục tiêu, đồng đội, kẻ đang đánh mình, Nguyên soái + quân bậc 5.
+  // Chỉ ẩn MẮT NHÌN: logic, sát thương, chấm bản đồ nhỏ không đổi. Tính lại mỗi 0,5 giây + hysteresis 0,85.
+  // NPC chức năng luôn vẽ (ít, cần bấm). Ẩn thân (e.an) không bao giờ được chọn lại (trừ đồng đội — cửa thayAn ở draw()).
+  chonHien() {
+    const p = this.player; if (!p) return null;
+    const n0 = this.P.settings.nguoiHien;
+    const trong380 = !!(this.tk && this.zone && this.zone.id === 380);
+    const N = trong380 ? (n0 >= 0 ? Math.min(n0, 40) : 40) : (n0 >= 0 ? n0 : -1);
+    if (N < 0) { this._chon = null; return null; }
+    if (this._chon && this._chonN === N && this._chonTK === !!this.tk && this.time - this._chonT < 0.5 && this.time >= this._chonT) return this._chon;
+    const doi = this.doiTen, tg = p.target, cu = (this._chon && this._chon.objs) || new Set();
+    const dm = this._danhMinh;
+    if (dm) for (const [k, t] of dm) if (this.time - t > 3) dm.delete(k); // kẻ đánh mình: nhớ 3 giây
+    const luon = new Set(), pool = [];
+    const xet = (e, ten) => {
+      if (!e || e === p) return;
+      if (e.an && !(doi && ten && doi.has(ten))) return; // tàng hình: không chọn lại (D4)
+      if ((doi && ten && doi.has(ten)) || (tg && (e === tg || (ten && tg.name === ten))) || this._danhGan(e, p, ten, dm) || (e.tkq && (e.binh === 5 || e.bac === 5))) { luon.add(e); return; }
+      pool.push([ldist(e.x, e.y, p.x, p.y) * (cu.has(e) ? 0.85 : 1), e]);
+    };
+    for (const e of this.mobs) xet(e, e.name);
+    for (const e of this.dongMinh) xet(e, e.name);
+    for (const e of this.others.values()) xet(e, e.name);
+    for (const e of this.ptKhac.values()) xet(e, e.chu);
+    pool.sort((a, b) => a[0] - b[0]);
+    const objs = new Set(luon);
+    for (const [, e] of pool.slice(0, N)) objs.add(e);
+    const ten = new Set();
+    for (const e of objs) { const k = e.name || e.chu; if (k) ten.add(k); }
+    if (doi) for (const t of doi) ten.add(t);
+    if (tg && tg.name) ten.add(tg.name);
+    const chon = { objs, ten, tong: luon.size + pool.length, hien: objs.size, an: pool.length - Math.min(N, pool.length), cap: trong380, N };
+    this._chon = chon; this._chonN = N; this._chonTK = !!this.tk; this._chonT = this.time;
+    return chon;
+  }
+  // kẻ đang đánh mình: não lính nhắm mình (chỉ máy chủ trận — B.muc), đang vung đòn sát mình (mọi máy — fight),
+  // hoặc vừa ra chiêu đánh/nguyền (ghiDanhMinh ở cửa chiêu — mọi máy).
+  _danhGan(e, p, ten, dm) {
+    if (e.B && e.B.muc === p) return true;
+    if (e.fight && ldist(e.x, e.y, p.x, p.y) <= 260) return true;
+    if (ten && dm && dm.has(ten) && this.time - dm.get(ten) <= 3) return true;
+    return false;
+  }
+  // ghi lại kẻ vừa ra chiêu đánh/nguyền (main.js cửa "chieu"/"chieuBot", tongkim.js chieu): tên -> giờ
+  ghiDanhMinh(ten) {
+    if (!ten) return;
+    if (!this._danhMinh) this._danhMinh = new Map();
+    this._danhMinh.set(ten, this.time);
+  }
+  // H2: ẩn hiệu ứng chiêu người khác. hieuUngTK: 2 = tự động theo bậc thích ứng (mặc định: ẩn khi _tnBac >= 2),
+  // 1 = luôn ẩn, 0 = luôn hiện. TN vẫn ở chế độ bóng — chỉ đọc bậc nó đo được, không áp núm nào của nó.
+  anHieuUngNguoi() {
+    const c = this.P.settings.hieuUngTK;
+    const cheDo = (c === 0 || c === 1 || c === 2) ? c : 2;
+    if (cheDo === 1) return true;
+    if (cheDo === 0) return false;
+    return (this._tnBac || 0) >= 2;
+  }
+  // counter chặng A (đọc qua VL.world.demTran() trong drill): số vẽ, số ẩn, đạn/hiệu ứng sống, thời gian bước
+  demTran() {
+    const c = this._chon;
+    return { ve: this._veN || 0, tong: c ? c.tong : null, hien: c ? c.hien : null, an: c ? c.an : 0,
+      cap: !!(c && c.cap), N: c ? c.N : null, dan: (this.mis || []).length, hieuUng: (this.vfx || []).length,
+      msMob: this._msMob || 0, msVc: this._msVc || 0, msMis: this._msMis || 0, tnBac: this._tnBac || 0 };
+  }
+  // vỏ bọc giữ chữ ký cũ cho otherAt + main.js: Set tên đang hiện, null = hiện hết.
+  // H1: BỎ miễn trừ "TK hiện hết" — trong 380 cũng áp trần (qua chonHien).
   nguoiHien() {
-    const n = this.P.settings.nguoiHien;
-    if (!(n >= 0) || this.tk) return null;
-    if (this._hien && this._hienN === n && this.time - this._hienT < 0.5 && this.time >= this._hienT) return this._hien;
-    const p = this.player, doi = this.doiTen, tg = p.target, cu = this._hien || new Set(), ds = [];
-    for (const e of this.others.values()) if (!(doi && doi.has(e.name)) && e !== tg) ds.push([ldist(e.x, e.y, p.x, p.y) * (cu.has(e.name) ? 0.85 : 1), e.name]);
-    ds.sort((a, b) => a[0] - b[0]);
-    const hien = new Set(ds.slice(0, n).map((x) => x[1]));
-    if (doi) for (const t of doi) hien.add(t);
-    if (tg && tg.kind === "other") hien.add(tg.name);
-    this._hien = hien; this._hienN = n; this._hienT = this.time;
-    return hien;
+    const c = this.chonHien();
+    return c ? c.ten : null;
   }
   // người chơi khác dưới chuột / ngón tay (menu người chơi — giao dịch, mời vào nhóm: main.js menuNguoi). rong (chạm giữ trên điện thoại — anh 12/11
   // "iOS đè vô người chơi xem thông tin không được"): vùng rộng hơn, lên tới cả tên trên đầu (người cưỡi ngựa cao hơn)
@@ -1257,8 +1315,10 @@ export class World {
     }
     { const giu = []; for (const b of this._bui) { b.t += dt; if (b.t < 0.8) giu.push(b); } this._bui = giu; }
     this.demHao();
+    const _tMob = performance.now();
     for (const m of this.mobs) this.updateMob(m, dt);
     for (const m of this.dongMinh) this.updateMob(m, dt);
+    this._msMob = performance.now() - _tMob; // counter chặng A
     this.separate();
     // quái chết: mờ dần rồi bỏ; giữ đủ số quái
     { const giu = []; for (const m of this.mobs) if (m.alive || m.coc || m.tkb || m.tkn || m.deadT < 2.5) giu.push(m); this.mobs = giu; } // cọc đảo Tẩy Tủy giữ lại để mọc lại; bot / người phe kia Tống Kim: tongkim.js giữ danh sách
@@ -1274,7 +1334,9 @@ export class World {
     for (const t of this.texts) { t.t += dt; t.y -= 38 * dt; }
     if (this.drops.length) this.updateDrops(dt);
     if (this.shots.length) this.updateShots(dt);
+    const _tVc = performance.now();
     if (this.P.vc) this.vcUpdate(dt);
+    this._msVc = performance.now() - _tVc; // counter chặng A
     { const giu = []; for (const f of this.fxs) { f.t += dt; if (f.t < f.dur) giu.push(f); } this.fxs = giu; }
     { let w = 0; const T = this.texts; for (let i = 0; i < T.length; i++) if (T[i].t < 1.1) T[w++] = T[i]; T.length = w; } // F3: loc texts tai dung vi tri goc (SAU updateDrops/Shots/vcUpdate) — nen chat trong, khong cap phat mang moi
   }
@@ -2279,20 +2341,21 @@ export class World {
     for (const d of drops) d.top = this.P.roi.draw(ctx, d.id, d.t, d.x, d.y);
     // ẩn bớt người chơi khác + phân thân của họ (nguoiHien) / sạp hàng — NPC trông sạp (anSap) — Trợ Thủ → Khác → Hiển thị (anh 11/11 "về Tân Thủ
     // Thôn lag quá"): không vẽ thân, tên, vòng sáng của người đang ẩn
-    const hien = this.nguoiHien(), anSap = !!this.P.settings.anSap;
+    const chon = this.chonHien(), anSap = !!this.P.settings.anSap;
     // CHAN1: bo dem tai su dung cho danh sach ve — khong cap phat mang moi moi khung; thu tu + dieu kien loc giu nguyen nhu cu.
     const list = this._bufList || (this._bufList = []); list.length = 0;
     const _nhanList = (e) => { if (!e.tkn && !(e.tkb && !e.alive && e.deadT > 2.5) && !(AN.bot && e.tkb && !e.tkq) && !(AN.quan && e.tkq) && e.x > cam.x - 200 && e.x < cam.x + vw + 200 && e.y > cam.y - 60 && e.y < cam.y + vh + 250) list.push(e); };
-    for (const e of this.mobs) _nhanList(e);
-    for (const e of this.dongMinh) _nhanList(e);
+    for (const e of this.mobs) if (!chon || chon.objs.has(e)) _nhanList(e);
+    for (const e of this.dongMinh) if (!chon || chon.objs.has(e)) _nhanList(e);
     for (const e of this.npcs) if (!anSap || !e.sap) _nhanList(e);
-    for (const e of this.others.values()) if ((!hien || hien.has(e.name)) && (!e.an || this.thayAn(e))) _nhanList(e);
-    for (const e of this.ptKhac.values()) if (!hien || hien.has(e.chu)) _nhanList(e);
+    for (const e of this.others.values()) if ((!chon || chon.objs.has(e)) && (!e.an || this.thayAn(e))) _nhanList(e);
+    for (const e of this.ptKhac.values()) if (!chon || chon.objs.has(e)) _nhanList(e);
     for (const e of this.phanThan) _nhanList(e);
     _nhanList(this.player);
     list.sort((a, b) => a.y - b.y);
     // Giảm nhẹ vòng sáng khi đông người 30/11/2026 (H4b, Huy duyệt 08:38 "giảm nhẹ, không tắt hẳn"): hệ số mờ theo số thực thể trên màn hình — ≤ 40: đủ sáng (1,0); ≥ 120: còn 0,55 (vẫn thấy rõ). _veVongSen / _veLopSang nhân hệ số này vào alpha.
     const _md = list.length;
+    this._veN = _md; // counter chặng A: số thực thể đưa vào vẽ (đọc qua demTran)
     // P4: sàn hệ số mờ theo mức chất lượng (0: 0,55; 1: 0,45; 2: 0,35). Ngưỡng mật độ 40/120 không đổi.
     this._matDoK = _md <= 40 ? 1 : _md >= 120 ? (this.mucChatLuong === 2 ? 0.35 : this.mucChatLuong === 1 ? 0.45 : 0.55) : 1 - ((_md - 40) / 80) * (1 - (this.mucChatLuong === 2 ? 0.35 : this.mucChatLuong === 1 ? 0.45 : 0.55));
     // FIXES (muc 1): khong con cam bien bac rieng o day — ThichNghi do o main.js.

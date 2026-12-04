@@ -67,7 +67,7 @@ const SLOT_N = 3, SLOT_PTR = "vlidle.slot"; // ô đang chọn: nhớ theo máy
 // cài đặt của máy (không theo nhân vật)
 // bright / music / sound: thanh trượt 0..100 của cửa sổ Tùy chọn (50 = độ sáng gốc; nhạc 45, tiếng 70 = mặc định của audio.js)
 // showName / showLife: phím F7 / F8 của client (hiện tên / thanh máu trên đầu nhân vật)
-const SETTINGS_KEY = "vlidle.settings", SETTINGS_DEF = { mobShadow: true, bright: 50, music: 45, sound: 70, showName: true, showLife: true, muted: false, hieuUngNguoi: true, nguoiHien: -1, anSap: false }; // nguoiHien / anSap: ẩn bớt người chơi khác / sạp hàng (Trợ Thủ → Khác — anh 11/11, world.js nguoiHien)
+const SETTINGS_KEY = "vlidle.settings", SETTINGS_DEF = { mobShadow: true, bright: 50, music: 45, sound: 70, showName: true, showLife: true, muted: false, hieuUngNguoi: true, nguoiHien: -1, anSap: false, hieuUngTK: 2 }; // chặng A (H2): 2 = tự động theo bậc thích ứng // nguoiHien / anSap: ẩn bớt người chơi khác / sạp hàng (Trợ Thủ → Khác — anh 11/11, world.js nguoiHien)
 // gói 1 server (assets/server.json — tools/build-server-packs.mjs) chỉ hiện đúng server đó (P.only)
 // id 1 = gói luật Đồ xanh; khai mở lại thành S2 (anh 10/11: "giờ anh mở S2, S1 không cần nữa … người chơi sẽ cày lại từ đầu" — giữ luật S1,
 // giữ tài khoản, nhân vật mới) -> chỉ đổi tên hiện ra, không đổi id (id 2 là gói Hoàng Kim môn phái chưa dựng)
@@ -224,6 +224,7 @@ async function taiKhoThat() {
   Net.wsNghe("chieu", (m) => {
     const w = world; if (!w || P.settings.hieuUngNguoi === false || !hero || m.ten === hero.name) return;
     const hien = w.nguoiHien(); if (hien && !hien.has(m.ten)) return; // người đang ẩn (Trợ Thủ → Khác — anh 11/11): không vẽ chiêu của họ / phân thân của họ (giữ cửa ẩn TRƯỚC khi dựng gốc dự phòng)
+    { const s = P.skillDb && P.skillDb[m.id], kd = s ? kindOf(s, P.skillDb) : null; if (kd === "attack" || kd === "curse") { if (w.ghiDanhMinh) w.ghiDanhMinh(m.ten); } if (w.anHieuUngNguoi() && kd !== "buff") return; } // chặng A (H2): ẩn hiệu ứng người khác, giữ bùa lợi; vẫn ghi kẻ đánh mình trước khi ẩn
     let e = m.pt != null ? [...w.ptKhac.values()].find((c) => c.chu === m.ten && c.so === m.pt) : w.others.get(m.ten); // pt: chiêu của phân thân người đó (Phân Thân — anh 05/11)
     if (!e) { if (typeof m.x !== "number" || typeof m.y !== "number") return; e = { x: m.x, y: m.y, dir: 2 }; } // H-chieu 30/11/2026: nguồn vắng khỏi hiện diện (nhịp thưa lúc đông người) thì vẽ tại tọa độ tin gửi — chỉ vẽ (ao), không đụng sát thương
     if (ldist(e.x, e.y, w.player.x, w.player.y) > 1200) return;
@@ -235,6 +236,7 @@ async function taiKhoThat() {
   Net.wsNghe("chieuBot", (m) => {
     const w = world; if (!w || P.settings.hieuUngNguoi === false || !hero || m.ten === hero.name) return;
     const hien = w.nguoiHien(); if (hien && !hien.has(m.ten)) return;
+    { const s = P.skillDb && P.skillDb[m.id], kd = s ? kindOf(s, P.skillDb) : null; if (kd === "attack" || kd === "curse") { if (w.ghiDanhMinh) w.ghiDanhMinh(m.ten); } if (w.anHieuUngNguoi() && kd !== "buff") return; } // chặng A (H2): như cửa "chieu"
     let e = w.others.get(m.ten);
     if (!e) { if (typeof m.x !== "number" || typeof m.y !== "number") return; e = { x: m.x, y: m.y, dir: 2 }; } // H-chieu 30/11/2026: như "chieu" — bot vắng khỏi hiện diện thì vẽ tại tọa độ tin gửi, khỏi mất chiêu lúc đông người
     if (ldist(e.x, e.y, w.player.x, w.player.y) > 1200) return;
@@ -5754,6 +5756,7 @@ function loop(now) {
   // dung khung nay.
   const _snapTN = TN.cheDo === "bong" ? null : TN.anhChup();
   world._tnSnap = _snapTN;
+  world._tnBac = TN.bac; // chặng A (H2): chỉ đọc bậc TN đo được (chế độ bóng) — không áp núm nào của TN
   Net._tnSnap = _snapTN;
   Net.xaHangWs();
   const t0 = performance.now();
@@ -5831,6 +5834,7 @@ function fpsTick(now, drawMs) {
   fpsEl.textContent = `FPS ${Math.round(f)} · ${(1000 / f).toFixed(1)} ms · logic ${(fps.logic / fps.n).toFixed(1)} ms · vẽ ${(fps.draw / fps.n).toFixed(1)} ms · khác ${(fps.khac / fps.n).toFixed(1)} ms · quái ${world.mobs.filter((m) => m.alive).length}`
     + (rs < 1 ? ` · nét ${Math.round(rs * 100)}%` : "")
     + (khungNenNay() ? ` · cửa sổ không dùng: tối đa ${khungNen}` : "") + (rafHz && rafHz < 30 ? ` · trình duyệt chỉ cho ${rafHz} lần / giây` : "") + TN.hauToFps();
+  const _ct = world._chon; if (_ct && _ct.an > 0) fpsEl.textContent += ` · hiện ${_ct.hien}/${_ct.tong} ẩn ${_ct.an}`; // chặng A: bộ đếm vượt trần, luôn hiện khi vượt trần
   fpsEl.classList.toggle("low", f < 30);
   fps.n = 0; fps.draw = 0; fps.logic = 0; fps.khac = 0; fps.at = now;
   datFps();

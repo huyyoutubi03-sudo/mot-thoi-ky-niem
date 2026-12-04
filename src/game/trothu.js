@@ -705,9 +705,13 @@ export class TroThu {
     // (P.settings — world.js nguoiHien, anSap)
     const nh = { v: S.nguoiHien >= 0 ? S.nguoiHien : -1 };
     const nhS = this._s(nh, "v", [[-1, "Hiện tất cả"], [30, "30 người gần nhất"], [20, "20 người gần nhất"], [10, "10 người gần nhất"], [5, "5 người gần nhất"], [0, "Ẩn hết"]], () => { S.nguoiHien = +nh.v; this.api.saveSettings(); });
-    out.push(this._tip(this._row("Người chơi khác:", nhS), "Chỗ đông người (Tân Thủ Thôn, thành) bị giật thì hiện bớt: chỉ vẽ chừng ấy người gần ngươi nhất. Đồng đội và người đang nhắm luôn hiện; trận Tống Kim luôn hiện đủ. Nhớ ở máy này, đừng quên."));
+    out.push(this._tip(this._row("Người chơi khác:", nhS), "Chỗ đông người (Tân Thủ Thôn, thành) bị giật thì hiện bớt: chỉ vẽ chừng ấy thực thể gần ngươi nhất. Đồng đội, mục tiêu và kẻ đang đánh ngươi luôn hiện. Trong chiến trường 380 trần tối đa 40 — chọn 'Hiện tất cả' vẫn giữ trần 40, chọn mức thấp hơn thì lấy mức đó. Chỉ ẩn mắt nhìn — chấm bản đồ nhỏ giữ nguyên. Nhớ ở máy này, đừng quên."));
     set.sap = S.anSap ? 1 : 0;
     out.push(this._tip(this._row(this._c(set, "sap", () => { S.anSap = !!set.sap; this.api.saveSettings(); }), "Ẩn sạp hàng (chợ trời)"), "Ẩn người trông sạp và bảng hiệu bày bán trên bản đồ cho đỡ giật. Vẫn mua bán được ở bảng Chợ Trời (Kỳ Trân Các). Nhớ ở máy này, đừng quên."));
+    out.push(this._h("Trận đông")); // chặng A (H1/H2/H3): trần vẽ + ẩn hiệu ứng ở chiến trường 380
+    const tk = { v: (S.hieuUngTK === 0 || S.hieuUngTK === 1 || S.hieuUngTK === 2) ? S.hieuUngTK : 2 };
+    const tkS = this._s(tk, "v", [[2, "Tự động theo bậc thích ứng"], [1, "Luôn ẩn"], [0, "Luôn hiện"]], () => { S.hieuUngTK = +tk.v; this.api.saveSettings(); });
+    out.push(this._tip(this._row("Hiệu ứng chiêu người khác (trận đông):", tkS), "Tự động: ẩn khi bậc thích ứng 2–3, hiện ở mức nhẹ. Luôn ẩn / Luôn hiện: tay đổi được ngay trong trận. Chỉ có tác dụng khi công tắc 'Hiệu ứng chiêu của người khác' ở trên đang BẬT. Chỉ ẩn hiệu ứng của người khác — hiệu ứng của mình, của quái và bùa lợi vẫn thấy; chiêu nhắm vào mình vẫn thấy."));
     // anh 27/10: bật / tắt bảo vệ trang bị (khung hỏi lại khi vứt / bán đồ quý — main.js throwHeld, windows.js bán)
     out.push(this._h("Bảo vệ"));
     out.push(this._tip(this._row(this._c(A, "baoVe"), "Bảo vệ trang bị"), "Vứt ra đất / bán món từ 4 dòng phải xác nhận lại. Tắt: vứt / bán luôn, không hỏi, tự chịu."));

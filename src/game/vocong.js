@@ -792,7 +792,7 @@ export function installVoCong(World) {
         }
       }
       if (p.ghosts && p.ghosts.length) p.ghosts = p.ghosts.filter((g) => this.time - g.at < GHOST_T);
-      if (this.mis && this.mis.length) { for (const m of this.mis) this.misStep(m, dt * 18); this.mis = this.mis.filter((m) => !m.done); }
+      if (this.mis && this.mis.length) { const _tm = performance.now(); for (const m of this.mis) this.misStep(m, dt * 18); this._msMis = performance.now() - _tm; this.mis = this.mis.filter((m) => !m.done); } // counter chặng A (tkFxBo giữ nguyên — không chồng trần thứ ba)
       if (this.vfx && this.vfx.length) { for (const f of this.vfx) f.t += dt; this.vfx = this.vfx.filter((f) => f.t < f.dur && !(f.e && f.e.kind === "mob" && !f.e.alive && f.e.deadT > 0.5)); }
     },
     misStep(m, dk) {
