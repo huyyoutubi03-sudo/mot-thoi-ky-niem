@@ -3707,7 +3707,7 @@ function quickSkill(id, byKey) {
   if (!(world.skLv(id) > 0)) { P.hud.msg(`Chưa học ${s.n} — học đi rồi hãy gắn.`); return false; }
   if (k === "aura") { const on = O.phai !== id; setSkill("right", on ? id : 0); P.hud.msg(`${s.n}: ${on ? "bật" : "tắt"}`); return true; }
   if (k === "buff") return world.castSelf(id);
-  if (byKey && mouseC) { const x = mouseC[0] / zoom + cam.x, y = mouseC[1] / zoom + cam.y; return world.castAt(id, world.mobAt(x, y) || world.npcChoiAt(x, y), x, y); }
+  if (byKey && mouseC) { const x = mouseC[0] / zoom + cam.x, y = mouseC[1] / zoom + cam.y; return world.castAt(id, world.mobAt(x, y) || world.npcChoiAt(x, y) || world.tvDoiThuTai(x, y), x, y); }
   if (k === "jump") { const [x, y] = truocMat(world.skRange(id, 1)); return world.castAt(id, null, x, y); } // bấm ô bằng chuột / chạm ô: nhảy thẳng về phía trước
   const c = world.skCan(id); if (!c.ok) { P.hud.msg(c.why); return false; }
   // điện thoại: con gần trong tầm (mucGan) — không có thì chiêu đánh ra thẳng trước mặt, bùa hại báo; không chạy đi tìm con ở xa (handUse)
@@ -3743,7 +3743,10 @@ function handUse(side) {
 const MUC_GAN = 150, DON_THUONG_R = 80;
 function mucGan(R) {
   const p = world.player, xa = (m) => ldist(p.x, p.y, m.x, m.y) - (m.radius || 0);
-  if (p.target && p.target.alive && (world.mobs.includes(p.target) || p.target.npc) && xa(p.target) <= R + MUC_GAN) return p.target;
+  if (p.target && p.target.alive && (world.mobs.includes(p.target) || p.target.npc || world.laTv(p.target)) && xa(p.target) <= R + MUC_GAN) return p.target;
+  // Tỷ võ (vá 04/12/2026): đối thủ đang sống là mục tiêu gần — trước đây chỉ quét quái/_npcChoi nên bấm ô chiêu/nút đánh trong thành
+  // rơi sang nhánh điểm-cast và bị chặn "Khu vực an toàn" (probe M1, G1+G2).
+  const tv = world.tvDoiThuSong(); if (tv && xa(tv) <= R + MUC_GAN) return tv;
   let best = null, bd = R + MUC_GAN;
   for (const m of world.mobs) { if (!m.alive) continue; const d = xa(m); if (d < bd) { bd = d; best = m; } }
   // NPC nhân vật mẫu (may-chu/npc-choi.js): cũng là mục tiêu gần được — chỉ khi đang sống và trong tầm
@@ -4670,7 +4673,9 @@ function tvBatDau(tv) {
   if (moi && hero) P.hud.msg(`Tỷ võ với ${tv.doiThu} bắt đầu — ra khỏi thành là hủy, hết 5 phút thì hủy.`, "#ffd54a");
 }
 function tvKetThuc(msg, id, lyDo) {
-  if (id != null) { if (tvHetDa.has(id)) return; tvHetDa.add(id); if (tvHetDa.size > 20) tvHetDa.delete(tvHetDa.keys().next().value); }
+  // Đua dedup (vá 04/12/2026): lần kết trận không-phải-"chet" tới trước (nhịp hết tv, WS hetGio/roiGame) không được nuốt hồi-sinh
+  // của lần "chet" tới sau — người chết vẫn phải đứng dậy. tvHoiSinhSauChet tự kiểm máu > 0 nên gọi thừa vô hại.
+  if (id != null) { if (tvHetDa.has(id)) { if (lyDo === "chet" || (world && world.player && world.player.hp <= 0)) tvHoiSinhSauChet(); return; } tvHetDa.add(id); if (tvHetDa.size > 20) tvHetDa.delete(tvHetDa.keys().next().value); }
   const dang = !!tvTrang;
   if (tvTrang) { clearInterval(tvTrang.hen); tvTrang = null; }
   tvApDungWorld();
@@ -4679,7 +4684,8 @@ function tvKetThuc(msg, id, lyDo) {
   // Chết trong ván thì bên thua hồi sinh tại thành, đầy máu/mana, không mất gì
   // (sửa 01/12/2026 — trước đây chỉ trông vào bảng trọng thương, bấm không lên
   // thì nằm luôn). Người thắng (còn sống) thì hàm tự trả ngay, không làm gì.
-  if (lyDo === "chet") tvHoiSinhSauChet();
+  // Hết trận mà đang nằm (dù lyDo gì) cũng hồi sinh — tránh kẹt chết khi lần kết trận đầu không mang lyDo "chet".
+  if (lyDo === "chet" || (world && world.player && world.player.hp <= 0)) tvHoiSinhSauChet();
 }
 // Hồi sinh sau khi ngã trong tỷ võ: đứng dậy TẠI CHỖ ở điểm hồi sinh của thành
 // đang đứng, đầy sinh lực/nội lực, không qua tải lại bản đồ (đang ở trong thành

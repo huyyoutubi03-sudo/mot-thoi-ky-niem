@@ -1083,7 +1083,9 @@ export class DienThoai {
       if (!(w.skLv(n.s) > 0)) { if (!n.bao) { n.bao = 1; this.H.msg(`Chưa học ${(this.api.P.skillDb[n.s] || {}).n || "chiêu này"}`); } return; }
       const c = w.skCan(n.s); if (!c.ok) { if (!n.bao) { n.bao = 1; this.H.canh(c.why); } return; }
       let m = null;
-      if (n.kind === "curse") { let bd = 80; for (const o of w.mobs) { const dd = o.alive ? Math.hypot(o.x - x, (o.y - y) * 2) : Infinity; if (dd < bd) { bd = dd; m = o; } } if (!m) return; }
+      if (n.kind === "curse") { let bd = 80; for (const o of w.mobs) { const dd = o.alive ? Math.hypot(o.x - x, (o.y - y) * 2) : Infinity; if (dd < bd) { bd = dd; m = o; } } if (!m) { const tv = w.tvDoiThuSong(); if (tv && Math.hypot(tv.x - x, (tv.y - y) * 2) <= 80) m = tv; } if (!m) return; }
+      // Tỷ võ (vá 04/12/2026): ngắm trúng đối thủ thì truyền thực thể — nếu không, chiêu attack rơi sang điểm-cast và bị chặn ở thành.
+      if (n.kind === "attack") { const tv = w.tvDoiThuSong(); if (tv && Math.hypot(tv.x - x, (tv.y - y) * 2) <= (tv.radius || 14) + 24) m = tv; }
       w.castAt(n.s, m, x, y);
     };
     this.ngamTick = ban;
