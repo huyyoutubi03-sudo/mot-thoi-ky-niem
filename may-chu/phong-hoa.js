@@ -44,6 +44,20 @@ const NK = () => require("./nhat-ky.js");
 const BHO = () => require("./bang-hoi.js"); // bang hội đợt 2: cống hiến cuối trận (thắng 100 / có đánh 50) — nạp lúc dùng
 
 const N = DO.NOI, MS = DO.mobStats;
+// Nhận diện bot nhà (MIỄN TRỪ — Huy 03/12/2026): cùng mẫu chuyen-sinh.js.
+let _botAcct = null, _botAcctLuc = 0;
+function laBot(tk) {
+  try {
+    const f = path.join(__dirname, process.env.VL_NPC_CHOI_CONFIG || "npc-choi-config.json");
+    const now = Date.now();
+    if (!_botAcct || now - _botAcctLuc > 60000) {
+      const cfg = JSON.parse(fs.readFileSync(f, "utf8"));
+      _botAcct = new Set((cfg.bots || cfg || []).map((x) => String((x && x.acct) || x.ten || x).split("|")[0]));
+      _botAcctLuc = now;
+    }
+    return _botAcct.has(String(tk || "").split("|")[0]);
+  } catch { return false; }
+}
 const PD = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, "..", "assets/data/phong-hoa.json"), "utf8")); } catch { return null; } })();
 const BAI = PD ? PD.bai : 580;
 const CF = {
@@ -524,18 +538,19 @@ function lam(h, b, tk) {
   if (b.viec === "mo") return { l, daNop, vang: h.gold | 0, soNguoi: D ? D.nop.size : 0, phiTxt: N.tien(CF.phi) };
   if (b.viec !== "vao") N.loi("Không có việc này. Đừng bấm nữa.");
   if (!D || !l.mo) N.loi(D && D.soaiRa && !D.ket ? "Viện binh bị địch chia cắt rồi. Không tới đây được!" : "Hoạt động thủ thành chưa bắt đầu. Quay lại sau.");
-  if ((h.lvl | 0) < CF.cap) N.loi(`Cấp ${CF.cap} trở lên mới tham gia được chiến tranh vệ quốc.`);
+  const bot = laBot(tk); // MIỄN TRỪ (Huy 03/12/2026): bot nhà bỏ cổng cấp 90 + phí 1M — giữ cửa giờ + 1 lần/trận.
+  if (!bot && (h.lvl | 0) < CF.cap) N.loi(`Cấp ${CF.cap} trở lên mới tham gia được chiến tranh vệ quốc.`);
   if (!daNop) {
     // phiên thử: miễn phí, không ghi nhật ký
-    if (!D.thu) {
+    if (!D.thu && !bot) {
       if ((h.gold | 0) < CF.phi) N.loi(`Ngươi không mang ${N.tien(CF.phi)}. Chuẩn bị đủ tiền rồi hãy tới tìm ta!`);
       h.gold -= CF.phi;
     }
     D.nop.set(tk, { ten: h.name, luc: Date.now() });
     D.vao.set(tk, { ten: h.name, giet: 0, knGoc: 0, thuong: 0, vao: 0 });
-    if (!D.thu) NK().ghi("hd", tk, h.name, `Phong Hỏa Liên Thành: báo danh, nộp ${CF.phi} lượng`);
+    if (!D.thu) NK().ghi("hd", tk, h.name, bot ? "Phong Hỏa Liên Thành: báo danh (miễn phí — bot nhà)" : `Phong Hỏa Liên Thành: báo danh, nộp ${CF.phi} lượng`);
   } else { const v = D.vao.get(tk); if (v) v.ten = h.name; }
-  return { l: lich(), daNop: true, vao: { zone: BAI, at: chon(PD.hoiSinh) }, msg: daNop ? "Vào trong đó đi!" : D.thu ? "Phiên thử — miễn phí. Vào đại doanh thủ thành phe Kim." : `Nộp ${N.tien(CF.phi)} lệ phí báo danh. Vào đại doanh thủ thành phe Kim.` };
+  return { l: lich(), daNop: true, vao: { zone: BAI, at: chon(PD.hoiSinh) }, msg: daNop ? "Vào trong đó đi!" : D.thu ? "Phiên thử — miễn phí. Vào đại doanh thủ thành phe Kim." : bot ? "Miễn phí (bot nhà). Vào đại doanh thủ thành phe Kim." : `Nộp ${N.tien(CF.phi)} lệ phí báo danh. Vào đại doanh thủ thành phe Kim.` };
 }
 // quản trị thử: { viec: "mo" (baoDanh?, danh?, chuSoai? phút) | "huy" | "ket" (thang) | "xem" } — "moThu"/"dongThu": F10 Lịch hoạt động (Huy 22:18 27/11/2026)
 function quanTri(b) {

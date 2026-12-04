@@ -56,7 +56,7 @@ export class DevTool {
     this.vd = { ai: 1, tt: null }; // thẻ Viêm Đế (anh 04/11 — may-chu/viem-de.js dev)
     this.sn = { mau: 20000, ngay: "" }; // Săn Nhím Béo Phì (anh 03/11 — may-chu/san-nhim.js) trong thẻ Boss TG
     this.btg = { mau: 2000000, tpl: "" }; // thẻ Boss TG — boss thế giới máu chung (anh 31/10 — may-chu/boss-tg.js)
-    this.tkb = { bot: 20, tri: 3, cap: "", hs: "0.4", moi: false }; // thẻ Tống Kim — bãi thử bot + PK (anh 05/11 — may-chu/tong-kim.js, src/game/tongkim.js)
+    this.tkb = { tri: 3, cap: "", hs: "0.4", moi: false }; // thẻ Tống Kim — bãi thử bot thật + PK (anh 05/11 — may-chu/tong-kim.js, src/game/tongkim.js; bot giả gỡ 03/12/2026)
     this.ld = { che: 1, ben: 0, doiThu: 1, dongDoi: 0, cap: "", chuanBi: 10, thiDau: 180 }; // thẻ Lôi đài — trận thử với bot (anh 16/11 — may-chu/loi-dai.js thu, src/game/loidai.js)
     this.dn = { phut: 0.5, dua: 6, bot: 30, them: 20, dc: 978 }; // thẻ Đua ngựa — lượt thử (anh 16/11 — may-chu/dua-ngua.js thu, src/game/duangua.js)
     this.live = null;
@@ -306,12 +306,12 @@ export class DevTool {
   tabTk() {
     const T = this.tkb;
     return `<div class="r"><span class="k">Trạng thái</span><span data-live="tkT"></span></div>
-      <div class="r"><span class="k">Mở bãi thử</span>bot mỗi phe <input data-in="tkBot" type="number" min="1" max="60" style="width:50px" value="${T.bot}"> mức thông minh <input data-in="tkTri" type="number" min="1" max="3" style="width:40px" value="${T.tri}">
+      <div class="r"><span class="k">Mở bãi thử</span>mức thông minh <input data-in="tkTri" type="number" min="1" max="3" style="width:40px" value="${T.tri}">
         cấp bot <input data-in="tkCap" type="number" min="0" max="200" style="width:56px" value="${T.cap}" placeholder="tự động"><label title="Bỏ trống: chỉ tài khoản quản trị vào bãi thử. Đánh dấu: ai ở bãi đó cũng vào trận (thử PK với tài khoản thường)"><input data-in="tkMoi" type="checkbox"${T.moi ? " checked" : ""}> cho cả người thường vào</label>
         <button data-act="tkMo">Mở ở chỗ mình đứng</button><button data-act="tkHuy">Đóng</button></div>
-      <div class="r"><span class="k">Đang mở</span><button data-act="tkTong">Vào phe Tống</button><button data-act="tkKim">Vào phe Kim</button><button data-act="tkSoBot">Đổi số bot</button><button data-act="tkDoiTri">Đổi mức thông minh</button></div>
+      <div class="r"><span class="k">Đang mở</span><button data-act="tkTong">Vào phe Tống</button><button data-act="tkKim">Vào phe Kim</button><button data-act="tkDoiTri">Đổi mức thông minh</button></div>
       <div class="r"><span class="k">Sát thương PK</span>hệ số <input data-in="tkHs" type="number" min="0.01" max="2" step="0.01" style="width:56px" value="${T.hs}"><button data-act="tkDoiHs">Đổi</button><span class="dv-note" style="margin:0 0 0 6px">mọi đòn người / bot trong trận × hệ số 0,01–2 (client 1; 0,4: mỗi mạng đánh vài giây)</span></div>
-      <div class="dv-note">Bãi thử Tống Kim: mở ở bãi đang đứng (nên chọn bãi vắng) — doanh Tống bên trái, doanh Kim bên phải chỗ bạn đứng, mỗi doanh 1 vùng an toàn. Quái thường của bãi bỏ, ai vào bãi cũng vào trận (chia phe lệch tối đa 1 người). Bot: cấp = cấp cao nhất máy chủ ± 10 (ô cấp bot điền thì lấy cấp đó ± 10), mức thông minh 1–3. Máy chủ trận (chạy não bot) là máy tính đang mở tab; bảng điểm + khung hình / giây hiện dưới bản đồ nhỏ.</div>
+      <div class="dv-note">Bãi thử Tống Kim: mở ở bãi đang đứng (nên chọn bãi vắng) — doanh Tống bên trái, doanh Kim bên phải chỗ bạn đứng, mỗi doanh 1 vùng an toàn. Quái thường của bãi bỏ, ai vào bãi cũng vào trận (chia phe lệch tối đa 1 người). Dàn bot thật vào bãi đánh như trận (Huy 14:06 03/12/2026 — không còn bot giả). Máy chủ trận (chạy não quân) là máy tính đang mở tab; bảng điểm + khung hình / giây hiện dưới bản đồ nhỏ.</div>
       <div class="r"><span class="k">Trận thật</span><button data-act="tkTranMo">Mở trận thử ngay</button><button data-act="tkTranKet">Kết thúc trận</button><button data-act="tkTranHuy">Hủy trận</button><button data-act="tkTranVao">Vào trận (như Mộ binh quan)</button></div>
       <div class="r"><span class="k">Đo giật</span>${[["bot", "Ẩn bot"], ["quan", "Ẩn quân"], ["vat", "Ẩn nhà / cây"], ["fx", "Ẩn hiệu ứng"], ["ten", "Ẩn tên / máu"], ["nen", "Ẩn nền"]].map(([k, t]) => `<button data-act="tkAn" data-k="${k}" class="${(this.api.world() && (this.api.world().anVe || {})[k]) ? "on" : ""}">${t}</button>`).join("")}</div>
       <div class="dv-note">Đo giật (anh 06/11 — chỉ máy mình, chỉ để đo): bấm ẩn tạm từng loại hình, xem dòng FPS góc trái — loại nào ẩn đi mà FPS vọt lên là loại làm card đồ họa nặng. Bấm lại để hiện.</div>
@@ -432,7 +432,6 @@ export class DevTool {
     else if (k === "btgTpl") this.btg.tpl = t.value;
     else if (k === "snMau") this.sn.mau = Math.max(1, Math.round(+t.value || 1));
     else if (k === "snNgay") this.sn.ngay = t.value;
-    else if (k === "tkBot") this.tkb.bot = Math.max(1, Math.min(60, Math.round(+t.value || 1))); // tối đa 60 bot mỗi phe (anh 06/11 — cau-hinh tongKim.soBotMax)
     else if (k === "tkTri") this.tkb.tri = Math.max(1, Math.min(3, Math.round(+t.value || 3)));
     else if (k === "tkCap") this.tkb.cap = t.value;
     else if (k === "tkHs") this.tkb.hs = t.value;
@@ -541,11 +540,10 @@ export class DevTool {
       case "phHuy": return api.phongHoa({ viec: "huy" }).catch((e) => api.msg("Phong Hỏa: " + e.message));
       case "phVao": return api.phVao();
       // Tống Kim bãi thử (may-chu/tong-kim.js quanTri)
-      case "tkMo": return api.tkMo({ soBot: this.tkb.bot, tri: this.tkb.tri, cap: +this.tkb.cap || 0, ...(+this.tkb.hs > 0 ? { hs: +this.tkb.hs } : {}), ...(this.tkb.moi ? { moi: 1 } : {}) }).then(() => api.msg("Tống Kim: đã mở bãi thử ở bãi này — 2 doanh hai bên chỗ bạn đứng")).catch((e) => api.msg("Tống Kim: " + e.message));
+      case "tkMo": return api.tkMo({ tri: this.tkb.tri, cap: +this.tkb.cap || 0, ...(+this.tkb.hs > 0 ? { hs: +this.tkb.hs } : {}), ...(this.tkb.moi ? { moi: 1 } : {}) }).then(() => api.msg("Tống Kim: đã mở bãi thử ở bãi này — 2 doanh hai bên chỗ bạn đứng")).catch((e) => api.msg("Tống Kim: " + e.message));
       case "tkHuy": return api.tongKim({ viec: "huy" }).then(() => api.msg("Tống Kim: đã đóng bãi thử")).catch((e) => api.msg("Tống Kim: " + e.message));
       case "tkTong": return api.tongKim({ viec: "phe", phe: 0 }).catch((e) => api.msg("Tống Kim: " + e.message));
       case "tkKim": return api.tongKim({ viec: "phe", phe: 1 }).catch((e) => api.msg("Tống Kim: " + e.message));
-      case "tkSoBot": return api.tongKim({ viec: "soBot", soBot: this.tkb.bot }).then(() => api.msg(`Tống Kim: ${this.tkb.bot} bot mỗi phe`)).catch((e) => api.msg("Tống Kim: " + e.message));
       case "tkDoiHs": return api.tongKim({ viec: "hs", hs: +this.tkb.hs }).then(() => api.msg(`Tống Kim: hệ số sát thương PK ${+this.tkb.hs}`)).catch((e) => api.msg("Tống Kim: " + e.message));
       case "tkDoiTri": return api.tongKim({ viec: "tri", tri: this.tkb.tri }).then(() => api.msg(`Tống Kim: mức thông minh ${this.tkb.tri}`)).catch((e) => api.msg("Tống Kim: " + e.message));
       // Tống Kim trận thật (đợt 2 — may-chu/tong-kim.js quanTri moTran / ketTran / huyTran; phút, cho phép số lẻ)

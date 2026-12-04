@@ -330,8 +330,7 @@ function sachDuoc(h, it) {
 function quetSapMua(bot) {
   if (!MUA_BAT) return 0;
   const h = bot.h;
-  const bm = demMua(h);
-  if (bm.dem >= MUA_NGAY || bm.tien >= MUA_TIEN) return 0;
+  const bm = demMua(h); // MIỄN TRỪ (Huy 03/12/2026): bỏ trần mua 10 món + 5M lượng/ngày — bot nhà mua theo nhu cầu + số vàng thật; vẫn đếm để đo.
   // Ngân sách = vàng hiện có − dự trữ (bm.tien đã trừ khỏi vàng lúc mua rồi, không trừ nữa).
   const nganSach = (h.gold | 0) - duTru(bot);
   if (nganSach <= 0) return 0;
@@ -372,11 +371,9 @@ function quetSapMua(bot) {
   ung.sort((a, b) => ((b.sach ? 0 : 1) - (a.sach ? 0 : 1)) || (b.gain - a.gain) || (a.gia - b.gia));
   let mua = 0;
   for (const cd of ung) {
-    if (mua >= MUA_LUOT_TOI_DA) break;
-    if (bm.dem >= MUA_NGAY || bm.tien >= MUA_TIEN) break;
+    if (mua >= MUA_LUOT_TOI_DA) break; // giữ: tối đa 2 món/chuyến (chống nặng nhịp), không phải cổng ngày
     const tra = cd.tra;
     if (!(tra > 0) || tra > (h.gold | 0) - duTru(bot)) continue;
-    if (bm.tien + tra > MUA_TIEN) continue;
     // Chụp tươi: "xem" lại sạp, khớp giá mới mua (đổi giá giữa chừng -> máy chủ từ chối, không mất tiền).
     let xem;
     try { xem = CHO.lam(bot.fakeTk, h, 0, { viec: "xem", k: cd.k }); } catch { continue; }

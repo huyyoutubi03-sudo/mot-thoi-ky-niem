@@ -21,6 +21,11 @@
 //   Tương thích cũ: VL_AI_QUAN_LY_URL/KEY/MODEL gán cho Pollinations.
 // - Module độc lập, không require npc-choi.js (tránh require vòng). Móc nối vào
 //   traLoi() xem KET-QUA.md (đoạn mã gắn, chưa áp vào npc-choi.js).
+// - Hội thoại bot-bot (Huy lệnh 14:09 02/12/2026 — việc 48): hoiChuyen() là đường
+//   RIÊNG, không qua hoi(). Khác trả lời khi được hỏi: không gắn tọa độ, không
+//   câu mẫu dự phòng — AI hỏng thì gui(null), bên gọi IM, tuyệt đối không rơi về
+//   câu cứng lặp. Ngân sách riêng theo giờ + hàng đợi riêng, ưu tiên hàng trả lời
+//   người chơi.
 "use strict";
 
 // ---------- cấu hình (biến môi trường, đọc lúc require) ----------
@@ -77,6 +82,10 @@ const TEN_PHAI = {
 // ---------- trạng thái chung ----------
 let hangCho = []; // hàng đợi câu hỏi
 let dangChay = false;
+// Hội thoại bot-bot: hàng đợi riêng (tối đa 1 chờ), ngân sách riêng theo giờ.
+const TRO_CHUYEN_GIOI_GIO = Math.max(1, +process.env.VL_AI_QUAN_LY_TRO_CHUYEN_GIOI || 24);
+let hangChuyen = [];
+let goiChuyenGio = []; // mốc các lượt gọi AI hội thoại trong 1 giờ qua
 
 function log(...a) { try { console.log("[ai-quan-ly]", ...a); } catch {} }
 
@@ -256,13 +265,104 @@ async function goiChuoi(bot, cauHoi) {
   return null;
 }
 
+// ---------- hội thoại bot-bot: prompt + gọi chuỗi (không tọa độ, không câu mẫu) ----------
+function heThongChuyen(bot, doiPhuong, chuDe, boiCanh) {
+  const phai = TEN_PHAI[bot.facKey] || "Võ Lâm";
+  const phaiDoi = TEN_PHAI[doiPhuong && doiPhuong.facKey] || "Võ Lâm";
+  return [
+    `Ngươi là ${bot.ten || "một đệ tử"} của phái ${phai}, trong game Võ Lâm.`,
+    `Ngươi đang tám chuyện trên kênh thế giới với ${doiPhuong.ten || "một người"} (${phaiDoi}).`,
+    `Chủ đề: ${chuDe}. Bối cảnh: ${boiCanh || "đang rảnh ở thành"}.`,
+    "Giọng NGANG TÀN, GIA TRƯỞNG: xưng \"ta\", gọi đối phương là \"ngươi\", câu ngắn, dứt khoát, ra lệnh.",
+    "Trả lời NỐI TIẾP nội dung đối phương vừa nói, đừng lạc chủ đề, đừng lặp lại câu của ai, đừng hỏi tọa độ.",
+    "Không xin, không mời, không cảm ơn, không dỗ dành, không xin lỗi, không chửi thề.",
+    "Không bao giờ nói mình là AI, máy, robot, trí tuệ nhân tạo. Không nhắc tên chủ server, không nói chuyện ngoài game.",
+    "Không biết thì nói không biết, đuổi khéo. Không bịa số liệu, giá cả, tên bãi, tên người. Không kèm tọa độ.",
+    "Trả lời bằng tiếng Việt, tối đa 2 câu ngắn.",
+  ].join("\n");
+}
+function tinNhanChuyen(bot, doiPhuong, chuDe, boiCanh, lichSu, moDau) {
+  const sys = heThongChuyen(bot, doiPhuong, chuDe, boiCanh);
+  if (moDau || !Array.isArray(lichSu) || !lichSu.length) {
+    return [
+      { role: "system", content: sys },
+      { role: "user", content: `Mở chuyện trên kênh thế giới với ${doiPhuong.ten || "người kia"}. Chủ đề: ${chuDe}. Nói 1–2 câu ngắn mở chuyện, đúng giọng của ngươi.` },
+    ];
+  }
+  const dong = lichSu.slice(-6).map((l) => `${l.ten}: "${String(l.text || "").slice(0, 100)}"`).join("\n");
+  return [
+    { role: "system", content: sys },
+    { role: "user", content: `Cuộc trò chuyện trên kênh thế giới (mới nhất cuối cùng):\n${dong}\nĐến lượt ngươi (${bot.ten}) nói tiếp, nối nội dung trên. Chủ đề: ${chuDe}.` },
+  ];
+}
+const MAU_TOA_DO_CHUYEN = /\(\d{3,}\s*,\s*\d{3,}\)|\(\d+\s*\/\s*\d+\)/g;
+function locCauTheGioi(text) {
+  // Lọc như trả lời thường, thêm: gỡ mọi dạng tọa độ AI bịa + rút ≤100 ký tự
+  // (trần TIN_MAX kênh thế giới) ở ranh giới từ.
+  const loc = locCau(text);
+  if (loc === null) return null;
+  let s = loc.replace(MAU_TOA_DO_CHUYEN, "").replace(/\s+([.!?…])/g, "$1").replace(/\s+/g, " ").trim();
+  if (!s) return null;
+  if (s.length > 100) {
+    const cat = s.slice(0, 100).lastIndexOf(" ");
+    s = (cat > 20 ? s.slice(0, cat) : s.slice(0, 100)).trim();
+  }
+  return s || null;
+}
+async function goiChuoiChuyen(bot, doiPhuong, chuDe, boiCanh, lichSu, moDau) {
+  const msgs = tinNhanChuyen(bot, doiPhuong, chuDe, boiCanh, lichSu, moDau);
+  for (const ten of THU_TU) {
+    if (!NHA[ten].co) continue;
+    let tho = null;
+    try {
+      if (ten === "gemini") {
+        const url = `${GEM_GOC}/models/${encodeURIComponent(GEM_MODEL)}:generateContent`;
+        const { ok, data } = await postJson(url,
+          GEM_KEY ? { "x-goog-api-key": GEM_KEY } : {},
+          {
+            systemInstruction: { parts: [{ text: msgs[0].content }] },
+            contents: [{ role: "user", parts: [{ text: msgs[1].content }] }],
+            generationConfig: { maxOutputTokens: 160, temperature: 0.8 },
+          }, TIMEOUT_MS);
+        if (!ok) continue;
+        const parts = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
+        tho = Array.isArray(parts) ? parts.filter((p) => typeof p.text === "string" && !p.thought).map((p) => p.text).join(" ") : "";
+      } else {
+        const url = ten === "pollinations" ? POLL_URL : GROQ_URL;
+        const key = ten === "pollinations" ? POLL_KEY : GROQ_KEY;
+        const model = ten === "pollinations" ? POLL_MODEL : GROQ_MODEL;
+        const { ok, data, text } = await postJson(url,
+          key ? { Authorization: "Bearer " + key } : {},
+          { model, messages: msgs, max_tokens: 160, temperature: 0.8 }, TIMEOUT_MS);
+        if (!ok) continue;
+        tho = trichOpenAI(data, text);
+        if (/free limit reached/i.test(tho)) continue;
+      }
+    } catch { continue; }
+    if (!tho || !tho.trim()) continue;
+    const loc = locCauTheGioi(tho);
+    if (loc === null) continue;
+    return loc;
+  }
+  return null;
+}
+
 // ---------- hàng đợi: xử lý tuần tự, không chặn vòng lặp bot ----------
 async function chayHang() {
   if (dangChay) return;
   dangChay = true;
   try {
-    while (hangCho.length) {
-      const job = hangCho.shift();
+    while (hangCho.length || hangChuyen.length) {
+      const job = hangCho.shift() || hangChuyen.shift();
+      if (!job) break;
+      if (job.loai === "troChuyen") {
+        // Hội thoại: ưu tiên sau câu hỏi người chơi; hỏng thì gui(null) — im.
+        goiChuyenGio.push(Date.now());
+        let tra = null;
+        try { tra = await goiChuoiChuyen(job.bot, job.doiPhuong, job.chuDe, job.boiCanh, job.lichSu, job.moDau); } catch { tra = null; }
+        try { job.gui(tra); } catch (e) { log("gửi hội thoại lỗi:", e.message); }
+        continue;
+      }
       let tra = null;
       try { tra = await goiChuoi(job.bot, job.cauHoi); } catch { tra = null; }
       try {
@@ -303,7 +403,25 @@ function hoi({ bot, cauHoi, rieng, gui, duPhong }) {
 }
 
 function bat() { return BAT; }
-function trangThai() { return { bat: BAT, dangChay, hangCho: hangCho.length, cachMs: CACH_MS, timeoutMs: TIMEOUT_MS, hangToiDa: HANG_TOI_DA, thuTu: THU_TU.slice(), nha: THU_TU.map((t) => ({ ten: t, co: NHA[t].co })), url: POLL_URL, model: POLL_MODEL, coKhoa: !!POLL_KEY }; }
-function _datLai() { hangCho = []; } // chỉ dùng cho harness kiểm chứng
+function trangThai() { return { bat: BAT, dangChay, hangCho: hangCho.length, cachMs: CACH_MS, timeoutMs: TIMEOUT_MS, hangToiDa: HANG_TOI_DA, thuTu: THU_TU.slice(), nha: THU_TU.map((t) => ({ ten: t, co: NHA[t].co })), url: POLL_URL, model: POLL_MODEL, coKhoa: !!POLL_KEY, hangChuyen: hangChuyen.length, troChuyenGioi: TRO_CHUYEN_GIOI_GIO, troChuyenDaGoi: goiChuyenGio.filter((t) => Date.now() - t < 3600e3).length }; }
+function _datLai() { hangCho = []; hangChuyen = []; goiChuyenGio = []; } // chỉ dùng cho harness kiểm chứng
 
-module.exports = { bat, hoi, locCau, heThong, toaDoCua, kemToaDo, trangThai, _datLai };
+// ---------- hội thoại bot-bot ----------
+// hoiChuyen({ bot, doiPhuong, chuDe, boiCanh, lichSu, moDau, gui })
+// - gui(text|null): nhận câu AI đã lọc (≤100 ký tự, không tọa độ), hoặc null
+//   khi AI hỏng/hết ngân sách — bên gọi IM, không câu mẫu, không gửi gì.
+// - Trả về true = đã nhận vào hàng; false = không nhận (tắt / hàng đầy / hết
+//   ngân sách giờ) — bên gọi cũng im, không tự nói.
+function hoiChuyen({ bot, doiPhuong, chuDe, boiCanh, lichSu, moDau, gui }) {
+  if (!BAT) return false;
+  if (typeof gui !== "function" || !bot || !bot.ten) return false;
+  if (hangChuyen.length >= 1) return false; // chỉ 1 cuộc chờ — khỏi dồn lượt AI
+  const gio = Date.now() - 3600e3;
+  goiChuyenGio = goiChuyenGio.filter((t) => t > gio);
+  if (goiChuyenGio.length >= TRO_CHUYEN_GIOI_GIO) return false;
+  hangChuyen.push({ loai: "troChuyen", bot: { ...bot }, doiPhuong: doiPhuong ? { ...doiPhuong } : {}, chuDe: String(chuDe || "chuyện giang hồ"), boiCanh: String(boiCanh || ""), lichSu: Array.isArray(lichSu) ? lichSu.slice(-6) : [], moDau: !!moDau, gui });
+  void chayHang();
+  return true;
+}
+
+module.exports = { bat, hoi, hoiChuyen, locCau, locCauTheGioi, heThong, heThongChuyen, toaDoCua, kemToaDo, trangThai, _datLai };

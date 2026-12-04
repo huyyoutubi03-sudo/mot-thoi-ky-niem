@@ -12,8 +12,9 @@
 //     đội qua ứng cứu. GIỮ NGUYÊN "đánh tới chết, không rút lui" (29/11/2026):
 //     không còn lệnh "rut" tự động — "rut" chỉ còn từ lệnh tay quản trị.
 //   - Đội là nhóm chỉ huy (chiaDoi), KHÔNG phải tổ đội thật trong game
-//     (vào trận bot rời tổ đội — tong-kim.js roiDoi). Bot mẫu (themBot) do
-//     trình duyệt chủ trận lái (tkbot.js), KHÔNG theo bảng chỉ huy này.
+//     (vào trận bot rời tổ đội — tong-kim.js roiDoi). Dàn bot thật
+//     (botVao/botVaoThu) theo bảng chỉ huy này qua npc-choi.js hdTkTick;
+//     bot giả đã gỡ hẳn (Huy 14:06 03/12/2026).
 //   - Cổng: đúng tên test1/test2 như camera (thuong-de.js TEN_DUOC_CAMERA) + tàng hình (tang-hinh.js DUOC_TANG_HINH).
 //     test2 không phải admin nên KHÔNG đi qua đường tk.admin.
 //   - Logic chỉ huy đặt ở đây; móc tối thiểu vào tong-kim.js (export vị trí + cờ thu) và npc-choi.js (1 điểm
@@ -246,9 +247,10 @@ function xoayBiDuyet(D, phe, sq) {
   return true;
 }
 
-// Áp lực địch ở 1 cổng phe mình: bot mẫu + quân địch còn sống mà chủ trận
+// Áp lực địch ở 1 cổng phe mình: quân địch còn sống mà chủ trận
 // báo vị trí (D.vt) trong bán kính CONG_BK quanh tâm cổng. D.nguoi (người +
-// bot acc) không có tọa độ sống phía máy chủ nên không đếm được ở đây.
+// bot acc) không có tọa độ sống phía máy chủ nên không đếm được ở đây
+// (bot giả đã gỡ — trước đây đếm cả bot mẫu qua D.bot).
 function apLucCong(D, phe, tamCong) {
   if (!tamCong) return 0;
   const [gx, gy] = tamCong;
@@ -518,7 +520,7 @@ function xem() {
     tay: !!sq.tay, danhPhut: Math.round(sq.danhGiay / 6) / 10, trang: sq.trang, nhap: sq.nhap, duoi: sq.duoi != null ? sq.duoi : null,
     cuuCong: sq.cuuCong, xoayN: sq.xoayN || 0,
   })));
-  const botMay = [0, 1].map((phe) => [...D.bot.values()].filter((b) => b.phe === phe && !b.chet).length);
+  const botMay = [0, 1].map((phe) => [...D.nguoi.values()].filter((m) => m.bot && m.phe === phe && (m.hp == null || m.hp > 0)).length); // bot thật còn sống mỗi phe (bot giả đã gỡ)
   const gC = congCua(D);
   return { mo: true, thu: !!D.thu, pha: D.ket ? "xong" : t < D.kc ? "bd" : "danh", diem: D.diem.slice(), het: D.het, kc: D.kc,
     doi, botMay, suKien: st.suKien.slice(-5), cong: gC ? gC.map((g) => ({ cong: g.cong, giua: g.giua + 1 })) : null };

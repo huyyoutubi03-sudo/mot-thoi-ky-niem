@@ -1995,8 +1995,6 @@
   "_muaLai": "Mua lại đồ đã bán cho NPC (anh 13/11 lượt 88 — may-chu/do.js giuMuaLai / act muaLai; nút Mua lại ở khung cửa hàng — src/game/windows.js): món bán ở cửa hàng hoặc Trợ Thủ tự bán ở thành giữ phut phút (5), giá mua lại = số tiền đã nhận × heSo (50), giữ tối đa toiDa món (30, mới nhất trước). Món về túi đúng như lúc bán.",
   "tongKim": {
     "bat": true,
-    "soBot": 10,
-    "soBotMax": 60,
     "tri": 3,
     "lechCap": 10,
     "hoiSinh": 5,

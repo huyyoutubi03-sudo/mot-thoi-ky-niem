@@ -70,6 +70,21 @@ function tt(h) {
 }
 const duCap = (h) => (h.lvl || 1) >= CF.cap;
 const chuaDuCap = () => talk(`Cấp ${CF.cap} trở lên mới nhận được nhiệm vụ Võ Lâm Minh Chủ. Luyện thêm đi!`);
+// Nhận diện bot nhà (MIỄN TRỪ — Huy 03/12/2026): cùng mẫu chuyen-sinh.js.
+// lam() tính 1 lần rồi truyền vào 3 hàm nhận — bot nhà bỏ cổng cấp 120.
+let _botAcct = null, _botAcctLuc = 0;
+function laBot(tk) {
+  try {
+    const f = path.join(__dirname, process.env.VL_NPC_CHOI_CONFIG || "npc-choi-config.json");
+    const now = Date.now();
+    if (!_botAcct || now - _botAcctLuc > 60000) {
+      const cfg = JSON.parse(fs.readFileSync(f, "utf8"));
+      _botAcct = new Set((cfg.bots || cfg || []).map((x) => String((x && x.acct) || x.ten || x).split("|")[0]));
+      _botAcctLuc = now;
+    }
+    return _botAcct.has(String(tk || "").split("|")[0]);
+  } catch { return false; }
+}
 
 // ---------- giết quái ----------
 // bãi train vào được, cấp thấp nhất trong [cấp − duoi, cấp] (anh 03/11); không có thì bãi vào được cấp cao nhất
@@ -80,8 +95,8 @@ function chonBai(h) {
   return L.length ? L[Math.floor(Math.random() * L.length)] : null;
 }
 const nhacGiet = (h, G0) => `Còn ${G(G0.can - G0.n)} cái ${Y(thuong(G0.ten))} nữa mới xong. Đi ${R(thuong(G0.tenBai))} đánh tiếp đi, đừng lề mề! (đã đánh ${G0.n}/${G0.can})`;
-function nhanGiet(h) {
-  if (!duCap(h)) return chuaDuCap();
+function nhanGiet(h, bot) {
+  if (!bot && !duCap(h)) return chuaDuCap();
   const P = tt(h);
   if (P.xong.giet) return talk(`Lũ người xấu hôm nay không dám bén mảng tới nữa. Mai quay lại!`);
   if (P.giet) return talk(nhacGiet(h, P.giet));
@@ -152,8 +167,8 @@ function suaThu(h, P) {
   return cu;
 }
 const doiThu = (h, P, cu) => talk(`${Y(cu)} ở nơi ngươi chưa đủ sức tới. Mang thư này cho ${Y(P.thu.ai)} ở ${R(P.thu.noi)} thay ta. Thư gấp lắm!`);
-function nhanThu(h) {
-  if (!duCap(h)) return chuaDuCap();
+function nhanThu(h, bot) {
+  if (!bot && !duCap(h)) return chuaDuCap();
   const P = tt(h);
   if (P.xong.thu) return talk(`Người đó nhận được thư của ta rồi. Việc của ngươi xong.`);
   if (P.thu) {
@@ -201,8 +216,8 @@ function traoThu(h, tk, ai) {
 }
 
 // ---------- thu thập ----------
-function nhanHai(h) {
-  if (!duCap(h)) return chuaDuCap();
+function nhanHai(h, bot) {
+  if (!bot && !duCap(h)) return chuaDuCap();
   const P = tt(h);
   if (P.xong.hai) return talk(`Ta tặng hoa cho sư bá rồi. Việc của ngươi xong.`);
   if (P.hai) return talk(`Thu đủ ${G(P.hai.can)} cây ${Y(P.hai.ten)} chưa? Đi ${R(P.hai.tenBai)} hái ngay đi, sinh nhật sư phụ ta sắp tới rồi. (đang có ${dem(h.bag, LOAI.get(P.hai.loai).mon)}/${P.hai.can})`);
@@ -284,9 +299,9 @@ function lam(h, b, tk) {
     case "mo": return say(LOI_MO, [["Ta đến nhận nhiệm vụ Võ Lâm Minh Chủ", "nhan"], ["Ta đến nhận thưởng nhiệm vụ", "thuong"], ["Kết thúc đối thoại", null]]);
     case "nhan": return say(LOI_NHAN(), [["Nhận nhiệm vụ giết quái", "nhanGiet"], ["Nhận nhiệm vụ đối thoại", "nhanThu"], ["Nhận nhiệm vụ thu thập", "nhanHai"], ["Ta làm mất thư của ngươi rồi.", "matThu"], ["Trở lại", "mo"]]);
     case "thuong": return say(LOI_NHAN(), [["Nhận phần thưởng nhiệm vụ giết quái", "xongGiet"], ["Nhận phần thưởng nhiệm vụ đối thoại", "xongThu"], ["Nhận phần thưởng nhiệm vụ thu thập", "xongHai"], ["Trở lại", "mo"]]);
-    case "nhanGiet": return nhanGiet(h);
-    case "nhanThu": return nhanThu(h);
-    case "nhanHai": return nhanHai(h);
+    case "nhanGiet": return nhanGiet(h, laBot(tk));
+    case "nhanThu": return nhanThu(h, laBot(tk));
+    case "nhanHai": return nhanHai(h, laBot(tk));
     case "matThu": return matThu(h);
     case "xongGiet": return xongGiet(h, tk);
     case "xongThu": return xongThu(h, tk);

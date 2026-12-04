@@ -963,9 +963,9 @@ async function xuLyApi(req, res, p) {
       if (tao.length) NK.ghi("qt", tk.ten, h.name, `Công cụ thử tạo / sửa ${tao.length} trang bị: ${tao.slice(0, 8).map((o) => `${DO.tenMon(o).trim()} [${(o.d || []).map((l) => l.join("=")).join(", ")}]`).join("; ")}`, { mon: tao.slice(0, 8).map(NK.mon) });
       return guiJson(res, 200, { nv: nvCua(h), tui: tuiCua(h), ...(body.hero && body.hero.skLuyen ? { luyen: DO.luyenCua(h) } : {}) }); // skLuyen: công cụ thử đặt cấp chiêu luyện (anh 17/11)
     }
-    // Tống Kim bãi thử (chỉ tài khoản quản trị — may-chu/tong-kim.js): { viec: "mo" (bai, trai, soBot?, tri?, cap?, hs?) | "huy" | "xem" | "phe" (phe) |
-    // "soBot" (soBot) | "tri" (tri) | "hs" (hs — hệ số sát thương PK) } -> { ok?, s }; trận theo lịch (thử nhanh — anh 06/11): "moTran" (baoDanh, danh, soai1,
-    // soai2 — phút, số lẻ được; vaoMuon?, soBot?, thienTu?) | "ketTran" | "huyTran" -> { ok, l (lịch), s? }
+    // Tống Kim bãi thử (chỉ tài khoản quản trị — may-chu/tong-kim.js): { viec: "mo" (bai, trai, tri?, cap?, hs?) | "huy" | "xem" | "phe" (phe) |
+    // "tri" (tri) | "hs" (hs — hệ số sát thương PK) } -> { ok?, s }; trận theo lịch (thử nhanh — anh 06/11): "moTran" (baoDanh, danh, soai1,
+    // soai2 — phút, số lẻ được; vaoMuon?, thienTu?) | "ketTran" | "huyTran" -> { ok, l (lịch), s? }
     if (p === "/api/tong-kim-qt" && m === "POST") { if (!tk.admin) return loi(res, 403, "Chỉ tài khoản quản trị mới được vào."); return guiJson(res, 200, TKM.quanTri(body, tk)); }
     // Bảng chỉ huy tổ đội Tống Kim (chi-huy-tk.js — Huy 22:09/22:21 27/11/2026): chỉ test1/test2 (cổng như camera/ẩn thân, KHÔNG phải tk.admin để test2 điều khiển được)
     if (p === "/api/chi-huy-tk" && m === "POST") { const CH = require("./chi-huy-tk"); if (!CH.DUOC.has(tk.ten)) return loi(res, 403, "Chỉ test1/test2 mới điều khiển tổ đội Tống Kim được."); return guiJson(res, 200, CH.lam(tk, body)); }

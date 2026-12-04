@@ -59,10 +59,12 @@ function tapBotAcct() {
   return _botAcct;
 }
 // key = "tên-tài-khoản|ô" (api.js / bot.key của npc-choi.js) — thiếu key thì không miễn (an toàn).
+// MIỄN TRỪ (Huy 03/12/2026): bot nhà miễn phí chuyển sinh MỌI vòng (trước đây
+// chỉ vòng 10 — Huy chốt 15:44 28/11/2026). Người chơi vẫn nộp phí đủ mọi vòng.
 function botMienPhi(key, vong) {
   if (!key) return false;
   const ten = String(key).split("|")[0];
-  return !!ten && (vong | 0) === TOI_DA && tapBotAcct().has(ten);
+  return !!ten && tapBotAcct().has(ten);
 }
 const HON = "qk:1001"; // Linh Hồn Chiến (assets/data/ky-tran-cac.json — món mới của đợt này, dung: null, xếp chồng như Kỳ Trân Các)
 const BANG_HON = { [HON]: 0.4 }; // 40%/con — 1 lượt roiDacBiet, tối đa 1 hồn/con (Huy chốt 40% lúc 06:59 ngày 27/11/2026, từ 20%)
@@ -160,6 +162,10 @@ function nhan(h, key) {
 
 // ---------- giết quái (do.js gietQuai gọi — như minh-chu.js giet / nguon-su-kien.js demGiet) ----------
 // -> { tin } (câu báo tiến độ) | { roiHon: 1 } (bước 2, trùm/tinh anh: do.js roiDacBiet 40%) | null
+// Dấu nhận diện bot nhà: h.botHam do npc-choi.js hetTran() ghi bền (mốc trần
+// exp/ngày). Người chơi không bao giờ có trường này — an toàn tuyệt đối.
+// MIỄN TRỪ (Huy 03/12/2026): bot nhà không chịu trần ngày của chuyển sinh.
+const laBotH = (h) => !!(h && h.botHam && typeof h.botHam === "object");
 function demGiet(h, info) {
   const D = lay(h); if (!D) return null;
   const boss = !!(info && info.boss), ta = !!(info && info.ta);
@@ -168,7 +174,7 @@ function demGiet(h, info) {
   ngayMoi(D);
   const M = muc(D.vong);
   if (Math.abs((info.L | 0) - (h.lvl || 1)) > 9) return null; // ngang cấp ±9 cấp mới tính
-  if (D.quai >= M.quai || D.quaiNgay >= M.tranQuai) return null; // đủ tổng / đủ trần ngày: không tính thêm
+  if (D.quai >= M.quai || (!laBotH(h) && D.quaiNgay >= M.tranQuai)) return null; // đủ tổng / đủ trần ngày: không tính thêm
   D.quai++; D.quaiNgay++;
   if (D.quai >= M.quai) { D.buoc = 2; return { tin: `Chuyển sinh: đủ ${M.quai} quái ngang cấp rồi. Đi đánh trùm, tinh anh mà lấy Linh Hồn Chiến về đây.` }; }
   return D.quai % 100 === 0 ? { tin: `Chuyển sinh: giết quái ngang cấp ${D.quai}/${M.quai} (hôm nay ${D.quaiNgay}/${M.tranQuai}).` } : null;
@@ -182,10 +188,10 @@ function nop(h) {
   const M = muc(D.vong), con = M.hon - D.hon;
   if (con <= 0) { D.buoc = 3; return khung(h); }
   const ngayCon = M.tranHon - D.honNgay;
-  if (ngayCon <= 0) return say(`Hôm nay ta đã nhận đủ ${Y(M.tranHon + " hồn")} rồi. Mai mang tới, đừng có lải nhải.`, KET);
+  if (!laBotH(h) && ngayCon <= 0) return say(`Hôm nay ta đã nhận đủ ${Y(M.tranHon + " hồn")} rồi. Mai mang tới, đừng có lải nhải.`, KET);
   const co = demHon(h);
   if (!co) return say("Trong hành trang không có Linh Hồn Chiến nào cả. Đi đánh trùm, tinh anh mà lấy — đừng có tới tay không.", KET);
-  let layN = Math.min(con, ngayCon, co), rest = layN;
+  let layN = Math.min(con, laBotH(h) ? co : ngayCon, co), rest = layN;
   h.bag = (h.bag || []).filter((it) => {
     if (!it || it.k !== HON || rest <= 0) return true;
     const n = (it.n | 0) || 1;
@@ -208,7 +214,7 @@ function ghiDau(ten, tenNv) {
     const D = lay(h); if (!D || D.buoc !== 3) return 0;
     ngayMoi(D);
     const M = muc(D.vong);
-    if (D.dau >= M.dau || D.dauNgay >= M.tranDau) return 0;
+    if (D.dau >= M.dau || (!laBot(ten) && D.dauNgay >= M.tranDau)) return 0; // MIỄN TRỪ: bot nhà không chịu trần 1 dấu/ngày
     D.dau++; D.dauNgay++;
     if (D.dau >= M.dau) D.buoc = 4;
     DL.ghiTk(acc);
@@ -245,7 +251,7 @@ function xacNhan(h, kieu, key) {
   ngayMoi(D);
   const M = muc(D.vong);
   if (D.quai < M.quai || D.hon < M.hon || D.dau < M.dau) return khung(h, "Chưa đủ đâu — làm cho xong 3 bước rồi hãy tới.");
-  const phi = botMienPhi(key, D.vong) ? 0 : M.phi; // Huy chốt 15:44 28/11/2026: vòng 10 miễn phí cho bot
+  const phi = botMienPhi(key, D.vong) ? 0 : M.phi; // MIỄN TRỪ (Huy 03/12/2026): bot nhà miễn phí mọi vòng (trước đây chỉ vòng 10 — Huy chốt 15:44 28/11/2026)
   if ((h.gold | 0) < phi) loi(`Thiếu tiền rồi. Cần ${N.tien(phi)}, ngươi chỉ có ${N.tien(h.gold | 0)} — đi kiếm đủ rồi hãy quay lại.`);
   if (phi) h.gold -= phi;
   const lanTruoc = Math.min(TOI_DA, (h.reborn | 0) + 1);
@@ -293,5 +299,5 @@ const tomTat = (h) => {
 };
 
 // muc/lamChuyenSinh xuất thêm CHỈ cho migration/test (migration-bot-chuyen-sinh-9.js, harness Q6) —
-// game không gọi trực tiếp; mọi chuyển sinh thật vẫn đi qua lam()/xacNhan() + trần ngày + phí.
+// game không gọi trực tiếp; mọi chuyển sinh thật vẫn đi qua lam()/xacNhan() + trần ngày (người chơi) + phí (người chơi; bot nhà miễn phí mọi vòng + miễn trần ngày).
 module.exports = { lam, tomTat, demGiet, ghiDau, muc, lamChuyenSinh, botMienPhi, laBot, vongNgauNhien, tronVong, HON, BANG_HON, VONG, TOI_DA, THUONG_PCT, TIEM_NANG, KIEU_VONG, KIEU_HOP_LE };

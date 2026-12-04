@@ -277,10 +277,13 @@ function tvn(kn, tin) {
 function tvChet(kn, tin) {
   const cap = capDau.get(kn.ten); if (!cap) return;
   const tu = typeof tin.tu === "string" ? TG.timTen(tin.tu) : null;
-  if (!tu || tu !== cap.doiThu) return;
+  // Người gửi là một bên của trận thì tin báo chết luôn có hiệu lực: tên đối
+  // thủ không giải được (hiện diện cũ quá 6 giây) cũng không được nuốt tin —
+  // bên gửi chính là bên đã ngã, bên kia thắng (tự thua, không lợi gì).
+  const thang = tu && tu === cap.doiThu ? tu : cap.doiThu;
   if (Date.now() - (cap.chetLuc || 0) < 3000) return;
   cap.chetLuc = Date.now();
-  ketThuc(cap, "chet", "", tu);
+  ketThuc(cap, "chet", "", thang);
 }
 try {
   const W = WS();

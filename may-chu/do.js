@@ -254,14 +254,14 @@ const FARM = new Set(["chính", "phụ"]);
 // bãi train mở theo cấp (cau-hinh.json vaoBai — anh 25/10): cấp ≥ cấp thấp nhất của bãi − thieuCap. GIỐNG src/game/main.js capVao
 const VB = { thieuCap: 0, ...(CFG.vaoBai || {}) };
 const capVao = (Z) => (FARM.has(Z.kind) ? Math.max(1, (Z.lo | 0) - (VB.thieuCap | 0)) : 1);
-// Đích Thần Hành Phù (luật di chuyển — Huy chốt 16:34 28/11/2026): mọi zone đi được — thành/thôn + bãi chính/phụ đã có dữ liệu; trừ loại đặc biệt (thuyền/ải/tongkim/viêm đế/đua ngựa/lôi đài/đảo/chiến), khu bang, điểm báo danh, bờ Bắc (chiThuyen), bản gương (goc), chỗ đang đứng và loaiTru trong cau-hinh.json; bãi lọc theo cấp vào như Xa phu (capVao). Thành/thôn trước, bãi theo cấp thấp trước. Đích mới tự thêm khi mở thêm thành/bãi.
+// Đích Thần Hành Phù (luật di chuyển — Huy chốt 16:34 28/11/2026): mọi zone đi được — thành/thôn + bãi chính/phụ đã có dữ liệu; trừ loại đặc biệt (thuyền/ải/tongkim/viêm đế/đua ngựa/lôi đài/đảo/chiến), khu bang, bờ Bắc (chiThuyen), bản gương (goc), chỗ đang đứng và loaiTru trong cau-hinh.json; Điểm báo danh Tống Kim (325, kind "thành" + tkBd) vào như thành (Huy lệnh 30/11/2026); bãi lọc theo cấp vào như Xa phu (capVao). Thành/thôn trước, bãi theo cấp thấp trước. Đích mới tự thêm khi mở thêm thành/bãi.
 const DC_LOAI_KIND = new Set(["thuyền", "ải", "tongkim", "viêm đế", "đua ngựa", "lôi đài", "đảo", "chiến"]);
 function diemThanHanh(h, zHien) {
   const tru = new Set((((CFG.luatDiChuyen || {}).loaiTru) || []).map((x) => +x));
   const ds = [];
   for (const Z of ZONES.values()) {
     if (!Z || (Z.id | 0) === (zHien | 0) || tru.has(Z.id | 0)) continue;
-    if (Z.tkBd || Z.bang || Z.chiThuyen || Z.goc) continue;
+    if (Z.bang || Z.chiThuyen || Z.goc) continue; // tkBd (Điểm báo danh 325) KHÔNG loại nữa: vào như thành — Huy lệnh 30/11/2026
     if (DC_LOAI_KIND.has(Z.kind)) continue;
     const laThanh = Z.kind === "thành" || Z.kind === "thôn";
     if (!laThanh && !FARM.has(Z.kind)) continue;

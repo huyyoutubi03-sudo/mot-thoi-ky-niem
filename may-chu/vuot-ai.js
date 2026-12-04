@@ -44,6 +44,22 @@ const BHO = () => require("./bang-hoi.js"); // bang hội đợt 2: cống hiế
 const MT = require("./mau-tin.js"); // màu chữ tin hệ thống: tên nhân vật, phần thưởng (anh 13/11)
 
 const N = DO.NOI, loi = N.loi;
+// Nhận diện bot nhà (MIỄN TRỪ — Huy 03/12/2026): cùng mẫu chuyen-sinh.js.
+// Bot nhà bỏ giới hạn 4 lượt/ngày (mo + vaoDoi); giữ dải cấp, đội trưởng,
+// tối thiểu đội, phí theo lượt (phiLan kẹp ở mức cao nhất, không bùng).
+let _botAcct = null, _botAcctLuc = 0;
+function laBot(tk) {
+  try {
+    const f = path.join(__dirname, process.env.VL_NPC_CHOI_CONFIG || "npc-choi-config.json");
+    const now = Date.now();
+    if (!_botAcct || now - _botAcctLuc > 60000) {
+      const cfg = JSON.parse(fs.readFileSync(f, "utf8"));
+      _botAcct = new Set((cfg.bots || cfg || []).map((x) => String((x && x.acct) || x.ten || x).split("|")[0]));
+      _botAcctLuc = now;
+    }
+    return _botAcct.has(String(tk || "").split("|")[0]);
+  } catch { return false; }
+}
 // anh 16/11 — Báo Đáp Ân Sư (may-chu/bao-dap-an-su.js, nạp lúc dùng): xong trọn ải -> món sự kiện (thuongNguon "vuotAi") cho người đi 1 mình (nhanGiet) / mỗi người
 // còn trong ải (tổ đội: xongDotP ghi r.ev vào CHO, nhanPhong trao). Module thiếu / ném lỗi -> [] (thưởng ải như cũ); món chưa có trong kho đồ thì bỏ
 const BD = () => require("./bao-dap-an-su");
@@ -279,7 +295,7 @@ function mo(h, tk) {
   const S = tt(h), B = bacCua(h), D = dangCua(h);
   if (!B) return say(`Đạt ${R("cấp " + VA.cap[0].lo)} trở lên mới tham gia được Thách thức thời gian.`, [dong]);
   if (D && !D.ket) return say("Ngươi đang làm nhiệm vụ Thách thức thời gian. Quay lại ải đi!", [["Trở lại ải", "veAi"], dong]);
-  if (S.luot >= CF.luot) return say(`Thách thức thời gian mỗi ngày chỉ tham gia được ${CF.luot} lần. Ngươi hết lượt rồi. Mai quay lại!`, [dong]);
+  if (!laBot(tk && tk.ten) && S.luot >= CF.luot) return say(`Thách thức thời gian mỗi ngày chỉ tham gia được ${CF.luot} lần. Ngươi hết lượt rồi. Mai quay lại!`, [dong]);
   const T = doiCua(tk && tk.ten);
   if (T && T.truong !== tk.ten) return say(`Phải là ${R("đội trưởng")} mới báo danh được 'Nhiệm vụ Thách thức thời gian'.`, [dong]);
   // anh 16/11: tổ đội tối thiểu toiThieu người (vao gọi lại mo — chặn luôn đường 1 người và đội vừa có người rời)
@@ -318,7 +334,7 @@ function vaoDoi(h, tk, T) {
     if (!BA) return say(`Trong đội có thành viên ${Y(ten)} chưa đạt ${R("cấp " + VA.cap[0].lo)}. Kiểm tra lại rồi báo danh!`, [dong]);
     if (BA.cap !== B.cap) return say(B.cap === 1 ? `Trong đội có thành viên vượt ${R("cấp 90")} (${Y(ten)}). Kiểm tra lại rồi báo danh!` : `Trong đội có thành viên chưa đạt ${R("cấp 90")} (${Y(ten)}). Kiểm tra lại rồi báo danh!`, [dong]);
     if (D && !D.ket) return say(`Thành viên ${Y(ten)} đang làm nhiệm vụ Thách thức thời gian.`, [dong]);
-    if (S.luot >= CF.luot) return say(`Thách thức thời gian mỗi ngày chỉ tham gia được ${CF.luot} lần. ${Y(ten)} hết lượt rồi. Mai quay lại!`, [dong]);
+    if (!laBot(a) && S.luot >= CF.luot) return say(`Thách thức thời gian mỗi ngày chỉ tham gia được ${CF.luot} lần. ${Y(ten)} hết lượt rồi. Mai quay lại!`, [dong]);
     const f = phiLan(S.luot), gs = gianCo(hA, B.cap);
     if ((hA.gold || 0) < f.tien) return say(`Thành viên ${Y(ten)} tham gia lần thứ ${S.luot + 1} cần ${R(van(f.tien))} — chưa đủ tiền.`, [dong]);
     if (soGian(gs) < f.gian) return say(`${TEN}: Trong đội có người thiếu Sát Thủ Giản ${B.cap === 2 ? "cấp 90" : "cấp 20–80"}: ${Y(ten)} lần thứ ${S.luot + 1} cần ${R(f.gian)} (đang có ${soGian(gs)}). Kiểm tra lại rồi báo danh!`, [dong]);

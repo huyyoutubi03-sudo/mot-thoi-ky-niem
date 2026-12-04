@@ -72,7 +72,7 @@ const DUR = { run: 14 * TICK, stand: { m: 25 * TICK, f: 45 * TICK }, attack: 18 
 // 2 bot Tống Kim cùng phe giãn tối thiểu (separate — anh 06/11 "đứng chụm vào hết"; tkbot.js GIAN cho chỗ đứng đánh). Anh 06/11 lần 2 "hay đẩy nhau":
 // chỉ nắn con đang chạy (đẩy nhẹ), con đứng / đang đánh không bao giờ bị đẩy trượt — giãn nhờ chỗ đứng (tkbot.js tkChoDanh, vòng quanh con đầu nhóm)
 const BOT_GIAN = 44;
-const RL_THANLONG = { R: 85, TOC: 16, GAN: 170, LUA_LEN: 0.78, LUA_MS: 0.13, BUOC: 26 }; // Thần Long: bán kính đi lại, tốc độ px/s, khoảng dừng khi có người gần, độ dài + nhịp 1 lượt phun lửa, độ dài 1 bước chân (nhịp bước gắn theo quãng đường như nhân vật người)
+const RL_THANLONG = { R: 0, TOC: 16, GAN: 170, LUA_LEN: 0.78, LUA_MS: 0.13, BUOC: 26 }; // Thần Long: bán kính đi lại, tốc độ px/s, khoảng dừng khi có người gần, độ dài + nhịp 1 lượt phun lửa, độ dài 1 bước chân (nhịp bước gắn theo quãng đường như nhân vật người)
 // Lửa phun bằng code (Huy lệnh 19:41 29/11/2026 — khung SPR chỉ giữ thân sạch A/B, không vẽ lửa chết):
 // cột lửa Thiên Nhẫn sẵn có (6 khung, khung 5 rỗng, khung 0 chỉ có đĩa đất nên không dùng), vẽ trực tiếp
 // bằng VoCongPack.draw trong veThanLong để tia kế thừa thở/lắc/lật và bị vật che như thân. Neo đo từ
@@ -80,7 +80,204 @@ const RL_THANLONG = { R: 85, TOC: 16, GAN: 170, LUA_LEN: 0.78, LUA_MS: 0.13, BUO
 const RL_LUA_SPR = "150-thiennhan-ma-am-cot-lua"; // assets/web/vocong/spr/150-thiennhan-ma-am-cot-lua.spr, cx 80/cy 230, blend alpha
 const RL_LUA_KHUNG = [1, 2, 3, 4, 3, 2]; // 6 pha × 0,13 s = 0,78 s: to dần rồi nhỏ lại như nhịp khung lửa cũ 18–23
 const RL_LUA_TO = 0.33; // tỉ lệ thu nhỏ (VC.draw nhân thêm scale kho 0,75): tia rộng ~28 px, vừa khe miệng–ngọc 50 px
-const RL_LUA_X = 1, RL_LUA_Y = -87; // neo (cx,cy) của cột lửa đặt vào điểm này so với chân vẽ (x,y)
+const RL_LUA_X = 1, RL_LUA_Y = -87;
+// --- R2-vong2: sóng phân đoạn (rong-phan-doan-2.js, bỏ export) ---
+// Phuong an R2 (sua lai, vong 2) — Than phan doan uon NHE bang code.
+//
+// Vai thiet ke giao san pham, KHONG sua file game. File nay gom:
+//  (1) hang RL_UON2 + ham song (dxDai/dyDai/doanRong), ham moc
+//      miengNgoc(t) + luaNeo(t, khungLua, scale) — neo lua theo mieng
+//      DANG UON tai moi thoi diem, khong co dinh;
+//  (2) drawCoiled — ghep vao NpcPack, CHI dung API cong khai
+//      (act/frameAt/row + tamHinh moi, xem khoi TAMHINH duoi) — KHONG
+//      cham this._sheets / this._sheet; neu tamHinh chua co thi roi ve
+//      ve thuong (khong uon), khong vo;
+//  (3) veThanLongPhanDoan2 — thay veThanLong, giu lich lua + lat mem,
+//      luon khung 0 (ke ca luc phun lua), rong KHONG doi vi tri.
+// Art goc: SPR A2 da duyet, md5 3ae0109fb9cbb6345189fe32a9ec9431,
+// KHONG doi art goc.
+//
+// NGUYEN TAC (Huy 13:50 04/12/2026): uon NHE (giua than <= 2 px),
+// cham (chu ky 5,28 s, an theo nhip tho), dau gan nhu dung yen,
+// duoi tre pha, chan dung yen, lua ra DUNG TU MIENG o moi khung hinh
+// cua luot phun, chi phun o dinh tho ra (dau hoi ngang truoc).
+// Hang so SONG PHAI GIONG HET trong mo-phong-phan-doan-2.py — doi mot
+// ben thi doi ca hai ben.
+
+// ---- TAMHINH: phuong thuc cong khai can THEM vao class NpcPack ----
+// (src/npc/npc-pack.js, dat canh draw(). Chi code TRONG class moi duoc
+// cham _sheets/_sheet — drawCoiled o ngoai khong bao gio cham toi.)
+//   tamHinh(type, act) {
+//     const A = this.act(type, act);
+//     if (!A) return null;
+//     const S = this._sheets.get(A.file);
+//     if (!S) { this._sheet(A.file); return null; }
+//     return { canvas: S.canvas, rects: S.rects, file: S.file };
+//   }
+// Neu vai code KHONG them tamHinh: drawCoiled tu roi ve draw() thuong
+// (rong dung yen, khong uon) — vai kiem chung PHAI assert
+// typeof npc.tamHinh === 'function' truoc khi ket luan co uon hay khong.
+// retain() khi doi bai an toan: tamHinh kich tai lai nhu draw() goc.
+
+const RL_UON2 = {
+  T: 5.28, // chu ky song = chu ky tho (giay) — 24 khung x 220 ms cua R1
+  K_PHA: 1.6, // tre pha dau -> duoi (rad tren toan chieu cao khung)
+  TRE_DUOI: 0.45, // tre pha them cho duoi (y 150 -> 185)
+  PHA_THO: 0.7, // pha dieu bien tho: env cuc dai luc tho ra (t ~ 1,91 s)
+  PHA_DAU: 1.35, // pha dau doc lap (tre sau than ~1 rad, ngang truoc khi phun)
+  H_KHUNG: 206,
+  DAI: [0, 26, 52, 78, 104, 130, 156, 182, 206], // 8 dai ngang nhu PA2 cu
+  // Bien do theo y (px, tai tam dai) — cung duong cong R1 nhung CAP 2,0 px
+  // cho moi dai ke ca duoi (R1 cho duoi 3,0 px; R2 giu <= 2,0 px het).
+  AMP_DIEM: [[0, 0.60], [50, 0.60], [70, 0.95], [100, 1.70], [120, 2.00],
+             [140, 2.00], [160, 2.00], [170, 2.00], [185, 2.00], [193, 0], [206, 0]],
+  AMP_CAP: 2.0,
+  DAU_DX: 0.35, // dau nghieng doc lap (px, trong so giam dan dai 0 -> 2)
+  DAU_DY: 0.60, // dau gat doc lap (px, am = ngua len)
+  DY_SONG: 0.8, // bien do dich doc cua song (px, ti le theo y)
+  BONG_NEN: true,
+  BONG_ALPHA: 0.16, // + 0,05 theo nhip tho (xem bongAlpha)
+  BONG_RX: 62,
+};
+
+// Lua ve bang code — SAO CHEP gia tri hien tai trong src/game/world.js
+// (RL_LUA_SPR / RL_LUA_KHUNG / RL_LUA_TO; MS = RL_THANLONG.LUA_MS 0,13 —
+// KHONG tu dat RL_LUA.MS: su co ghep cu chet vong ve vi anh xa sai ten
+// nay, xem BANG-SO-KIEM-CHUNG §3). X/Y co dinh cu BI BO: neo lua tinh
+// theo mieng(t) bang luaNeo() duoi day.
+const RL_LUA2 = {
+  SPR: '150-thiennhan-ma-am-cot-lua',
+  KHUNG: [1, 2, 3, 4, 3, 2],
+  TO: 0.33,
+  LEN: 0.78, // 6 pha x 0,13 s
+  MS: 0.13, // = RL_THANLONG.LUA_MS trong world.js; doi o world.js thi doi day
+  // Dinh cot lua do tu SPR lua that (khung lua 1..4): dinh y=162/94/41/41,
+  // day y=224, neo (80,230), s = 0,75 * 0,33 = 0,2475 (scale than = 1).
+  DINH: { 1: 162, 2: 94, 3: 41, 4: 41 },
+  DAY: 224,
+  S: 0.2475,
+};
+
+// Moc goc trong toa do khung (do bang mat + luoi toa do tren khung 0 A2,
+// khong dung cua so mau cu — cua so cu bat nham bom do, cho mieng y=48):
+const MIENG0 = [100, 66];   // khe mieng giua dau
+const NGOC0 = [99.5, 154.5]; // tam hinh hoc vien ngoc
+const NEO_X = 101; // x cua chan trong khung = anchor 120 - ox 19
+
+function smoothstep(a, b, x) {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
+
+function ampTai(yTam) {
+  const P = RL_UON2.AMP_DIEM;
+  if (yTam <= P[0][0]) return P[0][1];
+  for (let i = 1; i < P.length; i++) {
+    if (yTam <= P[i][0]) {
+      const [x0, y0] = P[i - 1], [x1, y1] = P[i];
+      return y0 + ((y1 - y0) * (yTam - x0)) / (x1 - x0);
+    }
+  }
+  return P[P.length - 1][1];
+}
+
+function envTho(t) {
+  return 0.72 + 0.28 * Math.sin((2 * Math.PI * t) / RL_UON2.T - RL_UON2.PHA_THO);
+}
+function breath(t) {
+  return 0.5 + 0.5 * Math.sin((2 * Math.PI * t) / RL_UON2.T - RL_UON2.PHA_THO);
+}
+function bongAlpha(t) {
+  return RL_UON2.BONG_ALPHA + 0.05 * breath(t);
+}
+function bongRx(t) {
+  return RL_UON2.BONG_RX * (1 + 0.04 * Math.sin((2 * Math.PI * t) / RL_UON2.T - RL_UON2.PHA_THO));
+}
+
+// He so giu ngoc tai tam dai: vien ngoc chi nhan ~55% bien do (giu dang tron)
+function giuNgoc(yTam) {
+  const r = Math.abs(yTam - NGOC0[1]) / 28;
+  return 0.55 + 0.45 * smoothstep(1.0, 1.45, r);
+}
+// Trong so dau doc lap theo dai (dai 0: 1, dai 1: 0,7, dai 2: 0,4, con lai: 0)
+function trongSoDau(iDai) {
+  return [1, 0.7, 0.4, 0, 0, 0, 0, 0][iDai] || 0;
+}
+function daiIndex(yTam) {
+  for (let i = 0; i + 1 < RL_UON2.DAI.length; i++) {
+    if (yTam < RL_UON2.DAI[i + 1]) return i;
+  }
+  return RL_UON2.DAI.length - 2;
+}
+
+function dxDai(yTam, t) {
+  const h = RL_UON2.H_KHUNG;
+  const tre = RL_UON2.TRE_DUOI * smoothstep(150, 185, yTam);
+  const pha = (2 * Math.PI * t) / RL_UON2.T - (RL_UON2.K_PHA * yTam) / h - tre;
+  let a = Math.min(RL_UON2.AMP_CAP, ampTai(yTam)) * envTho(t);
+  if (yTam > 182) a *= (206 - yTam) / 24; // dai chan: neo sat chan
+  let dx = a * Math.sin(pha) * giuNgoc(yTam);
+  dx += RL_UON2.DAU_DX * Math.sin((2 * Math.PI * t) / RL_UON2.T - RL_UON2.PHA_DAU) * trongSoDau(daiIndex(yTam));
+  if (yTam >= 193) dx = 0;
+  return dx;
+}
+
+function dyDai(yTam, t) {
+  const h = RL_UON2.H_KHUNG;
+  const tre = RL_UON2.TRE_DUOI * smoothstep(150, 185, yTam);
+  const pha = (2 * Math.PI * t) / RL_UON2.T - (RL_UON2.K_PHA * yTam) / h - tre;
+  let dy = RL_UON2.DY_SONG * (yTam / h) * envTho(t) * Math.sin(pha - 0.9);
+  dy += (yTam - 206) * 0.004 * Math.sin((2 * Math.PI * t) / RL_UON2.T - RL_UON2.PHA_THO);
+  dy -= RL_UON2.DAU_DY * Math.sin((2 * Math.PI * t) / RL_UON2.T - RL_UON2.PHA_DAU) * trongSoDau(daiIndex(yTam));
+  dy *= 1 - smoothstep(182, 206, yTam); // chan dung yen
+  if (yTam >= 193) dy = 0;
+  return dy;
+}
+
+// Bang dich cua tat ca dai tai thoi diem t.
+function doanRong(t) {
+  const out = [];
+  for (let i = 0; i + 1 < RL_UON2.DAI.length; i++) {
+    const y0 = RL_UON2.DAI[i], y1 = RL_UON2.DAI[i + 1], yTam = (y0 + y1) / 2;
+    out.push({ y0, y1, yTam, dx: dxDai(yTam, t), dy: dyDai(yTam, t) });
+  }
+  return out;
+}
+
+// Vi tri mieng/ngoc DANG UON tai thoi diem t (toa do khung).
+// Mieng nam trong dai 2 (y 52-78, tam 65): lay dx/dy cua CHINH dai do
+// (khong phai dx tam dai 1 nhu code cu — loi cu lay dxDai(39) cho mieng
+// o y=66). Dai dich cung khoi nen moi diem trong dai dich bang nhau;
+// offset mieng trong dai khong lam doi dx/dy, chi xac dinh dai nao.
+// Ngoc: tam ngoc o dai 5 (tam 143); phan duoi vien ngoc sang dai 6 lech
+// them <= 0,3 px (xe o bang-doan, cot 'ngoc_xe').
+function miengNgoc(t) {
+  const mieng = [MIENG0[0] + dxDai(65, t), MIENG0[1] + dyDai(65, t)];
+  const ngoc = [NGOC0[0] + dxDai(143, t), NGOC0[1] + dyDai(143, t)];
+  const xe = Math.abs(dxDai(143, t) - dxDai(169, t));
+  return { mieng, ngoc, xeNgoc: xe };
+}
+
+// Diem dat cot lua (offset tu chan, chua lat/xoay) de DINH cot cua khung
+// lua cho truoc dung vao mieng(t). Moi pha lua co dinh khac nhau nen
+// neo phai tinh theo pha — neo co dinh theo 1 pha se lech o cac pha con
+// lai (dinh khung 1 thap hon dinh khung 3 toi 30 px chua thu nho).
+// Tra ve { dx, dy } cong vao (x, y) chan trong cung bien doi ctx nhu than.
+// Goc mieng->ngoc (do, de xoay tuy chon): |goc| <= ~1,5 do — cot dung
+// qua mieng cach tam ngoc <= 1,5 px, khong can xoay (xem GHI-CHU §3).
+function luaNeo(t, khungLua, scaleThan) {
+  const { mieng, ngoc } = miengNgoc(t);
+  const dinh = RL_LUA2.DINH[khungLua] ?? RL_LUA2.DINH[3];
+  const top = (dinh - 230) * RL_LUA2.S * scaleThan; // am
+  const goc = Math.atan2(ngoc[0] - mieng[0], ngoc[1] - mieng[1]) * 180 / Math.PI;
+  return {
+    dx: mieng[0] - NEO_X,
+    dy: (mieng[1] - 206) * scaleThan - top,
+    gocDo: goc,
+    mieng,
+    ngoc,
+  };
+} // neo (cx,cy) của cột lửa đặt vào điểm này so với chân vẽ (x,y)
 // Tống Kim (anh 06/11 "20 bot giật tưng bừng, 3–9 fps"): nhuộm màu choáng / chậm / độc bằng ctx.filter rất nặng (mỗi lần vẽ 1 lớp riêng, card đồ họa
 // gánh) — bot / quân chỉ nhuộm con mình đang nhắm + tối đa TK_NHUOM con gần mình (≤ 260) mỗi khung (tkNhuom)
 const TK_NHUOM = 4;
@@ -2837,7 +3034,7 @@ export class World {
     if (s.luaT >= 0) { // đang phun lửa: chạy hết 6 khung rồi hẹn lượt sau
       s.luaT += dt;
       if (s.luaT >= RL_THANLONG.LUA_LEN) { s.luaT = -1; s.luaDen = n.t + rnd(9, 16); }
-    } else if (!gan && !dangNoi && n.t >= s.luaDen) s.luaT = 0;
+    } else if (!gan && !dangNoi && (n.t % 5.28) >= 1.76 && (n.t % 5.28) <= 2.20) s.luaT = 0; // R2-vong2: lửa chỉ ở đỉnh thở ra, pha [1,76; 2,20] s của chu kỳ 5,28 s (thiết kế §4)
     if (gan || dangNoi) { // có người tới gần / đang tới nói chuyện: đứng lại, quay mặt về phía người chơi (như nhân vật người đứng nói chuyện), dời lịch phun lửa
       if (p) n.dir = dirOf(p.x - n.x, (p.y - n.y) * 2);
       if (s.che === "di") s.che = "nghi";
@@ -2847,7 +3044,7 @@ export class World {
       s.nghiT -= dt;
       if (s.nghiT <= 0) {
         let dat = false;
-        for (let k = 0; k < 8; k++) { // đích mới trong vòng R quanh nhà, ô đi được, đường tới không vướng
+        for (let k = 0; k < (RL_THANLONG.R > 0 ? 8 : 0); k++) { // đích mới trong vòng R quanh nhà (R2-vong2: R=0 -> không đi lại), ô đi được, đường tới không vướng
           const a = rand() * Math.PI * 2, r = 30 + rand() * (RL_THANLONG.R - 30);
           const tx = s.hx + Math.cos(a) * r, ty = s.hy + Math.sin(a) * r * 0.6;
           if (this.map.walkable(tx, ty) && this.map.clear(n.x, n.y, tx, ty)) { s.tx = tx; s.ty = ty; s.che = "di"; s.diT = 0; dat = true; break; }
@@ -2878,35 +3075,40 @@ export class World {
     s.flip += Math.max(-4 * dt, Math.min(4 * dt, muc - s.flip));
   }
   veThanLong(ctx, n) {
-    const t = n.t, s = n._rl, dangDi = !!(s && s.che === "di"), dangLua = !!(s && s.luaT >= 0);
-    // thở: chậm, không đều máy móc — tổng 2 sóng sin lệch pha; lúc phun lửa phình thêm một chút
-    const tho = Math.sin(t * Math.PI * 2 / 4.6) * 0.016 + Math.sin(t * Math.PI * 2 / 1.9 + 1.7) * 0.007;
-    const scale = 1 + tho + (dangLua ? 0.02 : 0);
-    // bước đi gắn theo quãng đường (không trượt chân như chạy theo giờ): nhún theo nửa bước, đổi tư thế A/B mỗi nửa bước
-    const buoc = s ? s.buoc : 0, phaBuoc = (buoc / RL_THANLONG.BUOC) % 2;
-    const bobY = -2.0 * Math.sin(t * Math.PI * 2 / 4.6) - (dangDi ? Math.abs(Math.sin(phaBuoc * Math.PI)) * 1.8 : 0);
-    const lacX = 2.2 * Math.sin(t * Math.PI * 2 / 7.1 + 0.6); // đảo đầu / lắc thân rất nhẹ
-    const nghieng = 0.018 * Math.sin(t * Math.PI * 2 / 5.7 + 2.1) + (dangDi ? 0.012 : 0);
-    // khung: phun lửa 18–23; lúc đi: tư thế B (khung 10) ở nửa bước sau, A (khung 0) ở nửa bước đầu;
-    // lúc nghỉ: tư thế B ở đỉnh hít vào, còn lại tư thế A
-    const frame = dangLua ? 18 + Math.min(5, Math.floor(s.luaT / RL_THANLONG.LUA_MS))
-      : dangDi ? (phaBuoc >= 1 ? 10 : 0) : (Math.sin(t * Math.PI * 2 / 4.6) > 0.55 ? 10 : 0);
-    const x = n.x + lacX, y = n.y + bobY, flip = s ? s.flip : 1;
-    ctx.save(); ctx.translate(x, y); ctx.rotate(nghieng); ctx.scale(flip, 1); ctx.translate(-x, -y);
-    const r = this.P.npc.draw(ctx, n.type, { act: "stand1", dir: n.dir, frame, x, y, scale });
-    // Lửa bằng code: chỉ trong nhịp phun (dangLua), sau thân, trong cùng save/restore nên thở/lắc/lật
-    // cùng thân; ngoài nhịp phun thì không vẽ gì. Nạp trước sprite (spr() chỉ fetch 1 lần, trả null
-    // tới khi tải xong thì draw() tự bỏ qua) để lượt phun đầu đã có lửa; không có gói võ công thì bỏ.
+    const t = n.t, s = n._rl, dangLua = !!(s && s.luaT >= 0);
+    const phaTho = Math.sin((t * Math.PI * 2) / RL_UON2.T - RL_UON2.PHA_THO);
+    const scale = 1 + 0.012 * phaTho + (dangLua ? 0.02 : 0);
+    const flip = s ? s.flip : 1;
+    const x = n.x, y = n.y - 1.0 * phaTho; // nhun tho nhe, cung ap cho lua
+    if (RL_UON2.BONG_NEN) {
+      ctx.save();
+      ctx.globalAlpha = bongAlpha(t);
+      ctx.fillStyle = 'rgb(35,35,35)';
+      ctx.beginPath();
+      ctx.ellipse(x + 8 * scale, y + 1, bongRx(t) * scale, 8 * scale, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(flip * scale, scale);
+    ctx.translate(-x, -y);
+    const draw = this.P.npc.drawCoiled
+      ? (o) => this.P.npc.drawCoiled(ctx, n.type, o)
+      : (o) => this.P.npc.draw(ctx, n.type, o);
+    const r = draw({ act: 'stand1', dir: n.dir, frame: 0, t, x, y, scale: 1 });
     if (this.P.vc) {
-      this.P.vc.spr(RL_LUA_SPR);
+      this.P.vc.spr(RL_LUA2.SPR);
       if (dangLua) {
-        const phaLua = Math.min(5, Math.floor(s.luaT / RL_THANLONG.LUA_MS));
-        this.P.vc.draw(ctx, RL_LUA_SPR, RL_LUA_KHUNG[phaLua], x + RL_LUA_X, y + RL_LUA_Y, 0, 1, RL_LUA_TO * scale);
+        const phaLua = Math.min(5, Math.floor(s.luaT / RL_LUA2.MS));
+        const neo = luaNeo(t, RL_LUA2.KHUNG[phaLua], scale);
+        this.P.vc.draw(ctx, RL_LUA2.SPR, RL_LUA2.KHUNG[phaLua],
+          x + neo.dx, y + neo.dy, 0, 1, RL_LUA2.TO * scale);
       }
     }
     ctx.restore();
     n.top = r ? Math.max(n.y - 220, r.top) : n.y - 90;
-  }
+}
   // tên vật bản đồ: màu tên vật client (ObjNameColor 0 — trắng)
   // mũi tên vàng nhấp nhô trên tên NPC của bước tân thủ (mẫu anh chọn 10/11)
   veChiDan(ctx, n) {

@@ -35,7 +35,7 @@ const HD = [
   { id: "phuQuy", ten: "Phú Quý Cẩm Hạp", kieu: "pq", so: [] },
   { id: "tongKim", ten: "Tống Kim", kieu: "ds", so: [["baoTruoc", "Báo trước (phút)", 0, 30], ["baoDanh", "Báo danh (phút)", 1, 30], ["danh", "Đánh (phút)", 10, 120],
     ["soai1", "Nguyên soái phe ít điểm (phút)", 1, 119], ["soai2", "Nguyên soái phe kia (phút)", 1, 119],
-    ["soBot", "Số bot mỗi phe", 1, 60], ["heSoSt", "Hệ số sát thương PK", 0.01, 2, 0.01]] }, // anh 09/11 "bảng admin cho thêm điều chỉnh số lượng bot, số sát thương" — áp dụng từ trận sau; [khóa, chữ, min, max, bước (số lẻ)]
+    ["heSoSt", "Hệ số sát thương PK", 0.01, 2, 0.01]] }, // anh 09/11 "bảng admin cho thêm điều chỉnh số lượng bot, số sát thương" — số bot giả đã gỡ hẳn (Huy 14:06 03/12/2026: trận dùng dàn 130 bot thật); [khóa, chữ, min, max, bước (số lẻ)]
   // đua ngựa (anh 16/11 — may-chu/dua-ngua.js): giờ = lúc mở báo danh (như Tống Kim); báo danh rồi đua tối đa — áp dụng từ lượt sau
 ];
 const BY = new Map(HD.map((x) => [x.id, x]));
@@ -469,7 +469,7 @@ function moTaChiTiet(H, CF) {
         "Nguyên Soái ra ở phút 15 (phe ít điểm) và phút 20 (phe kia); hạ Nguyên Soái địch thì thắng ngay, không thì xét điểm — hòa: Tống thắng.",
         "Báo danh ở Điểm báo danh (Mộ binh quan), vào hậu doanh chờ khai chiến; trọng thương không mất gì, 8 giây sau trở lại hậu doanh.",
         "Trận cuối ngày thứ 3/5/7 là Đêm Rực Rỡ: điểm + kinh nghiệm ×2."],
-      dieuKien: [`Cấp ≥ ${CF.cap}.`, `Phí báo danh ${tienFmt(CF.phi)} lượng/trận.`, `Báo danh ${CF.baoDanh} phút, đánh ${CF.danh} phút; vào muộn tới phút ${CF.vaoMuon} (mở vào tự do thì vào suốt trận).`, `Bot mỗi phe: ${CF.soBot} (tối đa ${CF.soBotMax}).`],
+      dieuKien: [`Cấp ≥ ${CF.cap}.`, `Phí báo danh ${tienFmt(CF.phi)} lượng/trận.`, `Báo danh ${CF.baoDanh} phút, đánh ${CF.danh} phút; vào muộn tới phút ${CF.vaoMuon} (mở vào tự do thì vào suốt trận).`, `Dàn 130 bot thật của máy chủ vào trận cùng người chơi (không còn bot giả). Phiên thử: đánh 5 phút, thưởng như trận thật.`],
       thuong: [`Điểm Tống Kim = điểm trận + ${tienFmt(T.thang)} nếu thắng / +${tienFmt(T.thua)} nếu thua (từ ${T.diemMin} điểm trận).`,
         `+Nhạc Vương Hồn Thạch (${tenVat(T.htMon)}): thắng +${(T.ht || [])[0] || 0} / thua +${(T.ht || [])[1] || 0}, từ mốc ${tienFmt(T.htMoc)} điểm +${T.htThem}, người đánh Nguyên Soái địch nhiều nhất +${T.htSoai}; top 3 mỗi phe +1.`,
         `+kinh nghiệm theo điểm trận × hệ số cấp × ${String(T.knHs).replace(".", ",")} (tối đa ${tienFmt(T.knToiDa)}).`,
@@ -600,7 +600,7 @@ function moThu(qt, b) {
   const r = M.moThu(qt, b);
   // Chỉ ghi phiên thử đang mở khi module có đóng thử (Phú Quý là quay xem trước không trạng thái — không ghi, khỏi kẹt cờ "Đang mở thử").
   if (typeof M.dongThu === "function") THU_DANG.set(H.id, { ai: qt.ten, luc: Date.now() });
-  NK().ghi("qt", qt.ten, null, `Lịch hoạt động — Mở thử ${H.ten} (phiên thử: không thưởng, không tính số lần; tới giờ thật tự cắt)`);
+  NK().ghi("qt", qt.ten, null, `Lịch hoạt động — Mở thử ${H.ten} (phiên thử 5 phút, thưởng như trận thật; tới giờ thật tự cắt)`);
   return { ...xem(), thuOk: { id: H.id, ten: H.ten, r: r == null ? null : r } };
 }
 function dongThu(qt, b) {

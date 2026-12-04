@@ -603,14 +603,18 @@ function buocTu(h, opt = {}) {
     D.phat = 0;
   }
   const nhanMoi = () => tin.push(`Dã Tẩu giao nhiệm vụ thứ ${tongNv(D) + 1}: ${tomTat(h, D)}`);
+  // MIỄN TRỪ (Huy 03/12/2026): opt.bot (npc-choi.js hdDtTick) — bot nhà bỏ
+  // cổng cấp nhận 20 + giới hạn 40 nhiệm vụ/ngày. Giữ khóa hủy 10 phút,
+  // túi <5 ô, thiếu vàng mua món (luật vận hành, không phải cổng ngày).
+  const mien = !!opt.bot;
   if (D.buoc === 1 && D.loai && tamBo(DT.nv[D.loai][D.dong])) { D.soNgay = Math.max(0, (D.soNgay | 0) - 1); giao(h, D); nhanMoi(); return ra("lai"); }
   if (!D.buoc) {
-    if ((h.lvl || 1) < CAP_NHAN) return ra("dung", { ly: `Cấp ${CAP_NHAN} mới nhận được nhiệm vụ Dã Tẩu. Luyện thêm đi!` });
-    if (!conNgay(D)) return ra("het");
+    if (!mien && (h.lvl || 1) < CAP_NHAN) return ra("dung", { ly: `Cấp ${CAP_NHAN} mới nhận được nhiệm vụ Dã Tẩu. Luyện thêm đi!` });
+    if (!mien && !conNgay(D)) return ra("het");
     nhan(h, D); nhanMoi(); return ra("lai");
   }
   if (D.buoc === 3) {
-    if (!conNgay(D)) return ra("het");
+    if (!mien && !conNgay(D)) return ra("het");
     tiep(h, D); giao(h, D); nhanMoi(); return ra("lai");
   }
   if (D.buoc === 2) {

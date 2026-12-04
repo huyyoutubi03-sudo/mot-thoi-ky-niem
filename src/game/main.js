@@ -100,19 +100,37 @@ const bam32 = (s) => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { 
 // mã băm: Mot Thoi Ky Niem (máy chủ S2), Mot Thoi Ky Niem (máy chủ S1 — anh 12/11, máy AWS thứ 2 chạy song song; thêm cùng lúc net.js mienMay +
 // world.js NHA_GIO)
 const mienDung = () => true;
+// Phien theo TAB (lenh Huy 01/12/2026, nhac lai + mo rong 02/12/2026:
+// dong tab / dong app / dong trinh duyet roi mo lai thi phai thay form
+// dang nhap, go lai tai khoan + mat khau — ap dung ca 3 ben web / APK /
+// exe). Cookie phien vl_phien cua may chu van 30 ngay, nhung trang chi
+// tu vao thang khi TAB NAY da dang nhap bang tay trong luot mo nay
+// (dau sessionStorage, song theo tab: tai lai trang thi con, dong tab
+// thi mat; tab moi / cua so moi / process moi deu khong co dau).
+// Luot mo hien tai van giu: tai lai trang, co che tu tai lai vao dung
+// nhan vat (vl_vaoLai), chuyen nen roi mo lai ngay khi process con song.
+const PHIEN_TAB = "vl_phien_tab";
+function tabDaDangNhap() { try { return sessionStorage.getItem(PHIEN_TAB) === "1"; } catch { return false; } }
+function danhDauTabDaDangNhap() { try { sessionStorage.setItem(PHIEN_TAB, "1"); } catch {} }
+function xoaDauTabDangNhap() { try { sessionStorage.removeItem(PHIEN_TAB); } catch {} }
 async function boot() {
   loiChao(); // chủ server: da go kiem tra an ky / ten mien ban goc
   P.dx = "Chien Vo Lam Xua"; // dấu riêng của bản Chiến Võ Lâm Xưa: bản chép nào có chuỗi này là chép từ máy chủ của chủ server
   dangKySW(); // service worker: giữ file assets/ đã tải trong trình duyệt (src/sw.js — anh 28/10)
   // chống sao chép (anh 10/11 lượt 61 — "nchung em làm sao ngta k còn copy của anh là dc"): ĐĂNG NHẬP TRƯỚC, TẢI KHO SAU — máy chủ chỉ phát assets/
   // (hình, tiếng, bảng dữ liệu) cho người đã đăng nhập (may-chu/khoa-tai-nguyen.js); màn đăng nhập chỉ cần assets/server.json (tên máy chủ),
-  // ảnh nền, phông chữ (công khai). Cookie phiên còn hạn thì vào thẳng: tải kho rồi màn chọn nhân vật như cũ
+  // ảnh nền, phông chữ (công khai). Cookie phiên còn hạn VÀ tab này đã
+  // đăng nhập bằng tay trong lượt mở này thì vào thẳng: tải kho rồi màn
+  // chọn nhân vật như cũ; tab mới thì hiện form đăng nhập (xem PHIEN_TAB).
   const pack = await fetch("assets/server.json").then((r) => (r.ok ? r.json() : null)).catch(() => null);
   P.only = (pack && pack.server) || null;
   Net.onLost = kicked;
   let ok;
   try { ok = await Net.check(); } catch (e) { return loginScreen("Không vào được máy chủ. Máy chủ không trả lời: " + e.message); }
-  if (ok) vaoSauDangNhap(); else loginScreen();
+  // Cookie còn hạn nhưng tab mới (không có dấu) -> hiện form đăng nhập,
+  // không tự vào. Chỉ tab đã đăng nhập bằng tay trong lượt mở này mới
+  // được vào thẳng (kể cả tải lại trang).
+  if (ok && tabDaDangNhap()) vaoSauDangNhap(); else loginScreen();
 }
 // tải kho 1 lần mỗi trang (đăng xuất / đăng nhập lại không tải lại) rồi màn đổi mật khẩu / chọn nhân vật
 let khoTai = null;
@@ -347,6 +365,7 @@ function doiMkScreen() {
   $("#dm-cu").focus();
 }
 function loginScreen(err = "") {
+  xoaDauTabDangNhap(); // về form đăng nhập là hết lượt đăng nhập của tab này (bị đá / đăng xuất / phiên hết): lần sau phải gõ lại, kể cả cookie còn
   dungDangNhap();
   show("s-login");
   // Tống Kim (02/12/2026): nút 2 kiếm + các khung Chiến báo gắn ngoài #hud, vòng lặp trận dừng thì không ai giấu chúng nữa — giấu hết ngay khi về màn đăng nhập (CB chưa tải thì chưa có nút nào, không làm gì).
@@ -368,7 +387,7 @@ function loginScreen(err = "") {
     const ten = $("#lg-name").value.trim(), mk = $("#lg-pass").value;
     if (!ten || !mk) { $("#lg-err").textContent = "Gõ tên tài khoản và mật khẩu vào. Thiếu một cái cũng không vào được."; return; }
     $("#lg-ok").disabled = true; $("#lg-err").textContent = "";
-    try { await Net.login(ten, mk); $("#lg-pass").value = ""; if (P.audio) P.audio.ui("click"); vaoSauDangNhap(); } // chưa tải kho (lượt 61): tải rồi mới vào
+    try { await Net.login(ten, mk); danhDauTabDaDangNhap(); $("#lg-pass").value = ""; if (P.audio) P.audio.ui("click"); vaoSauDangNhap(); } // chưa tải kho (lượt 61): tải rồi mới vào
     catch (er) { $("#lg-err").textContent = er.message; }
     finally { $("#lg-ok").disabled = false; }
   };
@@ -1487,6 +1506,15 @@ henGio(async () => {
     if (P.hud.setBauCua) P.hud.setBauCua(j.bcua || null); if (DT) DT.setBauCua(j.bcua || null); // biểu tượng Bầu Cua (anh 10/11 lần 3 — may-chu/bau-cua.js nhipCon)
     if (j.km && KAT) KAT.capNhat(j.km); // ổ khóa an toàn: máy chủ khởi động lại / khóa lại ở thẻ khác -> trang này khóa lại (may-chu/bao-mat.js trangThai)
     applyServer(j, extra && extra.at);
+    // D2 (việc 50): nhịp là nhịp thật của bãi đang đứng (world === w) mà không
+    // còn trả tv, trạng thái trận vẫn còn (tin hetTran bị nuốt/trễ, hoặc máy
+    // chủ đã kết thúc mà nhịp cũ tái tạo tvTrang) thì xóa trạng thái tại chỗ —
+    // khỏi kẹt đồng hồ + world.tv (zombie). Chỉ ở nhịp, không ở applyServer
+    // chung (API khác không trả tv). Đang nằm (hp 0) thì coi như chết để hồi sinh.
+    if (!j.tv && tvTrang && world === w) {
+      const id = tvTrang.id, chet = !!(world && world.player && world.player.hp <= 0);
+      tvKetThuc(chet ? "Ngươi đã ngã xuống trong tỷ võ — không mất gì cả." : null, id, chet ? "chet" : "hetNhip");
+    }
     if (utXem) hienUyThac(); // báo cáo ủy thác chưa bấm "Đã xem" mà bảng đã bị đóng: hiện lại
     nhipXong++; utSauNhip(); // ủy thác bằng nút (moUyThac): đủ nhịp báo máy chủ "đang tự đánh ở bãi" thì rời game
   } catch (e) {
@@ -4613,6 +4641,10 @@ function tvApDungWorld(w0) {
 function tvBatDau(tv) {
   if (!tv || !tv.doiThu) return;
   const moi = !tvTrang || tvTrang.id !== tv.id;
+  // D1 (việc 50): trận mới/tái tạo trạng thái thì gỡ mã khỏi tập đã-kết-thúc —
+  // nhịp cũ mang tv tới sau khi hetTran đã xử lý sẽ tái tạo tvTrang, và hết-
+  // trận thật tới sau đó không được nuốt bởi dedup nữa (zombie đồng hồ + world.tv).
+  if (moi) tvHetDa.delete(tv.id);
   // Đếm ngược 5 giây sau khi đồng ý (sửa 01/12/2026): máy chủ gửi dem = mili giây
   // đếm ngược còn lại; trận mới thì tính từ lúc này, nhịp sau giữ mốc cũ (khỏi
   // chạy lại đếm ngược mỗi nhịp). Không có dem (máy chủ cũ) thì hết ngay.
