@@ -55,6 +55,47 @@ const gioCua = (ctx) => (ctx && typeof ctx.gioSv === "function" ? ctx.gioSv() : 
 const pheCua = (p, ctx) => p01(ctx && ctx.phe != null ? ctx.phe : p && p.phe);
 const diemPhe = (d) => [Math.max(0, +(Array.isArray(d) ? d[0] : 0) || 0), Math.max(0, +(Array.isArray(d) ? d[1] : 0) || 0)];
 
+// Builder nút khung — NHÂN BẢN từ code nút Main của uiwin.js (_items/_img/_paint/_wire, dòng 122–188), mẫu 3 nút
+// Khóa/Đính/Tháo (win.json: status/equip BtnLock/BtnBind/BtnUnBind), theo lệnh Huy 12:19 + đính chính 12:23 05/12/2026
+// ("xóa chữ cũ đi, ghi nội dung mới vào"): KHÔNG dùng div .dong rỗng + sprite khắc chữ sẵn (cách cũ đã bỏ), mà GHI chữ
+// "Đóng" làm nội dung span.jw-t — như các nút Main có label (SummitSign "Ý kiến", LeftBtn "Trước", ConfirmBuy "Xác nhận").
+// Nền: sprite trơn x_9932f8cf.png (100×20, n=3 — nút "Đồng ý" của faction/zhaomu); khung up=0/down=1/over=2 như CloseBtn
+// của cửa sổ "tin" (khung Chiến báo B); màu chữ color [169,211,190] / overColor [124,255,125], font 12, labelYOffset 4
+// (LeftBtn). Panel #tkcb nằm ngoài #jxwin nên mọi kiểu của .jw-i/.jw-t/.jw-btn đều đặt inline, y nguyên giá trị của _items.
+const NUT_KHUNG = { img: { file: "img/x_9932f8cf.png", w: 100, h: 20, n: 3 }, up: 0, down: 1, over: 2,
+  font: 12, labelYOffset: 4, color: [169, 211, 190], overColor: [124, 255, 125] };
+const rgb3 = (c) => `rgb(${c.join(",")})`;
+const nutKhung = (cha, x, y, text, fn) => {
+  const s = NUT_KHUNG, im = s.img;
+  const d = document.createElement("div");
+  d.className = "jw-i";
+  d.classList.add("jw-btn");
+  Object.assign(d.style, { position: "absolute", left: x + "px", top: y + "px", width: im.w + "px", height: im.h + "px",
+    font: `13px/13px "VK Sans Serif 13", "IBM Plex Mono", monospace`, backgroundImage: `url(assets/ui/win/${im.file})`,
+    backgroundSize: `${im.w * im.n}px ${im.h}px`, backgroundPosition: "0px 0", backgroundRepeat: "no-repeat", cursor: "pointer" });
+  const lab = document.createElement("span");
+  lab.className = "jw-t";
+  Object.assign(lab.style, { display: "block", width: "100%", height: "100%", overflow: "hidden", boxSizing: "border-box",
+    pointerEvents: "none", textAlign: "center", lineHeight: (s.font + 1) + "px", paddingTop: s.labelYOffset + "px",
+    whiteSpace: "nowrap", color: rgb3(s.color) });
+  lab.textContent = text;
+  d.appendChild(lab);
+  // _paint/_wire: khung up > over > down; màu chữ thường > rê chuột (có hình thì nhấn không đổi màu chữ)
+  let over = false;
+  const ve = (nhan) => {
+    const f = nhan ? s.down : over ? s.over : s.up;
+    d.style.backgroundPosition = `${-f * im.w}px 0`;
+    lab.style.color = over ? rgb3(s.overColor) : rgb3(s.color);
+  };
+  d.onmouseenter = () => { over = true; ve(false); };
+  d.onmouseleave = () => { over = false; ve(false); };
+  d.onmousedown = (e) => { e.preventDefault(); ve(true); };
+  d.onmouseup = () => ve(false);
+  d.onclick = (e) => { e.stopPropagation(); fn(); };
+  cha.appendChild(d);
+  return d;
+};
+
 // ---------- số liệu (hàm thuần) ----------
 // thành tích của mình (p.me)
 export function minhCua(p) {
@@ -233,7 +274,7 @@ function htmlCbB(p, ctx, tong) {
     + (hang >= 1 && hang <= 5 ? "" : `<div class="minh">${r([hang ? hang + "." : "–", tenP(ten, pm), CHUC[m.chuc], so(m.giet), so(m.diem)], "toi")}</div>`);
   return `<div class="tieu">Chiến báo</div>`
     + `<div class="dai">${tenP("Tống " + so(D[0]), 0)} : ${tenP(so(D[1]) + " Kim", 1)} · ${tg} · Nguyên Soái ${soaiChu(p, now, true)}</div>`
-    + `<div class="than">${than}</div><div class="dong"></div>`;
+    + `<div class="than">${than}</div>`;
 }
 // A — bảng kết thúc 宋金快报 (14 dòng trên hình client)
 function htmlKqA(ket, ctx, p) {
@@ -276,7 +317,7 @@ function htmlKqB(ket, ctx, p, dem) {
 // ---------- điều khiển ----------
 export const ChienBao = {
   p: null, ctx: null, dt: null, ket: null, ketKhoa: "", nut: null, cb: null, kq: null, cbMo: false, kqMo: false,
-  dem: [0, 0], _cbP: null, _cbLuc: 0, _nutLuc: 0, _day: 0, _dayLuc: 0, _man: "", _phim: null, _phimOn: false,
+  dem: [0, 0], _cbP: null, _cbLuc: 0, _nutLuc: 0, _day: 0, _dayLuc: 0, _nutGon: null, _man: "", _phim: null, _phimOn: false,
   bxh: null, bxhMo: false, bxhRong: false, bxhAvt: null, _bxhSig: "", _bxhLuc: 0,
 
   // mỗi khung (tongkim.js tick) lúc ở trận thật
@@ -341,6 +382,8 @@ export const ChienBao = {
     if (!r || !r.height) { if (b.style.display !== "none") b.style.display = "none"; if (this.bxhAvt && this.bxhAvt.style.display !== "none") this.bxhAvt.style.display = "none"; return; }
     let day = Math.round(r.bottom + (this.dt ? 2 : 3)), man = innerWidth + "x" + innerHeight;
     if (man !== this._man) { this._man = man; this._day = 0; } // đổi cỡ màn: đặt lại ngay
+    const gon = !!(tt && tt.classList.contains("gon"));
+    if (gon !== this._nutGon) { this._nutGon = gon; this._day = 0; this._dayLuc = 0; } // đổi gọn ↔ đầy đủ: neo lại ngay, khỏi treo nút dưới 10 giây (Huy 10:52 05/12/2026)
     if (day >= this._day || t - this._dayLuc > 10000) { this._day = day; this._dayLuc = t; } else day = this._day;
     const S = b.style, phai = Math.max(0, Math.round(innerWidth - r.right)) + "px", top = day + "px", rong = this.dt ? Math.round(r.width) + "px" : "";
     if (S.top !== top) S.top = top;
@@ -398,6 +441,13 @@ export const ChienBao = {
       this._cbP = p; this._cbLuc = t;
       const ctx = this.ctx || {}, h = this.dt ? htmlCbB(p, ctx, this.dem[0] + this.dem[1]) : htmlCbA(p, ctx);
       if (el._sig !== h) { el._sig = h; el.innerHTML = h; }
+    }
+    // Nút Đóng khung B: dựng bằng builder nhân bản nút Main (nutKhung) sau mỗi lần innerHTML đổi — giữ class "dong"
+    // để cùng móc đóng cũ; 100×20 ở (167, 277) — giữa đáy khung 433×300. Chữ "Đóng" là nội dung span.jw-t,
+    // không còn div rỗng + sprite khắc chữ (cách cũ đã bỏ theo đính chính 12:23 05/12/2026).
+    if (lop === "b" && !el.querySelector(".dong")) {
+      const b = nutKhung(el, 167, 277, "Đóng", () => { this.dongCb(); this._nutLuc = 0; this.veNut(); });
+      b.classList.add("dong");
     }
     this.datCho(el, this.dt ? "cbB" : "cbA", ngay);
     if (el.style.display === "none") el.style.display = "";
@@ -515,7 +565,7 @@ export const ChienBao = {
     for (const el of [this.nut, this.cb, this.kq, this.bxh, this.bxhAvt]) if (el) el.style.display = "none";
     this.cbMo = false; this.kqMo = false; this.bxhMo = false; this.bxhRong = false; this.ganPhim(); this._avtMo();
     this.p = null; this.ket = null; this._cbP = null; this._day = 0; this.dem = [0, 0];
-    this._demKhoa = null; this._rectKhoa = null; this._rectTt = null; this._nutKhoa = null; this._nutBottom = null; this._rectMmKhoa = null; this._rectMm = null; // CHAN1-K8: roi tran thi bo het cache
+    this._demKhoa = null; this._rectKhoa = null; this._rectTt = null; this._nutKhoa = null; this._nutBottom = null; this._rectMmKhoa = null; this._rectMm = null; this._nutGon = null; // CHAN1-K8: roi tran thi bo het cache
   },
 };
 export default ChienBao;
