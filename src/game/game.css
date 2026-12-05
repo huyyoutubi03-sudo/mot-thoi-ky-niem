@@ -1394,9 +1394,18 @@ body.dt #tkcb-nut { z-index: 4; padding: 4px 0; text-align: center; }
 #tkkq.a .o.kim { color: #ff92ff; }
 #tkkq.a .o.xanh { color: #7dff8a; } /* phần thưởng nhận được (06/11 — 14 dòng nói thẳng) */
 #tkkq.a .o.hep { letter-spacing: -.6px; }
-#tkkq.a .dong { position: absolute; left: 64px; top: 394px; width: 120px; height: 30px; background: url(../../assets/ui/tongkim/cb_dong.png) 0 0; cursor: pointer; }
-#tkkq.a .dong:hover { background-position: -240px 0; }
-#tkkq.a .dong:active { background-position: -120px 0; }
+/* Helper chung nút đóng khung HTML tự viết (nhóm D — QĐ-2/P1a, 05/12/2026): 1 cơ chế cho mọi nút
+   .dong thay cho rule riêng lẻ. Sprite dải khung, background-size = w*n × h, bước khung = w
+   (đúng công thức renderer uiwin.js _img/_paint: backgroundSize = im.w*im.n × im.h, khung kẹp
+   n-1), khung up=0/down=1/over=2, không tiếng bấm (handler delegation .closest(".dong") ở
+   tkchienbao.js giữ nguyên). Mỗi nút chỉ khai vị trí + 4 biến --dw/--dh/--dn/--dimg.
+   KHÔNG dùng bare .dong: class này còn mang nghĩa khác ở .kat-ic/.dt-kat/.qch-mac. */
+#tkkq.a .dong, #tkkq.b .dong { position: absolute; width: var(--dw); height: var(--dh);
+  background-image: var(--dimg); background-repeat: no-repeat; background-position: 0 0;
+  background-size: calc(var(--dw) * var(--dn)) var(--dh); cursor: pointer; }
+#tkkq.a .dong:hover, #tkkq.b .dong:hover { background-position: calc(-2 * var(--dw)) 0; }
+#tkkq.a .dong:active, #tkkq.b .dong:active { background-position: calc(-1 * var(--dw)) 0; }
+#tkkq.a .dong { left: 64px; top: 394px; --dw: 120px; --dh: 30px; --dn: 3; --dimg: url(../../assets/ui/tongkim/cb_dong.png); }
 #tkcb.b, #tkkq.b { z-index: 4; font: 13px/16px var(--jx); color: #e9e3cf; }
 /* khung 任务记事 trong 75% (cửa sổ Tin cập nhật có thêm trang trong — chiến báo không có): lót tối dưới phần trong cho cảnh / bảng gọn sau lưng khỏi lộ qua chữ */
 #tkcb.b { width: 433px; height: 300px; background: url(../../assets/ui/win/img/tin_nen.png) 0 0 no-repeat, linear-gradient(rgba(8,8,6,.72), rgba(8,8,6,.72)) 4px 4px / 425px 292px no-repeat; }
@@ -1428,8 +1437,7 @@ body.dt #tkcb-nut { z-index: 4; padding: 4px 0; text-align: center; }
 #tkkq.b .oT.rong em { display: block; font: 16px/18px "VK Sans Serif 16", monospace; font-style: normal; color: #7dff8a; }
 #tkkq.b .oT.rong span { color: #c9b27a; }
 #tkkq.b .oT.mat { opacity: .4; }
-#tkkq.b .dong { position: absolute; left: 164px; top: 277px; width: 151px; height: 19px; background: url(../../assets/ui/win/img/x_a1013727.png) 0 0; cursor: pointer; }
-#tkkq.b .dong:active { background-position: -151px 0; }
+#tkkq.b .dong { left: 164px; top: 277px; --dw: 151px; --dh: 19px; --dn: 3; --dimg: url(../../assets/ui/win/img/x_a1013727.png); }
 #phkq { position: fixed; z-index: 6; left: 50%; top: 96px; transform: translateX(-50%); min-width: 360px; max-width: calc(100vw - 16px); max-height: 60vh; overflow: auto; box-sizing: border-box;
   padding: 6px 10px 8px; background: rgba(8,8,8,.88); border: 1px solid #8a7440; box-shadow: 0 0 0 1px #000; font: 13px/18px var(--jx); color: #e9e3cf; text-shadow: 1px 1px 0 #000; }
 #phkq .tt { color: #ffd54a; text-align: center; padding: 0 56px 2px 18px; position: relative; }
