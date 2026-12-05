@@ -740,7 +740,7 @@ function botTruMau(V, A, dmg, t) {
   if (V.hp > 0) { D.doi = true; return; }
   if (t - (V.chetLuc || 0) < CHET_CACH()) return; // đang chờ hồi sinh: không cộng điểm lại
   V.chetLuc = t; V.hoanMat = t; V.hoiLuc = t + Math.max(1000, (+CF.hoiSinh || 8) * 1000);
-  if (A && A.x && A.x.phe !== V.phe) cong(A.x, V); else { V.chet++; V.lt = 0; D.doi = true; }
+  if (A && A.x && !laBinh(A.x) && A.x.phe !== V.phe) cong(A.x, V); else { V.chet++; V.lt = 0; D.doi = true; }
 }
 // bot (người) đánh quân phe địch — như tkd nhưng kẻ đánh là mục D.nguoi của bot; chạy cả ở bãi thử (loai "thu", không quân — chỉ đánh bot địch)
 function botDanh(tk, ds) {
