@@ -47,6 +47,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const D = require("./du-lieu");
+const NAO = () => require("./nao-bot"); // Pha 1: não utility — nạp lười, tránh require vòng (nao-bot.js không require ngược file này)
 const DO = require("./do");
 const TG = require("./the-gioi");
 const CHO = require("./cho-troi");
@@ -1049,16 +1050,10 @@ function _gnChuanBiNguaDi(bot, x, y) { // di xa (> 1 buoc 200) thi len ngua truo
   return _gnLenNgua(bot);
 }
 function _gnHorseChieu(bot) { // horse cua chieu sap dung trong bang xoay (chi doc, khong tien vongChieu); 0 = khong ro
+  // Pha 1: horse của chiêu SẼ CAST (chung pick với peek/cast); não TẮT thì đúng chiêu đầu như cũ.
   try {
-    const C = bot.chiSo; if (!C) return 0;
-    const { vocong } = napDuLieuBot();
-    const xoay = bot.tab.xoay || [];
-    for (let k = 0; k < xoay.length; k++) {
-      const id = xoay[(bot.vongChieu + k) % xoay.length];
-      const lv = C.H.skills[id] | 0; if (lv <= 0) continue;
-      if (bot.mpCur < skCost(C.db[id], vocong.lvAttrs(C.db[id], lv)) * 1.1) continue;
-      return (C.db[id] && C.db[id].horse) | 0;
-    }
+    const chon = _chonChieuChung(bot);
+    if (chon) { const C = bot.chiSo; return (C.db[chon.id] && C.db[chon.id].horse) | 0; }
   } catch {}
   return 0;
 }
@@ -1074,7 +1069,11 @@ function _gnTamDanh(bot) { // tam chieu sap dung + dung sai 250 (DUNG_SAI_TAM); 
     const C = bot.chiSo; if (!C) return 340;
     const { vocong } = napDuLieuBot();
     const xoay = bot.tab.xoay || [];
-    for (let k = 0; k < xoay.length; k++) {
+    if (naoDuocChay()) { // Pha 1: tầm của chiêu SẼ CAST (scorer pick), đúng với cổng peek
+      const chon = _chonChieuChung(bot);
+      if (chon) return chon.tam + DUNG_SAI_TAM;
+    }
+    for (let k = 0; k < xoay.length; k++) { // như cũ: chiêu lv > 0 đầu tiên, bất kể nội lực
       const id = xoay[(bot.vongChieu + k) % xoay.length];
       const lv = C.H.skills[id] | 0; if (lv <= 0) continue;
       return skTam(C.db[id], vocong.lvAttrs(C.db[id], lv)) + DUNG_SAI_TAM;
@@ -1085,16 +1084,10 @@ function _gnTamDanh(bot) { // tam chieu sap dung + dung sai 250 (DUNG_SAI_TAM); 
 function _gnChieuSapDung(bot) { // đọc, KHÔNG đổi vongChieu: chiêu donHoatDong sắp dùng (để phát chieuBot đúng chiêu)
   // Quét y hệt chonChieu (xoay từ vongChieu, lv > 0, nội lực >= cost * 1.1) nhưng không tiến vongChieu,
   // không trừ nội lực. Phải giữ đồng bộ với chonChieu; drill đợt A kiểm tra FX khớp đòn 1-1.
+  // Pha 1: dùng chung _chonChieuChung (memo theo nhịp) nên peek và cast là 1 chiêu, kể cả khi não BẬT.
   try {
-    const C = bot.chiSo; if (!C) return null;
-    const { vocong } = napDuLieuBot();
-    const xoay = bot.tab.xoay || [];
-    for (let k = 0; k < xoay.length; k++) {
-      const id = xoay[(bot.vongChieu + k) % xoay.length];
-      const lv = C.H.skills[id] | 0; if (lv <= 0) continue;
-      if (bot.mpCur < skCost(C.db[id], vocong.lvAttrs(C.db[id], lv)) * 1.1) continue;
-      return { id, lv };
-    }
+    const chon = _chonChieuChung(bot);
+    return chon ? { id: chon.id, lv: chon.lv } : null;
   } catch {}
   return null;
 }
@@ -1592,6 +1585,7 @@ function dcDanh() {
 }
 function tickBot(bot) {
   try {
+    if (bot._dungTam) return; // Pha 0 (khung dừng 1 bot): cờ chỉ đặt qua bảng điều khiển, mặc định không có — bỏ qua nhịp, giữ nguyên trạng thái.
     if (dcTieu(bot)) return; // dàn cảnh test: tập hợp/đứng yên/chạy vòng ở Ba Lăng
     // Tỷ võ (mảnh 7 đợt 1): đang tỷ võ thì đứng yên, không làm việc khác; hết trận
     // (máy chủ hủy/chết) thì xóa bot.tv, về lại vòng thường. Chưa vào trận: thăm dò lời mời.
@@ -1694,7 +1688,10 @@ function tickBot(bot) {
         _gnUongKhiCan(bot, kHp, kMp); // P2 giu nguyen trong _gnUongKhiCan: binh cu con tac dung thi khong dot binh moi
         if (!bot.mucTieu && Math.random() < QUAI_DANH_XS) quaiTanCong(bot);
       }
-      if (bot.mucTieu) vongDanh(bot);
+      // Pha 1 (não): nhịp người có trần — đứng nghỉ 1 nhịp khi rảnh (không mục tiêu),
+      // sau hồi máu/uống thuốc, không động quái đánh trước. Não TẮT: như cũ.
+      if (naoDuocChay() && !bot.mucTieu && NAO().nghiNhip(bot, tickN)) { bot.act = "stand"; }
+      else if (bot.mucTieu) vongDanh(bot);
       // Giãn đều: mỗi bot chỉ giết trừu tượng 1 con / 3 nhịp (4,5 giây) — 170 bot không dồn luật giết cùng lúc.
       else if ((tickN + bot.idx) % 3 === 0) gietMot(bot);
       // Hết thuốc thì về thành — nhưng chỉ khi có tiền mua (không tiền thì ở lại farm tiếp,
@@ -1824,7 +1821,7 @@ function tickBot(bot) {
   } catch (e) { log(`tick lỗi (${bot.h.name}):`, e.message); }
 }
 
-function luu(bot) { try { bot.h.last = Date.now(); D.ghiTk(bot.tk); } catch (e) { log(`lưu lỗi (${bot.h.name}):`, e.message); } }
+function luu(bot) { try { bot.h.last = Date.now(); D.ghiTk(bot.tk); } catch (e) { log(`lưu lỗi (${bot.h.name}):`, e.message); } try { if (naoDuocChay()) NAO().xaKienThuc(false); } catch {} } // Pha 1: xả bảng kiến thức chung (throttle 15 phút + chỉ khi có thay đổi)
 
 // ---------- dữ liệu + chỉ số (đúng luật client: rules.js + vocong.js + itemdb.js) ----------
 function napDuLieu() {
@@ -2055,8 +2052,8 @@ function donChieu(bot, id, muc) {
   const kq = tinhSatThuong(C, id, muc.loai === "quai" ? muc : null, false);
   bot.mpCur = Math.max(0, bot.mpCur - cost);
   bot.cd[id] = Date.now() + cdMs(cha, vocong.lvAttrs(cha, lv), PACK[id]);
-  if (kq.miss) return { id, lv, sat: 0, miss: true, kind, tam, mp: cost };
-  if (kq.none) return { id, lv, sat: 0, none: true, kind, tam, mp: cost };
+  if (kq.miss) { if (naoDuocChay()) NAO().ghiThatBaiChieu(bot, id); return { id, lv, sat: 0, miss: true, kind, tam, mp: cost }; }
+  if (kq.none) { if (naoDuocChay()) NAO().ghiThatBaiChieu(bot, id); return { id, lv, sat: 0, none: true, kind, tam, mp: cost }; }
   const out = { id, lv, sat: kq.v, crit: kq.crit, cold: kq.cold || 0, loai: elemChinh(cha, A), kind, tam, mp: cost };
   if (muc.loai === "quai") apDungLenMuc(bot, muc, out);
   return out;
@@ -2085,31 +2082,72 @@ function danhThuong(bot, muc) {
   const sat = Math.max(1, ri(C.p.dmg[0], C.p.dmg[1]));
   return { id: 0, sat, loai: "phys", kind: "attack", tam: 90, mp: 0 };
 }
+// ---------- chọn chiêu dùng chung peek/cast (Pha 1 não bot) ----------
+// Một lượt quét duy nhất trên bot.tab.xoay từ vongChieu, vị ngữ y hệt cũ
+// (lv > 0, nội lực >= cost * 1.1, không kiểm hồi chiêu — xem chonChieu).
+// Não TẮT: lấy chiêu sẵn sàng ĐẦU TIÊN như cũ, không memo, không đổi hành vi.
+// Não BẬT: scorer xếp hạng toàn bộ danh sách sẵn sàng; pick memo theo
+// (tickN, vongChieu) để peek (_gnChieuSapDung, không tiến vongChieu) và cast
+// (chonChieu, tiến vongChieu) trong cùng 1 nhịp dùng CHUNG 1 chiêu — peek≡cast
+// 1-1, cổng theo tầng của peek đúng với đòn thật. Memo chỉ dùng lại khi pick
+// vẫn sẵn sàng và vongChieu chưa tiến (tức chưa có cast nào trong nhịp này).
+function _danhSachChieuSanSang(bot) {
+  const C = bot.chiSo;
+  if (!C) return [];
+  const { vocong } = napDuLieuBot();
+  const xoay = (bot.tab && bot.tab.xoay) || [];
+  const ds = [];
+  for (let k = 0; k < xoay.length; k++) {
+    const id = xoay[(bot.vongChieu + k) % xoay.length];
+    const lv = C.H.skills[id] | 0;
+    if (lv <= 0) continue;
+    const A = vocong.lvAttrs(C.db[id], lv);
+    if (bot.mpCur < skCost(C.db[id], A) * 1.1) continue;
+    ds.push({ id, lv, k, tam: skTam(C.db[id], A), phi: skCost(C.db[id], A) });
+    if (!naoDuocChay()) break; // não TẮT: dừng ở chiêu đầu như cũ (cùng chi phí quét)
+  }
+  return ds;
+}
+function _chonChieuChung(bot) {
+  const ds = _danhSachChieuSanSang(bot);
+  if (!ds.length) return null;
+  if (!naoDuocChay()) return ds[0];
+  const n = NAO().lay(bot);
+  const memo = n && n._chieuMemo;
+  if (memo && memo.tick === tickN && memo.vc === bot.vongChieu) {
+    const cu = ds.find((c) => c.id === memo.id);
+    if (cu) return cu;
+  }
+  // D9 (duyệt 17:16 05/12/2026): lớp phủ khắc chế — phái địch lấy từ mục tiêu TK
+  // dính (bot.hd.tkMuc, facKey gắn lúc chọn mục tiêu): cùng 1 nguồn cho peek và
+  // cast trong nhịp nên memo (tickN, vongChieu) giữ peek≡cast; ngoài TK hoặc
+  // không rõ phái thì ctx null → đúng y hệt cũ.
+  let ctx = null;
+  try {
+    const hd = bot.hd;
+    if (hd && hd.loai === "tk" && hd.tkMuc && hd.tkMuc.facKey) ctx = NAO().ctxKhacChe(bot, hd.tkMuc.facKey);
+  } catch {}
+  const chon = NAO().chonChieu(ds, bot, ctx) || ds[0];
+  if (n) n._chieuMemo = { tick: tickN, vc: bot.vongChieu, id: chon.id, lv: chon.lv, k: chon.k };
+  return chon;
+}
 function chonChieu(bot, muc) {
   const C = bot.chiSo;
   if (!C) return 0;
   const { vocong } = napDuLieuBot();
-  const sanSang = (id) => {
-    const lv = C.H.skills[id] | 0;
-    if (lv <= 0) return false;
-    return bot.mpCur >= skCost(C.db[id], vocong.lvAttrs(C.db[id], lv)) * 1.1;
-  };
   // KHÔNG kiểm hồi chiêu ở đây: xoay chiêu 4 chiêu / nhịp 1,5 giây đã giãn mỗi chiêu ≥ 4,5 giây,
   // dài hơn mọi hồi chiêu (tối đa 3 giây) nên hồi chiêu không bao giờ là nút thắt; cd vẫn ghi ở
   // donChieu để quan sát. Chiêu đầu lặp 2 lần trong bảng chỉ để mở màn: chọn rồi thì bỏ qua ô trùng
   // kế tiếp để xoay tiếp (không đánh cùng chiêu 2 vòng liền).
   const xoay = bot.tab.xoay;
-  for (let k = 0; k < xoay.length; k++) {
-    const id = xoay[(bot.vongChieu + k) % xoay.length];
-    if (!sanSang(id)) continue;
-    let nx = (bot.vongChieu + k + 1) % xoay.length;
-    // Bảng xoay cấp thấp có thể chỉ còn 1 chiêu duy nhất (vd [10,10]) — vòng while cũ
-    // tìm chiêu khác sẽ quay vô hạn, treo cả máy chủ. Giới hạn đúng 1 vòng bảng.
-    for (let g = 0; g < xoay.length && xoay[nx] === id; g++) nx = (nx + 1) % xoay.length;
-    bot.vongChieu = nx;
-    return id;
-  }
-  return 0;
+  const chon = _chonChieuChung(bot);
+  if (!chon) return 0;
+  // Tiến vongChieu qua chiêu đã chọn (giữ đúng cơ chế cũ: bỏ qua ô trùng kế tiếp).
+  // Não TẮT: chon là chiêu sẵn sàng đầu tiên — đúng y hệt vòng lặp cũ.
+  let nx = (bot.vongChieu + chon.k + 1) % xoay.length;
+  for (let g = 0; g < xoay.length && xoay[nx] === chon.id; g++) nx = (nx + 1) % xoay.length;
+  bot.vongChieu = nx;
+  return chon.id;
 }
 // ---------- hiệu ứng chiêu của bot acc cho máy khác thấy (8-bot-acc-hieu-ung, 30/11/2026) ----------
 // Vấn đề: bot chỉ tính sát thương phía máy chủ, không phát tin hiệu ứng nào — máy khác chỉ
@@ -2432,6 +2470,8 @@ function chetBot(bot, nguon) {
   bot._chetLich = bot._chetLich || [];
   bot._chetLich.push({ z: bot.zone, t: Date.now() });
   if (bot._chetLich.length > 40) bot._chetLich.splice(0, bot._chetLich.length - 40);
+  // Pha 1 (não): trí nhớ chết + thận trọng ngưỡng ≥3 + kiến thức chung (≥3 bot báo mới bền).
+  if (naoDuocChay()) { NAO().ghiChet(bot, bot.zone); NAO().ghiNhanKienThuc(bot, "chet-nhieu", "zone:" + (bot.zone | 0)); }
   if (demChet(bot, bot.zone) >= caiDat().chetGio) bot._xmEp = true;
   if (bot.tv) { delete bot.tv; try { TT().chetBot(bot.cfg.acct); } catch { /* trận đã hết */ } } // tỷ võ: chết thì trận kết thúc, người kia thắng (đợt 1)
   boMucTieu(bot);
@@ -3386,7 +3426,11 @@ function chonMucTk(bot, D, phe, neoL) {
     const mm = TK().botNguoi(x.tk); if (!mm || !(mm.hp > 0)) continue;
     const p = TG.dangChoi(x.tk);
     if (!p || p.zone !== D.bai) continue;
-    ds.push({ d: Math.hypot(p.x - bot.x, (p.y - bot.y) * 2), tk: x.tk, x: p.x, y: p.y });
+    // D9 (duyệt 17:16 05/12/2026): phái địch gắn lên ứng viên để lớp phủ khắc chế
+    // đọc ở cả peek lẫn cast; bot địch tra theo acct trong dàn (D.nguoi không giữ phái).
+    const doi = bots.find((b) => b.cfg && b.cfg.acct === x.tk);
+    ds.push({ d: Math.hypot(p.x - bot.x, (p.y - bot.y) * 2), tk: x.tk, x: p.x, y: p.y,
+      facKey: doi ? (doi.cfg.facKey || null) : null });
   }
   ds.sort((a, b) => a.d - b.d);
   const dem = demMucLuc();
@@ -3401,8 +3445,12 @@ function chonMucTk(bot, D, phe, neoL) {
   // nên chọn địch gần nhất dù còn xa (bỏ bot giả thì nhánh quân bên dưới rỗng; không sửa
   // thì bot đứng chết ở điểm tản, 0 điểm). Trận thật (loai "tran") giữ nguyên luật cũ.
   if (!hetNguoiGan || D.loai === "thu") {
-    const chon = ds.find((c) => !tkBiCam(bot, c.tk) && (dem.get(phe + "|" + c.tk) || 0) < 3) || ds.find((c) => !tkBiCam(bot, c.tk));
-    if (chon) return datMucTk(bot, phe, { loai: "nguoi", key: chon.tk, tk: chon.tk, x: chon.x, y: chon.y, nguoi: true, vtSong: true });
+    // Pha 1 (não): scorer chỉ xếp hạng trong số ứng viên ĐÃ QUA cổng cứng
+    // (không bị cấm + dưới trần 3 bot/mục tiêu); cổng dự phòng giữ như cũ.
+    const quaCong = ds.filter((c) => !tkBiCam(bot, c.tk) && (dem.get(phe + "|" + c.tk) || 0) < 3);
+    const chon = (naoDuocChay() ? NAO().chonMuc(quaCong, bot) : quaCong[0]) || ds.find((c) => !tkBiCam(bot, c.tk));
+    // D9: facKey đi kèm mục tiêu dính (tm) — nguồn duy nhất cho lớp phủ khắc chế ở peek/cast.
+    if (chon) return datMucTk(bot, phe, { loai: "nguoi", key: chon.tk, tk: chon.tk, x: chon.x, y: chon.y, nguoi: true, vtSong: true, facKey: chon.facKey || null });
   }
   const vt = D.vt, ds2 = [];
   for (const b of [...D.bot.values(), ...D.binh.values()]) {
@@ -3421,7 +3469,9 @@ function chonMucTk(bot, D, phe, neoL) {
     ds2.push({ d: bx == null ? 1e9 : Math.hypot(bx - bot.x, (by - bot.y) * 2), id: b.id, x: bx, y: by, binh: !!b.bac, vtSong: song });
   }
   ds2.sort((a, b) => a.d - b.d);
-  const chon2 = ds2.find((c) => !tkBiCam(bot, "b" + c.id) && (dem.get(phe + "|b" + c.id) || 0) < 3) || ds2.find((c) => !tkBiCam(bot, "b" + c.id));
+  // Pha 1 (não): như nhánh người — scorer chỉ xếp hạng trong số đã qua cổng cứng.
+  const quaCong2 = ds2.filter((c) => !tkBiCam(bot, "b" + c.id) && (dem.get(phe + "|b" + c.id) || 0) < 3);
+  const chon2 = (naoDuocChay() ? NAO().chonMuc(quaCong2, bot) : quaCong2[0]) || ds2.find((c) => !tkBiCam(bot, "b" + c.id));
   if (chon2) return datMucTk(bot, phe, { loai: "bot", key: "b" + chon2.id, id: chon2.id, x: chon2.x, y: chon2.y, binh: chon2.binh, vtSong: chon2.vtSong });
   return null;
 }
@@ -3485,6 +3535,22 @@ function hdTkTick(bot) {
       else bot.act = "stand";
     } else bot.act = toi0 ? "stand" : "run";
     return;
+  }
+  // Pha 1 (não): rút lui thận trọng khi máu thấp — sau lệnh chỉ huy (neo GIỮ/RÚT thắng
+  // não), trước mọi nhánh đánh. Chỉ đổi hành động của bot này; cổng chung dưới không đổi.
+  // Về neo đội / doanh địch bằng đúng đường về neo của nhánh không-mục-tiêu (kẹt thì BFS).
+  if (naoDuocChay() && (!neoL || neoL.cheDo === "cong" || neoL.cheDo === "ungCuu")) {
+    const hpFrac = m.hpMax > 0 ? m.hp / m.hpMax : 1;
+    if (NAO().danhGiaRut(bot, hpFrac, neoL).rut) {
+      const c = veNeo(bot, D, phe, neoL);
+      const toiR = _gnBuocToiTanTk(bot, c.sx, c.sy);
+      if (toiR === "ket") {
+        const step = tkBfsBuoc(bot, D, phe, c.sx, c.sy);
+        if (step) { buocToi(bot, step[0], step[1], 200); bot.act = bot.buocKet ? "stand" : "run"; }
+        else bot.act = "stand";
+      } else bot.act = toiR ? "stand" : "run";
+      return;
+    }
   }
   if (tm.nguoi) {
     const d = Math.hypot(tm.x - bot.x, (tm.y - bot.y) * 2);
@@ -4566,7 +4632,14 @@ function hdKiemTra(bot) {
       }
       xoayBatKipCapNhat(bot, phut);
       xoayDongBoHang(bot, ngay);
-      if (bot.xoayHang) for (let i = bot.xoayChiSo; i < bot.xoayHang.length; i++) if (xoayThuViec(bot, bot.xoayHang[i], i)) return;
+      // Pha 1 (não): lớp phủ lịch — chỉ đổi THỨ TỰ thử việc dài còn lại theo mục tiêu;
+      // vòng lặp vẫn thử hết, lịch xoay/sự kiện đã thắng trước khi tới đây.
+      // Não TẮT: đúng thứ tự XOAY như cũ.
+      if (bot.xoayHang) {
+        const conLai = bot.xoayHang.slice(bot.xoayChiSo);
+        const thuTu = naoDuocChay() ? NAO().thuTuViec(bot, conLai) : conLai;
+        for (const viec of thuTu) { const i = bot.xoayHang.indexOf(viec, bot.xoayChiSo); if (xoayThuViec(bot, viec, i)) return; }
+      }
       return;
     } else {
     // Phân cụm (Huy lệnh 16:41 29/11/2026): chỉ đổi việc NỀN lúc rảnh.
@@ -5128,6 +5201,7 @@ function tomTatBot(bot) {
     gold: h.gold | 0, mode: bot.mode, act: bot.act || null, hdLoai: bot.hd ? bot.hd.loai : null, hdDem: bot.hd ? (bot.hd.dem | 0) : 0,
     daTau, tuLam, nghiDen: ng.dt || 0, nghi: { sat: ng.sat || 0, dt: ng.dt || 0, mc: ng.mc || 0, va: ng.va || 0 }, oTrong,
     lenh: bot.lenhNgoai ? bot.lenhNgoai.loai : null,
+    tamDung: !!bot._dungTam, nao: naoDuocChay() ? "bat" : "tat", // Pha 0: khung não — não chưa có nên nao luôn "tat" khi cổng đóng.
     bang, bangDuKien: bangCuaBot(bot), bangOk: !!bot._bangOk, party: bot.party == null ? null : bot.party,
     cum: cum.vai, cumNhom: cum.nhom, cumCa: cum.ca,
     xoay: XOAY.bat ? { hang: bot.xoayHang || null, chiSo: bot.xoayChiSo || 0, batDauPhut: bot.xoayBatDauPhut || null, batKip: !!bot.xoayBatKip, chan: bot.xoayChan || {} } : null,
@@ -5146,6 +5220,75 @@ function raLenhBot(acctHoacIdx, lenh) {
   if (lenh == null) delete bot.lenhNgoai; else bot.lenhNgoai = lenh;
   return bot;
 }
+
+// ---------- KHUNG NÃO PHA 0 (QĐ-7/QĐ-12 — chỉ khung + cổng, CHƯA có não để nối) ----------
+// Não mặc định TẮT (D2): cổng naoDuocChay() chỉ mở khi VL_NAO_BOT=1 VÀ kill-switch chưa chốt.
+// Chưa có code não nào gọi cổng này — cổng luôn đóng cho tới khi Pha 1 nối não vào.
+// Kill-switch chốt cứng: naoKillSwitch() đặt naoKill=true, cổng đóng cho tới khi khởi động lại máy chủ.
+// Dừng 1 bot: cờ bot._dungTam — tickBot trả về ngay ở đầu nhịp, bot giữ nguyên trạng thái trong
+// bộ nhớ (không lưu, không rời game, không mất hoạt động dở). Mở lại bằng naoMoBot().
+// Mọi lệnh ghi đều qua nhật ký kiểm tra bền (nhatKyDK + NK "qt") như các lệnh điều khiển khác.
+let naoKill = false;
+function naoDuocChay() { return !naoKill && CO.doc("VL_NAO_BOT") === "1"; }
+function naoTrangThai() {
+  return { bat: naoDuocChay(), kill: naoKill, env: CO.doc("VL_NAO_BOT") || null,
+    cheDo: "utility (Pha 1: loi nao)", soBot: bots.length,
+    tamDung: bots.filter((b) => b._dungTam).length };
+}
+function naoChiTiet(bot) { // Pha 1: xem não 1 bot (QĐ-12) — chỉ đọc, không đổi trạng thái
+  if (!bot) return null;
+  try { return NAO().tomTat(bot); } catch { return null; }
+}
+function naoKillSwitch(nguon) {
+  naoKill = true;
+  nhatKyDK({ lenh: "nao-kill", nguon: nguon || "?" });
+  try { NK.ghi("qt", nguon || "nao", null, "Não bot: KILL-SWITCH — não TẮT cứng, cổng naoDuocChay() đóng cho tới khi khởi động lại máy chủ."); } catch {}
+  return naoTrangThai();
+}
+function naoTimBot(acctHoacIdx) {
+  let bot = null;
+  if (typeof acctHoacIdx === "string")
+    bot = bots.find((b) => b.cfg.acct === acctHoacIdx || (b.tk && b.tk.ten === acctHoacIdx)) || null;
+  if (!bot && (typeof acctHoacIdx === "number" || /^\d+$/.test(String(acctHoacIdx)))) bot = bots[+acctHoacIdx] || null;
+  return bot;
+}
+function naoDungBot(acctHoacIdx, nguon) {
+  const bot = naoTimBot(acctHoacIdx);
+  if (!bot) return null;
+  bot._dungTam = true;
+  nhatKyDK({ lenh: "nao-dung-bot", nguon: nguon || "?", acct: bot.cfg.acct, idx: bot.idx });
+  try { NK.ghi("qt", nguon || "nao", null, `Não bot: tạm dừng ${bot.h.name} (${bot.cfg.acct}) — tickBot bỏ qua cho tới khi mở lại.`); } catch {}
+  return bot;
+}
+function naoMoBot(acctHoacIdx, nguon) {
+  const bot = naoTimBot(acctHoacIdx);
+  if (!bot) return null;
+  delete bot._dungTam;
+  nhatKyDK({ lenh: "nao-mo-bot", nguon: nguon || "?", acct: bot.cfg.acct, idx: bot.idx });
+  try { NK.ghi("qt", nguon || "nao", null, `Não bot: mở lại ${bot.h.name} (${bot.cfg.acct}).`); } catch {}
+  return bot;
+}
+function naoDungDan(nguon) {
+  let n = 0;
+  for (const b of bots) { if (!b._dungTam) { b._dungTam = true; n++; } }
+  nhatKyDK({ lenh: "nao-dung-dan", nguon: nguon || "?", soBot: n });
+  try { NK.ghi("qt", nguon || "nao", null, `Não bot: tạm dừng cả dàn (${n} bot) — mở lại bằng mo-dan, không cần khởi động lại.`); } catch {}
+  return { soBot: n };
+}
+function naoMoDan(nguon) {
+  let n = 0;
+  for (const b of bots) { if (b._dungTam) { delete b._dungTam; n++; } }
+  nhatKyDK({ lenh: "nao-mo-dan", nguon: nguon || "?", soBot: n });
+  try { NK.ghi("qt", nguon || "nao", null, `Não bot: mở lại cả dàn (${n} bot).`); } catch {}
+  return { soBot: n };
+}
+function dungDan(nguon) { // Dừng HẲN cả dàn: gọi dung() có sẵn (xóa timer, lưu bot, rời game, bots=[]) — cần khởi động lại máy chủ để chạy lại.
+  dung();
+  nhatKyDK({ lenh: "nao-dung-han", nguon: nguon || "?" });
+  try { NK.ghi("qt", nguon || "nao", null, "Não bot: dừng HẲN cả dàn — cần khởi động lại máy chủ để chạy lại."); } catch {}
+  return { chay: false, soBot: 0 };
+}
+
 // ---------- ĐIỀU KHIỂN BOT TRAIN: bảng F10 (quanTri) + API khóa (dieuKhien) ----------
 // Cùng 1 bộ xử lý, 2 cổng khác nhau: F10 qua cổng tk.admin (api.js), API khóa qua
 // cổng VL_BOT_DIEU_KHIEN_KEY (api.js — không phiên, không tài khoản). Mọi lệnh GHI
@@ -5239,6 +5382,7 @@ module.exports = {
   soBot: () => bots.length, // số bot đang chạy (nhẹ, không dựng object trạng thái) — đếm online (Huy chốt 16:21 28/11/2026: bot như người chơi thật, tính bot luôn)
   layBotTheoTen: (ten, tenNv) => bots.find((b) => b.tk && b.tk.ten === ten && b.h && b.h.name === tenNv) || null,
   layTatBot, layBotTheoIdx, tomTatBot, raLenhBot, // bảng điều khiển bot (chỉ đọc + lệnh ngoài; không phơi batDau/dung)
+  naoDuocChay, naoTrangThai, naoKillSwitch, naoDungBot, naoMoBot, naoDungDan, naoMoDan, dungDan, naoChiTiet, // khung não Pha 0 (QĐ-7/QĐ-12) + xem não Pha 1 (QĐ-12)
   dichChuyen, buocToi, ketThucHd, dongSap, hoiDay, veBaiTrain, tkDiDuoc, // dàn cảnh test (dan-canh-test.js — chỉ thêm export, không đổi hàm)
   quanTri, dieuKhien, caiDat, ghiKiemTra: (o) => nhatKyDK(o), // điều khiển bot train: bảng F10 (quan-tri.js) + API khóa (api.js)
   ACCT: ACCT0, TEN: TEN0,
@@ -5297,6 +5441,16 @@ module.exports = {
     hetTranI: (i) => { const b = bots[i]; return b ? hetTran(b) : null; },
     cumI: (i) => { const b = bots[i]; return b ? cumVai(b) : null; }, // phân cụm: {nhom, ca, vai}
     xoayI: (i) => { const b = bots[i]; if (!b) return null; xoayDongBo(b); return { bat: XOAY.bat, hang: b.xoayHang, chiSo: b.xoayChiSo, batDauPhut: b.xoayBatDauPhut, batKip: !!b.xoayBatKip, chan: b.xoayChan || {} }; }, // xoay tua: hàng đợi việc dài + lệch pha của bot
+    naoTomTatI: (i) => { const b = bots[i]; return b ? naoChiTiet(b) : null; }, // Pha 1: xem não 1 bot (chỉ kiểm chứng)
+    naoDatMucTieuI: (i, muc) => { const b = bots[i]; if (!b) return null; return NAO().datMucTieu(b, muc); }, // Pha 1: đặt mục tiêu dài hạn (chỉ kiểm chứng)
+    naoGhiNhanI: (i, loai, nd) => { const b = bots[i]; if (!b) return null; return NAO().ghiNhanKienThuc(b, loai, nd); }, // Pha 1: báo cáo kiến thức (chỉ kiểm chứng)
+    naoDocI: () => NAO().docKienThuc(), // Pha 1: đọc bảng kiến thức chung đã duyệt (chỉ kiểm chứng)
+    naoXaI: () => NAO().xaKienThuc(true), // Pha 1: xả bền bảng kiến thức ngay (chỉ kiểm chứng)
+    naoNghiI: (i, tick) => { const b = bots[i]; if (!b) return false; return NAO().nghiNhip(b, tick); }, // Pha 1: nhịp nghỉ (chỉ kiểm chứng)
+    naoRutI: (i, hpFrac, neoL) => { const b = bots[i]; if (!b) return null; return NAO().danhGiaRut(b, hpFrac, neoL || null); }, // Pha 1: quyết định rút (chỉ kiểm chứng)
+    naoThuTuI: (i, hang) => { const b = bots[i]; if (!b) return null; return NAO().thuTuViec(b, hang); }, // Pha 1: thứ tự việc dài (chỉ kiểm chứng)
+    naoChieuI: (i) => { const b = bots[i]; if (!b) return null; return _gnChieuSapDung(b); }, // Pha 1: chiêu peek (chỉ kiểm chứng)
+    naoDuocChayI: () => naoDuocChay(), // Pha 1: cổng não (chỉ kiểm chứng)
     cumDem: () => { const d = { train: 0, nhiemvu: 0, sanboss: 0, tat: 0 }; for (const b of bots) d[cumVai(b).vai]++; return { ...d, chatTam: chatTamDem, hoiThoai: htDem }; },
     // Hội thoại thế giới có tư duy (chỉ kiểm chứng — cùng đường code thật, không đổi hành vi):
     hoiThoaiI: () => (ht ? { a: ht.a.h.name, b: ht.b.h.name, luot: ht.lichSu.length, luotToiDa: ht.luotToiDa, chuDe: ht.chuDe, dangCho: !!ht.dangCho, lichSu: ht.lichSu.map((l) => ({ ...l })) } : null),

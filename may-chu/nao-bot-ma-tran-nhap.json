@@ -1,0 +1,1080 @@
+{
+  "trangThai": "NHAP — CHUA NOI ACTIVE — CHO HUY DUYET (D9)",
+  "coSo": "KHAC=[1,4,3,0,2] tại src/game/vocong.js:86 (Kim->Mộc, Mộc->Thổ, Thủy->Hỏa, Hỏa->Kim, Thổ->Thủy); series 0 Kim, 1 Mộc, 2 Thủy, 3 Hỏa, 4 Thổ; phái/chiêu/sách từ assets/web/skill/skills.json. Không có số liệu sát thương bịa thêm.",
+  "phai": [
+    {
+      "key": "shaolin",
+      "ten": "Thiếu Lâm phái",
+      "series": 0,
+      "he": "Kim",
+      "camp": "chính phái",
+      "chieuManh": [
+        {
+          "id": 271,
+          "ten": "Long Trảo Hổ Trảo",
+          "cap": 60
+        },
+        {
+          "id": 11,
+          "ten": "Hoành Tảo Lục Hợp",
+          "cap": 60
+        },
+        {
+          "id": 19,
+          "ten": "Ma Ha Vô Lượng",
+          "cap": 60
+        },
+        {
+          "id": 273,
+          "ten": "Như Lai Thiên Diệp",
+          "cap": 70
+        },
+        {
+          "id": 21,
+          "ten": "Dịch Cân kinh",
+          "cap": 70
+        }
+      ],
+      "sach": [
+        {
+          "id": 318,
+          "ten": "Đạt Ma Độ Giang",
+          "cap": 90
+        },
+        {
+          "id": 319,
+          "ten": "Hoành Tảo Thiên Quân",
+          "cap": 90
+        },
+        {
+          "id": 321,
+          "ten": "Vô Tướng Trảm",
+          "cap": 90
+        },
+        {
+          "id": 709,
+          "ten": "Đại Thừa Như Lai Chú",
+          "cap": 120
+        },
+        {
+          "id": 1055,
+          "ten": "Đại Lực Kim Cang Chưởng",
+          "cap": 150
+        },
+        {
+          "id": 1056,
+          "ten": "Vi Đà Hiến Xử",
+          "cap": 150
+        },
+        {
+          "id": 1057,
+          "ten": "Tam Giới Quy Thiền",
+          "cap": 150
+        }
+      ]
+    },
+    {
+      "key": "tianwang",
+      "ten": "Thiên Vương Bang",
+      "series": 0,
+      "he": "Kim",
+      "camp": "trung lập",
+      "chieuManh": [
+        {
+          "id": 42,
+          "ten": "Kim Chung Tráo",
+          "cap": 60
+        },
+        {
+          "id": 32,
+          "ten": "Vô Tâm Trảm",
+          "cap": 70
+        },
+        {
+          "id": 36,
+          "ten": "Thiên Vương Chiến ý",
+          "cap": 70
+        },
+        {
+          "id": 41,
+          "ten": "Huyết Chiến Bát Phương",
+          "cap": 70
+        },
+        {
+          "id": 324,
+          "ten": "Thừa Long Quyết",
+          "cap": 70
+        }
+      ],
+      "sach": [
+        {
+          "id": 325,
+          "ten": "Truy Phong Quyết",
+          "cap": 90
+        },
+        {
+          "id": 323,
+          "ten": "Truy Tinh Trục Nguyệt",
+          "cap": 90
+        },
+        {
+          "id": 322,
+          "ten": "Phá Thiên Trảm",
+          "cap": 90
+        },
+        {
+          "id": 708,
+          "ten": "Đảo Hư Thiên",
+          "cap": 120
+        },
+        {
+          "id": 1059,
+          "ten": "Tung Hoành Bát Hoang",
+          "cap": 150
+        },
+        {
+          "id": 1060,
+          "ten": "Bá Vương Tạm Kim",
+          "cap": 150
+        },
+        {
+          "id": 1058,
+          "ten": "Hào Hùng Trảm",
+          "cap": 150
+        }
+      ]
+    },
+    {
+      "key": "tangmen",
+      "ten": "Đường Môn",
+      "series": 1,
+      "he": "Mộc",
+      "camp": "trung lập",
+      "chieuManh": [
+        {
+          "id": 349,
+          "ten": "Lôi Kích Thuật",
+          "cap": 60
+        },
+        {
+          "id": 249,
+          "ten": "Tiểu Lý Phi Đao",
+          "cap": 70
+        },
+        {
+          "id": 48,
+          "ten": "Tâm Nhãn",
+          "cap": 70
+        },
+        {
+          "id": 58,
+          "ten": "Thiên La Địa Võng",
+          "cap": 70
+        },
+        {
+          "id": 341,
+          "ten": "Tán Hoa Tiêu",
+          "cap": 70
+        }
+      ],
+      "sach": [
+        {
+          "id": 339,
+          "ten": "Nhiếp Hồn Nguyệt ảnh",
+          "cap": 90
+        },
+        {
+          "id": 302,
+          "ten": "Bạo Vũ Lê Hoa",
+          "cap": 90
+        },
+        {
+          "id": 342,
+          "ten": "Cửu Cung Phi Tinh",
+          "cap": 90
+        },
+        {
+          "id": 351,
+          "ten": "Loạn Hoàn Kích",
+          "cap": 90
+        },
+        {
+          "id": 710,
+          "ten": "Mê ảnh Tung",
+          "cap": 120
+        },
+        {
+          "id": 1069,
+          "ten": "Vô ảnh Xuyên",
+          "cap": 150
+        },
+        {
+          "id": 1070,
+          "ten": "Thiết Liên Tứ Sát",
+          "cap": 150
+        },
+        {
+          "id": 1071,
+          "ten": "Càn Khôn Nhất Trịch",
+          "cap": 150
+        },
+        {
+          "id": 1110,
+          "ten": "Tích Lịch Loạn Hoàn Kích",
+          "cap": 150
+        }
+      ]
+    },
+    {
+      "key": "wudu",
+      "ten": "Ngũ Độc Giáo",
+      "series": 1,
+      "he": "Mộc",
+      "camp": "tà phái",
+      "chieuManh": [
+        {
+          "id": 72,
+          "ten": "Xuyên Tâm Độc Thích",
+          "cap": 60
+        },
+        {
+          "id": 71,
+          "ten": "Thiên Cương Địa Sát",
+          "cap": 70
+        },
+        {
+          "id": 75,
+          "ten": "Ngũ Độc Kỳ Kinh",
+          "cap": 70
+        },
+        {
+          "id": 74,
+          "ten": "Chu Cáp Thanh Minh",
+          "cap": 70
+        }
+      ],
+      "sach": [
+        {
+          "id": 353,
+          "ten": "Âm Phong Thực Cốt",
+          "cap": 90
+        },
+        {
+          "id": 355,
+          "ten": "Huyền Âm Trảm",
+          "cap": 90
+        },
+        {
+          "id": 390,
+          "ten": "Đoạn Cân Hủ Cốt",
+          "cap": 90
+        },
+        {
+          "id": 711,
+          "ten": "Hấp Tinh Yểm",
+          "cap": 120
+        },
+        {
+          "id": 1066,
+          "ten": "Hình Tiêu Cốt Lập",
+          "cap": 150
+        },
+        {
+          "id": 1067,
+          "ten": "U Hồn Phệ ảnh",
+          "cap": 150
+        }
+      ]
+    },
+    {
+      "key": "emei",
+      "ten": "Nga My phái",
+      "series": 2,
+      "he": "Thủy",
+      "camp": "chính phái",
+      "chieuManh": [
+        {
+          "id": 92,
+          "ten": "Phật Tâm Từ Hữu",
+          "cap": 60
+        },
+        {
+          "id": 88,
+          "ten": "Bất Diệt Bất Tuyệt",
+          "cap": 70
+        },
+        {
+          "id": 252,
+          "ten": "Phật Pháp Vô Biên",
+          "cap": 70
+        },
+        {
+          "id": 91,
+          "ten": "Phật Quang Phổ Chiếu",
+          "cap": 70
+        },
+        {
+          "id": 282,
+          "ten": "Thanh Âm Phạn Xướng",
+          "cap": 70
+        }
+      ],
+      "sach": [
+        {
+          "id": 328,
+          "ten": "Tam Nga Tề Tuyết",
+          "cap": 90
+        },
+        {
+          "id": 380,
+          "ten": "Phong Sương Toái ảnh",
+          "cap": 90
+        },
+        {
+          "id": 332,
+          "ten": "Phổ Độ Chúng Sinh",
+          "cap": 90
+        },
+        {
+          "id": 712,
+          "ten": "Bế Nguyệt Phất Trần",
+          "cap": 120
+        },
+        {
+          "id": 1061,
+          "ten": "Kiếm Hoa Vãn Tinh",
+          "cap": 150
+        },
+        {
+          "id": 1062,
+          "ten": "Băng Vũ Lạc Tinh",
+          "cap": 150
+        },
+        {
+          "id": 1114,
+          "ten": "Ngọc Tuyền Tâm Kinh",
+          "cap": 150
+        }
+      ]
+    },
+    {
+      "key": "cuiyan",
+      "ten": "Thúy Yên môn",
+      "series": 2,
+      "he": "Thủy",
+      "camp": "trung lập",
+      "chieuManh": [
+        {
+          "id": 109,
+          "ten": "Tuyết ảnh",
+          "cap": 60
+        },
+        {
+          "id": 108,
+          "ten": "Mục Dã Lưu Tinh",
+          "cap": 70
+        },
+        {
+          "id": 114,
+          "ten": "Băng Cốt Tuyết Tâm",
+          "cap": 70
+        },
+        {
+          "id": 111,
+          "ten": "Bích Hải Triều Sinh",
+          "cap": 70
+        }
+      ],
+      "sach": [
+        {
+          "id": 336,
+          "ten": "Băng Tung Vô ảnh",
+          "cap": 90
+        },
+        {
+          "id": 337,
+          "ten": "Băng Tâm Tiên Tử",
+          "cap": 90
+        },
+        {
+          "id": 713,
+          "ten": "Ngự Tuyết ẩn",
+          "cap": 120
+        },
+        {
+          "id": 1063,
+          "ten": "Băng Tước Hoạt Kỳ",
+          "cap": 150
+        },
+        {
+          "id": 1065,
+          "ten": "Thủy Anh Man Tú",
+          "cap": 150
+        }
+      ]
+    },
+    {
+      "key": "gaibang",
+      "ten": "Cái Bang",
+      "series": 3,
+      "he": "Hỏa",
+      "camp": "chính phái",
+      "chieuManh": [
+        {
+          "id": 128,
+          "ten": "Kháng Long Hữu Hối",
+          "cap": 60
+        },
+        {
+          "id": 125,
+          "ten": "Bổng Đả ác Cẩu",
+          "cap": 60
+        },
+        {
+          "id": 130,
+          "ten": "Túy Điệp Cuồng Vũ",
+          "cap": 70
+        },
+        {
+          "id": 360,
+          "ten": "Tiêu Diêu Công",
+          "cap": 70
+        }
+      ],
+      "sach": [
+        {
+          "id": 357,
+          "ten": "Phi Long Tại Thiên",
+          "cap": 90
+        },
+        {
+          "id": 359,
+          "ten": "Thiên Hạ Vô Cẩu",
+          "cap": 90
+        },
+        {
+          "id": 714,
+          "ten": "Hỗn Thiên Khí Công",
+          "cap": 120
+        },
+        {
+          "id": 1073,
+          "ten": "Thời Thặng Lục Long",
+          "cap": 150
+        },
+        {
+          "id": 1074,
+          "ten": "Bổng Huýnh Lược Địa",
+          "cap": 150
+        }
+      ]
+    },
+    {
+      "key": "tianren",
+      "ten": "Thiên Nhẫn Giáo",
+      "series": 3,
+      "he": "Hỏa",
+      "camp": "tà phái",
+      "chieuManh": [
+        {
+          "id": 143,
+          "ten": "Lịch Ma Đoạt Hồn",
+          "cap": 60
+        },
+        {
+          "id": 142,
+          "ten": "Thâu Thiên Hoán Nhật",
+          "cap": 70
+        },
+        {
+          "id": 150,
+          "ten": "Thiên Ma Giải Thể",
+          "cap": 70
+        },
+        {
+          "id": 148,
+          "ten": "Ma Diệm Thất Sát",
+          "cap": 70
+        }
+      ],
+      "sach": [
+        {
+          "id": 361,
+          "ten": "Vân Long Kích",
+          "cap": 90
+        },
+        {
+          "id": 362,
+          "ten": "Thiên Ngoại Lưu Tinh",
+          "cap": 90
+        },
+        {
+          "id": 391,
+          "ten": "Nhiếp Hồn Loạn Tâm",
+          "cap": 90
+        },
+        {
+          "id": 715,
+          "ten": "Ma Âm Phệ Phách",
+          "cap": 120
+        },
+        {
+          "id": 1075,
+          "ten": "Giang Hải Nộ Lan",
+          "cap": 150
+        },
+        {
+          "id": 1076,
+          "ten": "Tật Hỏa Liệu Nguyên",
+          "cap": 150
+        }
+      ]
+    },
+    {
+      "key": "wudang",
+      "ten": "Võ Đang phái",
+      "series": 4,
+      "he": "Thổ",
+      "camp": "chính phái",
+      "chieuManh": [
+        {
+          "id": 157,
+          "ten": "Tọa Vọng Vô Ngã",
+          "cap": 60
+        },
+        {
+          "id": 165,
+          "ten": "Vô Ngã Vô Kiếm",
+          "cap": 70
+        },
+        {
+          "id": 166,
+          "ten": "Thái Cực Thần Công",
+          "cap": 70
+        },
+        {
+          "id": 267,
+          "ten": "Tam Hoàn Thao Nguyệt",
+          "cap": 70
+        }
+      ],
+      "sach": [
+        {
+          "id": 365,
+          "ten": "Thiên Địa Vô Cực",
+          "cap": 90
+        },
+        {
+          "id": 368,
+          "ten": "Nhân Kiếm Hợp Nhất",
+          "cap": 90
+        },
+        {
+          "id": 716,
+          "ten": "Xuất Trần Bất Nhiễm",
+          "cap": 120
+        },
+        {
+          "id": 1078,
+          "ten": "Tạo Hóa Thái Thanh",
+          "cap": 150
+        },
+        {
+          "id": 1079,
+          "ten": "Kiếm Thùy Tinh Hà",
+          "cap": 150
+        }
+      ]
+    },
+    {
+      "key": "kunlun",
+      "ten": "Côn Lôn phái",
+      "series": 4,
+      "he": "Thổ",
+      "camp": "trung lập",
+      "chieuManh": [
+        {
+          "id": 176,
+          "ten": "Cuồng Phong Sậu Điện",
+          "cap": 60
+        },
+        {
+          "id": 90,
+          "ten": "Mê Tung ảo ảnh",
+          "cap": 60
+        },
+        {
+          "id": 275,
+          "ten": "Sương Ngạo Côn Lôn",
+          "cap": 70
+        },
+        {
+          "id": 182,
+          "ten": "Ngũ Lôi Chánh Pháp",
+          "cap": 70
+        },
+        {
+          "id": 630,
+          "ten": "Huyền Thiên Vô Cực",
+          "cap": 70
+        }
+      ],
+      "sach": [
+        {
+          "id": 372,
+          "ten": "Ngạo Tuyết Tiêu Phong",
+          "cap": 90
+        },
+        {
+          "id": 375,
+          "ten": "Lôi động Cửu Thiên",
+          "cap": 90
+        },
+        {
+          "id": 394,
+          "ten": "Túy Tiên Tá Cốt",
+          "cap": 90
+        },
+        {
+          "id": 717,
+          "ten": "Lưỡng Nghi Chân Khí",
+          "cap": 120
+        },
+        {
+          "id": 1080,
+          "ten": "Cửu Thiên Cương Phong",
+          "cap": 150
+        },
+        {
+          "id": 1081,
+          "ten": "Thiên Lôi Chấn Nhạc",
+          "cap": 150
+        }
+      ]
+    }
+  ],
+  "khacChe": {
+    "shaolin": {
+      "tianwang": {
+        "quanHe": "cung-he",
+        "goiY": "Cùng hệ: không khắc chế — thắng bằng cấp chiêu, đồ và nhịp ra chiêu."
+      },
+      "tangmen": {
+        "quanHe": "khac",
+        "goiY": "Hệ khắc: ưu tiên áp sát và dồn chiêu mạnh; tận dụng sát thương ngũ hành khắc hệ."
+      },
+      "wudu": {
+        "quanHe": "khac",
+        "goiY": "Hệ khắc: ưu tiên áp sát và dồn chiêu mạnh; tận dụng sát thương ngũ hành khắc hệ."
+      },
+      "emei": {
+        "quanHe": "binh",
+        "goiY": "Không khắc trực tiếp: đánh theo thế trận chung, ưu tiên mục tiêu gần và ít máu."
+      },
+      "cuiyan": {
+        "quanHe": "binh",
+        "goiY": "Không khắc trực tiếp: đánh theo thế trận chung, ưu tiên mục tiêu gần và ít máu."
+      },
+      "gaibang": {
+        "quanHe": "bi-khac",
+        "goiY": "Hệ bị khắc: giữ khoảng cách, đánh du kích, ưu tiên chiêu rẻ và rút sớm khi yếu máu."
+      },
+      "tianren": {
+        "quanHe": "bi-khac",
+        "goiY": "Hệ bị khắc: giữ khoảng cách, đánh du kích, ưu tiên chiêu rẻ và rút sớm khi yếu máu."
+      },
+      "wudang": {
+        "quanHe": "binh",
+        "goiY": "Không khắc trực tiếp: đánh theo thế trận chung, ưu tiên mục tiêu gần và ít máu."
+      },
+      "kunlun": {
+        "quanHe": "binh",
+        "goiY": "Không khắc trực tiếp: đánh theo thế trận chung, ưu tiên mục tiêu gần và ít máu."
+      }
+    },
+    "tianwang": {
+      "shaolin": {
+        "quanHe": "cung-he",
+        "goiY": "Cùng hệ: không khắc chế — thắng bằng cấp chiêu, đồ và nhịp ra chiêu."
+      },
+      "tangmen": {
+        "quanHe": "khac",
+        "goiY": "Hệ khắc: ưu tiên áp sát và dồn chiêu mạnh; tận dụng sát thương ngũ hành khắc hệ."
+      },
+      "wudu": {
+        "quanHe": "khac",
+        "goiY": "Hệ khắc: ưu tiên áp sát và dồn chiêu mạnh; tận dụng sát thương ngũ hành khắc hệ."
+      },
+      "emei": {
+        "quanHe": "binh",
+        "goiY": "Không khắc trực tiếp: đánh theo thế trận chung, ưu tiên mục tiêu gần và ít máu."
+      },
+      "cuiyan": {
+        "quanHe": "binh",
+        "goiY": "Không khắc trực tiếp: đánh theo thế trận chung, ưu tiên mục tiêu gần và ít máu."
+      },
+      "gaibang": {
+        "quanHe": "bi-khac",
+        "goiY": "Hệ bị khắc: giữ khoảng cách, đánh du kích, ưu tiên chiêu rẻ và rút sớm khi yếu máu."
+      },
+      "tianren": {
+        "quanHe": "bi-khac",
+        "goiY": "Hệ bị khắc: giữ khoảng cách, đánh du kích, ưu tiên chiêu rẻ và rút sớm khi yếu máu."
+      },
+      "wudang": {
+        "quanHe": "binh",
+        "goiY": "Không khắc trực tiếp: đánh theo thế trận chung, ưu tiên mục tiêu gần và ít máu."
+      },
+      "kunlun": {
+        "quanHe": "binh",
+        "goiY": "Không khắc trực tiếp: đánh theo thế trận chung, ưu tiên mục tiêu gần và ít máu."
+      }
+    },
+    "tangmen": {
+      "shaolin": {
+        "quanHe": "bi-khac",
+        "goiY": "Hệ bị khắc: giữ khoảng cách, đánh du kích, ưu tiên chiêu rẻ và rút sớm khi yếu máu."
+      },
+      "tianwang": {
+        "quanHe": "bi-khac",
+        "goiY": "Hệ bị khắc: giữ khoảng cách, đánh du kích, ưu tiên chiêu rẻ và rút sớm khi yếu máu."
+      },
+      "wudu": {
+        "quanHe": "cung-he",
+        "goiY": "Cùng hệ: không khắc chế — thắng bằng cấp chiêu, đồ và nhịp ra chiêu."
+      },
+      "emei": {
+        "quanHe": "binh",
+        "goiY": "Không khắc trực tiếp: đánh theo thế trận chung, ưu tiên mục tiêu gần và ít máu."
+      },
+      "cuiyan": {
+        "quanHe": "binh",
+        "goiY": "Không khắc trực tiếp: đánh theo thế trận chung, ưu tiên mục tiêu gần và ít máu."
+      },
+      "gaibang": {
+        "quanHe": "binh",
+        "goiY": "Không khắc trực tiếp: đánh theo thế trận chung, ưu tiên mục tiêu gần và ít máu."
+      },
+      "tianren": {
+        "quanHe": "binh",
+        "goiY": "Không khắc trực tiếp: đánh theo thế trận chung, ưu tiên mục tiêu gần và ít máu."
+      },
+      "wudang": {
+        "quanHe": "khac",
+        "goiY": "Hệ khắc: ưu tiên áp sát và dồn chiêu mạnh; tận dụng sát thương ngũ hành khắc hệ."
+      },
+      "kunlun": {
+        "quanHe": "khac",
+        "goiY": "Hệ khắc: ưu tiên áp sát và dồn chiêu mạnh; tận dụng sát thương ngũ hành khắc hệ."
+      }
+    },
+    "wudu": {
+      "shaolin": {
+        "quanHe": "bi-khac",
+        "goiY": "Hệ bị khắc: giữ khoảng cách, đánh du kích, ưu tiên chiêu rẻ và rút sớm khi yếu máu."
+      },
+      "tianwang": {
+        "quanHe": "bi-khac",
+        "goiY": "Hệ bị khắc: giữ khoảng cách, đánh du kích, ưu tiên chiêu rẻ và rút sớm khi yếu máu."
+      },
+      "tangmen": {
+        "quanHe": "cung-he",
+        "goiY": "Cùng hệ: không khắc chế — thắng bằng cấp chiêu, đồ và nhịp ra chiêu."
+      },
+      "emei": {
+        "quanHe": "binh",
+        "goiY": "Không khắc trực tiếp: đánh theo thế trận chung, ưu tiên mục tiêu gần và ít máu."
+      },
+      "cuiyan": {
+        "quanHe": "binh",
+        "goiY": "Không khắc trực tiếp: đánh theo thế trận chung, ưu tiên mục tiêu gần và ít máu."
+      },
+      "gaibang": {
+        "quanHe": "binh",
+        "goiY": "Không khắc trực tiếp: đánh theo thế trận chung, ưu tiên mục tiêu gần và ít máu."
+      },
+      "tianren": {
+        "quanHe": "binh",
+        "goiY": "Không khắc trực tiếp: đánh theo thế trận chung, ưu tiên mục tiêu gần và ít máu."
+      },
+      "wudang": {
+        "quanHe": "khac",
+        "goiY": "Hệ khắc: ưu tiên áp sát và dồn chiêu mạnh; tận dụng sát thương ngũ hành khắc hệ."
+      },
+      "kunlun": {
+        "quanHe": "khac",
+        "goiY": "Hệ khắc: ưu tiên áp sát và dồn chiêu mạnh; tận dụng sát thương ngũ hành khắc hệ."
+      }
+    },
+    "emei": {
+      "shaolin": {
+        "quanHe": "binh",
+        "goiY": "Không khắc trực tiếp: đánh theo thế trận chung, ưu tiên mục tiêu gần và ít máu."
+      },
+      "tianwang": {
+        "quanHe": "binh",
+        "goiY": "Không khắc trực tiếp: đánh theo thế trận chung, ưu tiên mục tiêu gần và ít máu."
+      },
+      "tangmen": {
+        "quanHe": "binh",
+        "goiY": "Không khắc trực tiếp: đánh theo thế trận chung, ưu tiên mục tiêu gần và ít máu."
+      },
+      "wudu": {
+        "quanHe": "binh",
+        "goiY": "Không khắc trực tiếp: đánh theo thế trận chung, ưu tiên mục tiêu gần và ít máu."
+      },
+      "cuiyan": {
+        "quanHe": "cung-he",
+        "goiY": "Cùng hệ: không khắc chế — thắng bằng cấp chiêu, đồ và nhịp ra chiêu."
+      },
+      "gaibang": {
+        "quanHe": "khac",
+        "goiY": "Hệ khắc: ưu tiên áp sát và dồn chiêu mạnh; tận dụng sát thương ngũ hành khắc hệ."
+      },
+      "tianren": {
+        "quanHe": "khac",
+        "goiY": "Hệ khắc: ưu tiên áp sát và dồn chiêu mạnh; tận dụng sát thương ngũ hành khắc hệ."
+      },
+      "wudang": {
+        "quanHe": "bi-khac",
+        "goiY": "Hệ bị khắc: giữ khoảng cách, đánh du kích, ưu tiên chiêu rẻ và rút sớm khi yếu máu."
+      },
+      "kunlun": {
+        "quanHe": "bi-khac",
+        "goiY": "Hệ bị khắc: giữ khoảng cách, đánh du kích, ưu tiên chiêu rẻ và rút sớm khi yếu máu."
+      }
+    },
+    "cuiyan": {
+      "shaolin": {
+        "quanHe": "binh",
+        "goiY": "Không khắc trực tiếp: đánh theo thế trận chung, ưu tiên mục tiêu gần và ít máu."
+      },
+      "tianwang": {
+        "quanHe": "binh",
+        "goiY": "Không khắc trực tiếp: đánh theo thế trận chung, ưu tiên mục tiêu gần và ít máu."
+      },
+      "tangmen": {
+        "quanHe": "binh",
+        "goiY": "Không khắc trực tiếp: đánh theo thế trận chung, ưu tiên mục tiêu gần và ít máu."
+      },
+      "wudu": {
+        "quanHe": "binh",
+        "goiY": "Không khắc trực tiếp: đánh theo thế trận chung, ưu tiên mục tiêu gần và ít máu."
+      },
+      "emei": {
+        "quanHe": "cung-he",
+        "goiY": "Cùng hệ: không khắc chế — thắng bằng cấp chiêu, đồ và nhịp ra chiêu."
+      },
+      "gaibang": {
+        "quanHe": "khac",
+        "goiY": "Hệ khắc: ưu tiên áp sát và dồn chiêu mạnh; tận dụng sát thương ngũ hành khắc hệ."
+      },
+      "tianren": {
+        "quanHe": "khac",
+        "goiY": "Hệ khắc: ưu tiên áp sát và dồn chiêu mạnh; tận dụng sát thương ngũ hành khắc hệ."
+      },
+      "wudang": {
+        "quanHe": "bi-khac",
+        "goiY": "Hệ bị khắc: giữ khoảng cách, đánh du kích, ưu tiên chiêu rẻ và rút sớm khi yếu máu."
+      },
+      "kunlun": {
+        "quanHe": "bi-khac",
+        "goiY": "Hệ bị khắc: giữ khoảng cách, đánh du kích, ưu tiên chiêu rẻ và rút sớm khi yếu máu."
+      }
+    },
+    "gaibang": {
+      "shaolin": {
+        "quanHe": "khac",
+        "goiY": "Hệ khắc: ưu tiên áp sát và dồn chiêu mạnh; tận dụng sát thương ngũ hành khắc hệ."
+      },
+      "tianwang": {
+        "quanHe": "khac",
+        "goiY": "Hệ khắc: ưu tiên áp sát và dồn chiêu mạnh; tận dụng sát thương ngũ hành khắc hệ."
+      },
+      "tangmen": {
+        "quanHe": "binh",
+        "goiY": "Không khắc trực tiếp: đánh theo thế trận chung, ưu tiên mục tiêu gần và ít máu."
+      },
+      "wudu": {
+        "quanHe": "binh",
+        "goiY": "Không khắc trực tiếp: đánh theo thế trận chung, ưu tiên mục tiêu gần và ít máu."
+      },
+      "emei": {
+        "quanHe": "bi-khac",
+        "goiY": "Hệ bị khắc: giữ khoảng cách, đánh du kích, ưu tiên chiêu rẻ và rút sớm khi yếu máu."
+      },
+      "cuiyan": {
+        "quanHe": "bi-khac",
+        "goiY": "Hệ bị khắc: giữ khoảng cách, đánh du kích, ưu tiên chiêu rẻ và rút sớm khi yếu máu."
+      },
+      "tianren": {
+        "quanHe": "cung-he",
+        "goiY": "Cùng hệ: không khắc chế — thắng bằng cấp chiêu, đồ và nhịp ra chiêu."
+      },
+      "wudang": {
+        "quanHe": "binh",
+        "goiY": "Không khắc trực tiếp: đánh theo thế trận chung, ưu tiên mục tiêu gần và ít máu."
+      },
+      "kunlun": {
+        "quanHe": "binh",
+        "goiY": "Không khắc trực tiếp: đánh theo thế trận chung, ưu tiên mục tiêu gần và ít máu."
+      }
+    },
+    "tianren": {
+      "shaolin": {
+        "quanHe": "khac",
+        "goiY": "Hệ khắc: ưu tiên áp sát và dồn chiêu mạnh; tận dụng sát thương ngũ hành khắc hệ."
+      },
+      "tianwang": {
+        "quanHe": "khac",
+        "goiY": "Hệ khắc: ưu tiên áp sát và dồn chiêu mạnh; tận dụng sát thương ngũ hành khắc hệ."
+      },
+      "tangmen": {
+        "quanHe": "binh",
+        "goiY": "Không khắc trực tiếp: đánh theo thế trận chung, ưu tiên mục tiêu gần và ít máu."
+      },
+      "wudu": {
+        "quanHe": "binh",
+        "goiY": "Không khắc trực tiếp: đánh theo thế trận chung, ưu tiên mục tiêu gần và ít máu."
+      },
+      "emei": {
+        "quanHe": "bi-khac",
+        "goiY": "Hệ bị khắc: giữ khoảng cách, đánh du kích, ưu tiên chiêu rẻ và rút sớm khi yếu máu."
+      },
+      "cuiyan": {
+        "quanHe": "bi-khac",
+        "goiY": "Hệ bị khắc: giữ khoảng cách, đánh du kích, ưu tiên chiêu rẻ và rút sớm khi yếu máu."
+      },
+      "gaibang": {
+        "quanHe": "cung-he",
+        "goiY": "Cùng hệ: không khắc chế — thắng bằng cấp chiêu, đồ và nhịp ra chiêu."
+      },
+      "wudang": {
+        "quanHe": "binh",
+        "goiY": "Không khắc trực tiếp: đánh theo thế trận chung, ưu tiên mục tiêu gần và ít máu."
+      },
+      "kunlun": {
+        "quanHe": "binh",
+        "goiY": "Không khắc trực tiếp: đánh theo thế trận chung, ưu tiên mục tiêu gần và ít máu."
+      }
+    },
+    "wudang": {
+      "shaolin": {
+        "quanHe": "binh",
+        "goiY": "Không khắc trực tiếp: đánh theo thế trận chung, ưu tiên mục tiêu gần và ít máu."
+      },
+      "tianwang": {
+        "quanHe": "binh",
+        "goiY": "Không khắc trực tiếp: đánh theo thế trận chung, ưu tiên mục tiêu gần và ít máu."
+      },
+      "tangmen": {
+        "quanHe": "bi-khac",
+        "goiY": "Hệ bị khắc: giữ khoảng cách, đánh du kích, ưu tiên chiêu rẻ và rút sớm khi yếu máu."
+      },
+      "wudu": {
+        "quanHe": "bi-khac",
+        "goiY": "Hệ bị khắc: giữ khoảng cách, đánh du kích, ưu tiên chiêu rẻ và rút sớm khi yếu máu."
+      },
+      "emei": {
+        "quanHe": "khac",
+        "goiY": "Hệ khắc: ưu tiên áp sát và dồn chiêu mạnh; tận dụng sát thương ngũ hành khắc hệ."
+      },
+      "cuiyan": {
+        "quanHe": "khac",
+        "goiY": "Hệ khắc: ưu tiên áp sát và dồn chiêu mạnh; tận dụng sát thương ngũ hành khắc hệ."
+      },
+      "gaibang": {
+        "quanHe": "binh",
+        "goiY": "Không khắc trực tiếp: đánh theo thế trận chung, ưu tiên mục tiêu gần và ít máu."
+      },
+      "tianren": {
+        "quanHe": "binh",
+        "goiY": "Không khắc trực tiếp: đánh theo thế trận chung, ưu tiên mục tiêu gần và ít máu."
+      },
+      "kunlun": {
+        "quanHe": "cung-he",
+        "goiY": "Cùng hệ: không khắc chế — thắng bằng cấp chiêu, đồ và nhịp ra chiêu."
+      }
+    },
+    "kunlun": {
+      "shaolin": {
+        "quanHe": "binh",
+        "goiY": "Không khắc trực tiếp: đánh theo thế trận chung, ưu tiên mục tiêu gần và ít máu."
+      },
+      "tianwang": {
+        "quanHe": "binh",
+        "goiY": "Không khắc trực tiếp: đánh theo thế trận chung, ưu tiên mục tiêu gần và ít máu."
+      },
+      "tangmen": {
+        "quanHe": "bi-khac",
+        "goiY": "Hệ bị khắc: giữ khoảng cách, đánh du kích, ưu tiên chiêu rẻ và rút sớm khi yếu máu."
+      },
+      "wudu": {
+        "quanHe": "bi-khac",
+        "goiY": "Hệ bị khắc: giữ khoảng cách, đánh du kích, ưu tiên chiêu rẻ và rút sớm khi yếu máu."
+      },
+      "emei": {
+        "quanHe": "khac",
+        "goiY": "Hệ khắc: ưu tiên áp sát và dồn chiêu mạnh; tận dụng sát thương ngũ hành khắc hệ."
+      },
+      "cuiyan": {
+        "quanHe": "khac",
+        "goiY": "Hệ khắc: ưu tiên áp sát và dồn chiêu mạnh; tận dụng sát thương ngũ hành khắc hệ."
+      },
+      "gaibang": {
+        "quanHe": "binh",
+        "goiY": "Không khắc trực tiếp: đánh theo thế trận chung, ưu tiên mục tiêu gần và ít máu."
+      },
+      "tianren": {
+        "quanHe": "binh",
+        "goiY": "Không khắc trực tiếp: đánh theo thế trận chung, ưu tiên mục tiêu gần và ít máu."
+      },
+      "wudang": {
+        "quanHe": "cung-he",
+        "goiY": "Cùng hệ: không khắc chế — thắng bằng cấp chiêu, đồ và nhịp ra chiêu."
+      }
+    }
+  },
+  "build": {
+    "shaolin": {
+      "huong": "Ưu tiên chiêu mạnh cấp 60/70 (Long Trảo Hổ Trảo, Hoành Tảo Lục Hợp, Ma Ha Vô Lượng, Như Lai Thiên Diệp, Dịch Cân kinh) và sách cấp 90/120/150 (Đạt Ma Độ Giang, Hoành Tảo Thiên Quân, Vô Tướng Trảm, Đại Thừa Như Lai Chú, Đại Lực Kim Cang Chưởng, Vi Đà Hiến Xử, Tam Giới Quy Thiền).",
+      "luuY": "Bảng này chỉ là gợi ý viết tay từ dữ liệu phái có sẵn — chưa kiểm chứng trong trận, chưa nối active."
+    },
+    "tianwang": {
+      "huong": "Ưu tiên chiêu mạnh cấp 60/70 (Kim Chung Tráo, Vô Tâm Trảm, Thiên Vương Chiến ý, Huyết Chiến Bát Phương, Thừa Long Quyết) và sách cấp 90/120/150 (Truy Phong Quyết, Truy Tinh Trục Nguyệt, Phá Thiên Trảm, Đảo Hư Thiên, Tung Hoành Bát Hoang, Bá Vương Tạm Kim, Hào Hùng Trảm).",
+      "luuY": "Bảng này chỉ là gợi ý viết tay từ dữ liệu phái có sẵn — chưa kiểm chứng trong trận, chưa nối active."
+    },
+    "tangmen": {
+      "huong": "Ưu tiên chiêu mạnh cấp 60/70 (Lôi Kích Thuật, Tiểu Lý Phi Đao, Tâm Nhãn, Thiên La Địa Võng, Tán Hoa Tiêu) và sách cấp 90/120/150 (Nhiếp Hồn Nguyệt ảnh, Bạo Vũ Lê Hoa, Cửu Cung Phi Tinh, Loạn Hoàn Kích, Mê ảnh Tung, Vô ảnh Xuyên, Thiết Liên Tứ Sát, Càn Khôn Nhất Trịch, Tích Lịch Loạn Hoàn Kích).",
+      "luuY": "Bảng này chỉ là gợi ý viết tay từ dữ liệu phái có sẵn — chưa kiểm chứng trong trận, chưa nối active."
+    },
+    "wudu": {
+      "huong": "Ưu tiên chiêu mạnh cấp 60/70 (Xuyên Tâm Độc Thích, Thiên Cương Địa Sát, Ngũ Độc Kỳ Kinh, Chu Cáp Thanh Minh) và sách cấp 90/120/150 (Âm Phong Thực Cốt, Huyền Âm Trảm, Đoạn Cân Hủ Cốt, Hấp Tinh Yểm, Hình Tiêu Cốt Lập, U Hồn Phệ ảnh).",
+      "luuY": "Bảng này chỉ là gợi ý viết tay từ dữ liệu phái có sẵn — chưa kiểm chứng trong trận, chưa nối active."
+    },
+    "emei": {
+      "huong": "Ưu tiên chiêu mạnh cấp 60/70 (Phật Tâm Từ Hữu, Bất Diệt Bất Tuyệt, Phật Pháp Vô Biên, Phật Quang Phổ Chiếu, Thanh Âm Phạn Xướng) và sách cấp 90/120/150 (Tam Nga Tề Tuyết, Phong Sương Toái ảnh, Phổ Độ Chúng Sinh, Bế Nguyệt Phất Trần, Kiếm Hoa Vãn Tinh, Băng Vũ Lạc Tinh, Ngọc Tuyền Tâm Kinh).",
+      "luuY": "Bảng này chỉ là gợi ý viết tay từ dữ liệu phái có sẵn — chưa kiểm chứng trong trận, chưa nối active."
+    },
+    "cuiyan": {
+      "huong": "Ưu tiên chiêu mạnh cấp 60/70 (Tuyết ảnh, Mục Dã Lưu Tinh, Băng Cốt Tuyết Tâm, Bích Hải Triều Sinh) và sách cấp 90/120/150 (Băng Tung Vô ảnh, Băng Tâm Tiên Tử, Ngự Tuyết ẩn, Băng Tước Hoạt Kỳ, Thủy Anh Man Tú).",
+      "luuY": "Bảng này chỉ là gợi ý viết tay từ dữ liệu phái có sẵn — chưa kiểm chứng trong trận, chưa nối active."
+    },
+    "gaibang": {
+      "huong": "Ưu tiên chiêu mạnh cấp 60/70 (Kháng Long Hữu Hối, Bổng Đả ác Cẩu, Túy Điệp Cuồng Vũ, Tiêu Diêu Công) và sách cấp 90/120/150 (Phi Long Tại Thiên, Thiên Hạ Vô Cẩu, Hỗn Thiên Khí Công, Thời Thặng Lục Long, Bổng Huýnh Lược Địa).",
+      "luuY": "Bảng này chỉ là gợi ý viết tay từ dữ liệu phái có sẵn — chưa kiểm chứng trong trận, chưa nối active."
+    },
+    "tianren": {
+      "huong": "Ưu tiên chiêu mạnh cấp 60/70 (Lịch Ma Đoạt Hồn, Thâu Thiên Hoán Nhật, Thiên Ma Giải Thể, Ma Diệm Thất Sát) và sách cấp 90/120/150 (Vân Long Kích, Thiên Ngoại Lưu Tinh, Nhiếp Hồn Loạn Tâm, Ma Âm Phệ Phách, Giang Hải Nộ Lan, Tật Hỏa Liệu Nguyên).",
+      "luuY": "Bảng này chỉ là gợi ý viết tay từ dữ liệu phái có sẵn — chưa kiểm chứng trong trận, chưa nối active."
+    },
+    "wudang": {
+      "huong": "Ưu tiên chiêu mạnh cấp 60/70 (Tọa Vọng Vô Ngã, Vô Ngã Vô Kiếm, Thái Cực Thần Công, Tam Hoàn Thao Nguyệt) và sách cấp 90/120/150 (Thiên Địa Vô Cực, Nhân Kiếm Hợp Nhất, Xuất Trần Bất Nhiễm, Tạo Hóa Thái Thanh, Kiếm Thùy Tinh Hà).",
+      "luuY": "Bảng này chỉ là gợi ý viết tay từ dữ liệu phái có sẵn — chưa kiểm chứng trong trận, chưa nối active."
+    },
+    "kunlun": {
+      "huong": "Ưu tiên chiêu mạnh cấp 60/70 (Cuồng Phong Sậu Điện, Mê Tung ảo ảnh, Sương Ngạo Côn Lôn, Ngũ Lôi Chánh Pháp, Huyền Thiên Vô Cực) và sách cấp 90/120/150 (Ngạo Tuyết Tiêu Phong, Lôi động Cửu Thiên, Túy Tiên Tá Cốt, Lưỡng Nghi Chân Khí, Cửu Thiên Cương Phong, Thiên Lôi Chấn Nhạc).",
+      "luuY": "Bảng này chỉ là gợi ý viết tay từ dữ liệu phái có sẵn — chưa kiểm chứng trong trận, chưa nối active."
+    }
+  }
+}

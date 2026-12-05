@@ -1,7 +1,7 @@
 // Bảng điều khiển NPC bot — máy chủ (F10 → Bot điều khiển).
 //   quanTri(qt, b) — qt = tài khoản quản trị đã qua cổng api.js (403 acc thường + khóa mk2),
 //   KHÔNG tự kiểm tra admin ở đây (tin cổng, như mọi module quản trị khác — xem KHAO-SAT.md §2.2).
-//   viec: "xem" | "doi" | "xem-bot" | "lenh" | "xoa-lenh"  (hợp đồng đầy đủ ở cuối file).
+//   viec: "xem" | "doi" | "xem-bot" | "lenh" | "xoa-lenh" | "nao" | "nao-kill" | "dung-bot" | "mo-bot" | "dung-dan" | "mo-dan" | "dung-han"  (hợp đồng đầy đủ ở cuối file).
 //   Lệnh chỉ đặt cờ bot.lenhNgoai trong bộ nhớ (mất khi khởi động lại máy chủ); npc-choi.js hdKiemTra
 //   đọc cờ ở lần điều phối tới, chỉ khi bot rảnh — không cướp hoạt động đang làm, không gọi buocTu
 //   trực tiếp từ API. Lỗi ném {code: 400, message} để api.js trả đúng mã.
@@ -10,6 +10,9 @@
 //   Tổ đội (28/11/2026, lệnh bổ sung 23:58): dẫn xuất từ dữ liệu bot đang chạy — xem tinhDoi().
 //   Một bot thuộc nhiều tổ đội cùng lúc (bang + bãi + phái + hoạt động); lệnh theo tổ nào chỉ lấy
 //   thành viên tổ đó, tổ khác không bị ảnh hưởng.
+//   Khung não Pha 0 (05/12/2026, QĐ-7/QĐ-12): viec "nao" | "nao-kill" | "dung-bot" | "mo-bot" |
+//   "dung-dan" | "mo-dan" | "dung-han" — chỉ khung + cổng, chưa có não để nối; não mặc định TẮT,
+//   kill-switch chốt cứng tới khi khởi động lại máy chủ. Nhật ký ghi qua NK "qt" như các lệnh khác.
 "use strict";
 const NPC = () => require("./npc-choi"); // lazy — tránh require vòng (npc-choi.js không require ngược file này)
 const DT = () => require("./da-tau");
@@ -309,6 +312,45 @@ function xoaLenh(qt, b) {
   return { msg: `Đã xóa lệnh chờ (${loaiCu}) của ${tenBot(bot)}.`, acct: bot.cfg.acct, ten: bot.h.name };
 }
 
+
+// ---------- khung não Pha 0: xem / kill-switch / dừng (cổng trong npc-choi.js) ----------
+// "nao": trạng thái não toàn cục + hàng nhẹ từng bot (tomTatBot đã kèm tamDung/nao).
+//   Có acct|idx → chi tiết 1 bot (xemBot + trường nao/tamDung). Không tham số → toàn dàn.
+// "nao-kill": chốt kill-switch (não TẮT cứng tới khi khởi động lại máy chủ) — không mở lại được trong phiên.
+// "dung-bot"/"mo-bot": tạm dừng / mở lại 1 bot (cờ _dungTam, tickBot bỏ qua, giữ nguyên trạng thái).
+// "dung-dan"/"mo-dan": tạm dừng / mở lại cả dàn. "dung-han": dừng HẲN cả dàn (cần khởi động lại máy chủ).
+function naoXem(b) {
+  const tt = NPC().naoTrangThai();
+  if ((b.acct != null && String(b.acct) !== "") || (b.idx != null && String(b.idx) !== "")) {
+    const bot = timBot(b);
+    if (!bot) loi("Không thấy bot này trong dàn NPC — chỉ xem được tài khoản bot, không chạm tài khoản người chơi.");
+    return { ...xemBot(b), nao: tt, tamDung: !!bot._dungTam, naoChiTiet: NPC().naoChiTiet(bot) }; // Pha 1: kèm tóm tắt não (cá tính, mục tiêu, trí nhớ, lý do quyết định)
+  }
+  return { nao: tt, soBot: tt.soBot, ds: layHang() };
+}
+function naoKill(qt) {
+  const tt = NPC().naoKillSwitch(qt.ten);
+  return { msg: "Đã chốt KILL-SWITCH: não TẮT cứng, cổng đóng cho tới khi khởi động lại máy chủ.", nao: tt };
+}
+function dungMoBot(qt, b, mo) {
+  if (!NPC().layTatBot().length) loi("Dàn NPC bot chưa chạy — không dừng/mở được bot nào.");
+  const bot = timBot(b);
+  if (!bot) loi("Không thấy bot này trong dàn NPC — chỉ điều khiển được tài khoản bot, không chạm tài khoản người chơi.");
+  (mo ? NPC().naoMoBot : NPC().naoDungBot)(bot.cfg.acct, qt.ten);
+  return { msg: mo ? `Đã mở lại ${tenBot(bot)} — bot chạy nhịp lại.` : `Đã tạm dừng ${tenBot(bot)} — bot đứng yên, giữ nguyên trạng thái, mở lại bằng "mo-bot".`,
+    acct: bot.cfg.acct, ten: bot.h.name, tamDung: !mo };
+}
+function dungMoDan(qt, mo) {
+  if (!NPC().layTatBot().length) loi("Dàn NPC bot chưa chạy — không dừng/mở được.");
+  const kq = mo ? NPC().naoMoDan(qt.ten) : NPC().naoDungDan(qt.ten);
+  return { msg: mo ? `Đã mở lại cả dàn (${kq.soBot} bot).` : `Đã tạm dừng cả dàn (${kq.soBot} bot) — mở lại bằng "mo-dan", không cần khởi động lại.`, ...kq };
+}
+function dungHan(qt) {
+  if (!NPC().layTatBot().length) loi("Dàn NPC bot chưa chạy — không có gì để dừng.");
+  const kq = NPC().dungDan(qt.ten);
+  return { msg: "Đã dừng HẲN cả dàn — cần khởi động lại máy chủ để chạy lại.", ...kq };
+}
+
 function quanTri(qt, b) {
   b = b && typeof b === "object" ? b : {};
   const viec = String(b.viec || "xem");
@@ -317,6 +359,13 @@ function quanTri(qt, b) {
   if (viec === "xem-bot") return xemBot(b);
   if (viec === "lenh") return lenh(qt, b);
   if (viec === "xoa-lenh") return xoaLenh(qt, b);
+  if (viec === "nao") return naoXem(b);
+  if (viec === "nao-kill") return naoKill(qt);
+  if (viec === "dung-bot") return dungMoBot(qt, b, false);
+  if (viec === "mo-bot") return dungMoBot(qt, b, true);
+  if (viec === "dung-dan") return dungMoDan(qt, false);
+  if (viec === "mo-dan") return dungMoDan(qt, true);
+  if (viec === "dung-han") return dungHan(qt);
   loi("Việc không rõ");
 }
 
@@ -336,6 +385,12 @@ module.exports = { quanTri, _test: { tinhDoi, tongHopDt } };
 //   {viec:"lenh", acct|idx, lenh:"dt-ngay"}        -> như cũ (1 bot)
 //   {viec:"lenh", doi:"<id>", lenh:"dt-ngay"}      -> {msg, doi, tenDoi, lenh, nhan, tuChoi, chiTiet:{nhan:[{idx,acct,ten}], tuChoi:[{idx,acct,ten,ma,lyDo}]}}
 //   {viec:"xoa-lenh", acct|idx}                    -> như cũ (1 bot; chưa có xoa-lenh theo tổ đội)
+//   {viec:"nao"}                                     -> {nao:{bat,kill,env,cheDo,soBot,tamDung}, soBot, ds:[hàng nhẹ kèm tamDung/nao]}
+//   {viec:"nao", acct|idx}                           -> chi tiết 1 bot (như xem-bot) + {nao, tamDung, naoChiTiet} (Pha 1)
+//   {viec:"nao-kill"}                                -> chốt kill-switch (não TẮT cứng tới khi khởi động lại máy chủ)
+//   {viec:"dung-bot"|"mo-bot", acct|idx}             -> tạm dừng / mở lại 1 bot
+//   {viec:"dung-dan"|"mo-dan"}                       -> tạm dừng / mở lại cả dàn
+//   {viec:"dung-han"}                                -> dừng HẲN cả dàn (cần khởi động lại máy chủ)
 // Hàng nhẹ tomTatBot (thêm so với trước, không đổi trường cũ): idx, gold, act, nghi{...}, bang,
 // bangDuKien, bangOk, zone, x, y, zoneGoc, facKey, series, eqt, he. bang=null = chưa vào bang thật nào.
 // Trường null trong xem-bot = thật sự không có (vd ten món lạ, boss chưa nhận, Minh Chủ null) —
