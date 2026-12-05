@@ -5,11 +5,12 @@
 // Đọc / ghi đồng bộ, mỗi lần 1 file nhỏ: 10 người chơi thì đủ, không phải giữ bộ nhớ đệm (quan-tri.js sửa file lúc máy chủ đang
 // chạy vẫn đúng). Ghi an toàn: ghi file tạm rồi đổi tên — tắt máy giữa chừng không hỏng file cũ.
 "use strict";
+const CO = require("./co-tinh-nang"); // PA-5: 1 nguon co VL_*
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 
-const ROOT = process.env.VL_DU_LIEU || path.join(__dirname, "..", "du-lieu"); // VL_DU_LIEU: thư mục khác (chạy thử không đụng dữ liệu thật)
+const ROOT = CO.doc("VL_DU_LIEU") || path.join(__dirname, "..", "du-lieu"); // VL_DU_LIEU: thư mục khác (chạy thử không đụng dữ liệu thật)
 const TK = path.join(ROOT, "tai-khoan");
 const SLOT_N = 3, SAO_LUU_GIU = 7;
 const TEN_RE = /^[a-z0-9_]{3,20}$/; // tên tài khoản: chữ thường không dấu, số, _

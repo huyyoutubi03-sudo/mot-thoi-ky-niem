@@ -17,12 +17,13 @@
 // Trường tài khoản: mk2 (băm), mk2Luc (lúc đặt / đổi), mkLuc (lúc người chơi tự đổi mật khẩu đăng nhập), batDoiMk (1 = phải đổi), mk2Bao (báo chủ tài
 // khoản: { luc, ip, n }), mk2SaiCuoi ({ luc, ip, n } — F10). Nhật ký loại "mk".
 "use strict";
+const CO = require("./co-tinh-nang"); // PA-5: 1 nguon co VL_*
 const crypto = require("crypto");
 const D = require("./du-lieu");
 const NK = require("./nhat-ky");
 
 const MK2_RE = /^\d{6}$/;
-const SAI_MAX = 5, SAI_KHOA = Math.max(1000, +process.env.VL_BM_KHOA_MS || 15 * 60000); // VL_BM_KHOA_MS: chỉ máy thử (khóa ngắn để thử tự động)
+const SAI_MAX = 5, SAI_KHOA = Math.max(1000, +CO.doc("VL_BM_KHOA_MS") || 15 * 60000); // VL_BM_KHOA_MS: chỉ máy thử (khóa ngắn để thử tự động)
 const MK1_MIN = 6, MK1_MAX = 64;
 const MO = new Map(); // tên tài khoản -> { phien, ds: Set(mã trang), luc }: các trang đã mở khóa của phiên đó (2 thẻ cùng trình duyệt không khóa nhau)
 const MO_TOI_DA = 4; // giữ tối đa 4 trang mở khóa mỗi tài khoản (mới nhất)

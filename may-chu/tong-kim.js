@@ -50,6 +50,7 @@
 // HTTP: /api/tong-kim { o, viec, x? } (lam — Mộ binh quan / Quân Nhu quan) · /api/tong-kim-qt (quanTri — quản trị: bãi thử + moTran / ketTran / huyTran)
 // Người trong phòng = kênh tức thời ở bãi phòng, đã tkVao phòng này, có tin tk* trong SONG_MS. pheCua(tk, zone?) -> phe trận (the-gioi.js pheNay).
 "use strict";
+const CO = require("./co-tinh-nang"); // PA-5: 1 nguon co VL_*
 const fs = require("fs");
 const path = require("path");
 const DO = require("./do.js");
@@ -77,7 +78,7 @@ const BD = () => require("./bao-dap-an-su");
 let _botAcct = null, _botAcctLuc = 0;
 function laBot(tk) {
   try {
-    const f = path.join(__dirname, process.env.VL_NPC_CHOI_CONFIG || "npc-choi-config.json");
+    const f = path.join(__dirname, CO.doc("VL_NPC_CHOI_CONFIG") || "npc-choi-config.json");
     const now = Date.now();
     if (!_botAcct || now - _botAcctLuc > 60000) {
       const cfg = JSON.parse(fs.readFileSync(f, "utf8"));

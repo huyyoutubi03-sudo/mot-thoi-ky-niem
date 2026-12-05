@@ -30,6 +30,7 @@
 // "tvChet" kết thúc trận khi một bên chết. Hình chiêu đã có kênh "chieu" chung bãi
 // nên đợt 1 KHÔNG có tin "tvc" riêng.
 "use strict";
+const CO = require("./co-tinh-nang"); // PA-5: 1 nguon co VL_*
 
 const fs = require("fs");
 const path = require("path");
@@ -48,9 +49,9 @@ const AN = new Map();
 function cf() {
   const C = (N.CFG && (N.CFG.tyVo || N.CFG.tiThi)) || {};
   const so = (v, d, lo, hi) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
-  const cho = so(process.env.VL_TYVO_CHO_GIAY, so(C.cho, 30, 10, 120), 5, 120);
-  const thiDau = so(process.env.VL_TYVO_THIDAU_GIAY, so(C.thiDau, 300, 30, 1800), 10, 1800);
-  const dem = so(process.env.VL_TYVO_DEM_GIAY, so(C.dem, 5, 1, 30), 1, 30);
+  const cho = so(CO.doc("VL_TYVO_CHO_GIAY"), so(C.cho, 30, 10, 120), 5, 120);
+  const thiDau = so(CO.doc("VL_TYVO_THIDAU_GIAY"), so(C.thiDau, 300, 30, 1800), 10, 1800);
+  const dem = so(CO.doc("VL_TYVO_DEM_GIAY"), so(C.dem, 5, 1, 30), 1, 30);
   return {
     bat: C.bat !== false,
     cap: so(C.cap, 1, 1, 200),

@@ -14,6 +14,7 @@
 // (cong-cu/dung-phong-lang-do.mjs).
 // h.pld (máy chủ giữ): trên thuyền { chuyen (lúc mở báo danh, ms), ben 1–3, giet, dl (đầu lĩnh đã hạ), luc } · bờ Bắc { bac: 1, ben, luc }
 "use strict";
+const CO = require("./co-tinh-nang"); // PA-5: 1 nguon co VL_*
 const fs = require("fs");
 const path = require("path");
 const DO = require("./do.js");
@@ -28,7 +29,7 @@ const NAM = PL ? PL.nam : 336, BAC = PL ? PL.bac : 3360, THUYEN = PL ? PL.thuyen
 const TEN = ["Thuyền phu Giáp", "Thuyền phu Ất", "Thuyền phu Bính"];
 const H = 3600e3, VN = 7 * H;
 // CHỈ ĐỂ THỬ: VL_PLD_LECH = số phút dời đồng hồ của lịch thuyền (máy chủ thử chạy tới giờ báo danh / giờ cập bờ không cần chờ giờ chẵn)
-const LECH = (+process.env.VL_PLD_LECH || 0) * 60000, bayGio = () => Date.now() + LECH;
+const LECH = (+CO.doc("VL_PLD_LECH") || 0) * 60000, bayGio = () => Date.now() + LECH;
 let EP = null; // chuyến ép chạy (Bật ngay — lich-hd.js): { chuyen, het } — chỉ bộ nhớ, máy chủ chạy lại là mất
 
 // ---------- lịch ----------

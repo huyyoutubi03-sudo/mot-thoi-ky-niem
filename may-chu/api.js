@@ -2,8 +2,10 @@
 //   POST   /api/dang-nhap  { ten, mk }  -> { ten, admin, nv, sv } + cookie phiên
 //   POST   /api/dang-xuat
 //   GET    /api/toi                     -> { ten, admin, nv, sv }
+//   GET    /api/co                      -> { co, tho, cfg, nhay } (PA-5 chặng 1: cờ tính năng VL_*, đã đăng nhập mới xem)
 //   GET    /api/trang-thai              -> { online, sv }   (trình duyệt hỏi mỗi 5 giây: đo ping + số người)
 //   GET    /api/anh-cho                 -> { anh: [tên file] }  ảnh màn chờ đổi bản đồ trong assets/ui/loading/ (thả ảnh vào là có)
+//   POST   /api/nhat-ky-loi { ban, td, ds: [{ loai, tin, tep?, d?, c? }] } -> { ok, n }  lô log lỗi client (PA-6 chặng 1): ghi nhật ký chung, không kèm tài khoản
 //   POST   /api/nv/<ô>     { hero }     tạo nhân vật (tên dùng chung cả máy chủ, không trùng)
 //   PUT    /api/nv/<ô>     { hero }     lưu nhân vật
 //   DELETE /api/nv/<ô>                  xóa (chép vào du-lieu/da-xoa/)
@@ -75,6 +77,7 @@
 // Cấp, kinh nghiệm, ngân lượng, xu, túi, đồ mặc (GIU) do máy chủ quyết (25/10): PUT /api/nv không đổi được các trường này; trình duyệt chỉ
 // báo quái đã giết. Phần còn lại của nhân vật (điểm tiềm năng, võ công, phái, bãi…) vẫn do trình duyệt gửi, máy chủ chỉ chặn quá số điểm.
 "use strict";
+const CO = require("./co-tinh-nang"); // PA-5: 1 nguon co VL_*
 const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
@@ -151,7 +154,7 @@ const PACK = require("../assets/server.json");
 
 // name: tên máy chủ hiện ra — VL_TEN_MAY của từng máy (anh 12/11: 2 máy chung mã — S1 Mot Thoi Ky Niem đặt "S1 · Đồ xanh" trong s1.service, S2 Mot Thoi Ky Niem không
 // đặt -> assets/server.json); trình duyệt đổi tên thẻ máy chủ theo (src/game/main.js tenMay)
-const SV = { server: PACK.server, name: String(process.env.VL_TEN_MAY || PACK.name).slice(0, 40), luat: DO.LUAT }; // luat: số bình mỗi chồng / mỗi lần mua, giá bán lại (cau-hinh.json)
+const SV = { server: PACK.server, name: String(CO.doc("VL_TEN_MAY") || PACK.name).slice(0, 40), luat: DO.LUAT }; // luat: số bình mỗi chồng / mỗi lần mua, giá bán lại (cau-hinh.json)
 const COOKIE = "vl_phien", COOKIE_AGE = 30 * 86400;     // giây
 const BODY_MAX = 512 * 1024, NV_MAX = 256 * 1024;       // byte
 const ONLINE_MS = 90 * 1000;                            // hỏi máy chủ trong 90 giây gần nhất = đang trực tuyến
@@ -180,6 +183,25 @@ function guiJson(res, code, obj, head = {}) {
   res.end(JSON.stringify(obj));
 }
 const loi = (res, code, msg, ma) => guiJson(res, code, ma ? { loi: msg, ma } : { loi: msg });
+
+// PA-6 (chặng 1): lô log lỗi client — ghi vào nhật ký chung (nhat-ky.js, loại "loi"), KHÔNG kèm tài khoản. Luôn trả số dòng đã ghi, không ném lỗi.
+function ghiLoClient(body) {
+  try {
+    const ds = body && Array.isArray(body.ds) ? body.ds : [];
+    const ban = String((body && body.ban) || "khong-ro").slice(0, 40);
+    const td = String((body && body.td) || "").slice(0, 40);
+    let n = 0;
+    for (const e of ds.slice(0, 50)) {
+      const tin = e && typeof e.tin === "string" ? e.tin.slice(0, 300) : "";
+      if (!tin) continue;
+      const loai = ["js", "promise", "tai"].includes(e.loai) ? e.loai : "js";
+      const m = `[${loai}]${e.tep ? " " + String(e.tep).slice(-120) : ""}${e.d ? ":" + (e.d | 0) : ""} ${tin}`;
+      NK.ghi("loi", null, null, m, { ban, td });
+      n++;
+    }
+    return n;
+  } catch { return 0; }
+}
 
 function docBody(req) {
   return new Promise((ok, no) => {
@@ -601,7 +623,7 @@ function xoaNv(res, tk, o) {
 // mọi lệnh đều 403. So sánh bằng SHA-256 + timingSafeEqual (không rò rỉ độ dài
 // / thời gian). Mọi lần gọi (đúng + sai) đều ghi nhật ký kiểm tra bền.
 function khoaBotDung(req, body) {
-  const khoa = process.env.VL_BOT_DIEU_KHIEN_KEY || "";
+  const khoa = CO.doc("VL_BOT_DIEU_KHIEN_KEY") || "";
   if (khoa.length < 16) return false;
   let got = "";
   const au = req.headers && req.headers.authorization;
@@ -643,6 +665,8 @@ async function xuLyApi(req, res, p) {
     if (p === "/api/trang-thai" && m === "GET") { if (tk) online.set(tk.ten, Date.now()); return guiJson(res, 200, { online: soOnline(), sv: { server: SV.server, name: SV.name }, baoTri: BT.tomTat(), ...(DY.bat() ? { duyet: 1 } : {}) }); } // duyet: màn đăng nhập báo máy chủ chỉ cho người được duyệt
     // lịch hoạt động công khai (không có gì của người chơi): khung Hướng dẫn hoạt động lúc chưa vào game, lệnh khởi động lại máy chủ kiểm tra
     if (p === "/api/lich-hd" && m === "GET") return guiJson(res, 200, LHD.chung());
+    // lô log lỗi client (PA-6 chặng 1): công khai — lỗi tải kho xảy ra trước cả đăng nhập; không kèm tài khoản
+    if (p === "/api/nhat-ky-loi" && m === "POST") return guiJson(res, 200, { ok: 1, n: ghiLoClient(body) });
     // ủng hộ duy trì máy chủ (anh 13/11 — khung 4 bước ở trang chủ / Esc → Ủng hộ tác giả): "Đã ủng hộ" -> danh sách chờ quản trị duyệt (may-chu/ung-ho.js dangKy);
     // công khai — chưa đăng nhập (trang chủ) cũng gửi được
     if (p === "/api/ung-ho-dk" && m === "POST") return guiJson(res, 200, require("./ung-ho").dangKy(body, tk && tk.ten, diaChi(req)));
@@ -679,6 +703,7 @@ async function xuLyApi(req, res, p) {
     // (đã ghi cờ); cửa hàng, rương chứa đồ, Trợ Thủ ở thành, Tự làm kẹt: chỉ ghi
     await NG.chan(tk, p, m, body); // npc-gan.js chan async (chờ nhịp khi sai bản đồ — soát 30/11)
     if (p === "/api/toi" && m === "GET") return guiJson(res, 200, thongTin(tk));
+    if (p === "/api/co" && m === "GET") return guiJson(res, 200, CO.choClient({ tenMay: PACK.name })); // PA-5: cờ tính năng VL_* (nhạy cảm chỉ báo đã đặt)
     if (p === "/api/nhip" && m === "POST") return nhip(res, tk, body, trang);
     if (p === "/api/chat" && m === "POST") return guiJson(res, 200, TG.chat(tk, body));
     // tổ đội (may-chu/to-doi.js): { o, viec, ten?, id? } -> { doi, msg }

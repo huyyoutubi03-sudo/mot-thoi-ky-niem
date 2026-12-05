@@ -23,6 +23,7 @@
 //   Không thấy / không phải mã chung / hết hạn thì DỪNG, không tự bịa.
 // - Không đụng acc test1/test2/test3/test4/test5 — chỉ đúng 170 tài khoản trong npc-choi-config.json.
 "use strict";
+const CO = require("./co-tinh-nang"); // PA-5: 1 nguon co VL_*
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
@@ -32,10 +33,10 @@ const D = require("./du-lieu.js");
 const DO = require("./do.js");
 const MQ = require("./ma-qua.js");
 
-const ROOT = process.env.VL_DU_LIEU || path.join(__dirname, "..", "du-lieu");
+const ROOT = CO.doc("VL_DU_LIEU") || path.join(__dirname, "..", "du-lieu");
 const TK = path.join(ROOT, "tai-khoan");
 const MA_FILE = path.join(ROOT, "ma-qua.json");
-const CFG_PATH = process.env.VL_NPC_CHOI_CONFIG || path.join(__dirname, "npc-choi-config.json");
+const CFG_PATH = CO.doc("VL_NPC_CHOI_CONFIG") || path.join(__dirname, "npc-choi-config.json");
 const CFG = JSON.parse(fs.readFileSync(CFG_PATH, "utf8"));
 const ACCTS = (CFG.bots || []).map((b) => b.acct);
 const HK = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, "..", "assets", "data", "do-hoang-kim.json"), "utf8")).items || {}; } catch { return {}; } })();
@@ -124,7 +125,7 @@ function thuMucMoiNhat(nhan) {
 }
 function kiemCauHinh() {
   if (!ACCTS.length) { console.error("CẤU HÌNH RỖNG: không có bot nào — kiểm tra npc-choi-config.json."); process.exit(1); }
-  if (!process.env.VL_NPC_CHOI_CONFIG && ACCTS.length !== 170) { console.error(`CẤU HÌNH LỆCH: ${ACCTS.length} bot (cần đúng 170) — dừng lại.`); process.exit(1); }
+  if (!CO.doc("VL_NPC_CHOI_CONFIG") && ACCTS.length !== 170) { console.error(`CẤU HÌNH LỆCH: ${ACCTS.length} bot (cần đúng 170) — dừng lại.`); process.exit(1); }
 }
 function kiemSaoLuu(dir) {
   if (!dir || !fs.existsSync(path.join(dir, "manifest.json"))) { console.error("KHÔNG THẤY bản sao lưu (manifest.json) — chạy sao-luu trước. Dừng lại."); process.exit(1); }
@@ -186,7 +187,7 @@ if (lenh === "sao-luu") {
     for (const f of co) fs.copyFileSync(f.file, path.join(tmp, "tai-khoan", f.acct + ".json"));
     if (fs.existsSync(MA_FILE)) fs.copyFileSync(MA_FILE, path.join(tmp, "ma-qua.json"));
     const env = { ...process.env, VL_DU_LIEU: tmp };
-    if (process.env.VL_NPC_CHOI_CONFIG) env.VL_NPC_CHOI_CONFIG = process.env.VL_NPC_CHOI_CONFIG;
+    if (CO.doc("VL_NPC_CHOI_CONFIG")) env.VL_NPC_CHOI_CONFIG = CO.doc("VL_NPC_CHOI_CONFIG");
     const kq = spawnSync(process.execPath, [__filename, "nhap", "--chay-that", "--tam", ...(gomDa9 ? ["--gom-da-9"] : [])], { env, encoding: "utf8", stdio: "pipe" });
     process.stdout.write(kq.stdout || "");
     process.stderr.write(kq.stderr || "");

@@ -8,9 +8,10 @@
 //                 (công cụ chép trang tải cả kho; người chơi mới mở trang chỉ tải màn đăng nhập + bảng dữ liệu — gói tải trước lúc vào game
 //                 đã có phiên nên không tính). Chỉ ghi, không chặn
 "use strict";
+const CO = require("./co-tinh-nang"); // PA-5: 1 nguon co VL_*
 const NK = require("./nhat-ky");
 
-const GIO = 3600e3, CUA_SO = 10 * 60e3, NGUONG = +process.env.VL_SAO_NGUONG || 800;
+const GIO = 3600e3, CUA_SO = 10 * 60e3, NGUONG = +CO.doc("VL_SAO_NGUONG") || 800;
 const daBao = new Map(); // khóa -> lúc ghi nhật ký gần nhất
 const tai = new Map();   // địa chỉ -> { t0, ds: Set<đường dẫn> }
 

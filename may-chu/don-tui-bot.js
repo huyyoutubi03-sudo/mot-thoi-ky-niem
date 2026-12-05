@@ -35,6 +35,7 @@
 // - Bắt buộc có bản sao lưu + manifest khớp md5 mới được chạy thật (mẫu migration-bot-chuyen-sinh-9.js).
 // - Không đụng acc test1/test2/test3/test4/test5 — chỉ đúng 170 tài khoản bot trong cấu hình.
 "use strict";
+const CO = require("./co-tinh-nang"); // PA-5: 1 nguon co VL_*
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
@@ -44,11 +45,11 @@ const D = require("./du-lieu.js");
 const DO = require("./do.js");
 const KT = require("./bot-kinh-te.js");
 
-const ROOT = process.env.VL_DU_LIEU || path.join(__dirname, "..", "du-lieu");
+const ROOT = CO.doc("VL_DU_LIEU") || path.join(__dirname, "..", "du-lieu");
 const TK = path.join(ROOT, "tai-khoan");
-const CFG_PATH = process.env.VL_NPC_CHOI_CONFIG || path.join(__dirname, "npc-choi-config.json");
+const CFG_PATH = CO.doc("VL_NPC_CHOI_CONFIG") || path.join(__dirname, "npc-choi-config.json");
 const CFG = JSON.parse(fs.readFileSync(CFG_PATH, "utf8"));
-const CHE_DO_THU = !!process.env.VL_NPC_CHOI_CONFIG; // cấu hình thử riêng -> mục tiêu = toàn bộ bot trong cấu hình đó
+const CHE_DO_THU = !!CO.doc("VL_NPC_CHOI_CONFIG"); // cấu hình thử riêng -> mục tiêu = toàn bộ bot trong cấu hình đó
 
 // Tập bot: CÙNG NGUỒN với nhap-maxping-bot.js — toàn bộ CFG.bots (170 trên live).
 // Không danh sách cứng riêng: túi bot đầy rất nhanh trong lúc chơi nên phạm vi 24 bot
@@ -311,7 +312,7 @@ function thuMucMoiNhat(nhan) {
 function kiemCauHinh() {
   const ds = mucTieuBot();
   if (!ds.length) { console.error("CẤU HÌNH RỖNG: không có bot nào — kiểm tra npc-choi-config.json."); process.exit(1); }
-  if (!process.env.VL_NPC_CHOI_CONFIG && ds.length !== 170) { console.error(`CẤU HÌNH LỆCH: ${ds.length} bot (cần đúng 170) — dừng lại.`); process.exit(1); }
+  if (!CO.doc("VL_NPC_CHOI_CONFIG") && ds.length !== 170) { console.error(`CẤU HÌNH LỆCH: ${ds.length} bot (cần đúng 170) — dừng lại.`); process.exit(1); }
 }
 function kiemSaoLuu(dir) {
   if (!dir || !fs.existsSync(path.join(dir, "manifest.json"))) { console.error("KHÔNG THẤY bản sao lưu (manifest.json) — chạy sao-luu trước. Dừng lại."); process.exit(1); }
@@ -379,7 +380,7 @@ if (lenh === "sao-luu") {
     const { co } = danhSach();
     for (const f of co) fs.copyFileSync(f.file, path.join(tmp, "tai-khoan", f.acct + ".json"));
     const env = { ...process.env, VL_DU_LIEU: tmp };
-    if (process.env.VL_NPC_CHOI_CONFIG) env.VL_NPC_CHOI_CONFIG = process.env.VL_NPC_CHOI_CONFIG;
+    if (CO.doc("VL_NPC_CHOI_CONFIG")) env.VL_NPC_CHOI_CONFIG = CO.doc("VL_NPC_CHOI_CONFIG");
     const kq = spawnSync(process.execPath, [__filename, "don", "--chay-that", "--tam"], { env, encoding: "utf8", stdio: "pipe" });
     process.stdout.write(kq.stdout || "");
     process.stderr.write(kq.stderr || "");

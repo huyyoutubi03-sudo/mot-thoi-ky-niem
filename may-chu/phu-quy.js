@@ -12,6 +12,7 @@
 // Nhân vật (h.pq — máy chủ giữ, api.js GIU): { dot (đợt đang chọn), so: [số đã chọn], cu?: { dot (đợt vừa quay), so, nt (đã nhận thường), nd (đã nhận
 // đặc biệt), bao (đã nhắc trúng) } } — sang đợt mới: đợt đang chọn vừa quay thì thành cu (như tbJinhe_tsk:ResetTaskForDay).
 "use strict";
+const CO = require("./co-tinh-nang"); // PA-5: 1 nguon co VL_*
 const fs = require("fs");
 const path = require("path");
 const DO = require("./do.js");
@@ -201,7 +202,7 @@ function quanTri(b) {
   if (b.viec === "quay") { const R = b.dot || dotCu(); return { quay: quay(R, b.so), dot: R }; }
   if (b.viec === "quayThu") return { quay: quayThu(), dot: dotCu(), thu: 1 }; // xem trước, không ghi
   if (b.viec === "lech") {
-    if (process.env.VL_PQ_THU !== "1") loi("Chỉ máy thử (VL_PQ_THU=1) mới dời giờ được");
+    if (CO.doc("VL_PQ_THU") !== "1") loi("Chỉ máy thử (VL_PQ_THU=1) mới dời giờ được");
     LECH = Math.round((+b.phut || 0) * 60000);
   }
   return { bay: new Date(bay() + 7 * 3600e3).toISOString().slice(0, 16).replace("T", " "), dotNay: dotNay(), dotCu: dotCu(), lech: LECH / 60000, cf: { cap: CF.cap, toiDa: CF.toiDa, quay: CF.quay, hetNhan: CF.hetNhan }, dot: S.dot, tong: S.tong };

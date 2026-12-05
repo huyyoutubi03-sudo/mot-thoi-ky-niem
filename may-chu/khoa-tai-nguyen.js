@@ -10,6 +10,7 @@
 //   can(p) -> đường dẫn phải có phiếu?   doc(req) -> tên tài khoản | null   cap(req, ten) / xoa(req) -> chuỗi Set-Cookie
 //   canLamMoi(req, ten) -> phiếu thiếu / của tài khoản khác / sắp hết hạn    dem(ten, p, req)    thuHoi(ten, den) / traLai(ten)
 "use strict";
+const CO = require("./co-tinh-nang"); // PA-5: 1 nguon co VL_*
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
@@ -17,7 +18,7 @@ const D = require("./du-lieu");
 const NK = require("./nhat-ky");
 
 const TEN = "vl_tn", HAN = 24 * 3600e3, LAM_MOI = 12 * 3600e3;
-const CUA_SO = 30 * 60e3, NGUONG = +process.env.VL_TN_NGUONG || 6000, NGUONG_NGAY = +process.env.VL_TN_NGAY || 12000, GIO = 3600e3;
+const CUA_SO = 30 * 60e3, NGUONG = +CO.doc("VL_TN_NGUONG") || 6000, NGUONG_NGAY = +CO.doc("VL_TN_NGAY") || 12000, GIO = 3600e3;
 // ảnh màn chờ (ui/loading — src/game/loading.js tải sẵn 1 ảnh ngay lúc mở trang, trước khi có phiếu) cũng công khai: chỉ là tranh nền.
 // bảng "Vừa cập nhật những gì" (data/cap-nhat.json — Huy 09:43 27/11/2026): hiện ở màn đăng nhập TRƯỚC khi vào game, chưa có phiếu —
 // chỉ là dòng thông báo chung, không có dữ liệu riêng tư, nên công khai như server.json.

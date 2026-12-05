@@ -13,6 +13,7 @@
 //     giây rồi tự tải lại (main.js — rải thêm ngẫu nhiên tối đa 15 giây cho khỏi dồn), vào lại đúng nhân vật. b = mã bản trình duyệt (băm tên + cỡ +
 //     giờ sửa các tệp src/ + game.html, 30 giây tính lại): đổi (vừa lên VPS) -> trang cũ hiện dòng nhắc "có bản mới" (không bắt).
 "use strict";
+const CO = require("./co-tinh-nang"); // PA-5: 1 nguon co VL_*
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
@@ -225,7 +226,7 @@ function taiLai(qt, b) {
 }
 
 // mã bản trình duyệt: băm tên + cỡ + giờ sửa các tệp trang (src/ + game.html) — tính lại mỗi 30 giây (lên VPS không khởi động lại vẫn thấy)
-const TRANG = process.env.VL_PHAT || path.join(__dirname, "..");
+const TRANG = CO.doc("VL_PHAT") || path.join(__dirname, "..");
 let BAN = "";
 function tinhBan() {
   try {

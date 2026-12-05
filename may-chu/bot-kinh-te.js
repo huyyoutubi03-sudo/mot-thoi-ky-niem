@@ -16,6 +16,7 @@
 // Bán rác (Huy lệnh 01:49 27/11/2026 — ĐỔI LUẬT so với thiết kế cũ "rác ở lại túi"): đồ rác bán cho NPC
 // lấy vàng cho trống túi, bằng đúng đường "ban" của DO.lam, chạy sau quyetDinh, trước quetSapMua.
 "use strict";
+const CO = require("./co-tinh-nang"); // PA-5: 1 nguon co VL_*
 const fs = require("fs");
 const path = require("path");
 const D = require("./du-lieu");
@@ -26,15 +27,15 @@ const BC = require("./npc-bang-chieu");
 
 const N = DO.NOI, BY = N.BY;
 
-const MUA_BAT = process.env.VL_NPC_CHOI_MUA !== "0"; // mua đồ người khác ở sạp: mặc định BẬT khi áp
-const MUA_NGAY = Math.max(0, parseInt(process.env.VL_NPC_CHOI_MUA_NGAY || "10", 10) || 10);
-const MUA_TIEN = Math.max(0, parseInt(process.env.VL_NPC_CHOI_MUA_TIEN || "5000000", 10) || 5000000);
-const TRA_TOI_DA = Math.max(0, parseFloat(process.env.VL_NPC_CHOI_TRA_TOI_DA || "1") || 1);
+const MUA_BAT = CO.doc("VL_NPC_CHOI_MUA") !== "0"; // mua đồ người khác ở sạp: mặc định BẬT khi áp
+const MUA_NGAY = Math.max(0, parseInt(CO.doc("VL_NPC_CHOI_MUA_NGAY") || "10", 10) || 10);
+const MUA_TIEN = Math.max(0, parseInt(CO.doc("VL_NPC_CHOI_MUA_TIEN") || "5000000", 10) || 5000000);
+const TRA_TOI_DA = Math.max(0, parseFloat(CO.doc("VL_NPC_CHOI_TRA_TOI_DA") || "1") || 1);
 const MUA_LUOT_TOI_DA = 2; // tối đa món mua mỗi chuyến về thành (giới hạn ngày Q5 mới là chặn chính)
 const S2_TOI_DA = 12; // tối đa lần mô phỏng S2 mỗi chuyến (khỏi nặng nhịp thành)
-const BAN_RAC_BAT = process.env.VL_NPC_CHOI_BAN_RAC !== "0"; // bán đồ rác cho NPC: mặc định BẬT khi áp
-const NGON_DONG_KT = Math.max(1, +process.env.VL_NPC_CHOI_DONG || 6); // cùng ngưỡng moSap (npc-choi.js) — Huy lệnh 23:32 01/12/2026: 6 dòng trở lên mới để bày sạp
-const NGON_CHAT_KT = Math.min(1, Math.max(0, +process.env.VL_NPC_CHOI_CHAT || 0.7));
+const BAN_RAC_BAT = CO.doc("VL_NPC_CHOI_BAN_RAC") !== "0"; // bán đồ rác cho NPC: mặc định BẬT khi áp
+const NGON_DONG_KT = Math.max(1, +CO.doc("VL_NPC_CHOI_DONG") || 6); // cùng ngưỡng moSap (npc-choi.js) — Huy lệnh 23:32 01/12/2026: 6 dòng trở lên mới để bày sạp
+const NGON_CHAT_KT = Math.min(1, Math.max(0, +CO.doc("VL_NPC_CHOI_CHAT") || 0.7));
 const BAN_RAC_S2_TOI_DA = 12; // mô phỏng S2 tối đa mỗi chuyến trong banRac (như quyetDinh)
 const BAN_THUA_S2_TOI_DA = 12; // mô phỏng S2 tối đa mỗi chuyến trong banThua (như banRac)
 

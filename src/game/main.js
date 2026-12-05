@@ -136,7 +136,8 @@ async function boot() {
 let khoTai = null;
 const taiKho = () => khoTai || (khoTai = taiKhoThat().catch((e) => { khoTai = null; throw e; }));
 async function vaoSauDangNhap() {
-  try { await taiKho(); } catch (e) { return fail(new Error("Tải kho hỏng: " + e.message)); }
+  try { await taiKho(); } catch (e) { return fail(new Error("Tải kho hỏng: " + e.message), () => vaoSauDangNhap()); } // PA-2: nut Thu lai goi lai dung buoc tai kho (taiKho() tu dat lai khoTai = null khi hong)
+  dongBoCo(); // PA-5: lay co tinh nang 1 lan sau dang nhap, khong chan man chon nhan vat
   sauDangNhap();
 }
 async function taiKhoThat() {
@@ -327,9 +328,18 @@ async function taiKhoThat() {
   L.end(); // vaoSauDangNhap dựng màn chọn nhân vật / đổi mật khẩu ngay sau (cùng nhịp vẽ — không chớp màn đen)
 }
 
-function fail(e) {
-  console.error(e); LOADING.giu = false; LOADING.end(); show("s-load"); $("#load-msg").textContent = "Lỗi: " + (e && e.message || e);
+// PA-2: thuLai = ham thu lai dung buoc dang do (chi tai kho dat); khong co thi nut Thu lai an nhu cu, cac cho goi fail(e) khac giu nguyen hanh vi.
+// PA-6: loi man hinh nay cung xep vao lo log + gui ngay 1 lan (guiLoGap khai bao cuoi tep, hoisted).
+function fail(e, thuLai) {
+  console.error(e); LOADING.giu = false; LOADING.datLoi(); LOADING.end(); show("s-load"); $("#load-msg").textContent = "Lỗi: " + (e && e.message || e);
   const b = $("#load-lai"); if (b) { b.style.display = ""; b.onclick = () => location.reload(); } // anh 09/11: màn lỗi có đường thoát (người chơi mới kẹt ở màn đen, điện thoại không có F5)
+  const t = $("#load-thu-lai");
+  if (t) {
+    if (typeof thuLai === "function") {
+      t.style.display = ""; t.onclick = () => { if (LOADING.trangThai === "thuLai") return; LOADING.dangThuLai(); t.style.display = "none"; $("#load-msg").textContent = "Đang thử lại…"; thuLai(); };
+    } else { t.style.display = "none"; t.onclick = null; }
+  }
+  try { xepLoi("tai", (e && e.message) || String(e), "", 0, 0); guiLoGap(); } catch {}
 }
 
 // ---------- đăng nhập máy chủ chung ----------
@@ -339,6 +349,14 @@ function fail(e) {
 function sauDangNhap() {
   if (KAT) KAT.capNhat({ co: Net.me && Net.me.co2 ? 1 : 0, mo: 0 });
   return Net.me && Net.me.batDoiMk ? doiMkScreen() : selectScreen();
+}
+// PA-5: dong bo co tinh nang VL_* tu GET /api/co vao P.co (1 lan sau dang nhap).
+// Khong hop nhat vao SETTINGS_DEF (do la cai dat nguoi dung luu localStorage).
+// Hien chua co code client nao doc P.co; chi la 1 nguon duy nhat cho tuong lai.
+function dongBoCo() {
+  try {
+    fetch("api/co").then((r) => (r.ok ? r.json() : null)).then((j) => { P.co = j || {}; }).catch(() => { P.co = {}; });
+  } catch { P.co = {}; }
 }
 // màn Đổi mật khẩu (game.html #s-doimk — như màn đăng nhập): mật khẩu quản trị cấp (rà soát 10/11: trước không hỏi — cookie còn sót ở máy quán net là
 // đổi được mật khẩu), mật khẩu mới ≥ 6 ký tự, khác tên tài khoản. Ô username ẩn: trình duyệt cập nhật đúng mật khẩu đã lưu của tài khoản này. Đổi xong
@@ -5946,5 +5964,46 @@ if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) window.VL = { 
   kb: { get dl() { return khuDl; }, vao: () => khuVao(), npc: (n) => khuNpc(n), xaPhu: (z) => khuXaPhu(z), lam: (b, im) => khuLam(b, im), chon: () => khuChonMau(), thietLap: () => khuThietLap() },
   // bang hội (anh 14/11 — công cụ thử / bài thử máy thử): áp tin nhịp giả, hội thoại NPC, gọi việc bang
   bh: { minh: (m) => bhMinhApply(m), moi: (m) => bhMoiApply(m), cc: (c) => bhCcApply(c), npc: (n) => bangHoiNpc(n || { name: "Người hướng dẫn bang hội" }), lam: (b) => bhLam(b), menu: (ten, x, y) => { const o = world && world.others.get(ten); if (o) menuNguoi(o, x || 400, y || 300); return !!o; }, get qt() { return qt; }, get minhNay() { return bhMinhCur; } } }; // chung: bản quái chung (công cụ thử)
+
+// ---------- lo log loi client (PA-6, chang 1) ----------
+// Gom loi JS + loi tai trong 1 hang doi, gui ve /api/nhat-ky-loi theo lo moi 30 giay; loi nang (man hinh loi fail()) gui ngay 1 lan.
+// Payload chi co: ban client + ten trinh duyet + tung loi (loai, tep, dong, cau). KHONG kem tai khoan, mat khau, cookie, localStorage.
+const LOI_HANG_DOI = [];
+let LOI_HEN_GUI = 0, LOI_DANG_GUI = false;
+function tenTrinhDuyet() {
+  try {
+    const u = navigator.userAgent || "";
+    if (/Edg\//.test(u)) return "Edge"; if (/OPR\//.test(u)) return "Opera"; if (/Firefox\//.test(u)) return "Firefox";
+    if (/Chrome\//.test(u)) return "Chrome"; if (/Safari\//.test(u)) return "Safari"; return "Khac";
+  } catch { return "Khac"; }
+}
+function xepLoi(loai, tin, tep, dong, cot) {
+  try {
+    if (LOI_HANG_DOI.length >= 50) LOI_HANG_DOI.shift();
+    const o = { loai: String(loai || "js"), tin: String(tin || "Lỗi").slice(0, 300) };
+    if (tep) o.tep = String(tep).slice(-200); if (dong) o.d = dong | 0; if (cot) o.c = cot | 0;
+    LOI_HANG_DOI.push(o);
+    if (!LOI_HEN_GUI) LOI_HEN_GUI = setTimeout(guiLo, 30000);
+  } catch {}
+}
+async function guiLo() {
+  try { clearTimeout(LOI_HEN_GUI); } catch {}
+  LOI_HEN_GUI = 0;
+  if (LOI_DANG_GUI || !LOI_HANG_DOI.length) return;
+  LOI_DANG_GUI = true;
+  const ds = LOI_HANG_DOI.splice(0, LOI_HANG_DOI.length);
+  try {
+    const d = await CapNhat.napCapNhat().catch(() => null);
+    await fetch("api/nhat-ky-loi", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ban: (d && d.ban) || "khong-ro", td: tenTrinhDuyet(), ds }), keepalive: true });
+  } catch { /* mang hong: bo lo nay, khong xep lai de khoi day */ }
+  LOI_DANG_GUI = false;
+}
+function guiLoGap() { try { if (LOI_HANG_DOI.length) guiLo(); } catch {} }
+try {
+  window.addEventListener("error", (e) => { try { xepLoi("js", (e && e.message) || "Lỗi", (e && e.filename) || "", (e && e.lineno) || 0, (e && e.colno) || 0); } catch {} });
+  window.addEventListener("unhandledrejection", (e) => { try { const r = e && e.reason; xepLoi("promise", (r && r.message) || String(r || "Promise lỗi"), "", 0, 0); } catch {} });
+} catch {}
+try { if (window.VL) window.VL.loiCho = () => LOI_HANG_DOI.slice(); } catch {} // chi may dev (localhost): doc hang doi cho drill
+try { if (window.VL) window.VL.trangThaiTai = () => LOADING.trangThai; } catch {} // PA-2: chi may dev (localhost): doc trang thai tai cho drill
 
 boot();

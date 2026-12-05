@@ -1,4 +1,5 @@
 "use strict";
+const CO = require("./co-tinh-nang"); // PA-5: 1 nguon co VL_*
 // Tra cứu — nhóm "Chỉ số & thuộc tính" (anh 13/11: "tra cứu hiệu quả các loại thuộc tính, mốc tốc đánh, mốc băng sát, mốc thời gian phục hồi, may
 // mắn ntn — tất cả chỉ số, nếu có mốc thì phải ghi rõ, còn không có mốc thì ghi tác dụng"). Ghi đúng luật của BẢN MÌNH (đọc từ mã), không phải client gốc.
 //   nhomChiSo(C) -> [Muc] (id "cs-…") cho tra-cuu.js (bước "chiso"); C = ngữ cảnh dựng của tra-cuu.js ({ N, CFG, KTC, F, … }).
@@ -93,7 +94,7 @@ const khoang = (a, dv = "") => {
 function quaiVC(C) {
   const Q = ((C && C.CFG) || {}).quaiVoCong || {};
   return {
-    bat: process.env.VL_QUAI_VO_CONG === "1" || !!Q.bat,
+    bat: CO.doc("VL_QUAI_VO_CONG") === "1" || !!Q.bat,
     giat: Number(Q.giat ?? 25), giatHe: Array.isArray(Q.giatHe) ? Q.giatHe.map(Number) : null,
     cham: Number(Q.cham ?? 60), T: Number(Q.hieuUngToiDa ?? 27), tglc: Number(Q.tglcToiDa ?? 77), docPct: Number(Q.docPct ?? 50),
     choangLoi: Array.isArray(Q.choangLoi) && Q.choangLoi.length >= 2 ? Q.choangLoi.map(Number) : null,

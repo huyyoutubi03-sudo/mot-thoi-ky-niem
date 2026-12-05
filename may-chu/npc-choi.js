@@ -42,6 +42,7 @@
 // của GameMap (cùng thuật toán vùng liên thông lớn nhất như client), rải đều khắp bãi.
 //   batDau() / dung() / trangThai() / tuDong() (tự chạy khi có VL_NPC_CHOI=1 — chay-game.js gọi 1 dòng)
 "use strict";
+const CO = require("./co-tinh-nang"); // PA-5: 1 nguon co VL_*
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
@@ -76,7 +77,7 @@ const TD = () => require("./to-doi");
 const TT = () => require("./ti-thi"); // tỷ võ trong thành (mobi-3011 mảnh 7): bot thăm dò lời mời như Vượt Ải thăm dò TD().cua()
 const CS = () => require("./chuyen-sinh"); // chuyển sinh (Huy quyết Q6 13:49 ngày 27/11/2026): bot CÓ chuyển sinh — đi chuỗi nhiệm vụ như người chơi, trần ngày như nhau
 
-const CFG_PATH = process.env.VL_NPC_CHOI_CONFIG || path.join(__dirname, "npc-choi-config.json");
+const CFG_PATH = CO.doc("VL_NPC_CHOI_CONFIG") || path.join(__dirname, "npc-choi-config.json");
 const CFG = JSON.parse(fs.readFileSync(CFG_PATH, "utf8"));
 const Z_TOWN = 37; // Biện Kinh (thành, được bày sạp)
 const Z_BL = 53; // Ba Lăng huyện (thôn, được bày sạp — 1 mớ bot bày ở đây cho vui, lệnh Huy 14:38 28/11/2026)
@@ -96,7 +97,7 @@ const O_THANH = (z) => z === Z_TOWN || z === Z_BL; // vùng an toàn thành/thô
 //    sự kiện ketThucHd đưa về bãi nên trần lại giữ được.
 //  - thành/thôn được đếm: 2 thành về của bot (37/53) + mọi City/Capital/Country
 //    trong maplist.json (bot có thể tới qua đường _gn/hoạt động thì vẫn đếm).
-const TRANH_THANH_MAC = Math.max(1, +process.env.VL_NPC_CHOI_TRANH_THANH || 10);
+const TRANH_THANH_MAC = Math.max(1, +CO.doc("VL_NPC_CHOI_TRANH_THANH") || 10);
 // ---------- KHO CÀI ĐẶT BOT TRAIN — CHỈNH TRÊN BẢNG ĐIỀU KHIỂN, KHÔNG SỬA CODE ----------
 // Huy lệnh 09:26 + 09:28 ngày 03/12/2026: mọi thông số train/xoay tua/trần thành
 // chỉnh được trên bảng F10 (tab Bot train) và qua API khóa bí mật, áp dụng ngay
@@ -290,16 +291,16 @@ function diemTanThanh(bot) {
   return tkKep(th.zone, Math.round(cx), Math.round(cy));
 }
 const ZONES = CFG.zones || {};
-const SO_TOI_DA = Math.max(1, Math.min(CFG.bots.length, +process.env.VL_NPC_CHOI_SO || CFG.bots.length)); // mặc định theo đúng số trong config (170 -> 200 khi thêm bot; VL_NPC_CHOI_SO vẫn đè được)
-const HIEN_MS = Math.max(500, +process.env.VL_NPC_CHOI_HIEN || 1500);
+const SO_TOI_DA = Math.max(1, Math.min(CFG.bots.length, +CO.doc("VL_NPC_CHOI_SO") || CFG.bots.length)); // mặc định theo đúng số trong config (170 -> 200 khi thêm bot; VL_NPC_CHOI_SO vẫn đè được)
+const HIEN_MS = Math.max(500, +CO.doc("VL_NPC_CHOI_HIEN") || 1500);
 const LAT = Math.max(1, Math.min(12, Math.round(HIEN_MS / 500))); // lát hiện diện: mỗi 500ms 1 lát
 const EXP_MAXPING = 22566772100, TIEN_MAXPING = 50000000, XU_MAXPING = 100; // tổng exp 1→200 sau kẹp Q2 (bảng char.json kẹp 300M, Huy quyết 13:49 ngày 27/11/2026; gốc 97.566.772.100) — CHỈ dùng ở đường tạo cũ (CAP1=0) + công thức T(h), không cấp phát cho bot mới
 // Tạo mới từ cấp 1 (mặc định BẬT — bot sống như người chơi thật, không đặc quyền).
-const CAP1 = process.env.VL_NPC_CHOI_CAP1 !== "0";
+const CAP1 = CO.doc("VL_NPC_CHOI_CAP1") !== "0";
 // Trần exp/ngày: "0" = không giới hạn (chỉ để đo); số khác = trần; thiếu/sai thì 1.000.000.000.
-const _EXP_ENV = +process.env.VL_NPC_CHOI_EXP_NGAY;
-const EXP_NGAY = process.env.VL_NPC_CHOI_EXP_NGAY === "0" ? Infinity : (Number.isFinite(_EXP_ENV) && _EXP_ENV > 0 ? _EXP_ENV : 1000000000);
-const DO_MODE = process.env.VL_NPC_CHOI_DO === "1"; // đo lường trên máy thử (không hoạt động, không sạp, ghi số liệu)
+const _EXP_ENV = +CO.doc("VL_NPC_CHOI_EXP_NGAY");
+const EXP_NGAY = CO.doc("VL_NPC_CHOI_EXP_NGAY") === "0" ? Infinity : (Number.isFinite(_EXP_ENV) && _EXP_ENV > 0 ? _EXP_ENV : 1000000000);
+const DO_MODE = CO.doc("VL_NPC_CHOI_DO") === "1"; // đo lường trên máy thử (không hoạt động, không sạp, ghi số liệu)
 
 // ---------- phân cụm bot làm việc (Huy lệnh 16:41 29/11/2026) ----------
 // 3 nhóm party (A 0–7, B 8–15, C 16–25) xoay 3 vai train/nhiemvu/sanboss
@@ -307,16 +308,16 @@ const DO_MODE = process.env.VL_NPC_CHOI_DO === "1"; // đo lường trên máy t
 // tapVao thắng hết, không đụng. Cấu hình ở npc-choi-config.json khóa "cum".
 const CUM_MAC = (CFG.cum && typeof CFG.cum === "object") ? CFG.cum : {};
 const CUM = {
-  ban: process.env.VL_NPC_CHOI_CUM === "0" ? false : (CUM_MAC.bat !== false),
+  ban: CO.doc("VL_NPC_CHOI_CUM") === "0" ? false : (CUM_MAC.bat !== false),
   caGio: Math.max(1, Math.min(12, +CUM_MAC.caGio || 8)),
-  chatTam: process.env.VL_NPC_CHOI_CUM_CHAT === "0" ? false : (CUM_MAC.chatTam !== false),
+  chatTam: CO.doc("VL_NPC_CHOI_CUM_CHAT") === "0" ? false : (CUM_MAC.chatTam !== false),
   chatTamGiay: Math.max(10, +CUM_MAC.chatTamGiay || 60), // cả dàn tối đa 1 tin / bấy nhiêu giây
   chatTamBotPhut: Math.max(1, +CUM_MAC.chatTamBotPhut || 30), // mỗi bot tối đa 1 tin / bấy nhiêu phút
 };
 const CUM_VAI = ["train", "nhiemvu", "sanboss"];
 function cumNhom(bot) { const p = bot.party; if (p == null) return (bot.idx | 0) % 3; return p < 8 ? 0 : p < 16 ? 1 : 2; }
 function cumCa(now) { // số ca đã trôi trong ngày VN (0, 1, 2, ...); env ép ca chỉ để drill
-  const ep = +process.env.VL_NPC_CHOI_CUM_CA;
+  const ep = +CO.doc("VL_NPC_CHOI_CUM_CA");
   if (Number.isInteger(ep) && ep >= 0 && ep <= 2) return ep;
   return Math.floor(GV.vn(now || Date.now()).phut / (CUM.caGio * 60));
 }
@@ -345,16 +346,16 @@ function cumVaoSan(bot, gioiHan) { // vào hoạt động săn boss (Nhím/Rươ
 const XOAY_MAC = (CFG.xoay && typeof CFG.xoay === "object") ? CFG.xoay : {};
 const xoayPhutCua = (s, mac) => { const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(s || "")); return m ? (+m[1]) * 60 + (+m[2]) : mac; };
 const XOAY = {
-  bat: process.env.VL_XOAY === "0" ? false : (XOAY_MAC.bat !== false),
-  batDauPhut: xoayPhutCua(process.env.VL_XOAY_BAT_DAU || XOAY_MAC.batDau, 60),
-  ketThucPhut: xoayPhutCua(process.env.VL_XOAY_KET_THUC || XOAY_MAC.ketThuc, 1320),
+  bat: CO.doc("VL_XOAY") === "0" ? false : (XOAY_MAC.bat !== false),
+  batDauPhut: xoayPhutCua(CO.doc("VL_XOAY_BAT_DAU") || XOAY_MAC.batDau, 60),
+  ketThucPhut: xoayPhutCua(CO.doc("VL_XOAY_KET_THUC") || XOAY_MAC.ketThuc, 1320),
   dongPhut: 1290, // 21:30 đóng việc dài (không bắt đầu việc dài mới từ 21:00 — checkpoint2)
   catCungPhut: 1310, // 21:50 cắt cứng mọi hoạt động (trừ TK) để về tập trung TK 22:00
   checkpoint1: 1080, // 18:00 bắt kịp
   checkpoint2: 1260, // 21:00 không bắt đầu việc dài mới
-  phaBuoc: Math.max(1, +process.env.VL_XOAY_PHA_BUOC || +XOAY_MAC.phaBuoc || 20),
-  tieuDoiLech: Math.max(0, +process.env.VL_XOAY_TIEU_DOI || +XOAY_MAC.tieuDoiLech || 10),
-  trongNhomBuoc: Math.max(0, +process.env.VL_XOAY_TRONG_NHOM || +XOAY_MAC.trongNhomBuoc || 2),
+  phaBuoc: Math.max(1, +CO.doc("VL_XOAY_PHA_BUOC") || +XOAY_MAC.phaBuoc || 20),
+  tieuDoiLech: Math.max(0, +CO.doc("VL_XOAY_TIEU_DOI") || +XOAY_MAC.tieuDoiLech || 10),
+  trongNhomBuoc: Math.max(0, +CO.doc("VL_XOAY_TRONG_NHOM") || +XOAY_MAC.trongNhomBuoc || 2),
   buocXoay: 53, // bước xoay suất theo ngày (nguyên tố cùng nhau với N=170/208; 53 quay nhanh hơn 7 — đo ở drill)
   suatSN: 25, suatRTB: 3, suatPH: 40, suatPLD: 20,
 };
@@ -551,9 +552,9 @@ try {
   const zf = JSON.parse(fs.readFileSync(path.join(__dirname, "npc-choi-zones.json"), "utf8"));
   ZONE_TRAIN = zf.zones || null;
 } catch (e) { console.log("[npc-choi] không đọc được npc-choi-zones.json — dùng bãi cố định trong config:", e.message); }
-const GIET_TRIP = +process.env.VL_NPC_CHOI_GIET || 40;   // giết chừng này con thì về thành 1 chuyến
-const STALL_MS = (+process.env.VL_NPC_CHOI_SAP || 120) * 1000; // sạp mở chừng này rồi đóng, đi train tiếp
-const SAT_NGHI_MS = (+process.env.VL_NPC_CHOI_SAT_NGHI || 600) * 1000; // nghỉ sau mỗi boss Sát thủ xong: về train/bày sạp, khỏi đứng yên cả chuỗi 8 boss
+const GIET_TRIP = +CO.doc("VL_NPC_CHOI_GIET") || 40;   // giết chừng này con thì về thành 1 chuyến
+const STALL_MS = (+CO.doc("VL_NPC_CHOI_SAP") || 120) * 1000; // sạp mở chừng này rồi đóng, đi train tiếp
+const SAT_NGHI_MS = (+CO.doc("VL_NPC_CHOI_SAT_NGHI") || 600) * 1000; // nghỉ sau mỗi boss Sát thủ xong: về train/bày sạp, khỏi đứng yên cả chuỗi 8 boss
 const ACCT0 = "npcmau1"; // tài khoản bot mẫu đầu tiên (Pháp Không) — giữ để tương thích harness cũ
 const TEN0 = "Pháp Không";
 const FAC_TEN = { shaolin: "Thiếu Lâm", tianwang: "Thiên Vương", tangmen: "Đường Môn", wudu: "Ngũ Độc", emei: "Nga Mi", cuiyan: "Thúy Yên", gaibang: "Cái Bang", tianren: "Thiên Nhẫn", wudang: "Võ Đang", kunlun: "Côn Lôn" };
@@ -591,9 +592,9 @@ const LOOK_KEYS = ["helm", "armor", "weapon", "horse", "mantle"];
 // NGON_CHAT/chatLuongMon giữ nguyên cho harness ngoài dùng (export), laDoNgon không còn xét chất dòng.
 // Mô phỏng cũ (ngưỡng 3 dòng, 30.000 món rơi thật ở bãi bot, quái 165–195): ~5,1% món đạt.
 // Món rác bán cho NPC ở viecThanh (banRac/banThua — lệnh Huy 01:49 27/11/2026 + 23:32 01/12/2026).
-const NGON_DONG = Math.max(1, +process.env.VL_NPC_CHOI_DONG || 6);
-const NGON_CHAT = Math.min(1, Math.max(0, +process.env.VL_NPC_CHOI_CHAT || 0.7));
-const CHAT_CHUNG_MS = Math.max(1000, +process.env.VL_NPC_CHOI_CHAT_CHUNG || 30000); // kênh chung: cả bầy bot gộp lại tối đa 1 tin trả lời / 30 giây (lệnh Huy 12:39 26/11 — không làm loãng kênh)
+const NGON_DONG = Math.max(1, +CO.doc("VL_NPC_CHOI_DONG") || 6);
+const NGON_CHAT = Math.min(1, Math.max(0, +CO.doc("VL_NPC_CHOI_CHAT") || 0.7));
+const CHAT_CHUNG_MS = Math.max(1000, +CO.doc("VL_NPC_CHOI_CHAT_CHUNG") || 30000); // kênh chung: cả bầy bot gộp lại tối đa 1 tin trả lời / 30 giây (lệnh Huy 12:39 26/11 — không làm loãng kênh)
 const DX_TRAN = (() => { // khóa thuộc tính -> mức cao nhất (chỉ dòng biến thiên: trần > sàn)
   try {
     const rows = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "assets", "data", "dong-xanh.json"), "utf8")).rows || [];
@@ -1330,7 +1331,7 @@ function raoBan(bot) {
   return;
   // Huy lệnh 18:26 30/11/2026: TẮT rao bán thế giới. Chỉ bật lại khi VL_NPC_CHOI_RAO=1.
   // Sạp/bày bán, trả lời khi hỏi (traLoi) và chat tám giữ nguyên — chỉ đường quảng cáo định kỳ này chết.
-  if (process.env.VL_NPC_CHOI_RAO !== "1") return;
+  if (CO.doc("VL_NPC_CHOI_RAO") !== "1") return;
   const ds = (bot.h.sap && bot.h.sap.mo && bot.h.sap.ds) || [];
   if (!ds.length) return; // sạp trống / chưa mở: không rao
   const t = Date.now();
@@ -1409,11 +1410,11 @@ function chatTam(bot) {
 // sách thì IM — không câu mẫu, không lặp. Tắt hẳn (VL_NPC_CHOI_HOI_THOAI=0)
 // thì chatTam cũ chạy như cũ. Trả lời khi NGƯỜI CHƠI hỏi (traLoi) không đổi;
 // rao bán thế giới vẫn TẮT như lệnh 30/11/2026.
-const HOI_THOAI_BAT = process.env.VL_NPC_CHOI_HOI_THOAI !== "0";
-const HT_GIAN_CACH_MS = Math.max(30, +process.env.VL_NPC_CHOI_HT_GIAN_CACH || 600) * 1000; // giữa 2 cuộc
-const HT_LUOT_GIAY = Math.max(3, +process.env.VL_NPC_CHOI_HT_LUOT_GIAY || 25); // giữa 2 lượt
-const HT_LUOT_TOI_DA = Math.max(2, Math.min(6, +process.env.VL_NPC_CHOI_HT_LUOT || 4));
-const HT_BOT_PHUT = Math.max(1, +process.env.VL_NPC_CHOI_HT_BOT_PHUT || 30); // mỗi bot cách nhau tối thiểu bấy nhiêu phút giữa 2 cuộc (sàn 1 phút để drill nén nhịp được; mặc định 30)
+const HOI_THOAI_BAT = CO.doc("VL_NPC_CHOI_HOI_THOAI") !== "0";
+const HT_GIAN_CACH_MS = Math.max(30, +CO.doc("VL_NPC_CHOI_HT_GIAN_CACH") || 600) * 1000; // giữa 2 cuộc
+const HT_LUOT_GIAY = Math.max(3, +CO.doc("VL_NPC_CHOI_HT_LUOT_GIAY") || 25); // giữa 2 lượt
+const HT_LUOT_TOI_DA = Math.max(2, Math.min(6, +CO.doc("VL_NPC_CHOI_HT_LUOT") || 4));
+const HT_BOT_PHUT = Math.max(1, +CO.doc("VL_NPC_CHOI_HT_BOT_PHUT") || 30); // mỗi bot cách nhau tối thiểu bấy nhiêu phút giữa 2 cuộc (sàn 1 phút để drill nén nhịp được; mặc định 30)
 const HT_CHU_DE = [
   { id: "train", ten: "cày cấp ở bãi quái" },
   { id: "boss", ten: "săn boss" },
@@ -2082,7 +2083,7 @@ function chonChieu(bot, muc) {
 // đôi sát thương. Tin mỹ phẩm không đụng đường tính sát thương (chỉ đọc kq/bot/muc, gọi sau
 // khi kq đã tính xong). Tắt bằng VL_NPC_CHOI_CHIEUBOT=0.
 const WS_BOT = () => require("./ws"); // nạp lười như BTG/SN/RTB, khỏi vòng require
-const CHIEUBOT_TAT = process.env.VL_NPC_CHOI_CHIEUBOT === "0";
+const CHIEUBOT_TAT = CO.doc("VL_NPC_CHOI_CHIEUBOT") === "0";
 function baoChieuBot(bot, muc, kq) {
   if (CHIEUBOT_TAT || !kq || !kq.id || !muc || !bot || !bot.h || bot.mode === "chet") return;
   const now = Date.now();
@@ -2677,7 +2678,7 @@ function batDauHd(bot, loai, them = {}) { // vào mode hoạt động (đóng s�
 // đường vào (lịch, rally phiên thử, điều phối hoạt động) đều qua đây; chặn
 // trước dichChuyen để bot ngoài không bị kéo về Điểm báo danh rồi kẹt.
 // VL_TK_PARTY_VAO: số party mỗi bên được vào trận (mặc định 8).
-const TK_PARTY_VAO = Math.max(1, +process.env.VL_TK_PARTY_VAO || 8);
+const TK_PARTY_VAO = Math.max(1, +CO.doc("VL_TK_PARTY_VAO") || 8);
 const tkDuocVao = (bot) => {
   // MIỄN TRỪ (Huy 03/12/2026): bỏ cổng party — mọi party đều được vào trận,
   // xài chung 1 dàn bot, không phân biệt party đầu/cuối. Giữ hàm để các điểm
@@ -3574,7 +3575,7 @@ function hdBtgTick(bot) {
 // Nhím/Sát thủ thì bot không đánh con đó; người rời/chết thì đánh lại. Chặn theo KHOẢNG CÁCH + còn sống
 // (hp > 0, đúng luật cổng của san-nhim.js), KHÔNG chặn theo "có người trong bãi" (tránh AFK đóng băng bot).
 // Hiện diện lấy 1 lần/giây qua TG.dsDangChoi (có sẵn), gom theo bãi, cả bầy dùng chung — không quét mỗi tick.
-const NHUONG_TAM = Math.max(1, +process.env.VL_NPC_CHOI_NHUONG_TAM || 1200); // cùng CF.gan của Săn Nhím
+const NHUONG_TAM = Math.max(1, +CO.doc("VL_NPC_CHOI_NHUONG_TAM") || 1200); // cùng CF.gan của Săn Nhím
 const NHUONG_CACHE_MS = 1000;
 const BOT_ACCT = new Set((CFG.bots || []).map((b) => b.acct)); // tài khoản bot — loại khỏi "người thật"
 let nhuongCache = { at: 0, theoBai: new Map() }; // zone -> [[x, y], ...] (chỉ người thật còn sống)
@@ -5003,7 +5004,7 @@ function trangThai() {
   };
 }
 function tuDong() {
-  if (process.env.VL_NPC_CHOI !== "1") return null;
+  if (CO.doc("VL_NPC_CHOI") !== "1") return null;
   try { batDau(); }
   catch (e) {
     if (e.code === "test1-dang-choi") {

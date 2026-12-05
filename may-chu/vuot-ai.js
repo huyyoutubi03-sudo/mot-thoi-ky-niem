@@ -32,6 +32,7 @@
 // trừ vào máu chung, máy chủ báo chết. Đồ rơi mỗi con (Ngũ Hoa, Hộp lễ vật) mỗi người tự gieo, ai người nấy thấy (như quái thường của S1).
 // Ở bãi ải chỉ thấy người cùng phòng (the-gioi.js, ws.js locBai — client mỗi đội 1 bản đồ riêng).
 "use strict";
+const CO = require("./co-tinh-nang"); // PA-5: 1 nguon co VL_*
 const fs = require("fs");
 const path = require("path");
 const DO = require("./do.js");
@@ -50,7 +51,7 @@ const N = DO.NOI, loi = N.loi;
 let _botAcct = null, _botAcctLuc = 0;
 function laBot(tk) {
   try {
-    const f = path.join(__dirname, process.env.VL_NPC_CHOI_CONFIG || "npc-choi-config.json");
+    const f = path.join(__dirname, CO.doc("VL_NPC_CHOI_CONFIG") || "npc-choi-config.json");
     const now = Date.now();
     if (!_botAcct || now - _botAcctLuc > 60000) {
       const cfg = JSON.parse(fs.readFileSync(f, "utf8"));

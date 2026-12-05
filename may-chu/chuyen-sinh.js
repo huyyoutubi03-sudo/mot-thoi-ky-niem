@@ -16,6 +16,7 @@
 //   - Nộp hồn chỉ tính món trong hành trang (không tính rương); hồn thừa giữ lại trong túi, nộp tiếp ngày sau trong trần ngày.
 //   - Dấu Boss chỉ tính khi boss bị hạ (chet) — hết giờ rời đi (roi) không tính; siêu boss (thuongSk) không tính.
 "use strict";
+const CO = require("./co-tinh-nang"); // PA-5: 1 nguon co VL_*
 const DO = require("./do.js");
 const N = DO.NOI;
 const DL = require("./du-lieu.js"); // ghiDau: ghi dấu vào tệp tài khoản như boss-tg.js ghiVang
@@ -52,7 +53,7 @@ function tapBotAcct() {
   if (_botAcct) return _botAcct;
   _botAcct = new Set();
   try {
-    const cfgPath = process.env.VL_NPC_CHOI_CONFIG || _path.join(__dirname, "npc-choi-config.json");
+    const cfgPath = CO.doc("VL_NPC_CHOI_CONFIG") || _path.join(__dirname, "npc-choi-config.json");
     const cfg = JSON.parse(_fs.readFileSync(cfgPath, "utf8"));
     for (const b of cfg.bots || []) if (b && b.acct) _botAcct.add(String(b.acct));
   } catch {}

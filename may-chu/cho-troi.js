@@ -24,6 +24,7 @@
 // ({ k: HT, ht: 1, yc: chữ yêu cầu, loai, can: món nhiệm vụ đang làm }) — trình duyệt chỉ bày ở thẻ Dã Tẩu; "mua" k = HT: món mới đúng mẫu, trả
 // đúng giá (không thuế), hàng không bao giờ hết
 "use strict";
+const CO = require("./co-tinh-nang"); // PA-5: 1 nguon co VL_*
 const fs = require("fs");
 const crypto = require("crypto");
 const path = require("path");
@@ -109,7 +110,7 @@ function chiMuc(tk, o, h) {
 // món (chồng nhiều cái tính 1 món), sạp trống + đóng, câu báo ở nhịp (choTin), nhật ký "cho". Tài khoản đã xóa: tệp không còn — không có gì để trả.
 const DON = { ma: "1811", gia: 1 };
 (function donSap() {
-  const TEN = String(process.env.VL_TEN_MAY || require("../assets/server.json").name || "").trim();
+  const TEN = String(CO.doc("VL_TEN_MAY") || require("../assets/server.json").name || "").trim();
   if (!/^S1\b/.test(TEN)) return;
   const C = path.join(D.ROOT, `don-sap-${DON.ma}.json`);
   let cu = null; try { cu = JSON.parse(fs.readFileSync(C, "utf8")); } catch { /* chưa dọn */ }

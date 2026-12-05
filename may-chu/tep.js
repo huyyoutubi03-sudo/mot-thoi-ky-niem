@@ -4,6 +4,7 @@
 // khỏi hỏi lại máy anh mỗi lần vào bãi (đổi hình mà giữ tên thì người chơi Ctrl + F5); code + bảng dữ liệu (.js, .json…) vẫn hỏi lại
 // mỗi lần như cũ, gửi nén gzip (nhỏ ~5–10 lần, nhớ bản nén tới khi file đổi).
 "use strict";
+const CO = require("./co-tinh-nang"); // PA-5: 1 nguon co VL_*
 const fs = require("fs");
 const path = require("path");
 const zlib = require("zlib");
@@ -12,7 +13,7 @@ const { pipeline } = require("stream");
 const ROOT = path.join(__dirname, "..");
 // bản phát hành (anh 10/11 — chống sao chép: cong-cu/dung-ban-phat-hanh.mjs nén mã, bỏ ghi chú): VPS chép thẳng bản nén vào game.html + src/;
 // máy thử chạy bản nén thì đặt VL_PHAT = thư mục bản nén (ban-dung) — game.html + src/ lấy ở đó, assets/ vẫn ở thư mục game
-const PHAT = process.env.VL_PHAT ? path.resolve(process.env.VL_PHAT) : ROOT;
+const PHAT = CO.doc("VL_PHAT") ? path.resolve(CO.doc("VL_PHAT")) : ROOT;
 const ALLOW = /^(game\.html$|src\/|assets\/)/;
 // trang game: không cho trang khác nhúng vào khung (bản sao nhúng game của mình — chống sao chép, anh 10/11)
 const DAU_TRANG = { "X-Frame-Options": "DENY", "Content-Security-Policy": "frame-ancestors 'none'", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin" };

@@ -27,12 +27,13 @@
 //   câu cứng lặp. Ngân sách riêng theo giờ + hàng đợi riêng, ưu tiên hàng trả lời
 //   người chơi.
 "use strict";
+const CO = require("./co-tinh-nang"); // PA-5: 1 nguon co VL_*
 
 // ---------- cấu hình (biến môi trường, đọc lúc require) ----------
 // Tương thích cũ: VL_AI_QUAN_LY_URL/KEY/MODEL gán cho Pollinations.
-const LEGACY_URL = process.env.VL_AI_QUAN_LY_URL || "";
-const LEGACY_KEY = String(process.env.VL_AI_QUAN_LY_KEY || "").trim();
-const LEGACY_MODEL = process.env.VL_AI_QUAN_LY_MODEL || "";
+const LEGACY_URL = CO.doc("VL_AI_QUAN_LY_URL") || "";
+const LEGACY_KEY = String(CO.doc("VL_AI_QUAN_LY_KEY") || "").trim();
+const LEGACY_MODEL = CO.doc("VL_AI_QUAN_LY_MODEL") || "";
 const catKhoa = (v) => String(v || "").trim(); // khóa copy-paste hay dính khoảng trắng/xuống dòng → 401 oan
 
 // Pollinations — nền tảng MỚI gen.pollinations.ai (chẩn đoán log live 27/11/2026, §11):
@@ -41,37 +42,37 @@ const catKhoa = (v) => String(v || "").trim(); // khóa copy-paste hay dính kho
 // OpenAI-compatible thật là /v1/chat/completions (mới) hoặc /openai (cũ). Model mặc
 // định lấy từ catalogue công khai ngày 27/11/2026: openai/gpt-5.4-nano (alias
 // "openai", không bắt trả phí, khỏe 99,95%). Đổi URL/model bằng VL_AI_QUAN_LY_POLL_URL/_MODEL.
-const POLL_URL = process.env.VL_AI_QUAN_LY_POLL_URL || LEGACY_URL || "https://gen.pollinations.ai/v1/chat/completions";
-const POLL_KEY = catKhoa(process.env.VL_AI_QUAN_LY_POLL_KEY) || LEGACY_KEY;
-const POLL_MODEL = process.env.VL_AI_QUAN_LY_POLL_MODEL || LEGACY_MODEL || "openai/gpt-5.4-nano";
+const POLL_URL = CO.doc("VL_AI_QUAN_LY_POLL_URL") || LEGACY_URL || "https://gen.pollinations.ai/v1/chat/completions";
+const POLL_KEY = catKhoa(CO.doc("VL_AI_QUAN_LY_POLL_KEY")) || LEGACY_KEY;
+const POLL_MODEL = CO.doc("VL_AI_QUAN_LY_POLL_MODEL") || LEGACY_MODEL || "openai/gpt-5.4-nano";
 // Gemini (REST riêng, không phải OpenAI-compatible). Khóa gửi ĐÚNG chỗ rồi
 // (x-goog-api-key); 401 ở log live là khóa hỏng/hạn chế sai HOẶC model cũ đã gỡ:
 // gemini-2.5-flash bị Google gỡ (báo 404, giai đoạn trước báo 401) → mặc định mới
 // gemini-3.7-flash. Đổi bằng VL_AI_QUAN_LY_GEMINI_MODEL. Khóa hỏng thì chỉ Huy
 // cấp lại trong AI Studio mới hết (xem §11).
-const GEM_GOC = (process.env.VL_AI_QUAN_LY_GEMINI_URL || "https://generativelanguage.googleapis.com/v1beta").replace(/\/$/, "");
-const GEM_KEY = catKhoa(process.env.VL_AI_QUAN_LY_GEMINI_KEY);
-const GEM_MODEL = process.env.VL_AI_QUAN_LY_GEMINI_MODEL || "gemini-3.7-flash";
+const GEM_GOC = (CO.doc("VL_AI_QUAN_LY_GEMINI_URL") || "https://generativelanguage.googleapis.com/v1beta").replace(/\/$/, "");
+const GEM_KEY = catKhoa(CO.doc("VL_AI_QUAN_LY_GEMINI_KEY"));
+const GEM_MODEL = CO.doc("VL_AI_QUAN_LY_GEMINI_MODEL") || "gemini-3.7-flash";
 // Groq (OpenAI-compatible). llama-3.3-70b-versatile bị Groq NGỪNG PHỤC VỤ từ
 // 16/08/2026 cho gói miễn phí/nhà phát triển → 404; thay thế chính thức là
 // openai/gpt-oss-120b. Đổi bằng VL_AI_QUAN_LY_GROQ_MODEL.
-const GROQ_URL = process.env.VL_AI_QUAN_LY_GROQ_URL || "https://api.groq.com/openai/v1/chat/completions";
-const GROQ_KEY = catKhoa(process.env.VL_AI_QUAN_LY_GROQ_KEY);
-const GROQ_MODEL = process.env.VL_AI_QUAN_LY_GROQ_MODEL || "openai/gpt-oss-120b";
+const GROQ_URL = CO.doc("VL_AI_QUAN_LY_GROQ_URL") || "https://api.groq.com/openai/v1/chat/completions";
+const GROQ_KEY = catKhoa(CO.doc("VL_AI_QUAN_LY_GROQ_KEY"));
+const GROQ_MODEL = CO.doc("VL_AI_QUAN_LY_GROQ_MODEL") || "openai/gpt-oss-120b";
 
 const NHA = {
   pollinations: { ten: "pollinations", co: !!POLL_KEY },
   gemini: { ten: "gemini", co: !!GEM_KEY },
   groq: { ten: "groq", co: !!GROQ_KEY },
 };
-const THU_TU = [...new Set(String(process.env.VL_AI_QUAN_LY_THU_TU || "").split(",").map((s) => s.trim().toLowerCase()).filter((s) => NHA[s]))];
+const THU_TU = [...new Set(String(CO.doc("VL_AI_QUAN_LY_THU_TU") || "").split(",").map((s) => s.trim().toLowerCase()).filter((s) => NHA[s]))];
 if (!THU_TU.length) THU_TU.push("pollinations", "gemini", "groq");
 const CO_NHA = THU_TU.some((t) => NHA[t].co);
 // Mặc định TẮT: phải bật tường minh (VL_AI_QUAN_LY_BAT=1) VÀ có ít nhất 1 nhà cấu hình.
-const BAT = process.env.VL_AI_QUAN_LY_BAT === "1" && CO_NHA;
-const TIMEOUT_MS = Math.max(1000, +process.env.VL_AI_QUAN_LY_TIMEOUT || 8000);
-const CACH_MS = Math.max(1000, +process.env.VL_AI_QUAN_LY_CACH || 30000);
-const HANG_TOI_DA = Math.max(1, +process.env.VL_AI_QUAN_LY_HANG || 3);
+const BAT = CO.doc("VL_AI_QUAN_LY_BAT") === "1" && CO_NHA;
+const TIMEOUT_MS = Math.max(1000, +CO.doc("VL_AI_QUAN_LY_TIMEOUT") || 8000);
+const CACH_MS = Math.max(1000, +CO.doc("VL_AI_QUAN_LY_CACH") || 30000);
+const HANG_TOI_DA = Math.max(1, +CO.doc("VL_AI_QUAN_LY_HANG") || 3);
 
 const TEN_PHAI = {
   shaolin: "Thiếu Lâm", tianwang: "Thiên Vương", tangmen: "Đường Môn", wudu: "Ngũ Độc",
@@ -83,7 +84,7 @@ const TEN_PHAI = {
 let hangCho = []; // hàng đợi câu hỏi
 let dangChay = false;
 // Hội thoại bot-bot: hàng đợi riêng (tối đa 1 chờ), ngân sách riêng theo giờ.
-const TRO_CHUYEN_GIOI_GIO = Math.max(1, +process.env.VL_AI_QUAN_LY_TRO_CHUYEN_GIOI || 24);
+const TRO_CHUYEN_GIOI_GIO = Math.max(1, +CO.doc("VL_AI_QUAN_LY_TRO_CHUYEN_GIOI") || 24);
 let hangChuyen = [];
 let goiChuyenGio = []; // mốc các lượt gọi AI hội thoại trong 1 giờ qua
 

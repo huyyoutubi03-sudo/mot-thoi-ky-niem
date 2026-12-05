@@ -12,11 +12,12 @@
 // các nhịp cách nhau ≥ 450 ms và gửi nd = 1 -> chỉ đo số nhịp / giây khi có nd; trang cũ (chưa tải lại) chỉ đo đồng hồ.
 //   nhip(tk, h, key, tc, nd) -> câu báo (vừa ghi nhật ký + đặt tk.nghiHack — api.js ghi file) | null
 "use strict";
+const CO = require("./co-tinh-nang"); // PA-5: 1 nguon co VL_*
 const NK = require("./nhat-ky");
 
 // VL_CH_CUA: số giây mỗi lần đo (chỉ máy chủ thử — thử nhanh); thật: 60
 // NGHI_SAU: ngưỡng của cửa sổ đo NGAY SAU khoảng ngắt (mốc có thể kẹt tới NGAT = 15 giây -> người chơi thật lệch tối đa ×1 + 15/60 = ×1,25)
-const CUA = (+process.env.VL_CH_CUA || 60) * 1000, NGHI_DH = 1.15, NGHI_SAU = 1.27, NGHI_NHIP = 2.8, LAN_LIEN = 2, BAO_LAI = 10 * 60 * 1000, NGAT = 15000;
+const CUA = (+CO.doc("VL_CH_CUA") || 60) * 1000, NGHI_DH = 1.15, NGHI_SAU = 1.27, NGHI_NHIP = 2.8, LAN_LIEN = 2, BAO_LAI = 10 * 60 * 1000, NGAT = 15000;
 // BAN: phiên bản bộ dò ghi vào cờ (tk.nghiHack.v) — cờ không có v là của bộ dò cũ (trước 11/11, báo nhầm lúc máy chủ lag): nút xóa hàng loạt chỉ xóa loại đó
 const BAN = 2;
 const S = new Map(); // "tài khoản|ô" -> { s0, c0, n, tc, t, nghi, bao, sau }

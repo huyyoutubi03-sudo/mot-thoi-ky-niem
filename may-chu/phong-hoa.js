@@ -34,6 +34,7 @@
 //   x, y, mục tiêu (tên người | "#mã" NPC | ""), số đòn, chặng]] } · "phx" { u }; máy chủ -> "ph" { p } (trạng thái — đủ: q + vt) · "phh" · "pht".
 // HTTP: /api/phong-hoa { o, viec: "mo" | "vao" } (Vệ binh thành môn) · /api/phong-hoa-qt (quản trị thử: "mo" | "huy" | "ket" | "xem").
 "use strict";
+const CO = require("./co-tinh-nang"); // PA-5: 1 nguon co VL_*
 const fs = require("fs");
 const path = require("path");
 const DO = require("./do.js");
@@ -48,7 +49,7 @@ const N = DO.NOI, MS = DO.mobStats;
 let _botAcct = null, _botAcctLuc = 0;
 function laBot(tk) {
   try {
-    const f = path.join(__dirname, process.env.VL_NPC_CHOI_CONFIG || "npc-choi-config.json");
+    const f = path.join(__dirname, CO.doc("VL_NPC_CHOI_CONFIG") || "npc-choi-config.json");
     const now = Date.now();
     if (!_botAcct || now - _botAcctLuc > 60000) {
       const cfg = JSON.parse(fs.readFileSync(f, "utf8"));

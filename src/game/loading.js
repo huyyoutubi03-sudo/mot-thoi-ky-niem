@@ -21,7 +21,8 @@ export class ZoneLoading {
     el.addEventListener("contextmenu", (e) => e.preventDefault());
     document.body.appendChild(el);
     this.bg = el.querySelector(".zl-bg"); this.name = el.querySelector(".zl-n"); this.pct = el.querySelector(".zl-p"); this.bar = el.querySelector(".zl-bar i"); this.nutEl = el.querySelector(".zl-nut");
-    this.on = false; this.giu = false; this.parts = []; this.last = null; this.next = null; this.hideT = 0;
+    this.on = false; this.giu = false; this.trangThai = "cho"; // PA-2: 5 trang thai tuong minh: cho -> dangTai -> xong -> loi -> thuLai
+    this.parts = []; this.last = null; this.next = null; this.hideT = 0;
     this.list = fetch("api/anh-cho").then((r) => (r.ok ? r.json() : null)).then((j) => (j && j.anh && j.anh.length ? j.anh : MAC_DINH)).catch(() => MAC_DINH)
       .then((L) => { this.files = L; if (!this.on) { this.next = this._pick(); this._preload(this.next); } return L; });
     this.files = MAC_DINH;
@@ -39,7 +40,7 @@ export class ZoneLoading {
     }
     this.name.textContent = text || `Vào ${name}… Đứng yên chờ.`;
     this.parts = []; this.k = 0; this.luc = performance.now(); this._draw();
-    this.el.classList.remove("out"); this.el.classList.add("on"); this.on = true;
+    this.el.classList.remove("out"); this.el.classList.add("on"); this.on = true; this.trangThai = "dangTai";
     return this;
   }
   // phần việc nặng w byte (ước lượng); trả hàm báo tiến độ (daTai, tong?) — tong có thì thay ước lượng
@@ -65,8 +66,11 @@ export class ZoneLoading {
   }
   end() {
     if (!this.on || this.giu) return;
-    this.on = false; this.bar.style.transition = "none"; this.bar.style.width = "100%"; this.pct.textContent = "100%";
+    this.on = false; if (this.trangThai !== "loi") this.trangThai = "xong"; this.bar.style.transition = "none"; this.bar.style.width = "100%"; this.pct.textContent = "100%";
     this.el.classList.add("out");
     this.hideT = setTimeout(() => this.el.classList.remove("on", "out"), 250);
   }
+  // PA-2: trang thai loi / dang thu lai (fail() o main.js dat; nut Thu lai dat)
+  datLoi() { this.trangThai = "loi"; }
+  dangThuLai() { this.trangThai = "thuLai"; }
 }

@@ -11,19 +11,20 @@
 // mã xác minh không bao giờ được lọt ra ngoài qua log production.
 
 "use strict";
+const CO = require("./co-tinh-nang"); // PA-5: 1 nguon co VL_*
 
 const tls = require("node:tls");
 const net = require("node:net");
 
-const HOST = process.env.VL_MAIL_HOST || "smtp.gmail.com";
-const PORT = +(process.env.VL_MAIL_PORT || 465);
-const USER = process.env.VL_MAIL_USER || "";
-const PASS = process.env.VL_MAIL_PASS || "";
-const FROM = process.env.VL_MAIL_FROM || USER;
-const DUNG_TLS = process.env.VL_MAIL_TLS !== "0";
+const HOST = CO.doc("VL_MAIL_HOST") || "smtp.gmail.com";
+const PORT = +(CO.doc("VL_MAIL_PORT") || 465);
+const USER = CO.doc("VL_MAIL_USER") || "";
+const PASS = CO.doc("VL_MAIL_PASS") || "";
+const FROM = CO.doc("VL_MAIL_FROM") || USER;
+const DUNG_TLS = CO.doc("VL_MAIL_TLS") !== "0";
 const PROD = !!process.env.RAILWAY_ENVIRONMENT || process.env.NODE_ENV === "production";
-const BREVO_KEY = process.env.VL_BREVO_KEY || "";
-const BREVO_URL = process.env.VL_BREVO_URL || "https://api.brevo.com/v3/smtp/email";
+const BREVO_KEY = CO.doc("VL_BREVO_KEY") || "";
+const BREVO_URL = CO.doc("VL_BREVO_URL") || "https://api.brevo.com/v3/smtp/email";
 
 const SAN_SANG = () => !!USER && !!PASS;
 

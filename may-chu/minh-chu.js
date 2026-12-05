@@ -18,6 +18,7 @@
 // h.mc (máy chủ giữ — api.js GIU): { ngay (ngày Việt Nam của xong), xong: { giet, thu, hai }, giet?: { bai, tenBai, quai, ten, n, can },
 //   thu?: { ai, noi, da (0 | 1 đã trao) }, hai?: { loai, ten, bai, tenBai, can }, bat?: { cay, luc } (đang hái), cd?: { mã cây: lúc hái lại được } }
 "use strict";
+const CO = require("./co-tinh-nang"); // PA-5: 1 nguon co VL_*
 const fs = require("fs");
 const path = require("path");
 const DO = require("./do.js");
@@ -75,7 +76,7 @@ const chuaDuCap = () => talk(`Cấp ${CF.cap} trở lên mới nhận được n
 let _botAcct = null, _botAcctLuc = 0;
 function laBot(tk) {
   try {
-    const f = path.join(__dirname, process.env.VL_NPC_CHOI_CONFIG || "npc-choi-config.json");
+    const f = path.join(__dirname, CO.doc("VL_NPC_CHOI_CONFIG") || "npc-choi-config.json");
     const now = Date.now();
     if (!_botAcct || now - _botAcctLuc > 60000) {
       const cfg = JSON.parse(fs.readFileSync(f, "utf8"));
