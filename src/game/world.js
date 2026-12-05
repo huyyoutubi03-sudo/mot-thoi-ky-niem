@@ -461,6 +461,36 @@ const VE_LUOI = 0.03;
 const NHAY_XA = 600;
 // Kẹp tốc độ vẽ người khác (độ mượt bước 2, 29/11): vị trí vẽ không nhảy quá VE_CAP px trong 1 bước logic (1/30 giây) — đứng yên rồi vọt / mốc thưa tới muộn thì đuổi êm thay vì nhảy 1 bước; tele / đổi map / tải lại trang (mốc mới sau reset) không kẹp.
 const VE_CAP = 20;
+// DI-EM 05/12/2026 (staging, học Yulgang viết lại — mỗi cách 1 cờ, BẬT MẶC ĐỊNH từ 06/12/2026 theo lệnh "giải quyết đi"):
+// cờ đọc từ query (?diDung=0 / ?diQuay=0 để TẮT từng cách — đường lui so sánh/lui nhanh)
+// hoặc ghi đè lúc chạy qua VL.diEm (drill bật/tắt giữa chừng trong cùng 1 trang).
+const DI_EM_QS = (() => { try { const q = new URLSearchParams(location.search); return { dung: q.get("diDung") !== "0", quay: q.get("diQuay") !== "0" }; } catch { return { dung: true, quay: true }; } })();
+const diEm = (k) => { try { const v = globalThis.VL && globalThis.VL.diEm; if (v && typeof v[k] === "boolean") return v[k]; } catch {} return !!DI_EM_QS[k]; };
+// Dừng êm (ý SpeedSlowByDistance): trần bước đuổi theo co dần theo quãng còn lại dd —
+// còn xa thì đủ VE_CAP, gần mốc thì bước nhỏ dần, tới mốc dừng êm thay vì bước đều rồi
+// đứng khựng (bậc thang S1). Chỉ qua nhánh kẹp (dd > VE_CAP); bước thường không đổi.
+const DI_EM_DUNG_QUANG = 60, DI_EM_DUNG_SAN = 0.25;
+function capEm(dd) { return VE_CAP * Math.max(DI_EM_DUNG_SAN, Math.min(1, dd / DI_EM_DUNG_QUANG)); }
+// Quay êm (ý StartRotateLerpSpeed): hướng VL1 là 8 hàng sprite rời rạc nên không nội suy
+// góc vẽ được — làm mượt véc-tơ hướng (trung bình hàm mũ) rồi mới lượng tử 8 hướng:
+// đi thẳng y hệt cũ; rẽ thì đi qua hướng trung gian trong 2–4 bước thay vì nhảy 2–3 hướng
+// một lúc; rung quanh ranh giới hướng bị trung bình triệt tiêu. Véc-tơ chạy trong không gian
+// (dx, 2*dy) như dirOf vẫn nhận. Trạng thái theo thực thể, gieo từ hướng hiện tại, xóa khi
+// dịch chuyển / hướng lấy từ mốc (đánh / đứng) để lần chạy sau gieo lại từ hướng mốc.
+const DI_EM_QUAY_ALPHA = 0.45;
+function huongEm(e, dx, dy2) {
+  const L = Math.hypot(dx, dy2);
+  if (L < 0.001) return e.dir;
+  const tx = dx / L, ty = dy2 / L;
+  let sx = e._hx, sy = e._hy;
+  if (sx == null || sy == null || !Number.isFinite(sx) || !Number.isFinite(sy)) { const g = (e.dir | 0) * Math.PI / 4; sx = -Math.sin(g); sy = Math.cos(g); }
+  sx += (tx - sx) * DI_EM_QUAY_ALPHA; sy += (ty - sy) * DI_EM_QUAY_ALPHA;
+  const m = Math.hypot(sx, sy);
+  if (m < 0.2) { sx = tx; sy = ty; } else { sx /= m; sy /= m; }
+  e._hx = sx; e._hy = sy;
+  return dirOf(sx, sy);
+}
+function xoaHuongEm(e) { e._hx = null; e._hy = null; }
 // bot Tống Kim (World._mocBot — 1 đồng hồ cả trận): độ chậm quên chậm hơn (× BOT_NHO mỗi 0,1 giây), dư BOT_DU — máy chủ trận chạy não 20 bot hay hụt
 // khung (tin cách 120–220 ms), đo thử: hết mốc 1,2 % -> 0,3 % khung, trễ thêm ~40 ms. Soát lần 2 06/11: trước đó quên theo từng dòng bot (nhanh hơn
 // nhiều); sửa quên theo thời gian, đo lại (kt-tkm, 10 bot / phe, trễ giả): hết mốc 1,6 % -> 0 %, trễ vẽ trung vị ~280 -> ~370 ms
@@ -1263,7 +1293,10 @@ export class World {
   // đánh). Đòn mới (atkN đổi) đánh lại từ khung đầu, đánh hết đòn mới đổi động tác khác.
   updateOther(e, dt) {
     e.t += dt;
+    const diDung = diEm("dung"), diQuay = diEm("quay"); // DI-EM: cờ từng cách, đọc 1 lần / bước
     const xCu = e.x, yCu = e.y, vtCu = e.vt, datMoi = !!e.vuaDat; // kẹp tốc độ vẽ (độ mượt bước 2): vị trí + đồng hồ trước bước này
+    if (datMoi && diQuay) xoaHuongEm(e); // DI-EM: dịch chuyển thì gieo lại hướng từ mốc mới
+    if (datMoi && diDung) e._duoiEm = 0; // DI-EM: dịch chuyển thì hết đuổi theo
     const B = e.buf; if (!B.length) return;
     // thời điểm vẽ (đồng hồ người đó): bám êm thời điểm nên vẽ (buocVe — không nhảy lùi khi tin tới muộn, không nhảy tới khi tin tới lại)
     // người đó đang đứng yên (2 mốc cuối trùng chỗ — độ mượt bước 1, 13/11 tối): đồng hồ vẽ chạy theo thời gian thật, không dừng ở mốc cuối (lúc đứng yên mốc chỉ tới
@@ -1280,21 +1313,24 @@ export class World {
       e.x = a.x + (b.x - a.x) * k; e.y = a.y + (b.y - a.y) * k;
       moving = Math.hypot(b.x - a.x, b.y - a.y) > 2;
       if (moving) e.chayLuc = this.time;
-      if (moving) e.dir = dirOf(b.x - a.x, (b.y - a.y) * 2);
-    } else { e.x = a.x; e.y = a.y; }
+      if (moving) e.dir = diQuay ? huongEm(e, b.x - a.x, (b.y - a.y) * 2) : dirOf(b.x - a.x, (b.y - a.y) * 2);
+    } else { e.x = a.x; e.y = a.y; if (diDung) e._duoiEm = 0; }
     // Kẹp tốc độ vẽ (độ mượt bước 2, 29/11): vị trí vẽ nhảy quá VE_CAP trong 1 bước thì giữ lại ở VE_CAP và lùi đồng hồ vẽ theo tỉ lệ để đuổi êm ở bước sau; mốc mới sau reset thì không kẹp. Bot Tống Kim cũng bị kẹp như người (gộp luật vẽ 01/12): bot không có e.vt riêng — đồng hồ vẽ là _dhBot chung (_veBot), e.vt không tồn tại (tkTaoBot không đặt) nên điều kiện vtCu != null cũ làm kẹp không bao giờ chạy cho bot; kẹp bot chỉ theo vị trí vẽ, không lùi đồng hồ chung (lùi chung sẽ làm chậm cả trận). Mốc mới sau reset (vuaDat do _mocBot đặt khi xóa buf) thì không kẹp, như người.
-    if (!e.vuaDat && (vtCu != null || e.tkb)) { const dd = Math.hypot(e.x - xCu, e.y - yCu); if (dd > VE_CAP) { const kk = VE_CAP / dd; e.x = xCu + (e.x - xCu) * kk; e.y = yCu + (e.y - yCu) * kk; if (vtCu != null) e.vt = vtCu + (e.vt - vtCu) * kk; } } else e.vuaDat = 0;
+    // DI-EM dừng êm: đuổi theo thì trần co dần (capEm); đuôi đuổi theo (còn < VE_CAP sau khi
+    // đã kẹp) vẫn co tiếp — sàn capEm 5 px nên dưới 5 px thì đặt nốt luôn, không rề rà.
+    // Hết đuổi (đứng ở mốc / dịch chuyển) thì cờ tắt, bước thường sau đó không bị co.
+    if (!e.vuaDat && (vtCu != null || e.tkb)) { const dd = Math.hypot(e.x - xCu, e.y - yCu); let cap = VE_CAP; if (diDung) { if (dd > VE_CAP) { cap = capEm(dd); e._duoiEm = 1; } else if (e._duoiEm) cap = capEm(dd); } if (dd > cap) { const kk = cap / dd; e.x = xCu + (e.x - xCu) * kk; e.y = yCu + (e.y - yCu) * kk; if (vtCu != null) e.vt = vtCu + (e.vt - vtCu) * kk; } } else e.vuaDat = 0;
     // Pha chạy theo quãng đường THẬT SỰ ĐÃ VẼ trong bước này (sau kẹp VE_CAP): e.t vẫn chạy theo giờ thật cho đòn / nhảy / đứng,
     // còn e.tChay chỉ nhích theo ldist đã vẽ — chân không chạy tại chỗ lúc bị kẹp / chờ mốc, không reset về khung 0 mỗi lần
     // chạy -> đứng -> chạy (setAct vẫn reset e.t như cũ). Mốc mới sau reset thì pha về 0, khỏi nhảy khung.
     if (datMoi) e.tChay = 0; else e.tChay = (((e.tChay || 0) + ldist(xCu, yCu, e.x, e.y) / RUN) % DUR.run + DUR.run) % DUR.run;
     e.fight = a.fight;
-    if (a.act === "attack" && a.atkN !== e.atkN) { e.atkN = a.atkN; e.attack = a.atk; e.dir = a.dir; e.act = "attack"; e.t = 0; return; }
+    if (a.act === "attack" && a.atkN !== e.atkN) { e.atkN = a.atkN; e.attack = a.atk; e.dir = a.dir; if (diQuay) xoaHuongEm(e); e.act = "attack"; e.t = 0; return; }
     if (e.act === "attack" && e.t < (e.tkb && e.atkDur ? e.atkDur : DUR.attack)) return; // bot Tống Kim: độ dài đòn theo tốc đánh của bot (tkbot.js tkTaoBot)
     if (a.act === "jump") { e.jumpN = a.atkN | 0; this.setAct(e, "jump"); return; } // khinh công của người khác: số vòng nhảy đi kèm mốc (main.js)
     // dừng ngắn (< GIU_CHAY — giữa 2 mốc gần trùng, tin tới chậm) mà người đó không báo ngồi / chết / bị đánh: giữ động tác chạy, không chớp chạy -> đứng -> chạy
     const giuChay = !moving && !["sit", "die", "hurt"].includes(a.act) && a.act !== "attack" && this.time - (e.chayLuc ?? -9) < GIU_CHAY;
-    if (!moving && !giuChay) e.dir = a.dir;
+    if (!moving && !giuChay) { e.dir = a.dir; if (diQuay) xoaHuongEm(e); }
     this.setAct(e, moving || giuChay ? "run" : ["sit", "die", "hurt"].includes(a.act) ? a.act : "stand");
   }
 
