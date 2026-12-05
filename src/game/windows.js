@@ -1282,7 +1282,15 @@ export class GameWindows {
       if (it && e.ctrlKey && !e.shiftKey && !e.altKey && api.khoe) { this._hideTip(); return api.khoe(it); } // Ctrl + bấm: khoe đồ lên kênh chat (anh 12/11 — main.js khoeDo)
       if (it && this.cho && this.cho.dinhGiaMo) { this._hideTip(); return this.cho.dinhGiaMon(it, e); } // chế độ Định giá (chợ trời): khung Rao bán
       if (it && this._sua()) { this._hideTip(); return api.doItem({ act: "sua", u: it.u }); }
-      if (it && this.shopMode === "sell" && this.W.get("shop").visible) { const kb = this._khongBan(it); return kb ? api.msg(kb) : this._tradeOpen("sell", it); }
+      // cửa hàng đang mở: chế độ Bán -> bán thẳng, không khung xác nhận; chế độ thường -> hỏi BÁN/HỦY, thay cầm món lên tay
+      // (đặc tả Huy 12:25 + mở rộng 12:27 ngày 05/12/2026, mặc định D1/D2)
+      if (it && this.W.get("shop").visible && (this.shopMode === "sell" || this.shopMode === "buy")) {
+        const kb = this._khongBan(it); if (kb) return api.msg(kb);
+        this._hideTip();
+        if (this.shopMode === "sell") return this._banNgay(it);
+        const x = ItemDB.item(it.k) || {};
+        return this.hoi(`Bán <color=yellow>${x.n || ""}<color>?`, "BÁN", "HỦY").then((ok) => ok && this._banNgay(it));
+      }
       if (it) this._handPick(it, "bag", null, e, [cx - it.x, cy - it.y]);
     };
     w.cb.hide = () => { this._hideTip(); this._handDrop(); if (this.cho && this.cho.dinhGiaMo) this.cho.batDinhGia(false); };
@@ -1323,7 +1331,7 @@ export class GameWindows {
       const ruong = () => this._khoNhan() != null;
       const tach = (b.n | 0) > 1 ? " · Shift + chuột phải: tách" : ""; // chồng ≥ 2 (thuốc, phù, mật đồ…)
       const goiYDung = () => x.ktc ? this._ktcHint(b, x) : x.phu ? [`Còn ${b.n} tấm`, "Chuột phải: dùng — về thành, Xa phu đưa trở lại chỗ cũ" + tach] : pot ? this._potHint(x, b.n, "Chuột phải: uống · Bấm: cầm lên (đặt vào ô 1–9 thanh dưới)" + tach, b.tk) : b.het ? "Bấm: cầm lên · Chuột phải: mặc (ngựa Kỳ Trân Các không bán được)" : "Bấm: cầm lên · Chuột phải: mặc · Ctrl + chuột phải: bán";
-      el.onmousemove = (e) => { if (!this.hand) this._showTip(b, e, this.cho && this.cho.dinhGiaMo ? this.cho.goiY(b) : this.giaoMo ? "Bấm: cầm lên (đặt vào ô của khung Giao) · Chuột phải: đặt vào khung Giao" : this.khamMoi ? "Bấm: cầm lên (đặt vào ô của khung Khảm nạm) · Chuột phải: đặt vào khung Khảm nạm" : this._sua() ? this._suaHint(b) : this.shopMode === "sell" && this.W.get("shop").visible ? this._khongBan(b) || "Bấm: bán" : [].concat(ruong() ? this._goiYKho(goiYDung) : goiYDung(), KHOE)); };
+      el.onmousemove = (e) => { if (!this.hand) this._showTip(b, e, this.cho && this.cho.dinhGiaMo ? this.cho.goiY(b) : this.giaoMo ? "Bấm: cầm lên (đặt vào ô của khung Giao) · Chuột phải: đặt vào khung Giao" : this.khamMoi ? "Bấm: cầm lên (đặt vào ô của khung Khảm nạm) · Chuột phải: đặt vào khung Khảm nạm" : this._sua() ? this._suaHint(b) : this.W.get("shop").visible && (this.shopMode === "sell" || this.shopMode === "buy") ? this._khongBan(b) || (this.shopMode === "sell" ? "Bấm: bán" : "Bấm: bán / hủy") : [].concat(ruong() ? this._goiYKho(goiYDung) : goiYDung(), KHOE)); };
       el.onmouseleave = () => this._hideTip();
       // chuột phải: mặc (thuốc: uống); Shift + chuột phải trên chồng ≥ 2: tách (như client — anh 28/10); Ctrl (hoặc Shift trên món lẻ) + chuột
       // phải: bán — món từ 4 dòng hỏi lại cho chắc
@@ -3570,6 +3578,14 @@ export class GameWindows {
   // Bán món cho NPC (cùng đường bán ở cửa hàng: doItem act "ban" — giá + luật chặn theo máy chủ do.js giaBan; cả chồng: bán hết chồng như
   // khung bán ở cửa hàng). Món đang mặc thì không bán — báo tháo ra trước (Huy 13:48, chốt 13:51 ngày 28/11/2026: thêm mục Bán đồ vào ô xem
   // món Hành trang / Trang bị, giữ nguyên khoe đồ)
+  // Bán thẳng cho NPC (đặc tả Huy 12:25 + mở rộng 12:27 ngày 05/12/2026, mặc định D2/D3): không khung xác nhận, không hỏi lại món quý.
+  // Thuốc/phù xếp chồng: 1 lần bấm bán 1 bình — máy chủ act "ban" bán cả mục túi nên tách n-1 ra chồng mới trước (act "tach" có sẵn),
+  // rồi bán 1 bình còn lại ở mục cũ (giữ nguyên mã u). Túi đầy không tách được thì máy chủ báo, không bán.
+  _banNgay(b) {
+    const api = this.api, n = (b.n | 0);
+    if (n > 1) return api.doItem({ act: "tach", u: b.u, n: n - 1 }).then((ok) => ok && api.doItem({ act: "ban", u: b.u }));
+    return api.doItem({ act: "ban", u: b.u });
+  }
   _banDo(b, dangMac) {
     const api = this.api, x = ItemDB.item(b.k) || {};
     if (dangMac) return api.msg("Món đang mặc trên người — tháo ra trước đã rồi hãy bán.");
