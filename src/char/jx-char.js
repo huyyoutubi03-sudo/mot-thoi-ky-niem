@@ -21,15 +21,23 @@ import { decodeSpr, buildAtlas, anhLoc, TICK_MS } from "../jx/spr.js";
 import { layTep, banThuMuc } from "../tai-tep.js"; // tải có hạn "khựng 15 giây thì bỏ" (anh 28/10 — thanh tải kẹt)
 
 const RETRY_MS = 2000;
-// CHAN2: trần cache thân — 96 mục, 6.000.000 điểm ảnh (~24 MB RGBA), 1 mục tối đa 1.000.000, nướng tối đa 32/khung.
-const POSE_MAX_ENTRIES = 96, POSE_MAX_PX = 6000000, POSE_MAX_ENTRY_PX = 1000000, POSE_BAKE_PER_FRAME = 32;
-const POSE_POISON_TOI_DA = 512; // tran tap pose doc: qua thi xoa het, chi ton nuong lai
-const POSE_BAKE_RESET_MS = 100; // cua so dat lai ngan sach nuong theo thoi gian (du phong beginFrame)
-// GOP-3B-FIX2 (cache pose chi dung khi anh nuong nhi-phan alpha): _poseBake tra ve
-// sentinel nay khi anh nuong co pixel ban-trong (0 < alpha < 255) — dan anh do len
-// nen khong-trong se lech ±1 do lam tron kep so voi ve truc tiep (chung minh: replay
-// [3,4] S1, vet 12x43px). Pose do ve truc tiep mai, khong ton ngan sach nuong.
-const POSE_POISON = { poison: true };
+// CHAN2: trần cache thân — 6.000.000 điểm ảnh (~24 MB RGBA), 1 mục tối đa 1.000.000, nướng tối đa 32/khung.
+// F1-v2: trần mục 96 -> 384. Đo v1 (Biện Kinh, 130 thực thể): cache luôn đầy 96,
+// mọi lần nướng đều đuổi 1 mục (bake == evict, ~2.400–2.800/cửa sổ 60s), hit-rate
+// chỉ ~7%, trong khi chỉ dùng 8–10% trần điểm ảnh (~0,5–0,6M/6M px). Trần điểm
+// ảnh vẫn là giới hạn bộ nhớ thật; 384 mục ~2,5M px vẫn dưới trần đó.
+const POSE_MAX_ENTRIES = 384, POSE_MAX_PX = 6000000, POSE_MAX_ENTRY_PX = 1000000, POSE_BAKE_PER_FRAME = 32;
+const POSE_BAKE_RESET_MS = 100; // cua so dat lai ngan sach nuong theo thoi gian (du phong khi beginFrame lau khong chay — F1: co dieu kien, xem _poseTryCache)
+// F1 (03/12/2026, sua co che GOP-3B-FIX2): art SPR co alpha mem khap noi — tham do
+// trong game (Biem Kinh, 130 thuc the): 274/274 rect nguon co pixel ban-trong
+// (alpha theo buoc 16), 452/452 lan nuong bi quet nhi-phan alpha vut, hit-rate 0%.
+// Quet nhi-phan da bien cache thanh chi phi rong thuan tuy. Replay 80 pose that
+// (nuong roi dan len nen duc, alpha=1, ti le nguyen): lech toi da 2/255, chi
+// 0,043% kenh mau, toan pixel ria AA, khong lech hinh hoc, khong mat chi tiet —
+// muc lech nay khong nhin thay duoc, nen F1 BO quet nhi-phan. GIU NGUYEN moi cong
+// an toan DPR-2: chi cache khi alpha==1, transform khung la ti le nguyen khong
+// xoay/xien, luoi neo nguyen/.5, KHONG nuong phan lighter, kiem fx-safety truoc
+// khi luu. Pose alpha<1 hoac ti le le van ve truc tiep nhu cu.
 const LOGICAL_ALIAS = { JumpFly: "JunpFly" };
 const GROUP_OF = { head: "helm", hair: "helm", shoulder: "armor", body: "armor", lhand: "armor", rhand: "armor", lweapon: "weapon", rweapon: "weapon", horsef: "horse", horsem: "horse", horseb: "horse", mantle: "mantle" };
 const LOOP = /Stand|Walk|Run/;
@@ -64,12 +72,12 @@ export class JxChar {
     this._load = new Map();   // chỉ số file -> { p, failed }
     this._tint = new Map();   // "file|màu" -> tấm hiệu ứng đã nhuộm
     this._poseCache = new Map(); // CHAN2: key pose -> ảnh thân đã nướng (chỉ source-over)
-    this._posePoison = new Set(); // GOP-3B-FIX2: key pose co pixel ban-trong -> khong cache
     this._posePx = 0;
     this._bakeBudget = POSE_BAKE_PER_FRAME;
     this._bakeFrameT = 0;
+    this._bakeResetT = 0; // F1: moc dat lai ngan sach theo thoi gian gan nhat
     this._poseOps = []; this._poseOpsN = 0; // bộ đệm thao tác tái dùng, tránh cấp phát mỗi lần draw()
-    this._poseStat = { hit: 0, miss: 0, bake: 0, bakeFail: 0, unsafe: 0, evict: 0, noCache: 0, noGrid: 0, noScale: 0, noAlpha: 0, orderFn: 0, pending: 0, budget: 0, poison: 0 };
+    this._poseStat = { hit: 0, miss: 0, bake: 0, bakeFail: 0, unsafe: 0, evict: 0, noCache: 0, noGrid: 0, noScale: 0, noAlpha: 0, orderFn: 0, pending: 0, budget: 0 };
     this._poseScaleOK = false; this._poseScale = 1; // CHAN2: chua beginFrame thi khong cache (an toan khi chua biet transform)
     this._poseGridOK = this._poseGridOKTinh();
     this._poseFxFrac = Math.abs(this.meta.anchor[0] % 1);
@@ -234,7 +242,7 @@ export class JxChar {
   // (kiểm 1 lần ở constructor: neo ∈ {0, .5}); ảnh nướng đặt tại round/floor theo
   // phần lẻ trục + offset round — chứng minh trong BAO-CAO-CHAN2.md §2.
   // Nhân vật MÌNH không dùng cache (R=0, §5.4): world.js truyền opt.noCache.
-  // Trần: 96 mục + 6.000.000 điểm ảnh, LRU; ngân sách nướng 32/khung (beginFrame).
+  // Trần: 384 mục (F1-v2, từ 96) + 6.000.000 điểm ảnh, LRU; ngân sách nướng 32/khung (beginFrame).
   // Chốt an toàn (probe DPR-2): alpha<1 KHÔNG cache — nướng ở độ phân giải CSS rồi
   // phóng nearest theo transform ≠ vẽ trực tiếp ở độ phân giải thiết bị (118/5664 lệch,
   // toàn biến thể alpha); transform khung phải là tỉ lệ nguyên, không xoay/xiên
@@ -333,15 +341,11 @@ export class JxChar {
       if (op.kind !== "body" || !op.r.w || !op.r.h) continue;
       b.drawImage(op.src, op.r.x, op.r.y, op.r.w, op.r.h, Math.round(op.dx) - x0, Math.round(op.dy) - y0, op.w, op.h);
     }
-    // GOP-3B-FIX2: chi cache anh nhi-phan alpha. Pixel ban-trong trong anh nuong se
-    // bi lam tron kep khi dan len nen khong-trong (dan 1 lan tren canvas trong, roi dan
-    // anh do len nen) so voi ve truc tiep tung op — lech ±1 LSB o vung 2 sprite chong
-    // nhau. Quet truoc khi transfer (transfer tach canvas). Loi doc -> coi nhu doc de an toan.
-    try {
-      const px = b.getImageData(0, 0, W, H).data;
-      for (let i = 3; i < px.length; i += 4) { const a = px[i]; if (a !== 0 && a !== 255) return POSE_POISON; }
-    } catch (e) { return POSE_POISON; }
-    const img = cv.transferToImageBitmap ? cv.transferToImageBitmap() : cv;
+    // F1: khong quet nhi-phan alpha nua (ly do + bang chung replay o dau file).
+    // Transfer tach canvas; loi transfer -> coi nhu nuong hong (bakeFail).
+    let img;
+    try { img = cv.transferToImageBitmap ? cv.transferToImageBitmap() : cv; }
+    catch (e) { return null; }
     const bodyRects = [];
     for (let i = 0; i < plan.nop; i++) {
       const op = plan.ops[i];
@@ -429,7 +433,6 @@ export class JxChar {
     const tOwnK = opt.frame != null ? null : opt.t || 0;
     const tickOwn = plan.hasOwn && tOwnK != null ? Math.floor((tOwnK * 1000) / TICK_MS) : null;
     const key = look.key + "|" + ai + "|" + dir + "|" + k + "|" + alpha + "|" + (opt.loc || "") + "|" + (opt.shadow !== false ? 1 : 0) + (tickOwn != null ? "|t" + tickOwn : "");
-    if (this._posePoison.has(key)) { st.poison++; return null; }
     const entry = this._poseCache.get(key);
     if (entry) {
       if (this._poseFxSafe(entry, plan)) {
@@ -445,12 +448,16 @@ export class JxChar {
     }
     st.miss++;
     const now = typeof performance !== "undefined" ? performance.now() : 0;
-    if (now - (this._bakeFrameT || 0) > POSE_BAKE_RESET_MS) { this._bakeBudget = POSE_BAKE_PER_FRAME; this._bakeFrameT = now; }
+    // F1: chi dat lai ngan sach theo thoi gian khi beginFrame da lau khong chay
+    // (vong world khong chay). Khung SwiftShader dai ~400ms: dat lai moi 100ms
+    // nhu cu se nhan ngan sach 32/khung len ~4 lan trong cung mot khung (A29 §3).
+    // beginFrame (moi khung) van la duong dat lai chinh; _bakeFrameT chi cap nhat
+    // o beginFrame nen dieu kien >1000ms nay khong bao gio dung giua khung world.
+    if (now - (this._bakeFrameT || 0) > 1000 && now - (this._bakeResetT || 0) > POSE_BAKE_RESET_MS) { this._bakeBudget = POSE_BAKE_PER_FRAME; this._bakeResetT = now; }
     if (this._bakeBudget <= 0) { st.budget++; return null; }
     this._bakeBudget--;
     const baked = this._poseBake(plan, alpha);
     if (!baked) { st.bakeFail++; return null; }
-    if (baked === POSE_POISON) { this._posePoison.add(key); if (this._posePoison.size > POSE_POISON_TOI_DA) this._posePoison.clear(); st.poison++; return null; }
     if (!this._poseFxSafe(baked, plan)) { st.unsafe++; this._poseClose(baked); return null; }
     this._poseStore(key, baked);
     st.bake++;
@@ -463,7 +470,9 @@ export class JxChar {
     // GOP-3B/K1a: ngân sách nướng pose mới/khung theo bậc (world.draw truyền từ
     // ảnh chụp núm). Không truyền / không hợp lệ thì giữ 32 như chặng 2 đã kiểm.
     this._bakeBudget = Number.isFinite(nganSach) && nganSach > 0 ? nganSach : POSE_BAKE_PER_FRAME;
-    this._bakeFrameT = typeof performance !== "undefined" ? performance.now() : 0;
+    const now = typeof performance !== "undefined" ? performance.now() : 0;
+    this._bakeFrameT = now;
+    this._bakeResetT = now; // F1: khung vua bat dau -> khong dat lai theo thoi gian giua khung
     // Chi dung cache khi transform khung la ti le nguyen, khong xoay/xien
     // (phep dan da chung minh cho luoi nguyen/.5; ti le le nhu zoom 1.5 chua kiem chung).
     try {
@@ -476,7 +485,6 @@ export class JxChar {
   dropCache() {
     for (const e of this._poseCache.values()) this._poseClose(e);
     this._poseCache.clear();
-    this._posePoison.clear();
     this._posePx = 0;
   }
 
