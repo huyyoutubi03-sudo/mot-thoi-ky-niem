@@ -234,10 +234,13 @@ async function taiKhoThat() {
   // Chiêu của bot acc (máy chủ gửi "chieuBot" — tin mỹ phẩm, chỉ vẽ qua chieuAo như "chieu" của
   // người chơi: đạn ao, không sát thương, không phát lại; máy chủ không bao giờ gửi tkc giả cho
   // bot acc). Cùng điều kiện như "chieu": bật hiệu ứng người khác, trong 1200, không ẩn.
+  // S3a (đợt A, 05/12/2026 — thu hẹp H2 đã duyệt, H9): trong map 380, chieuBot của bot đang trong
+  // tập chonHien được vẽ kể cả khi H2 ẩn. Thứ tự cửa (QĐ-M4): tắt hiệu ứng người khác > ngoài tập
+  // chonHien > S3a (chỉ 380 + trong tập, H2 thua) > H2 > ngoài 1200. Ngoài 380 và ngoài tập, H2 giữ nguyên.
   Net.wsNghe("chieuBot", (m) => {
     const w = world; if (!w || P.settings.hieuUngNguoi === false || !hero || m.ten === hero.name) return;
     const hien = w.nguoiHien(); if (hien && !hien.has(m.ten)) return;
-    { const s = P.skillDb && P.skillDb[m.id], kd = s ? kindOf(s, P.skillDb) : null; if (kd === "attack" || kd === "curse") { if (w.ghiDanhMinh) w.ghiDanhMinh(m.ten); } if (w.anHieuUngNguoi() && kd !== "buff") return; } // chặng A (H2): như cửa "chieu"
+    { const s = P.skillDb && P.skillDb[m.id], kd = s ? kindOf(s, P.skillDb) : null; if (kd === "attack" || kd === "curse") { if (w.ghiDanhMinh) w.ghiDanhMinh(m.ten); } const s3a = !!(w.zone && w.zone.id === 380 && hien && hien.has(m.ten)); if (w.anHieuUngNguoi() && kd !== "buff" && !s3a) return; } // S3a: H2 thua chieuBot trong 380 + trong tập
     let e = w.others.get(m.ten);
     if (!e) { if (typeof m.x !== "number" || typeof m.y !== "number") return; e = { x: m.x, y: m.y, dir: 2 }; } // H-chieu 30/11/2026: như "chieu" — bot vắng khỏi hiện diện thì vẽ tại tọa độ tin gửi, khỏi mất chiêu lúc đông người
     if (ldist(e.x, e.y, w.player.x, w.player.y) > 1200) return;

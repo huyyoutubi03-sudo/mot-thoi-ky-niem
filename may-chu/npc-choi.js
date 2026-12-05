@@ -1082,6 +1082,43 @@ function _gnTamDanh(bot) { // tam chieu sap dung + dung sai 250 (DUNG_SAI_TAM); 
   } catch {}
   return 340;
 }
+function _gnChieuSapDung(bot) { // đọc, KHÔNG đổi vongChieu: chiêu donHoatDong sắp dùng (để phát chieuBot đúng chiêu)
+  // Quét y hệt chonChieu (xoay từ vongChieu, lv > 0, nội lực >= cost * 1.1) nhưng không tiến vongChieu,
+  // không trừ nội lực. Phải giữ đồng bộ với chonChieu; drill đợt A kiểm tra FX khớp đòn 1-1.
+  try {
+    const C = bot.chiSo; if (!C) return null;
+    const { vocong } = napDuLieuBot();
+    const xoay = bot.tab.xoay || [];
+    for (let k = 0; k < xoay.length; k++) {
+      const id = xoay[(bot.vongChieu + k) % xoay.length];
+      const lv = C.H.skills[id] | 0; if (lv <= 0) continue;
+      if (bot.mpCur < skCost(C.db[id], vocong.lvAttrs(C.db[id], lv)) * 1.1) continue;
+      return { id, lv };
+    }
+  } catch {}
+  return null;
+}
+// QĐ-2 T1 (05/12/2026): cổng theo tầng + MỘT peek mỗi nhịp trong hdTkTick.
+// HẰNG RIÊNG cho cổng máy chủ — CẤM đụng DUNG_SAI_TAM/SAI_TAM (dung sai tầng báo cáo của xuLyMotBao,
+// khai chung 1 dòng ~2192: vị trí báo lệch >250 thì từ chối; tầm báo skTam + DUNG_SAI_TAM).
+// Mặc định cả 3 tầng = 250, tức đúng cổng đợt A; T2 quét ứng viên theo tầng, H-B2 chốt số.
+// H-B2 (Muse chọn theo lệnh Huy 14:42 05/12/2026 — điểm giữa dải quét T1+T2): [220, 190, 0].
+const QD2_DS_TANG = [220, 190, 0]; // dung sai cổng theo tầng [ngắn, giữa, dài]
+function _qd2Tang(tamThat) { return tamThat <= 200 ? 0 : (tamThat <= 700 ? 1 : 2); } // tầm thật đo được: 90 -> ngắn, 448 -> giữa, 960 -> dài
+function _gnPeekTk(bot) { // MỘT peek mỗi nhịp: quét Y HỆT _gnChieuSapDung (lv > 0, nội lực >= cost * 1.1, KHÔNG tiến vongChieu) rồi tính tầm thật + tầng + cổng. Chỉ đọc, không đổi trạng thái bot.
+  try {
+    const sk = _gnChieuSapDung(bot);
+    if (sk) {
+      const C = bot.chiSo; const { vocong } = napDuLieuBot();
+      const tamThat = skTam(C.db[sk.id], vocong.lvAttrs(C.db[sk.id], sk.lv));
+      const tang = _qd2Tang(tamThat);
+      return { id: sk.id, lv: sk.lv, tamThat, tang, ds: QD2_DS_TANG[tang], cong: tamThat + QD2_DS_TANG[tang] };
+    }
+  } catch {}
+  // Không có chiêu đủ nội lực: giữ đúng cổng đợt A (_gnTamDanh — tầm chiêu đầu lv>0 + 250, không kiểm
+  // nội lực) để các nhánh áp sát/veto không đổi hành vi; donHoatDong vẫn trả 0 như cũ, không đòn thật.
+  return { id: 0, lv: 0, tamThat: null, tang: -1, ds: 0, cong: _gnTamDanh(bot) };
+}
 function _gnApSatVaDanh(bot, x, y, khoa, apDung) { // ap sat -> trong tam moi danh; don dau cho 1 nhip; ket thi danh nhu TK
   if (!_gnChuanBiNguaDi(bot, x, y)) { bot.act = "stand"; return false; }
   const tam = _gnTamDanh(bot);
@@ -3265,6 +3302,10 @@ function demMucLuc() {
 const TK_GIU_XA = 900;    // giữ mục tiêu đang dính tới khi xa hơn ngưỡng này mới chọn lại
 const TK_VUNG_CHET = 120; // trong vùng này quanh điểm tản đã chốt thì đứng yên, không bước tiếp
 const TK_TAN_DICH = 150;  // mục tiêu dịch quá ngưỡng này (so với lúc chốt điểm tản) thì tính lại điểm tản
+// S2 (đợt A, 05/12/2026): tọa độ quân/Soái chỉ "sống" khi có chủ trận tươi — cùng luật chonChu
+// (tong-kim.js:229): D.chu != null && now - D.chuTk <= 2000. D.vt không có timestamp từng con,
+// nên độ tươi chỉ định nghĩa được theo phòng. Hết tươi thì tọa độ là điểm nhà tĩnh (vtSong=false).
+function tkChuTuoi(D) { try { return !!D && D.chu != null && (Date.now() - (D.chuTk || 0)) <= 2000; } catch { return false; } }
 function buocToiTan(bot, sx, sy) {
   if (sx == null || sy == null) return true; // chưa có điểm tản: đứng yên, khỏi chạy giả
   const d = Math.hypot(sx - bot.x, (sy - bot.y) * 2);
@@ -3289,27 +3330,39 @@ function mucTkHien(bot, D, phe) {
   let x = null, y = null, ok = false;
   if (tm.loai === "soai") {
     const e = D.binh.get(tm.id);
-    if (e && e.phe !== phe && e.bac === 5 && e.mau > 0) { x = e.x; y = e.y; ok = true; }
+    if (e && e.phe !== phe && e.bac === 5 && e.mau > 0) {
+      ok = true;
+      const v = tkChuTuoi(D) ? D.vt.get(tm.id) : null; // S2: Soái cũng chỉ sống khi chủ trận tươi + D.vt có vị trí
+      if (v) { x = v[0]; y = v[1]; tm.vtSong = true; }
+      else { x = e.x; y = e.y; tm.vtSong = false; } // điểm nhà tĩnh: tới đó rồi CHỜ, không đánh
+    }
   } else if (tm.loai === "nguoi") {
     const mm = TK().botNguoi(tm.tk);
-    if (mm && mm.hp > 0) { const p = TG.dangChoi(tm.tk); if (p && p.zone === D.bai) { x = p.x; y = p.y; ok = true; } }
+    if (mm && mm.hp > 0) { const p = TG.dangChoi(tm.tk); if (p && p.zone === D.bai) { x = p.x; y = p.y; ok = true; tm.vtSong = true; } } // người: vị trí từ bản ghi đang chơi, luôn sống
   } else {
     const b = D.bot.get(tm.id) || D.binh.get(tm.id);
     if (b && b.phe !== phe && !b.chet && b.mau > 0) {
       ok = true;
-      const v = D.vt.get(tm.id);
-      if (v) { x = v[0]; y = v[1]; }
+      const v = tkChuTuoi(D) ? D.vt.get(tm.id) : null;
+      if (v) { x = v[0]; y = v[1]; tm.vtSong = true; }
+      else if (Number.isFinite(+b.x) && Number.isFinite(+b.y)) { x = +b.x; y = +b.y; tm.vtSong = false; } // điểm nhà tĩnh
+      else { x = null; y = null; tm.vtSong = false; } // không tọa độ nào: nhánh tm.x==null xử lý (về neo, chờ)
     }
   }
   if (!ok) return null;
   if (x != null) {
-    if (Math.hypot(x - bot.x, (y - bot.y) * 2) > TK_GIU_XA) return null; // mục tiêu chạy quá xa: chọn lại
+    const dKc = Math.hypot(x - bot.x, (y - bot.y) * 2);
+    if (dKc > TK_GIU_XA) { // ân hạn đang khép (đợt A): chỉ bỏ khi xa quá ngưỡng VÀ không khép lại
+      const dangKhep = tm._kc != null && dKc < tm._kc;
+      tm._kc = dKc;
+      if (!dangKhep) return null; // mục tiêu chạy quá xa: chọn lại
+    } else tm._kc = dKc;
     if (tm.sx == null || tm.ax == null || Math.hypot(x - tm.ax, (y - tm.ay) * 2) > TK_TAN_DICH) {
       const p = diemTan(bot, x, y, phe, tm.key);
       tm.sx = p[0]; tm.sy = p[1]; tm.ax = x; tm.ay = y;
     }
     tm.x = x; tm.y = y;
-  }
+  } else { tm.x = null; tm.y = null; } // S2: mất tọa độ thì về nhánh tm.x==null, khỏi đánh vào tọa độ cũ
   bot.hd.mucTk = tm.key;
   return tm;
 }
@@ -3320,7 +3373,10 @@ function chonMucTk(bot, D, phe, neoL) {
   const soaiDu = tkSoaiDay(phe) >= TK_SOAI_TOI_DA;
   for (const e of D.binh.values()) {
     if (e.phe === phe || e.bac !== 5 || !(e.mau > 0)) continue;
-    if (!soaiDu && !tkBiCam(bot, "soai" + e.id)) return datMucTk(bot, phe, { loai: "soai", key: "soai" + e.id, id: e.id, x: e.x, y: e.y, binh: true });
+    if (!soaiDu && !tkBiCam(bot, "soai" + e.id)) { // S2: vị trí sống từ D.vt khi chủ trận tươi, không thì điểm nhà
+      const vS = tkChuTuoi(D) ? D.vt.get(e.id) : null;
+      return datMucTk(bot, phe, { loai: "soai", key: "soai" + e.id, id: e.id, x: vS ? vS[0] : e.x, y: vS ? vS[1] : e.y, binh: true, vtSong: !!vS });
+    }
     break; // Soái đã đủ người dồn / bị cấm: xuống nhánh dưới, không xét Soái nữa
   }
   const ds = [];
@@ -3346,14 +3402,15 @@ function chonMucTk(bot, D, phe, neoL) {
   // thì bot đứng chết ở điểm tản, 0 điểm). Trận thật (loai "tran") giữ nguyên luật cũ.
   if (!hetNguoiGan || D.loai === "thu") {
     const chon = ds.find((c) => !tkBiCam(bot, c.tk) && (dem.get(phe + "|" + c.tk) || 0) < 3) || ds.find((c) => !tkBiCam(bot, c.tk));
-    if (chon) return datMucTk(bot, phe, { loai: "nguoi", key: chon.tk, tk: chon.tk, x: chon.x, y: chon.y, nguoi: true });
+    if (chon) return datMucTk(bot, phe, { loai: "nguoi", key: chon.tk, tk: chon.tk, x: chon.x, y: chon.y, nguoi: true, vtSong: true });
   }
   const vt = D.vt, ds2 = [];
   for (const b of [...D.bot.values(), ...D.binh.values()]) {
     if (b.phe === phe || b.chet || !(b.mau > 0)) continue;
     if (b.bac === 5 && (soaiDu || tkBiCam(bot, "soai" + b.id))) continue; // B1-3: Soái không dồn qua nhánh quân
-    const v = vt.get(b.id);
+    const v = tkChuTuoi(D) ? vt.get(b.id) : null; // S2: D.vt chỉ sống khi chủ trận tươi
     let bx = v ? v[0] : null, by = v ? v[1] : null;
+    const song = !!v;
     // B1-2: dự phòng khi vt rỗng (không có trình duyệt chủ trận báo vị trí).
     // ĐÃ XÁC MINH 28/11/2026: quân KHÔNG di chuyển phía máy chủ (e.x/e.y chỉ đổi
     // lúc sinh/hồi sinh — đó là điểm nhà, không phải vị trí đang đánh); bot máy
@@ -3361,11 +3418,11 @@ function chonMucTk(bot, D, phe, neoL) {
     // botDanh không xét khoảng cách nên đòn vẫn trúng thật), bot máy chủ giữ null
     // (đánh mù như nhánh x==null cũ). Ghi rõ: tọa độ này TĨNH, không phải vị trí sống.
     if (bx == null && Number.isFinite(+b.x) && Number.isFinite(+b.y)) { bx = +b.x; by = +b.y; }
-    ds2.push({ d: bx == null ? 1e9 : Math.hypot(bx - bot.x, (by - bot.y) * 2), id: b.id, x: bx, y: by, binh: !!b.bac });
+    ds2.push({ d: bx == null ? 1e9 : Math.hypot(bx - bot.x, (by - bot.y) * 2), id: b.id, x: bx, y: by, binh: !!b.bac, vtSong: song });
   }
   ds2.sort((a, b) => a.d - b.d);
   const chon2 = ds2.find((c) => !tkBiCam(bot, "b" + c.id) && (dem.get(phe + "|b" + c.id) || 0) < 3) || ds2.find((c) => !tkBiCam(bot, "b" + c.id));
-  if (chon2) return datMucTk(bot, phe, { loai: "bot", key: "b" + chon2.id, id: chon2.id, x: chon2.x, y: chon2.y, binh: chon2.binh });
+  if (chon2) return datMucTk(bot, phe, { loai: "bot", key: "b" + chon2.id, id: chon2.id, x: chon2.x, y: chon2.y, binh: chon2.binh, vtSong: chon2.vtSong });
   return null;
 }
 function diemDoanh(bot, D, phe) {
@@ -3414,7 +3471,8 @@ function hdTkTick(bot) {
   }
   // Mục tiêu dính: giữ tới khi chết/mất/xa quá ngưỡng mới chọn lại (sửa chạy loạn 27/11/2026).
   let tm = mucTkHien(bot, D, phe) || chonMucTk(bot, D, phe, neoL);
-  if (neoL && neoL.cheDo !== "cong" && neoL.cheDo !== "ungCuu" && tm && tm.x != null && Math.hypot(tm.x - neoL.neo[0], (tm.y - neoL.neo[1]) * 2) > neoL.bk) { // mục tiêu ngoài khu vực đội GIỮ/RÚT: bỏ, về neo; đội CÔNG/ỨNG CỨU được giao chiến ngoài bk (sửa veto 28/11/2026)
+  const peek = _gnPeekTk(bot); // QĐ-2 T1: MỘT peek mỗi nhịp — mọi cổng dưới dùng chung, không quét lại
+  if (neoL && neoL.cheDo !== "cong" && neoL.cheDo !== "ungCuu" && tm && tm.x != null && Math.hypot(tm.x - neoL.neo[0], (tm.y - neoL.neo[1]) * 2) > neoL.bk && Math.hypot(tm.x - bot.x, (tm.y - bot.y) * 2) > peek.cong) { // mục tiêu ngoài khu vực đội GIỮ/RÚT và ngoài tầm chiêu: bỏ, về neo; đã trong tầm thì veto thua, khỏi bỏ mục tiêu giữa lúc đang đánh (đợt A; QĐ-2 T1: cổng theo tầng từ peek duy nhất của nhịp)
     bot.hd.tkMuc = null; bot.hd.mucTk = null; bot.hd.tkKet = 0; tm = null; // B2-2: bỏ mục tiêu thì reset đếm kẹt
   }
   if (!tm) { // không còn mục tiêu: về neo đội (có chỉ huy) hoặc tiến về doanh địch (không chỉ huy), tới điểm tản thì đứng chờ
@@ -3430,7 +3488,7 @@ function hdTkTick(bot) {
   }
   if (tm.nguoi) {
     const d = Math.hypot(tm.x - bot.x, (tm.y - bot.y) * 2);
-    if (d > 400) {
+    if (d > peek.cong) { // S1 + QĐ-2 T1: cổng theo tầng từ peek duy nhất của nhịp (thay cổng 400 riêng nhánh người)
       // SỬA 26/11/2026 (bot Tống Kim không đánh nhau): còn người địch sống thì áp sát đúng người đó, không rẽ sang quân.
       // Kẹt tường xử lý như nhánh cuối (sửa 28/11/2026): đếm nhịp, tính lại điểm tản, bỏ mục tiêu — khỏi đứng chết vĩnh viễn.
       const toi = _gnBuocToiTanTk(bot, tm.sx, tm.sy);
@@ -3456,32 +3514,55 @@ function hdTkTick(bot) {
       return;
     }
   }
-  if (tm.x == null) { // không có vị trí từ chủ trận: về neo đội / tiến về doanh địch, đánh mù trong giới hạn phe/hạn mức
-    bot.hd.tkKet = 0; // B2-2: đánh mù ở neo thì không còn kẹt tồn đọng
+  if (tm.x == null) { // S1+S2: không tọa độ sống thì về neo đội / tiến về doanh địch rồi CHỜ — không tính đòn
+    bot.hd.tkKet = 0;
     const c = veNeo(bot, D, phe, neoL);
-    _gnBuocToiTanTk(bot, c.sx, c.sy);
-    if (!_gnChoPhepDanhTk(bot)) { bot.act = "stand"; return; }
-    bot.act = "attack";
-    const dmg = donHoatDong(bot);
-    if (dmg > 0) TK().botDanh(bot.cfg.acct, [[tm.id, dmg]]);
+    const toiN = _gnBuocToiTanTk(bot, c.sx, c.sy);
+    if (toiN === "ket") { // kẹt đường về neo: thử 1 bước BFS như nhánh không mục tiêu, không đứng chết
+      const step = tkBfsBuoc(bot, D, phe, c.sx, c.sy);
+      if (step) { buocToi(bot, step[0], step[1], 200); bot.act = bot.buocKet ? "stand" : "run"; }
+      else bot.act = "stand";
+    } else bot.act = toiN ? "stand" : "run";
     return;
   }
   const toi = _gnBuocToiTanTk(bot, tm.sx, tm.sy);
-  if (toi === "ket") { // kẹt tường: đứng yên đánh (sát thương không xét khoảng cách), đếm nhịp kẹt để chọn lại điểm/mục tiêu
-    bot.act = "attack";
+  if (toi === "ket") { // S1: kẹt tường thì thử 1 bước BFS như nhánh người — đi được thì chạy tiếp, không đánh nhịp này
     const k = (bot.hd.tkKet | 0) + 1; bot.hd.tkKet = k;
+    let diDuoc = false;
+    const step = tkBfsBuoc(bot, D, phe, tm.sx != null ? tm.sx : tm.x, tm.sy != null ? tm.sy : tm.y);
+    if (step) { buocToi(bot, step[0], step[1], 200); if (!bot.buocKet) { bot.hd.tkKet = 0; diDuoc = true; } }
+    if (diDuoc) { bot.act = "run"; return; }
     if (k % 3 === 0) tm.ax = null; // mỗi 3 nhịp kẹt: tính lại điểm tản ở nhịp sau
     if (k >= 10) { // B2-2 + B2-3: kẹt 10 nhịp: bỏ mục tiêu, chọn lại, cấm chọn lại mục tiêu này 2 nhịp
       bot.hd.tkMuc = null; bot.hd.mucTk = null; bot.hd.tkKet = 0;
       bot.hd.tkCam = { key: tm.key, den: tickN + 2 }; TK_THONG_KE.camBo++;
+      bot.act = "stand"; return;
     }
+    bot.act = "stand"; // kẹt nhưng chưa bỏ: cổng chung dưới quyết có đánh không (chỉ khi trong tầm)
   } else {
     bot.hd.tkKet = 0;
-    bot.act = toi ? "attack" : "run";
+    bot.act = toi ? "attack" : "run"; // tạm — cổng chung dưới chốt lại trước khi tính đòn
+  }
+  // ----- CỔNG CHUNG S1+S2 (đợt A): sau bước di chuyển, đo tới tm.x/tm.y thật -----
+  if ((tm.loai === "bot" || tm.loai === "soai") && !tm.vtSong) { // S2: tọa độ điểm nhà tĩnh — tới nơi rồi CHỜ, không tính đòn
+    bot.act = (toi === true || toi === "ket") ? "stand" : "run";
+    return;
+  }
+  const tam = peek.cong; // QĐ-2 T1: cổng theo tầng từ peek duy nhất của nhịp (tamThat + dung sai tầng)
+  const dTam = (tm.x == null || tm.y == null) ? 1e9 : Math.hypot(tm.x - bot.x, (tm.y - bot.y) * 2);
+  if (dTam > tam) { // S1: ngoài tầm thì chỉ di chuyển, không tính đòn
+    bot.act = "run";
+    if (toi === true) tm.ax = null; // đã tới điểm tản mà vẫn ngoài tầm: tính lại điểm tản nhịp sau
+    return;
   }
   if (!_gnChoPhepDanhTk(bot)) { bot.act = "stand"; return; } // chieu horse===1 thi xuong ngua truoc, horse===2 thi len ngua truoc
+  bot.act = "attack";
+  const skDung = peek.id ? { id: peek.id, lv: peek.lv } : null; // QĐ-2 T1: dùng lại peek của nhịp (đọc trước donHoatDong — nó tiến vongChieu — nên không quét lại), để phát chieuBot đúng chiêu
   const dmg = donHoatDong(bot);
-  if (dmg <= 0) return;
+  if (dmg <= 0) { bot.act = "stand"; return; } // S4: không đòn thật thì không giữ tư thế đánh
+  // S3-nối (TONG-HOP §4#2): đòn thật vừa tính mới phát tin mỹ phẩm chieuBot — máy chủ chưa từng phát cho đòn TK.
+  // Chống spam 900ms + VL_NPC_CHOI_CHIEUBOT=0 giữ trong baoChieuBot. Tuyệt đối không gửi tkc/"chieu" giả.
+  try { if (skDung) baoChieuBot(bot, { x: tm.x, y: tm.y }, { id: skDung.id, lv: skDung.lv, sat: dmg }); } catch {}
   if (tm.nguoi) TK().botBiDanh(tm.tk, bot.cfg.acct, dmg);
   else TK().botDanh(bot.cfg.acct, [[tm.id, dmg]]);
 }

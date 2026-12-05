@@ -1037,6 +1037,20 @@ function vong(t = Date.now()) {
     for (const m of D.nguoi.values()) if (m.onl) { m.tg = (m.tg || 0) + dt; if (m.dau == null) m.dau = t; }
   }
   chonChu(on);
+  // Đợt A (S2): cảnh báo không chủ trận — 1 chỗ duy nhất ở vòng trận, 1 dòng/trận (theo D.mo),
+  // chỉ khi trận đang đánh. Không đặt trong hdTkTick (spam 130 bot). D.chu == null nghĩa là D.vt
+  // không còn tươi: lính đứng yên, bot chỉ đánh vào điểm nhà tĩnh. D là object mới mỗi trận nên
+  // cờ lười _cbChuTu/_cbChuMo tự sạch theo trận.
+  if ((D.loai === "tran" || D.loai === "thu") && (D.batDau || D.loai === "thu") && !D.ket) {
+    if (D.chu != null) { D._cbChuTu = 0; }
+    else {
+      if (!D._cbChuTu) D._cbChuTu = t;
+      if (t - D._cbChuTu >= 10000 && D._cbChuMo !== D.mo) {
+        D._cbChuMo = D.mo;
+        try { console.error("Tống Kim: không chủ trận 10 giây — D.vt không tươi, lính đứng yên, bot chỉ đánh điểm nhà"); } catch {}
+      }
+    }
+  }
   if (D.loai === "tran") { vongTran(t); if (!D) return; }
   if (!D.ket) {
     const hs = (+CF.hoiSinh || 0) * 1000;
