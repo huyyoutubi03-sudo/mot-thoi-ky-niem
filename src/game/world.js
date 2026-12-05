@@ -2988,14 +2988,10 @@ export class World {
     // lúc chạy thì khung chân lấy theo quãng đường thật đã vẽ (p.tChay: người khác/bot từ updateOther,
     // nhân vật mình từ cuối updateHero), không lấy p.t theo giờ thật — khỏi lướt khi trượt tường / bị chặn
     const tVe0 = sw ? p.t % p.swing : (p.act === "run" ? (p.tChay ?? p.t) : p.t);
-    // LOD Phần A: chỉ lượng tử hóa THỜI GIAN VẼ của chân chạy xa (vị trí vẫn nội suy đủ khung;
-    // tChay / đồng hồ nội suy không đụng). Mình luôn tầng 0 nên chân mình không bị lượng tử hóa.
+    // SỬA LƯỚT 05/12/2026: bỏ lượng tử hóa THỜI GIAN VẼ của chân chạy theo tầng xa (gây trượt
+    // 15–50 px/lần giữ khung, mắt thấy chỉ lướt); tVe giữ nguyên tVe0. _tangXa, nội suy vị trí,
+    // snap, tChay, VE_CAP giữ nguyên.
     let tVe = tVe0;
-    if (p.act === "run" && !sw) {
-      const _tang = this._tangVeCua(p);
-      const _buoc = (_tang === 2 ? 3 : _tang === 1 ? 2 : 0) * TICK;
-      if (_buoc > 0) tVe = Math.floor(tVe0 / _buoc) * _buoc;
-    }
     // bóng mờ khi vung chiêu (BLUR_* ở đầu tệp): chụp hình đang vẽ mỗi BLUR_GAP, vẽ các bản cũ mờ dần dưới thân
     if (!other) {
       const tt = sw ? p.t % p.swing : p.t, dd = sw ? p.swing : dur, B = p.blurs || (p.blurs = []);
@@ -3067,13 +3063,8 @@ export class World {
     // quái bản chung đánh nhanh hơn (m.tocDanh — quaichung.js): hình vung đòn chạy nhanh theo, vừa khít atkDur đã rút
     // quân Tống Kim lúc chạy thì khung chân theo quãng đường (m.tChay) như người khác — cả máy chủ trận (tkCapNhatBinh tích m.tChay) lẫn máy khác (updateOther); trước đây chỉ máy khác có tChay
     const tMob0 = m.act === "run" && m.tkb ? (m.tChay ?? m.t) : (m.act === "attack" && m.tocDanh ? m.t * m.tocDanh : m.t);
-    // LOD Phần A: quân xa lượng tử hóa khung chạy như người (chỉ thời gian vẽ; vị trí/nội suy không đụng).
+    // SỬA LƯỚT 05/12/2026: bỏ lượng tử hóa khung chạy của quân theo tầng xa như trên; tMob giữ nguyên tMob0.
     let tMob = tMob0;
-    if (m.act === "run" && m.tkb) {
-      const _tang = this._tangVeCua(m);
-      const _buoc = (_tang === 2 ? 3 : _tang === 1 ? 2 : 0) * TICK;
-      if (_buoc > 0) tMob = Math.floor(tMob0 / _buoc) * _buoc;
-    }
     const opt = { act, dir: m.dir, t: tMob, x: m.x, y: m.y, alpha: m.alive ? 1 : Math.max(0, 1 - Math.max(0, m.deadT - 1.2) / 1.3) };
     if (this._soKhung != null) { m._optVe = opt; m._optKhung = this._soKhung; }
     return opt;
