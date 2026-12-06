@@ -466,6 +466,9 @@ const VE_CAP = 20;
 // hoặc ghi đè lúc chạy qua VL.diEm (drill bật/tắt giữa chừng trong cùng 1 trang).
 const DI_EM_QS = (() => { try { const q = new URLSearchParams(location.search); return { dung: q.get("diDung") !== "0", quay: q.get("diQuay") !== "0" }; } catch { return { dung: true, quay: true }; } })();
 const diEm = (k) => { try { const v = globalThis.VL && globalThis.VL.diEm; if (v && typeof v[k] === "boolean") return v[k]; } catch {} return !!DI_EM_QS[k]; };
+// Công tắc đo/tắt vòng chân (?vong=0): tắt cả 3 lớp vòng dưới chân (chuyển sinh + vòng sáng P4 + lớp sáng kích hệ), mặc định BẬT.
+// Chỉ hiển thị, không đụng logic/di chuyển. Dùng để đo A/B trên máy Huy: cùng trận, so ?vong=0 với mặc định.
+const VONG_QS = (() => { try { return new URLSearchParams(location.search).get("vong") !== "0"; } catch { return true; } })();
 // Dừng êm (ý SpeedSlowByDistance): trần bước đuổi theo co dần theo quãng còn lại dd —
 // còn xa thì đủ VE_CAP, gần mốc thì bước nhỏ dần, tới mốc dừng êm thay vì bước đều rồi
 // đứng khựng (bậc thang S1). Chỉ qua nhánh kẹp (dd > VE_CAP); bước thường không đổi.
@@ -3047,9 +3050,11 @@ export class World {
     // nhuộm bằng bản tô màu giữ sẵn (loc — spr.js anhLoc), không đặt ctx.filter mỗi khung (anh 06/11: "bị làm chậm mà chạy thì fps tụt không phanh")
     const nTT = other && !p.tkb ? this.nguoiTT(p) : null; // người khác vừa bị mình đánh trúng độc / chậm / choáng (anh 17/11 — nguoiTT)
     const tint = nTT ? nTT.tint : (!other || p.tkb) && this.quaiVC && this.tkNhuom(p) ? this.mobTint(p) : ""; // bot Tống Kim: nhuộm choáng / chậm / độc như quái (giới hạn — tkNhuom)
-    this._veVongSen(ctx, p, other, kcZ); // vòng rồng lam chuyển sinh: số cánh = số lần, xoay 1 vòng/30 giây (Huy chốt mẫu 15:52 ngày 27/11/2026)
-    this._veVongSang(ctx, p, other, kcZ); // P4: vòng sáng dưới chân, trước thân
-    this._veLopSang(ctx, p, other, kcZ, hid, A, p.dir, tVe, sw ? p.swing : dur); // lớp sáng bao quanh thân khi kích hết hệ theo bảng ngũ hành (trước thân — ôm silhouette)
+    if (VONG_QS) {
+      this._veVongSen(ctx, p, other, kcZ); // vòng rồng lam chuyển sinh: số cánh = số lần, xoay 1 vòng/30 giây (Huy chốt mẫu 15:52 ngày 27/11/2026)
+      this._veVongSang(ctx, p, other, kcZ); // P4: vòng sáng dưới chân, trước thân
+      this._veLopSang(ctx, p, other, kcZ, hid, A, p.dir, tVe, sw ? p.swing : dur); // lớp sáng bao quanh thân khi kích hết hệ theo bảng ngũ hành (trước thân — ôm silhouette)
+    }
     let r = jx.draw(ctx, p.look, { act: A, dir: p.dir, t: tVe, duration: sw ? p.swing : dur, x: p.x, y: p.y - kcZ, alpha: hid ? HIDE_ALPHA : 1, noCache: !other, ...(tint ? { loc: tint } : {}) });
     if (!r && kcN) r = jx.draw(ctx, p.look, { act: fight ? "FightRun" : "NormalRun", dir: p.dir, t: tVe, duration: DUR.run, x: p.x, y: p.y - kcZ, alpha: hid ? HIDE_ALPHA : 1, shadow: false, noCache: !other }); // hình nhảy đang tải: tạm hình chạy, không biến mất
     this._veVkSang(ctx, p, other, jx, A, p.dir, tVe, sw ? p.swing : dur, kcZ);
