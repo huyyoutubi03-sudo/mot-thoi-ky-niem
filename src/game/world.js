@@ -29,276 +29,33 @@
 import { ldist } from "./map.js";
 import { dirOf } from "../dir.js";
 import * as R from "./rules.js";
-import { ItemDB, looksOf, equipStats, isPotion, weaponKind, laBuffTk, laHoan, KICH, SINH } from "./itemdb.js";
-import { MyPham, looksMoi, looksKhach } from "./mypham.js"; // mỹ phẩm P4: chỉ ngoại hình, 0 chỉ số
+import { ItemDB, looksOf, equipStats, isPotion, weaponKind, laBuffTk, laHoan } from "./itemdb.js";
 import { installVoCong, skillB, mergeB, skillSupport, kindOf, auraGhep, addAttrs, vongGiu, KC_ID, KC_PHI, BUA_VUNG_AI } from "./vocong.js";
 import { mocNhanTrung, hoiCoc, HOI_COC } from "./mocnhan.js";
 import { nhatMon, BOSS_TAM, laBoss } from "./auto.js";
 import { installNhanVatMay } from "./nhanvatmay.js";
 import { installTkBot, CHUC_TK } from "./tkbot.js";
-import { KNOB } from "./thich-nghi.js"; // FIXES (muc 1+9): anh chup mac dinh B0 suy tu KNOB — mot nguon su that duy nhat, khong chep tay
 
 const TICK = 1 / 18;
 const SCALE = 0.75;                   // kho web ×0.75 so với client
 // chiêu 120 tác dụng vùng Trợ Thủ dùng khi có địch trong chừng này quanh mình (autoBuff): 715 Thiên Nhẫn Ma Âm Phệ Phách (vùng hoảng loạn ~±170), 716 Võ Đang Xuất Ứ Bất Nhiễm
 const CHIEU_VUNG_120 = { 715: 220, 716: 400 };
 const khoaVong = (L) => L.map((v) => v[0] + ":" + v[1]).sort().join(); // danh sách vòng sáng đồng đội -> khóa so sánh (World.vongDoi)
-// Hệ cần của từng ô đồ theo BẢNG NGŨ HÀNH (GIỐNG trothu.js heCacO — bảng kích
-// dòng ẩn: ô liên kết của ô X phải là hệ sinh ra hệ của X; lan từ ô vũ khí ra
-// đủ 10 ô). w = hệ gốc. Sửa thì sửa cả trothu.js heCacO + may-chu/do.js heCacO.
-function heCacO(w) {
-  const me = (s) => SINH.indexOf(s), he = { Weapon: w }, hang = ["Weapon"];
-  while (hang.length) { const o = hang.shift(); for (const l of KICH[o] || []) if (he[l] == null) { he[l] = me(he[o]); hang.push(l); } }
-  return he;
-}
-// Điều kiện phát sáng (Huy lệnh 23:26 01/12/2026): đồ đang mặc KÍCH HẾT HỆ
-// THEO BẢNG NGŨ HÀNH — đủ 10 ô, mỗi ô đúng hệ bảng yêu cầu (mọi ô liên kết
-// đều sinh ra hệ của ô → mỗi món được kích ≥ 2 dòng ẩn qua 2 ô liên kết,
-// đúng định nghĩa của bảng trothu.js _nguHanh). KHÔNG dùng logic bộ đồ cũ
-// đã bỏ. Hệ gốc w: he đã chọn trên bảng (auto.nh.he >= 0) -> hệ vũ khí đang
-// cầm -> Kim (0), giống _nguHanh. GIỐNG may-chu/do.js kichHetNguHanh.
-function kichHetNguHanh(h) {
-  if (!h) return false;
-  const eq = h.equip || {};
-  const vk = eq.Weapon && eq.Weapon.s != null ? eq.Weapon.s : null;
-  const chon = h.auto && h.auto.nh ? h.auto.nh.he : null;
-  const w = Number.isInteger(chon) && chon >= 0 ? chon : (vk ?? 0);
-  const he = heCacO(w);
-  for (const o of Object.keys(KICH)) { const it = eq[o]; if (!it || it.s == null || it.s !== he[o]) return false; }
-  return true;
-}
 const RUN = 10 * 18 * SCALE;          // px logic / giây (RunSpeed 10)
 const DUR = { run: 14 * TICK, stand: { m: 25 * TICK, f: 45 * TICK }, attack: 18 * TICK, hurt: 12 * TICK };
 // 2 bot Tống Kim cùng phe giãn tối thiểu (separate — anh 06/11 "đứng chụm vào hết"; tkbot.js GIAN cho chỗ đứng đánh). Anh 06/11 lần 2 "hay đẩy nhau":
 // chỉ nắn con đang chạy (đẩy nhẹ), con đứng / đang đánh không bao giờ bị đẩy trượt — giãn nhờ chỗ đứng (tkbot.js tkChoDanh, vòng quanh con đầu nhóm)
 const BOT_GIAN = 44;
-const RL_THANLONG = { R: 0, TOC: 16, GAN: 170, LUA_LEN: 0.78, LUA_MS: 0.13, BUOC: 26 }; // Thần Long: bán kính đi lại, tốc độ px/s, khoảng dừng khi có người gần, độ dài + nhịp 1 lượt phun lửa, độ dài 1 bước chân (nhịp bước gắn theo quãng đường như nhân vật người)
-// Lửa phun bằng code (Huy lệnh 19:41 29/11/2026 — khung SPR chỉ giữ thân sạch A/B, không vẽ lửa chết):
-// cột lửa Thiên Nhẫn sẵn có (6 khung, khung 5 rỗng, khung 0 chỉ có đĩa đất nên không dùng), vẽ trực tiếp
-// bằng VoCongPack.draw trong veThanLong để tia kế thừa thở/lắc/lật và bị vật che như thân. Neo đo từ
-// khung-A 202×206 (neo [120,206], ox=19): miệng (mép dưới) offset +1/−134, đỉnh ngọc +1/−84 so với chân.
-const RL_LUA_SPR = "150-thiennhan-ma-am-cot-lua"; // assets/web/vocong/spr/150-thiennhan-ma-am-cot-lua.spr, cx 80/cy 230, blend alpha
-const RL_LUA_KHUNG = [1, 2, 3, 4, 3, 2]; // 6 pha × 0,13 s = 0,78 s: to dần rồi nhỏ lại như nhịp khung lửa cũ 18–23
-const RL_LUA_TO = 0.33; // tỉ lệ thu nhỏ (VC.draw nhân thêm scale kho 0,75): tia rộng ~28 px, vừa khe miệng–ngọc 50 px
-const RL_LUA_X = 1, RL_LUA_Y = -87;
-// --- R2-vong2: sóng phân đoạn (rong-phan-doan-2.js, bỏ export) ---
-// Phuong an R2 (sua lai, vong 2) — Than phan doan uon NHE bang code.
-//
-// Vai thiet ke giao san pham, KHONG sua file game. File nay gom:
-//  (1) hang RL_UON2 + ham song (dxDai/dyDai/doanRong), ham moc
-//      miengNgoc(t) + luaNeo(t, khungLua, scale) — neo lua theo mieng
-//      DANG UON tai moi thoi diem, khong co dinh;
-//  (2) drawCoiled — ghep vao NpcPack, CHI dung API cong khai
-//      (act/frameAt/row + tamHinh moi, xem khoi TAMHINH duoi) — KHONG
-//      cham this._sheets / this._sheet; neu tamHinh chua co thi roi ve
-//      ve thuong (khong uon), khong vo;
-//  (3) veThanLongPhanDoan2 — thay veThanLong, giu lich lua + lat mem,
-//      luon khung 0 (ke ca luc phun lua), rong KHONG doi vi tri.
-// Art goc: SPR A2 da duyet, md5 3ae0109fb9cbb6345189fe32a9ec9431,
-// KHONG doi art goc.
-//
-// NGUYEN TAC (Huy 13:50 04/12/2026): uon NHE (giua than <= 2 px),
-// cham (chu ky 5,28 s, an theo nhip tho), dau gan nhu dung yen,
-// duoi tre pha, chan dung yen, lua ra DUNG TU MIENG o moi khung hinh
-// cua luot phun, chi phun o dinh tho ra (dau hoi ngang truoc).
-// Hang so SONG PHAI GIONG HET trong mo-phong-phan-doan-2.py — doi mot
-// ben thi doi ca hai ben.
-
-// ---- TAMHINH: phuong thuc cong khai can THEM vao class NpcPack ----
-// (src/npc/npc-pack.js, dat canh draw(). Chi code TRONG class moi duoc
-// cham _sheets/_sheet — drawCoiled o ngoai khong bao gio cham toi.)
-//   tamHinh(type, act) {
-//     const A = this.act(type, act);
-//     if (!A) return null;
-//     const S = this._sheets.get(A.file);
-//     if (!S) { this._sheet(A.file); return null; }
-//     return { canvas: S.canvas, rects: S.rects, file: S.file };
-//   }
-// Neu vai code KHONG them tamHinh: drawCoiled tu roi ve draw() thuong
-// (rong dung yen, khong uon) — vai kiem chung PHAI assert
-// typeof npc.tamHinh === 'function' truoc khi ket luan co uon hay khong.
-// retain() khi doi bai an toan: tamHinh kich tai lai nhu draw() goc.
-
-const RL_UON2 = {
-  T: 5.28, // chu ky song = chu ky tho (giay) — 24 khung x 220 ms cua R1
-  K_PHA: 1.6, // tre pha dau -> duoi (rad tren toan chieu cao khung)
-  TRE_DUOI: 0.45, // tre pha them cho duoi (y 150 -> 185)
-  PHA_THO: 0.7, // pha dieu bien tho: env cuc dai luc tho ra (t ~ 1,91 s)
-  PHA_DAU: 1.35, // pha dau doc lap (tre sau than ~1 rad, ngang truoc khi phun)
-  H_KHUNG: 206,
-  DAI: [0, 26, 52, 78, 104, 130, 156, 182, 206], // 8 dai ngang nhu PA2 cu
-  // Bien do theo y (px, tai tam dai) — cung duong cong R1 nhung CAP 2,0 px
-  // cho moi dai ke ca duoi (R1 cho duoi 3,0 px; R2 giu <= 2,0 px het).
-  AMP_DIEM: [[0, 0.60], [50, 0.60], [70, 0.95], [100, 1.70], [120, 2.00],
-             [140, 2.00], [160, 2.00], [170, 2.00], [185, 2.00], [193, 0], [206, 0]],
-  AMP_CAP: 2.0,
-  DAU_DX: 0.35, // dau nghieng doc lap (px, trong so giam dan dai 0 -> 2)
-  DAU_DY: 0.60, // dau gat doc lap (px, am = ngua len)
-  DY_SONG: 0.8, // bien do dich doc cua song (px, ti le theo y)
-  BONG_NEN: true,
-  BONG_ALPHA: 0.16, // + 0,05 theo nhip tho (xem bongAlpha)
-  BONG_RX: 62,
-};
-
-// Lua ve bang code — SAO CHEP gia tri hien tai trong src/game/world.js
-// (RL_LUA_SPR / RL_LUA_KHUNG / RL_LUA_TO; MS = RL_THANLONG.LUA_MS 0,13 —
-// KHONG tu dat RL_LUA.MS: su co ghep cu chet vong ve vi anh xa sai ten
-// nay, xem BANG-SO-KIEM-CHUNG §3). X/Y co dinh cu BI BO: neo lua tinh
-// theo mieng(t) bang luaNeo() duoi day.
-const RL_LUA2 = {
-  SPR: '150-thiennhan-ma-am-cot-lua',
-  KHUNG: [1, 2, 3, 4, 3, 2],
-  TO: 0.33,
-  LEN: 0.78, // 6 pha x 0,13 s
-  MS: 0.13, // = RL_THANLONG.LUA_MS trong world.js; doi o world.js thi doi day
-  // Dinh cot lua do tu SPR lua that (khung lua 1..4): dinh y=162/94/41/41,
-  // day y=224, neo (80,230), s = 0,75 * 0,33 = 0,2475 (scale than = 1).
-  DINH: { 1: 162, 2: 94, 3: 41, 4: 41 },
-  DAY: 224,
-  S: 0.2475,
-};
-
-// Moc goc trong toa do khung (do bang mat + luoi toa do tren khung 0 A2,
-// khong dung cua so mau cu — cua so cu bat nham bom do, cho mieng y=48):
-const MIENG0 = [100, 66];   // khe mieng giua dau
-const NGOC0 = [99.5, 154.5]; // tam hinh hoc vien ngoc
-const NEO_X = 101; // x cua chan trong khung = anchor 120 - ox 19
-
-function smoothstep(a, b, x) {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-}
-
-function ampTai(yTam) {
-  const P = RL_UON2.AMP_DIEM;
-  if (yTam <= P[0][0]) return P[0][1];
-  for (let i = 1; i < P.length; i++) {
-    if (yTam <= P[i][0]) {
-      const [x0, y0] = P[i - 1], [x1, y1] = P[i];
-      return y0 + ((y1 - y0) * (yTam - x0)) / (x1 - x0);
-    }
-  }
-  return P[P.length - 1][1];
-}
-
-function envTho(t) {
-  return 0.72 + 0.28 * Math.sin((2 * Math.PI * t) / RL_UON2.T - RL_UON2.PHA_THO);
-}
-function breath(t) {
-  return 0.5 + 0.5 * Math.sin((2 * Math.PI * t) / RL_UON2.T - RL_UON2.PHA_THO);
-}
-function bongAlpha(t) {
-  return RL_UON2.BONG_ALPHA + 0.05 * breath(t);
-}
-function bongRx(t) {
-  return RL_UON2.BONG_RX * (1 + 0.04 * Math.sin((2 * Math.PI * t) / RL_UON2.T - RL_UON2.PHA_THO));
-}
-
-// He so giu ngoc tai tam dai: vien ngoc chi nhan ~55% bien do (giu dang tron)
-function giuNgoc(yTam) {
-  const r = Math.abs(yTam - NGOC0[1]) / 28;
-  return 0.55 + 0.45 * smoothstep(1.0, 1.45, r);
-}
-// Trong so dau doc lap theo dai (dai 0: 1, dai 1: 0,7, dai 2: 0,4, con lai: 0)
-function trongSoDau(iDai) {
-  return [1, 0.7, 0.4, 0, 0, 0, 0, 0][iDai] || 0;
-}
-function daiIndex(yTam) {
-  for (let i = 0; i + 1 < RL_UON2.DAI.length; i++) {
-    if (yTam < RL_UON2.DAI[i + 1]) return i;
-  }
-  return RL_UON2.DAI.length - 2;
-}
-
-function dxDai(yTam, t) {
-  const h = RL_UON2.H_KHUNG;
-  const tre = RL_UON2.TRE_DUOI * smoothstep(150, 185, yTam);
-  const pha = (2 * Math.PI * t) / RL_UON2.T - (RL_UON2.K_PHA * yTam) / h - tre;
-  let a = Math.min(RL_UON2.AMP_CAP, ampTai(yTam)) * envTho(t);
-  if (yTam > 182) a *= (206 - yTam) / 24; // dai chan: neo sat chan
-  let dx = a * Math.sin(pha) * giuNgoc(yTam);
-  dx += RL_UON2.DAU_DX * Math.sin((2 * Math.PI * t) / RL_UON2.T - RL_UON2.PHA_DAU) * trongSoDau(daiIndex(yTam));
-  if (yTam >= 193) dx = 0;
-  return dx;
-}
-
-function dyDai(yTam, t) {
-  const h = RL_UON2.H_KHUNG;
-  const tre = RL_UON2.TRE_DUOI * smoothstep(150, 185, yTam);
-  const pha = (2 * Math.PI * t) / RL_UON2.T - (RL_UON2.K_PHA * yTam) / h - tre;
-  let dy = RL_UON2.DY_SONG * (yTam / h) * envTho(t) * Math.sin(pha - 0.9);
-  dy += (yTam - 206) * 0.004 * Math.sin((2 * Math.PI * t) / RL_UON2.T - RL_UON2.PHA_THO);
-  dy -= RL_UON2.DAU_DY * Math.sin((2 * Math.PI * t) / RL_UON2.T - RL_UON2.PHA_DAU) * trongSoDau(daiIndex(yTam));
-  dy *= 1 - smoothstep(182, 206, yTam); // chan dung yen
-  if (yTam >= 193) dy = 0;
-  return dy;
-}
-
-// Bang dich cua tat ca dai tai thoi diem t.
-function doanRong(t) {
-  const out = [];
-  for (let i = 0; i + 1 < RL_UON2.DAI.length; i++) {
-    const y0 = RL_UON2.DAI[i], y1 = RL_UON2.DAI[i + 1], yTam = (y0 + y1) / 2;
-    out.push({ y0, y1, yTam, dx: dxDai(yTam, t), dy: dyDai(yTam, t) });
-  }
-  return out;
-}
-
-// Vi tri mieng/ngoc DANG UON tai thoi diem t (toa do khung).
-// Mieng nam trong dai 2 (y 52-78, tam 65): lay dx/dy cua CHINH dai do
-// (khong phai dx tam dai 1 nhu code cu — loi cu lay dxDai(39) cho mieng
-// o y=66). Dai dich cung khoi nen moi diem trong dai dich bang nhau;
-// offset mieng trong dai khong lam doi dx/dy, chi xac dinh dai nao.
-// Ngoc: tam ngoc o dai 5 (tam 143); phan duoi vien ngoc sang dai 6 lech
-// them <= 0,3 px (xe o bang-doan, cot 'ngoc_xe').
-function miengNgoc(t) {
-  const mieng = [MIENG0[0] + dxDai(65, t), MIENG0[1] + dyDai(65, t)];
-  const ngoc = [NGOC0[0] + dxDai(143, t), NGOC0[1] + dyDai(143, t)];
-  const xe = Math.abs(dxDai(143, t) - dxDai(169, t));
-  return { mieng, ngoc, xeNgoc: xe };
-}
-
-// Diem dat cot lua (offset tu chan, chua lat/xoay) de DINH cot cua khung
-// lua cho truoc dung vao mieng(t). Moi pha lua co dinh khac nhau nen
-// neo phai tinh theo pha — neo co dinh theo 1 pha se lech o cac pha con
-// lai (dinh khung 1 thap hon dinh khung 3 toi 30 px chua thu nho).
-// Tra ve { dx, dy } cong vao (x, y) chan trong cung bien doi ctx nhu than.
-// Goc mieng->ngoc (do, de xoay tuy chon): |goc| <= ~1,5 do — cot dung
-// qua mieng cach tam ngoc <= 1,5 px, khong can xoay (xem GHI-CHU §3).
-function luaNeo(t, khungLua, scaleThan) {
-  const { mieng, ngoc } = miengNgoc(t);
-  const dinh = RL_LUA2.DINH[khungLua] ?? RL_LUA2.DINH[3];
-  const top = (dinh - 230) * RL_LUA2.S * scaleThan; // am
-  const goc = Math.atan2(ngoc[0] - mieng[0], ngoc[1] - mieng[1]) * 180 / Math.PI;
-  return {
-    dx: mieng[0] - NEO_X,
-    dy: (mieng[1] - 206) * scaleThan - top,
-    gocDo: goc,
-    mieng,
-    ngoc,
-  };
-} // neo (cx,cy) của cột lửa đặt vào điểm này so với chân vẽ (x,y)
 // Tống Kim (anh 06/11 "20 bot giật tưng bừng, 3–9 fps"): nhuộm màu choáng / chậm / độc bằng ctx.filter rất nặng (mỗi lần vẽ 1 lớp riêng, card đồ họa
 // gánh) — bot / quân chỉ nhuộm con mình đang nhắm + tối đa TK_NHUOM con gần mình (≤ 260) mỗi khung (tkNhuom)
 const TK_NHUOM = 4;
 const PK_HAI = 2, PK_HAI_MAU = 0.35; // thẻ PK "Tự dùng bùa hại": tối đa 2 bùa / mục tiêu, mục tiêu dưới 35 % máu thì đánh luôn (pkHai)
 // thẻ PK về doanh: 10 giây sinh lực không lên / cả lần chờ quá 90 giây (chỉ hồi nhỏ giọt) thì thôi chờ, ra trận lại (pkLuiTick)
 const PK_LUI_CHO = 10, PK_LUI_TOI = 90;
-// LOD theo khoảng cách (tối ưu giao diện 30/11/2026 — Huy duyệt hướng A 15:03): tầng GAN ≤ 420
-// (= TK_BUA_XA), GIỮA ≤ 650 (= TK_FX_XA), XA > 650. Về gần đổi tầng ngay; ra xa chỉ đổi sau
-// LOD_GIU_MS (chống nhấp nháy ở ranh giới). Chỉ quyết định MỨC VẼ, không đụng mô phỏng/nội suy.
-// Hằng dùng chung cho P1 (LOD) + P2 (bảng tên): patch P1 yêu cầu patch này áp trước.
-const LOD_GAN = 420, LOD_XA = 650, LOD_GIU_MS = 0.5;
-// FIXES (muc 9): anh chup num mac dinh khi World chay ma chua co bo dieu khien
-// (B0 — khong luoc gi). Suy truc tiep tu KNOB bac 0 trong thich-nghi.js — cung
-// truong nhu ThichNghi.anhChup() — khong chep tay gia tri, doi KNOB la doi theo.
-const TN_SNAP_B0 = Object.freeze({ bac: 0, phienBan: 1, K1a: KNOB.K1a[0], K1b: KNOB.K1b[0], K2: KNOB.K2[0], K3: KNOB.K3[0], K4: KNOB.K4[0], K5: KNOB.K5[0], K6: KNOB.K6[0], K7: KNOB.K7[0], K8: KNOB.K8[0], K9: KNOB.K9[0], K10: KNOB.K10[0], K11: KNOB.K11[0], H8: KNOB.H8[0] });
-// Vòng chạy = DUR.run (14 vòng engine, engine KNpc::DoRun) — 1 vòng = RUN × DUR.run ≈ 105 px ở tốc chuẩn.
-// Bước chân mọi nhân vật (lướt Tống Kim 30/11; ngựa lướt 30/11): pha chạy gắn theo QUÃNG ĐƯỜNG ĐÃ VẼ (ldist), không theo giờ thật —
-// như Thần Long (RL_THANLONG.BUOC); nhân vật mình tích p.tChay ở cuối updateHero, người khác/bot tích ở updateOther.
-// (Trước bản sửa ngựa lướt 30/11, nhân vật mình dùng runDur() theo tốc độ danh nghĩa — pha theo giờ thật nên lệch
-// quãng đường thật khi trượt tường; runDur() đã gỡ vì không còn chỗ dùng.) 1 vòng chạy ở tốc chuẩn RUN đi đúng RUN × DUR.run ≈ 105 px;
-// chạy nhanh hơn (ngựa / Phi Tốc hoàn) thì chân nhanh theo, chạy chậm / bị kẹp VE_CAP thì chân chậm theo, đứng yên thì chân đứng yên.
+// vòng chân lúc chạy theo tốc độ (anh 28/10 "ngựa chạy nhanh thì chân nhanh hơn chứ không chỉ tốc độ di chuyển tăng"): engine KNpc::DoRun —
+// số khung 1 vòng chạy = RunFrame × RunSpeed / CurrentRunSpeed (CurrentRunSpeed = RunSpeed × (100 + % tốc độ) / 100, ít nhất 10), số nguyên
+const RUN_FRAME = 14, RUN_SPEED = 10;
+const runDur = (ms) => Math.max(1, Math.floor((RUN_FRAME * RUN_SPEED) / Math.max(10, Math.floor((RUN_SPEED * (100 + (ms || 0))) / 100)))) * TICK;
 // lên / xuống ngựa cách nhau ít nhất NGUA_CHO giây (anh 28/10 — client MSG_CANT_SWITCH_HORSE "Bạn quá mệt rồi không thể tiếp tục lên hoặc xuống
 // ngựa."): lần đổi gần nhất (performance.now — đổi bản đồ không đếm lại)
 const NGUA_CHO = 3;
@@ -316,45 +73,6 @@ const NHIM_GAN = 700;                 // nhím Săn Nhím Béo Phì (sannhim.js)
 const BTG_GAN = 900;                  // boss thế giới cách mình ≤ chừng này = đang đánh boss (Trợ Thủ: nhắm trước, không tự về thành — bossGan)
 const CLICK_FX = 0.45;                // vòng sóng chỗ bấm đất sống 0,45 giây (World.draw)
 const HIDE_ALPHA = 0.4;               // ẩn thân: nhân vật mình vẽ mờ 40 %
-// Hiệu ứng cảnh "đẹp như bản gốc" — thử map 53 Ba Lăng trước (chủ server duyệt 22/11/2026: xem bằng mắt rồi mới quyết làm hết).
-// Công tắc: settings.mapDep === false thì tắt hết (mặc định bật; không cần sửa main.js). Chỉ áp cho map có tên trong bảng;
-// sương = độ đậm lớp 1 (lớp 2 mờ hơn, trôi ngược chiều), bong = bóng mềm dưới chân, bui = bụi dưới chân lúc chạy.
-const MAP_DEP = { c53: { bong: true, bui: true } }; // chủ server 23/11: bỏ màng sương (suong) — chỉ giữ bóng + bụi; khóa = map.key (zone.map), Ba Lăng huyện zone 53 dùng bản đồ c53
-const depCua = (w) => (w.P.settings.mapDep !== false ? MAP_DEP[String(w.map.key)] || null : null);
-// 3 tấm vẽ sẵn 1 lần, dùng lại mọi khung (không tạo object mới mỗi khung): sương 512×256, bóng 64×32, bụi 32×32
-let SUONG_C = null, BONG_C = null, BUI_C = null;
-function suongVe() {
-  if (SUONG_C) return SUONG_C;
-  const c = document.createElement("canvas"); c.width = 512; c.height = 256;
-  const g = c.getContext("2d");
-  // màn sương nền đều (xám xanh lạnh — nền Ba Lăng sáng nên sương trắng tinh không đọc được, kiểm 00:57 23/11/2026) + đốm đậm trôi tạo vệt
-  g.fillStyle = "rgba(224,231,240,0.38)"; g.fillRect(0, 0, 512, 256);
-  for (const [x, y, r] of [[80, 140, 150], [240, 80, 170], [400, 160, 150], [160, 220, 130], [340, 60, 120], [480, 220, 130], [40, 60, 100], [300, 200, 140]]) {
-    const gr = g.createRadialGradient(x, y, 0, x, y, r);
-    gr.addColorStop(0, "rgba(232,238,246,0.62)"); gr.addColorStop(1, "rgba(232,238,246,0)");
-    g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
-  }
-  SUONG_C = c; return c;
-}
-function bongVe() {
-  if (BONG_C) return BONG_C;
-  const c = document.createElement("canvas"); c.width = 64; c.height = 32;
-  const g = c.getContext("2d");
-  g.translate(32, 16); g.scale(1, 0.5);
-  const gr = g.createRadialGradient(0, 0, 2, 0, 0, 30);
-  gr.addColorStop(0, "rgba(0,0,0,0.55)"); gr.addColorStop(1, "rgba(0,0,0,0)");
-  g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 30, 0, Math.PI * 2); g.fill();
-  BONG_C = c; return c;
-}
-function buiVe() {
-  if (BUI_C) return BUI_C;
-  const c = document.createElement("canvas"); c.width = 32; c.height = 32;
-  const g = c.getContext("2d");
-  const gr = g.createRadialGradient(16, 16, 1, 16, 16, 15);
-  gr.addColorStop(0, "rgba(216,196,168,0.85)"); gr.addColorStop(1, "rgba(216,196,168,0)");
-  g.fillStyle = gr; g.beginPath(); g.arc(16, 16, 15, 0, Math.PI * 2); g.fill();
-  BUI_C = c; return c;
-}
 // ẩn thân báo cho người khác (anh 12/11 "tàng hình ng khác vẫn thấy, vào tống kim k có tác dụng"): mã giả trong danh sách bùa lợi gửi kèm nhịp (buaPhat — máy chủ
 // lọc bl 1…99999, không cần sửa máy chủ); máy người khác thấy mã này thì không vẽ / không chọn được người đó (đồng đội thấy mờ), Tống Kim: bản chọn mục tiêu
 // coi như vắng (tongkim.js dongBo)
@@ -377,8 +95,6 @@ PHE_MAU[12] = "#ff92ff"; PHE_MAU[13] = "#55ff91"; // lôi đài (anh 15/11 — l
 // sáng danh hiệu Võ lâm liên đấu Quán quân của client (vocong.js QT_VONG). Mình: World.laQt (main.js theo Net.me.admin); người khác: cờ qt máy chủ
 // gửi (may-chu/the-gioi.js)
 const QT_MAU = "#ffd700";
-// tên phái NGẮN cho nhãn trên đầu (Huy 12:22 ngày 28/11/2026: chỉ tên phái trần, bỏ hậu tố phái/môn/Bang/Giáo — "Nga My", "Thúy Yên"; Vô Môn Phái giữ nguyên). Tra theo khóa phái vì hậu tố không tách bằng regex được ("Cái Bang", "Đường Môn" giữ nguyên cả chữ Bang/Môn). Chỉ dùng ở tenPhai (nhãn đầu); dữ liệu f.n và các khung khác không đổi.
-const TEN_PHAI_NGAN = { shaolin: "Thiếu Lâm", tianwang: "Thiên Vương", tangmen: "Đường Môn", wudu: "Ngũ Độc", emei: "Nga My", cuiyan: "Thúy Yên", gaibang: "Cái Bang", tianren: "Thiên Nhẫn", wudang: "Võ Đang", kunlun: "Côn Lôn" };
 // Tọa Vọng Vô Ngã / nội lực hộ thân % (anh 14/11 chốt): hiệu lực tối đa 99 % dù tổng kỹ năng + trang bị cao hơn — mỗi đòn luôn trừ ít nhất 1 % (làm tròn lên) vào sinh lực (guard)
 const HO_THAN_MAX = 99;
 // dòng bang mẫu 4 (anh 14/11): màu chức vụ theo bậc — bang chủ đỏ cam, trưởng lão vàng, đội trưởng xanh trời, đệ tử / ẩn sỹ / khác trắng (tránh trùng màu tên 3 phe);
@@ -386,12 +102,6 @@ const HO_THAN_MAX = 99;
 const BH_CV_MAU = { chu: "#ff7a5c", lao: "#ffd84e", doi: "#6fd3ff" };
 const BH_CV_CHU = { "Bang chủ": "chu", "Trưởng Lão": "lao", "Đội trưởng": "doi" };
 const BH_RONG = new Map();
-const BH_RONG_TRAN = 3000; // tran muc cache be ngang chu — day thi xoa het, do lai (hanh vi san co)
-const LOP_SANG_POOL_TRAN = 64; // tran muc pool silhouette chia se (A3) — duoi FIFO muc cu nhat
-// FIXES (muc 1): may trang thai bac 0DELTA-4 (tnBacKe) DA GO HOAN TOAN.
-// Chi ThichNghi (thich-nghi.js) quyet bac; World chi doc anh chup num tu
-// main.js gan moi khung (this._tnSnap) hoac TN_SNAP_B0 khi chua co. Khong con
-// bo dieu khien thu hai, khong con log "[TN]" thu hai, khong con fallback bac.
 // tầm vòng sáng hỗ trợ của người khác = tầm chiêu của client × VONG_TAM (anh 31/10 "tăng hiệu quả vòng sáng nga mi, thiếu lâm, hiện tại phạm vi
 // hơi nhỏ" — 180 -> 360 đơn vị client)
 const VONG_TAM = 2;
@@ -453,44 +163,6 @@ export const VE_NHANH = 1.08, VE_CHAM = 0.85, VE_BAM = 2, VE_SAP_HET = 0.06, VE_
 // anh 06/11 ("quái đánh … không có tính đều đặn"): lệch dưới VE_LUOI giây thì đồng hồ vẽ chạy đúng nhịp (× 1) — không nhanh / chậm theo từng chút đổi
 // của độ chậm mạng (nhịp vung đòn, bước chạy đều hơn); lệch hơn thì bám như cũ phần vượt
 const VE_LUOI = 0.03;
-// Nhảy xa = dịch chuyển tức thời (chết về thành, đổi map, Thần Hành Phù — máy chủ
-// gửi nội suy 1 giây cho cả đoạn nhảy): đặt thẳng, không nội suy + không kẹp VE_CAP
-// (trước đây xác chết "lướt" về thành nhiều giây). Ngưỡng = ngưỡng "dịch tức thời"
-// của máy chủ (snapshot dai > 600); di chuyển thật giữa 2 mốc không bao giờ tới
-// 600 (bot ≤ ~200/nhịp hiện diện, người chạy + ngựa < ~150/mốc).
-const NHAY_XA = 600;
-// Kẹp tốc độ vẽ người khác (độ mượt bước 2, 29/11): vị trí vẽ không nhảy quá VE_CAP px trong 1 bước logic (1/30 giây) — đứng yên rồi vọt / mốc thưa tới muộn thì đuổi êm thay vì nhảy 1 bước; tele / đổi map / tải lại trang (mốc mới sau reset) không kẹp.
-const VE_CAP = 20;
-// DI-EM 05/12/2026 (staging, học Yulgang viết lại — mỗi cách 1 cờ, BẬT MẶC ĐỊNH từ 06/12/2026 theo lệnh "giải quyết đi"):
-// cờ đọc từ query (?diDung=0 / ?diQuay=0 để TẮT từng cách — đường lui so sánh/lui nhanh)
-// hoặc ghi đè lúc chạy qua VL.diEm (drill bật/tắt giữa chừng trong cùng 1 trang).
-const DI_EM_QS = (() => { try { const q = new URLSearchParams(location.search); return { dung: q.get("diDung") !== "0", quay: q.get("diQuay") !== "0" }; } catch { return { dung: true, quay: true }; } })();
-const diEm = (k) => { try { const v = globalThis.VL && globalThis.VL.diEm; if (v && typeof v[k] === "boolean") return v[k]; } catch {} return !!DI_EM_QS[k]; };
-// Dừng êm (ý SpeedSlowByDistance): trần bước đuổi theo co dần theo quãng còn lại dd —
-// còn xa thì đủ VE_CAP, gần mốc thì bước nhỏ dần, tới mốc dừng êm thay vì bước đều rồi
-// đứng khựng (bậc thang S1). Chỉ qua nhánh kẹp (dd > VE_CAP); bước thường không đổi.
-const DI_EM_DUNG_QUANG = 60, DI_EM_DUNG_SAN = 0.25;
-function capEm(dd) { return VE_CAP * Math.max(DI_EM_DUNG_SAN, Math.min(1, dd / DI_EM_DUNG_QUANG)); }
-// Quay êm (ý StartRotateLerpSpeed): hướng VL1 là 8 hàng sprite rời rạc nên không nội suy
-// góc vẽ được — làm mượt véc-tơ hướng (trung bình hàm mũ) rồi mới lượng tử 8 hướng:
-// đi thẳng y hệt cũ; rẽ thì đi qua hướng trung gian trong 2–4 bước thay vì nhảy 2–3 hướng
-// một lúc; rung quanh ranh giới hướng bị trung bình triệt tiêu. Véc-tơ chạy trong không gian
-// (dx, 2*dy) như dirOf vẫn nhận. Trạng thái theo thực thể, gieo từ hướng hiện tại, xóa khi
-// dịch chuyển / hướng lấy từ mốc (đánh / đứng) để lần chạy sau gieo lại từ hướng mốc.
-const DI_EM_QUAY_ALPHA = 0.45;
-function huongEm(e, dx, dy2) {
-  const L = Math.hypot(dx, dy2);
-  if (L < 0.001) return e.dir;
-  const tx = dx / L, ty = dy2 / L;
-  let sx = e._hx, sy = e._hy;
-  if (sx == null || sy == null || !Number.isFinite(sx) || !Number.isFinite(sy)) { const g = (e.dir | 0) * Math.PI / 4; sx = -Math.sin(g); sy = Math.cos(g); }
-  sx += (tx - sx) * DI_EM_QUAY_ALPHA; sy += (ty - sy) * DI_EM_QUAY_ALPHA;
-  const m = Math.hypot(sx, sy);
-  if (m < 0.2) { sx = tx; sy = ty; } else { sx /= m; sy /= m; }
-  e._hx = sx; e._hy = sy;
-  return dirOf(sx, sy);
-}
-function xoaHuongEm(e) { e._hx = null; e._hy = null; }
 // bot Tống Kim (World._mocBot — 1 đồng hồ cả trận): độ chậm quên chậm hơn (× BOT_NHO mỗi 0,1 giây), dư BOT_DU — máy chủ trận chạy não 20 bot hay hụt
 // khung (tin cách 120–220 ms), đo thử: hết mốc 1,2 % -> 0,3 % khung, trễ thêm ~40 ms. Soát lần 2 06/11: trước đó quên theo từng dòng bot (nhanh hơn
 // nhiều); sửa quên theo thời gian, đo lại (kt-tkm, 10 bot / phe, trễ giả): hết mốc 1,6 % -> 0 %, trễ vẽ trung vị ~280 -> ~370 ms
@@ -533,17 +205,6 @@ const BANG_W = 2048, BANG_H = 1024, VIEN = [[-1, 0], [1, 0], [0, -1], [0, 1], [-
 let BANG = null, NHAP = null; // BANG: { c, g, x, y, h (cao hàng đang xếp), m: Map(khóa -> { c, sx, sy, w, h, ox, oy, tw }) }; NHAP: { c, g } canvas nháp CPU
 const NAP = new Set(); // chữ đã nhờ document.fonts.load (phần font chưa nạp) — nhờ 1 lần
 const chuFont = (px) => `${px}px "VK Sans Serif ${px}", "IBM Plex Mono", monospace`;
-// CHAN1-A5(f): be ngang chu (px, chuoi) giu san trong BH_RONG; chi cache khi phong da nap.
-// ctx.font duoc dat thanh chuFont(px) khi phai do (chi tren duong miss) — noi goi khong can dat truoc.
-function rongChu(ctx, s, px) {
-  const khoa = px + "|" + s;
-  let v = BH_RONG.get(khoa);
-  if (v == null) {
-    const f = chuFont(px); ctx.font = f; v = ctx.measureText(s).width;
-    if (typeof document === "undefined" || !document.fonts || document.fonts.check(f, s)) { if (BH_RONG.size > BH_RONG_TRAN) BH_RONG.clear(); BH_RONG.set(khoa, v); }
-  }
-  return v;
-}
 function veChu(g, s, x, y, color) { g.fillStyle = "#000"; for (const [dx, dy] of VIEN) g.fillText(s, x + dx, y + dy); g.fillStyle = color; g.fillText(s, x, y); }
 function bangChu() {
   if (BANG && BANG.g.isContextLost && BANG.g.isContextLost()) BANG = null;
@@ -558,8 +219,7 @@ function bangChu() {
 }
 // chữ mới -> ô trong bảng { c, sx, sy, w, h, ox, oy (điểm neo trong ô, điểm ảnh màn), tw (bề ngang chữ) } | null (vẽ thẳng); k = tỉ lệ canvas đích
 function oChu(B, khoa, s, font, color, px, al, bl, k) {
-  let coFont = false; try { coFont = document.fonts.check(font, s); } catch { coFont = false; } // chuỗi phông hỏng không được ném (từng giết vòng vẽ)
-  if (!coFont) { if (!NAP.has(font + s)) { if (NAP.size > 500) NAP.clear(); NAP.add(font + s); try { document.fonts.load(font, s).catch(() => {}); } catch {} } return null; }
+  if (!document.fonts.check(font, s)) { if (!NAP.has(font + s)) { if (NAP.size > 500) NAP.clear(); NAP.add(font + s); document.fonts.load(font, s).catch(() => {}); } return null; }
   const N = NHAP, g = N.g;
   g.setTransform(1, 0, 0, 1, 0, 0); g.font = font; g.textAlign = al; g.textBaseline = bl;
   const m = g.measureText(s), tw = m.width;
@@ -616,19 +276,19 @@ function bhAnh(P) {
 // Câu viết dạng mã số (_mc, mỗi câu 1 khóa) — tìm chữ không ra. ĐỔI TÊN MIỀN BẢN GỐC thì thêm mã băm djb2 mới vào NHA_GIO (cùng lúc với
 // main.js mienDung + net.js mienMay), không thì người chơi của anh cũng thấy câu.
 const _d2 = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = (Math.imul(h, 33) + s.charCodeAt(i)) >>> 0; return h; };
-const NHA_GIO = [1080360492, 3152482207, 906931598, 244220258, 193442122]; // Mot Thoi Ky Niem (S2), Mot Thoi Ky Niem (S1 — anh 12/11), localhost (cả *.localhost), [::1], ::1
+const NHA_GIO = [1080360492, 3152482207, 906931598, 244220258, 193442122]; // s343clgt.duckdns.org (S2), chanlong.duckdns.org (S1 — anh 12/11), localhost (cả *.localhost), [::1], ::1
 const _mc = (a, k) => String.fromCharCode(...a.map((c, i) => c ^ ((k + i * 13) & 0xff)));
 const CAU_GIO = [
-  [0x2d, [126,95,53,34,4,28,91,230,117,219,143,223,161,7799,154,208,159,7849,121,4,82,86,162,40,69,17,7832,237,185,240,70,224,129,56,138,212,72,106,119,77,21,245,111,15,91,86,403,7747,189,242,214,170,185,254,143,151,37,90,122,67,25,4,169,25,77,22,103,249,143,142,249,7787,187,194,136,7725,106,44,3,67,14,126,100,7,29,25,255,182,193,199,220,167,189,136,128,46,98,104,64]], // Server này chạy bản chép của Mot Thoi Ky Niem do chủ server làm. Bản gốc: Mot Thoi Ky Niem
+  [0x2d, [126,95,53,34,4,28,91,230,117,219,143,223,161,7799,154,208,159,7849,121,4,82,86,162,40,69,17,7832,237,185,240,70,224,129,56,138,212,72,106,119,77,21,245,111,15,91,86,403,7747,189,242,214,170,185,254,143,151,37,90,122,67,25,4,169,25,77,22,103,249,143,142,249,7787,187,194,136,7725,106,44,3,67,14,126,100,7,29,25,255,182,193,199,220,167,189,136,128,46,98,104,64]], // Server này chạy bản chép của Võ Lâm Idle · S2 Đồ Xanh do Heo Búy làm. Bản gốc: s343clgt.duckdns.org
   [0x71, [50,22,98,232,133,213,222,161,188,198,135,104,225,58,73,92,32,32,51,68,85,225,231,117,217,150,466,352,7742,137,215,103,240,119,11,76,167,63,127,1,7842,239,179,203,197,73,233]], // Chép game thì nhanh, chép được cái tâm mới khó.
   [0x13, [81,7811,67,26,32,7813,2,78,13,7779,244,130,204,7697,185,246,141,152,7760,126,55,72,209,30,7828,120,372,144,6,172,250,85,147,174,170,187,158,212,8213,46,122,76,88,43,33,124,10,30,384,253,189,233,195,182,189,245,168,212,37,81,107,94,85,109,5,64,1,7893,234,186]], // Bản gốc vừa cập nhật là ở đây có ngay — admin chăm Ctrl+C, Ctrl+V lắm.
-  [0x5b, [22,7871,28,162,227,7739,199,150,139,181,178,202,181,254,104,62,89,89,101,48,7932,2,89,235,7752,201,129,154,180,177,147,152,158,122,53,76,207,69,105,58,7874,25,93,173,228,69,223,217,235,172,7748,157,216,44,109,78,86,47,109,46,21,27,239,233,187,222,71,172,168,252,216,214,119,121,7842,68,80,106]], // Mỗi lần chủ server ra bản mới, server này lại 'sáng tạo' theo trong vòng 1 tiếng.
-  [0x66, [43,6,7761,227,186,196,220,352,167,251,138,7766,108,47,123,7928,85,111,112,54,2,7864,237,177,253,195,7781,229,188,184,348,7716,111,51,84,76,26,36,60,136,30,65,168,230,145,155,143,170,186,132,132,211,110,98,71,90,90,37,43,75,29,13,235]], // Muốn chơi bản gốc, khỏi chờ người ta chép: Mot Thoi Ky Niem
+  [0x5b, [22,7871,28,162,227,7739,199,150,139,181,178,202,181,254,104,62,89,89,101,48,7932,2,89,235,7752,201,129,154,180,177,147,152,158,122,53,76,207,69,105,58,7874,25,93,173,228,69,223,217,235,172,7748,157,216,44,109,78,86,47,109,46,21,27,239,233,187,222,71,172,168,252,216,214,119,121,7842,68,80,106]], // Mỗi lần Heo Búy ra bản mới, server này lại 'sáng tạo' theo trong vòng 1 tiếng.
+  [0x66, [43,6,7761,227,186,196,220,352,167,251,138,7766,108,47,123,7928,85,111,112,54,2,7864,237,177,253,195,7781,229,188,184,348,7716,111,51,84,76,26,36,60,136,30,65,168,230,145,155,143,170,186,132,132,211,110,98,71,90,90,37,43,75,29,13,235]], // Muốn chơi bản gốc, khỏi chờ người ta chép: s343clgt.duckdns.org
   [0x39, [116,7935,60,90,77,29,230,249,196,142,7780,232,452,0,150,220,101,99,215,94,29,41,63,7881,28,94,227,313,203,146,221,7791,183,198,148,7889,110,58,76,92,46,7917,53,15,85,179,175,232,192,7689,173,183,243]], // Mẹo: game ở đây luôn chậm hơn bản gốc khoảng 1 tiếng.
 ];
 let _gio = null; // null: chưa kiểm · false: tên miền nhà — thôi · { t, i }: lúc câu kế, câu kế
-function _nhipGio(P, t) {
-  return; // chủ server: go bay ban nhai (cau troll khi chay tren ten mien khac)
+function _nhipGio(P, t) { return; // ngoại lệ vận hành: gỡ bẫy troll tên miền gốc
+  if (_gio === false) return;
   if (!_gio) {
     const h = String(location.hostname || "").toLowerCase(), p = h.split(".");
     const lan = p.length === 4 && p.every((x) => /^\d{1,3}$/.test(x)) && (p[0] === "127" || p[0] === "10" || (p[0] === "192" && p[1] === "168") || (p[0] === "172" && +p[1] >= 16 && +p[1] <= 31));
@@ -641,27 +301,6 @@ function _nhipGio(P, t) {
   _gio.t = t + (360 + Math.random() * 240) * 1000;
 }
 
-// Chuyển sinh + vòng dưới chân đã gỡ 13/12/2026 (Huy lệnh 12:56): không còn bảng kiểu vòng.
-
-// Màu lớp sáng theo HỆ PHÁI (0 Kim, 1 Mộc, 2 Thủy, 3 Hỏa, 4 Thổ — cùng thứ tự SERIES;
-// mỗi hệ 1 màu, phái hệ nào mặc định màu đó — Huy lệnh 23:06 01/12/2026).
-// Lớp sáng bao quanh thân người (Huy lệnh 22:50 01/12/2026 — THAY quầng tròn phẳng):
-// canvas nháp silhouette 240×300, chân neo (120, 260), tâm phóng viền (120, 170).
-const VK_HE_MAU = ["#f3d35b", "#6fd46a", "#5fb8ff", "#ff6a3a", "#c8965a"];
-const LS_W = 240, LS_H = 300, LS_AX = 120, LS_AY = 260, LS_CY = 170;
-
-// Chồng nhãn có nằm trong khung nhìn không (độ mượt đợt 2 — H2): nhãn vẽ sau hết, chồng nhãn ở TRÊN chân thực thể; thực thể ở dải
-// trên mép khung nhìn mà toàn bộ chồng nhãn đã ra ngoài khung thì khỏi gọi hàm vẽ nhãn (atlas blit + thanh máu), thân vẫn vẽ như cũ.
-// Dải tính từ vị trí chân hiện tại (không dùng e.top của khung trước — dịch chuyển tức thời vẫn đúng): người — đỉnh hình ≤ chân − 150
-// (drawHeroBody kẹp r.top) + nhảy cao ≤ ~120 (kcZ) + chồng nhãn trên đỉnh hình ≤ ~102 (cờ đội trên tên) = chân − 372, lấy 430 cho dư;
-// quái / NPC — đỉnh hình ≤ chân − 220 (drawNpcBody / drawMobBody kẹp) + chồng nhãn ≤ ~52 = chân − 272, lấy 280. Đáy chồng nhãn:
-// thanh máu dưới tên, ≤ chân + 9 (người: +30 cho dư). Chỉ chặn theo y; theo x giữ nguyên biên lọc của draw() (±200).
-function nhanThay(e, cam, vw, vh) {
-  const hero = e.kind === "hero" || e.kind === "other" || (e.tkb && !e.tkq);
-  const tren = hero ? 430 : 280, duoi = hero ? 30 : 10;
-  return e.y + duoi >= cam.y && e.y - tren <= cam.y + vh;
-}
-
 export class World {
   // P = { jx, npc, audio, mons (assets/data/monsters.json .mons) }, hero = nhân vật đã tạo,
   // opt = { at: [x, y] chỗ đứng, hp / mp: phần sinh lực / nội lực lúc vào (đổi bản đồ giữ nguyên; hồi sinh ở thành), rest: dưỡng sức
@@ -671,14 +310,13 @@ export class World {
     this.mobs = []; this.texts = []; this.fxs = []; this.time = 0; this.kills = 0; this.demTA = 0; this.demBoss = 0; this.nextId = 1;
     this.dongMinh = []; // Phong Hỏa Liên Thành: vệ binh / tướng quân phe mình (src/game/phonghoa.js — không làm mục tiêu, chiêu không trúng)
     this.luyenDem = new Map(); // mã chiêu luyện -> số lần trúng quái chưa gửi (vocong.js misHit, main.js takePending)
-    this.npcHitQ = []; // đòn của mình trúng NPC nhân vật mẫu chưa gửi (vocong.js hit — chỉ sự kiện, KHÔNG số sát thương; main.js takePending gửi kèm nhịp, máy chủ tự tính)
     // tự đánh tắt khi tạo (anh 29/10 "nhân vật lúc mới vào game tự động di chuyển ra ngoài Ba Lăng"): bản trước bật sẵn — vào game, main.js
     // gán world rồi còn chờ tải hình nhân vật / ô bản đồ (qua mạng vài giây tới 20 giây), đồng hồ dự phòng chạy World trong lúc đó nên nhân vật
     // tự nhắm mộc nhân / chạy tới tọa độ Trợ Thủ, tắt tự đánh xong vẫn đi tiếp đường cũ. Đổi bãi: main.js loadZone giữ trạng thái của bãi trước
     this.auto = false;
     // cờ của công cụ thử (src/game/devtool.js): bất tử, 1 đòn chết, dừng sinh quái, bấm đất = dịch chuyển, vẽ lưới vật cản + đường đi
     this.dev = { god: false, oneHit: false, noSpawn: false, tp: false, grid: false };
-    const look = P.jx.look({ sex: hero.sex, ...looksMoi(P.jx, hero.sex, hero) });
+    const look = P.jx.look({ sex: hero.sex, ...looksOf(hero) });
     R.fixPoints(hero);
     this.wk = weaponKind(hero);
     this.vcOpen = opt.vcOpen !== false; // phái đã mở võ công (cau-hinh.json voCong.moPhai — main.js vcOpen)
@@ -686,7 +324,6 @@ export class World {
     const [x, y] = opt.at || map.randomSpot(rand) || [map.w / 2, map.h / 2], k = opt.hp ?? 1;
     this.shots = [];
     this.drops = [];
-    this._bui = []; this._buiD = 0; this._buiX = 0; this._buiY = 0; // bụi dưới chân (MAP_DEP): hạt đang bay + quãng đường đã chạy
     this.player = { kind: "hero", x, y, dir: 0, act: "stand", t: 0, look, ...st, ...this.weaponAtk(), atkDur: atkDurOf(st), hp: Math.max(1, Math.round(st.hpMax * k)), mp: Math.round(st.mpMax * (opt.mp ?? k)), st: st.stMax, target: null, path: null, goal: null, atkT: 0, hitDone: false, deadT: 0,
       cd: {}, buffs: opt.buffs || new Map(), once: null };
     // còn sống như quái (m.alive): đạn bám mục tiêu của quái có võ công nhắm người chơi (vocong.js misStep)
@@ -703,8 +340,6 @@ export class World {
     this.others = new Map(); // người chơi khác cùng bản đồ (setOthers) — tên -> { kind: "other", … }
     this.phanThan = []; // phân thân đang theo mình ở bãi train (Phân Thân — anh 05/11, nhanvatmay.js datPhanThan; kind "other" + pt)
     this.tk = null; // Tống Kim: trạng thái trận khi mình ở trong trận (src/game/tongkim.js — bot, người phe kia, phe mình, máy chủ trận) | null
-    this.tv = null; // Tỷ võ trong thành (mobi-3011 mảnh 7): { doiThu, hs, danhNguoi } | null — main.js đặt/xóa theo trạng thái máy chủ
-    this.onTvChet = null; // mình chết trong tỷ võ -> main.js báo tvChet (không phạt chết — main.js onDeath loại trừ)
     this.bhMinh = null; // dòng bang trên đầu mình { nhan: "Tên bang(Chức)" } | null (anh 14/11 — main.js bhMinhApply)
     this.ptKhac = new Map(); // phân thân của người khác cùng bãi (setOthers mục pt — may-chu/the-gioi.js): chỉ vẽ, không vào others (mời đội, giao dịch, vòng sáng…)
     this.vongHan = new Map(); // vòng sáng hỗ trợ của mình còn tác dụng: mã -> { lv, het } (vongCapNhat)
@@ -729,8 +364,6 @@ export class World {
     this.diem = opt.diem && opt.diem.length ? opt.diem : null;
     this.suKien = !!opt.suKien;
     if (zone.m && zone.m.length && !this.suKien) for (let i = 0; i < this.cap; i++) this.spawnMob(false, 200);
-    // mỹ phẩm P4: dữ liệu tải lười — xong thì vẽ lại theo ngoại trang/vũ khí sáng đang chọn (halo đọc đệm mỗi khung nên tự hiện)
-    MyPham.load().then(() => { if (this.hero && (this.hero.ngoaiTrang || this.hero.vkSang)) this.applyLooks(); }).catch(() => {});
   }
 
   // ---------- quái ----------
@@ -820,21 +453,19 @@ export class World {
   teleport(x, y) {
     const p = this.player;
     if (!this.map.walkable(x, y)) { if (!this.map.grid) return false; const c = this.map.nearestCell(x, y, 40); if (c < 0) return false; [x, y] = this.map.center(c); }
-    p.x = x; p.y = y; p.path = null; p.goal = null; p.target = null; p.manual = false; p.stuckT = 0; this._linkDich = false; // dịch chuyển thì thôi đi theo link tọa độ
+    p.x = x; p.y = y; p.path = null; p.goal = null; p.target = null; p.manual = false; p.stuckT = 0;
     // dịch chuyển (hồi sinh hậu doanh Tống Kim, bẫy cổng, Xa phu cùng bản đồ…) chấm dứt khinh công / lướt đang dở — trước đó nhịp sau jumpTick đặt lại
     // chỗ theo đường nhảy cũ (anh 16/11: "bị giết xong có báo về… mà nhân vật vẫn hồi sinh tại chỗ" — chết giữa lúc nhảy khinh công)
     if (p.jump) { p.jump = null; if (p.act === "jump") this.setAct(p, "stand"); }
     p.dash = null;
     return true;
   }
-  // vẽ lại theo đồ đang mặc (hero.looks) + ngoại trang đang chọn (P4 — thiếu id thì giữ đồ mặc) + lên / xuống ngựa (hero.rideOff)
-  applyLooks() { this.refreshStats(false); this.player.look = this.P.jx.look({ sex: this.hero.sex, ...looksMoi(this.P.jx, this.hero.sex, this.hero) }); return this.player.look; }
-  // đòn thường theo vũ khí đang cầm: tầm (logic), đạn, có bay không (ám khí); P4: vũ khí sáng đổi đạn trúng đòn, giữ nguyên tầm/cách bay
+  // vẽ lại theo đồ đang mặc (hero.looks) + lên / xuống ngựa (hero.rideOff)
+  applyLooks() { this.refreshStats(false); this.player.look = this.P.jx.look({ sex: this.hero.sex, ...looksOf(this.hero) }); return this.player.look; }
+  // đòn thường theo vũ khí đang cầm: tầm (logic), đạn, có bay không (ám khí)
   weaponAtk() {
     const F = this.P.fx, b = F ? F.basic((this.hero.looks || {}).weapon || 1, !!this.hero.ranged) : { fx: HIT_FX, range: 75, fly: false };
-    const vk = MyPham.defVk(this.hero && this.hero.vkSang);
-    const fx = vk && vk.fx && F && F.has(vk.fx) ? vk.fx : b.fx;
-    return { reach: b.range * SCALE, atkFx: fx, ranged: b.fly };
+    return { reach: b.range * SCALE, atkFx: b.fx, ranged: b.fly };
   }
 
   // ---------- điều khiển ----------
@@ -859,51 +490,13 @@ export class World {
     nguaLuc = t; h.rideOff = !on; this.applyLooks();
     return true;
   }
-  // Bấm đất (chuột trái / chạm): đi tới (x, y). Trả true nếu đặt được đường, false nếu không tới được
-  // (khác vùng liền, đích trong vật cản không có ô gần, hết ngân sách tìm đường) — khi đó xóa sạch đích cũ,
-  // không để nhân vật đứng im lặng như trước (bấm mãi không đi mà không báo gì). heavy: bấm rời thì tìm lại
-  // A* nặng như walkTo/clickNpc; giữ chuột (holdTick) chỉ tìm thường để khỏi giật.
-  clickGround(x, y, heavy = false) {
+  clickGround(x, y) {
     const p = this.player;
-    this._linkDich = false; // lệnh đi theo link tọa độ cũ bị lệnh bấm đất mới thay (link chat 28/11/2026 — diToaDoMo đặt lại sau khi gọi)
     p.talkTo = null;
     p.sit = false;
-    if (this.dev.tp) { this.teleport(x, y); return true; }
-    if (p.hp <= 0) return false;
-    p.target = null; p.loot = null;
-    // đứng lọt ô chặn (lạc vào vật cản): kéo về ô đi được gần nhất như unstick/teleport rồi mới tìm đường,
-    // không thì mọi đường từ đây đều trả null và nhân vật dính cứng tại chỗ
-    if (this.map.grid && !this.map.walkable(p.x, p.y)) {
-      const c = this.map.nearestCell(p.x, p.y, 20);
-      if (c >= 0) [p.x, p.y] = this.map.center(c);
-    }
-    // đích trong vật cản: đi tới ô đi được gần đích nhất như walkTo (trước: đường null -> đích vẫn đặt -> tick
-    // xóa ngay, bấm không đi mà không báo)
-    const M = this.map, k = (M.grid && !M.walkable(x, y)) ? M.nearestCell(x, y, 40) : -1;
-    let [gx, gy] = k >= 0 ? M.center(k) : [x, y];
-    let path = M.path(p.x, p.y, gx, gy);
-    if (!path && heavy) path = M.path(p.x, p.y, gx, gy, 150000, 2);
-    // Tống Kim trận thật: hậu doanh là vùng liền riêng, chỉ ra vào bằng bẫy ra.bay
-    // (tongkim.js bay — bẫy vô hình ở chân cổng rào, không có dấu hiệu nào cho
-    // người chơi; bao hình vùng liền hậu doanh trùng khít hình hau.vung). Bấm đất
-    // ngoài hình hậu doanh thì không có đích đi bộ nào tới được: đường null (khác
-    // vùng liền) hoặc dừng ở mép rào, người chơi lần theo rào mãi không ra được
-    // (phiên thử 30/11: kẹt 6 phút ở client 152/223 rồi 155/222; bot đã có BFS
-    // dẫn tới bẫy ở máy chủ từ 28/11, người chơi thì chưa có gì dẫn). Đang đứng
-    // trong hậu doanh phe mình mà điểm bấm ngoài hậu doanh thì đi thẳng tới điểm
-    // bẫy ra gần nhất — giẫm bẫy là ra đại doanh (bay tự dịch chuyển, có khóa hồi
-    // sinh riêng). Bẫy không tới được thì giữ nguyên đường cũ.
-    if (this.tk && this.tk.D && typeof this.tk.hau === "function") {
-      const T = this.tk, P = T.D.phe && T.D.phe[T.phe ? 1 : 0], bay = P && P.ra && P.ra.bay;
-      if (bay && bay.length && T.hau(T.phe, p.x, p.y) && !T.hau(T.phe, x, y)) {
-        let gan = null, bd = Infinity;
-        for (const b of bay) { const d = ldist(p.x, p.y, b[0], b[1]); if (d < bd) { bd = d; gan = b; } }
-        if (gan) { const q = M.path(p.x, p.y, gan[0], gan[1]); if (q && q.length) { path = q; gx = gan[0]; gy = gan[1]; } }
-      }
-    }
-    if (!path || !path.length) { p.goal = null; p.path = null; p.manual = false; return !!path; }
-    p.goal = [gx, gy]; p.path = path; p.manual = true;
-    return true;
+    if (this.dev.tp) { this.teleport(x, y); return; }
+    if (p.hp <= 0) return;
+    p.target = null; p.loot = null; p.goal = [x, y]; p.path = this.map.path(p.x, p.y, x, y); p.manual = true;
   }
   clickMob(m) {
     const p = this.player; if (p.hp <= 0 || !m.alive) return;
@@ -919,7 +512,7 @@ export class World {
     for (const n of this.npcs) {
       if (n.role === "dummy" || (!coSap && n.sap) || (coSap === "chi" && !n.sap) || (n.sap && this.P.settings.anSap)) continue; // anSap: sạp đang ẩn (Trợ Thủ → Khác)
       // vật bản đồ: khung theo hình đã vẽ (đống rương rộng ~80 điểm)
-      const hit = n.obj ? Math.abs(x - n.x) < 40 && y < n.y + 14 && y > (n.top ?? n.y - 70) : Math.abs(x - n.x) < 28 && y < n.y + 12 && y > (n.top ?? n.y - 95); // khung bắt theo hình đã vẽ (drawNpcBody đặt n.top) như quái ở dưới — hình cao (rồng, xe ngựa) bấm phần trên vẫn trúng
+      const hit = n.obj ? Math.abs(x - n.x) < 40 && y < n.y + 14 && y > (n.top ?? n.y - 70) : Math.abs(x - n.x) < 28 && y < n.y + 12 && y > n.y - 95;
       // sạp trông hộ đứng sát NPC (anh 10/11 — "sạp hàng nằm cùng Dã Tẩu, bấm toàn bị nhầm"): xét cả chiều ngang, sạp kém NPC thật 1 khoảng (bản cũ chỉ so chiều dọc)
       if (hit) { const d = Math.abs(x - n.x) + Math.abs(y - (n.y - 45)) * 0.35 + (n.sap ? 14 : 0); if (d < bd) { bd = d; best = n; } }
     }
@@ -927,7 +520,6 @@ export class World {
   }
   clickNpc(n) {
     const p = this.player; if (p.hp <= 0) return;
-    this._linkDich = false; // bấm NPC thì thôi đi theo link tọa độ (link chat 28/11/2026)
     if (p.sit) this.sit(false);
     // NPC đứng trên ô vật cản (sau quầy, sát tường…) -> đi tới ô đi được gần nhất
     const k = this.map.walkable(n.x, n.y) ? -1 : this.map.nearestCell(n.x, n.y, 6), [gx, gy] = k >= 0 ? this.map.center(k) : [n.x, n.y];
@@ -935,80 +527,22 @@ export class World {
     // của NPC khi đứng xa, soát 13/11): tìm lại A* nặng heuristic ×2, ngân sách 150000 nút (đo 13/11: mọi điểm hỏng đều ra đường, TB 4–11 ms, lâu nhất ~30 ms)
     p.target = null; p.loot = null; p.talkTo = n; p.goal = [gx, gy]; p.path = this.map.path(p.x, p.y, gx, gy) || this.map.path(p.x, p.y, gx, gy, 150000, 2) || []; p.manual = true;
   }
-  // CHẶNG A (H1/H3 — trần vẽ trận đông): MỘT bộ chọn duy nhất cho tầng vẽ.
-  // Trần chỉ map 380 (đang trong trận, zone.id === 380): N khởi điểm 40; ngoài 380 giữ hành vi cũ
-  // (chưa đặt / < 0 = hiện hết; n = N gần nhất; 0 = chỉ còn tập luôn-hiện).
-  // Trong 380: chọn -1 ("Hiện tất cả") vẫn giữ trần 40; chọn 30/20/10/5/0 thì lấy mức chặt hơn.
-  // Tập luôn-hiện (H1): mình (vẽ riêng), mục tiêu, đồng đội, kẻ đang đánh mình, Nguyên soái + quân bậc 5.
-  // Chỉ ẩn MẮT NHÌN: logic, sát thương, chấm bản đồ nhỏ không đổi. Tính lại mỗi 0,5 giây + hysteresis 0,85.
-  // NPC chức năng luôn vẽ (ít, cần bấm). Ẩn thân (e.an) không bao giờ được chọn lại (trừ đồng đội — cửa thayAn ở draw()).
-  chonHien() {
-    const p = this.player; if (!p) return null;
-    const n0 = this.P.settings.nguoiHien;
-    const trong380 = !!(this.tk && this.zone && this.zone.id === 380);
-    const N = trong380 ? (n0 >= 0 ? Math.min(n0, 40) : 40) : (n0 >= 0 ? n0 : -1);
-    if (N < 0) { this._chon = null; return null; }
-    if (this._chon && this._chonN === N && this._chonTK === !!this.tk && this.time - this._chonT < 0.5 && this.time >= this._chonT) return this._chon;
-    const doi = this.doiTen, tg = p.target, cu = (this._chon && this._chon.objs) || new Set();
-    const dm = this._danhMinh;
-    if (dm) for (const [k, t] of dm) if (this.time - t > 3) dm.delete(k); // kẻ đánh mình: nhớ 3 giây
-    const luon = new Set(), pool = [];
-    const xet = (e, ten) => {
-      if (!e || e === p) return;
-      if (e.an && !(doi && ten && doi.has(ten))) return; // tàng hình: không chọn lại (D4)
-      if ((doi && ten && doi.has(ten)) || (tg && (e === tg || (ten && tg.name === ten))) || this._danhGan(e, p, ten, dm) || (e.tkq && (e.binh === 5 || e.bac === 5))) { luon.add(e); return; }
-      pool.push([ldist(e.x, e.y, p.x, p.y) * (cu.has(e) ? 0.85 : 1), e]);
-    };
-    for (const e of this.mobs) xet(e, e.name);
-    for (const e of this.dongMinh) xet(e, e.name);
-    for (const e of this.others.values()) xet(e, e.name);
-    for (const e of this.ptKhac.values()) xet(e, e.chu);
-    pool.sort((a, b) => a[0] - b[0]);
-    const objs = new Set(luon);
-    for (const [, e] of pool.slice(0, N)) objs.add(e);
-    const ten = new Set();
-    for (const e of objs) { const k = e.name || e.chu; if (k) ten.add(k); }
-    if (doi) for (const t of doi) ten.add(t);
-    if (tg && tg.name) ten.add(tg.name);
-    const chon = { objs, ten, tong: luon.size + pool.length, hien: objs.size, an: pool.length - Math.min(N, pool.length), cap: trong380, N };
-    this._chon = chon; this._chonN = N; this._chonTK = !!this.tk; this._chonT = this.time;
-    return chon;
-  }
-  // kẻ đang đánh mình: não lính nhắm mình (chỉ máy chủ trận — B.muc), đang vung đòn sát mình (mọi máy — fight),
-  // hoặc vừa ra chiêu đánh/nguyền (ghiDanhMinh ở cửa chiêu — mọi máy).
-  _danhGan(e, p, ten, dm) {
-    if (e.B && e.B.muc === p) return true;
-    if (e.fight && ldist(e.x, e.y, p.x, p.y) <= 260) return true;
-    if (ten && dm && dm.has(ten) && this.time - dm.get(ten) <= 3) return true;
-    return false;
-  }
-  // ghi lại kẻ vừa ra chiêu đánh/nguyền (main.js cửa "chieu"/"chieuBot", tongkim.js chieu): tên -> giờ
-  ghiDanhMinh(ten) {
-    if (!ten) return;
-    if (!this._danhMinh) this._danhMinh = new Map();
-    this._danhMinh.set(ten, this.time);
-  }
-  // H2: ẩn hiệu ứng chiêu người khác. hieuUngTK: 2 = tự động theo bậc thích ứng (mặc định: ẩn khi _tnBac >= 2),
-  // 1 = luôn ẩn, 0 = luôn hiện. TN vẫn ở chế độ bóng — chỉ đọc bậc nó đo được, không áp núm nào của nó.
-  anHieuUngNguoi() {
-    const c = this.P.settings.hieuUngTK;
-    const cheDo = (c === 0 || c === 1 || c === 2) ? c : 2;
-    if (cheDo === 1) return true;
-    if (cheDo === 0) return false;
-    return (this._tnBac || 0) >= 2;
-  }
-  // counter chặng A (đọc qua VL.world.demTran() trong drill): số vẽ, số ẩn, đạn/hiệu ứng sống, thời gian bước
-  demTran() {
-    const c = this._chon;
-    return { ve: this._veN || 0, tong: c ? c.tong : null, hien: c ? c.hien : null, an: c ? c.an : 0,
-      cap: !!(c && c.cap), N: c ? c.N : null, dan: (this.mis || []).length, hieuUng: (this.vfx || []).length,
-      msMob: this._msMob || 0, msVc: this._msVc || 0, msMis: this._msMis || 0, tnBac: this._tnBac || 0 };
-  }
-  // vỏ bọc giữ chữ ký cũ cho otherAt + main.js: Set tên đang hiện, null = hiện hết.
-  // H1: BỎ miễn trừ "TK hiện hết" — trong 380 cũng áp trần (qua chonHien).
+  // ẩn bớt người chơi khác (anh 11/11 — người chơi kêu "về Tân Thủ Thôn lag quá"; Trợ Thủ → Khác → Hiển thị, P.settings.nguoiHien — nhớ ở máy):
+  // chưa đặt / < 0 = hiện hết; n = chỉ vẽ n người gần mình nhất; 0 = ẩn hết. Đồng đội và người đang nhắm luôn hiện; trận Tống Kim luôn hiện hết.
+  // -> Set tên người đang hiện (phân thân theo chủ), null = hiện hết. Tính lại mỗi 0,5 giây; người đang hiện được ưu tiên giữ chỗ (2 người cách
+  // ngang nhau không nhấp nháy đổi qua lại)
   nguoiHien() {
-    const c = this.chonHien();
-    return c ? c.ten : null;
+    const n = this.P.settings.nguoiHien;
+    if (!(n >= 0) || this.tk) return null;
+    if (this._hien && this._hienN === n && this.time - this._hienT < 0.5 && this.time >= this._hienT) return this._hien;
+    const p = this.player, doi = this.doiTen, tg = p.target, cu = this._hien || new Set(), ds = [];
+    for (const e of this.others.values()) if (!(doi && doi.has(e.name)) && e !== tg) ds.push([ldist(e.x, e.y, p.x, p.y) * (cu.has(e.name) ? 0.85 : 1), e.name]);
+    ds.sort((a, b) => a[0] - b[0]);
+    const hien = new Set(ds.slice(0, n).map((x) => x[1]));
+    if (doi) for (const t of doi) hien.add(t);
+    if (tg && tg.kind === "other") hien.add(tg.name);
+    this._hien = hien; this._hienN = n; this._hienT = this.time;
+    return hien;
   }
   // người chơi khác dưới chuột / ngón tay (menu người chơi — giao dịch, mời vào nhóm: main.js menuNguoi). rong (chạm giữ trên điện thoại — anh 12/11
   // "iOS đè vô người chơi xem thông tin không được"): vùng rộng hơn, lên tới cả tên trên đầu (người cưỡi ngựa cao hơn)
@@ -1025,20 +559,8 @@ export class World {
     }
     return best;
   }
-  // Tỷ võ (mảnh 7): entity đối thủ đang tỷ võ — chỉ đúng người này mới đánh được trong vùng an toàn, chỉ đúng người này đạn mới trúng.
-  laTv(e) { return !!(this.tv && e && e.name === this.tv.doiThu); }
-  tvDoiThu() { const e = this.tv && this.others.get(this.tv.doiThu); return e || null; }
-  // Tỷ võ (40-tyvo-cham-do): đối thủ còn sống trong trận — Tự đánh nhắm như quái. world.tv đã xóa ngay khi hết trận (tvApDungWorld) nên hết trận là hết làm mục tiêu, không cần dọn thêm.
-  tvDoiThuSong() { const e = this.tvDoiThu(); return e && e.alive !== false ? e : null; }
-  tvDoiThuTai(x, y) { const e = this.tvDoiThu(); if (!e) return null; return this.otherAt(x, y) === e || this.npcChoiAt(x, y) === e ? e : null; }
   // bot Tống Kim dưới chuột / ngón tay (anh 06/11 "cho xem thông tin của bot như xem người chơi khác" — main.js menuNguoi): cả 2 phe, còn sống, vùng
   // bấm như người (cưỡi ngựa cao hơn)
-  npcChoiAt(x, y) { // NPC nhân vật mẫu dưới chuột / ngón tay (may-chu/npc-choi.js): vùng bấm như otherAt, chỉ khi còn sống
-    const e = this._npcChoi;
-    if (!e || !e.alive || e.an) return null;
-    if (Math.abs(x - e.x) < 28 && y < e.y + 12 && y > Math.max(e.top ?? e.y - 95, e.y - 110)) return e;
-    return null;
-  }
   botAt(x, y, rong) { // rong: chạm giữ trên điện thoại — vùng rộng tới tên (như otherAt)
     const T = this.tk; if (!T || !T.bots) return null;
     let best = null, bd = Infinity;
@@ -1073,24 +595,11 @@ export class World {
       let e = M.get(s.name);
       if (!e) { e = { kind: "other", name: s.name, x: f[1], y: f[2], dir: f[3], t: 0, act: "stand", buf: [], gap: 0.1, lag: 0.2, off: 0, ...(s.pt ? { pt: 1 } : {}) }; M.set(s.name, e); }
       if (s.pt) { e.chu = s.chu; e.so = s.so | 0; } // người thuê + thứ tự phân thân (chiêu của phân thân — main.js "chieu")
-      const nt = s.nt | 0, key = s.sex + JSON.stringify(s.look) + "|" + nt; // P4: đổi ngoại trang thì vẽ lại (khóa gồm nt)
-      if (e.lookKey !== key) { e.lookKey = key; e.sex = s.sex; e.look = this.P.jx.look({ sex: s.sex, ...looksKhach(this.P.jx, s.sex, s.look || {}, nt) }); }
-      e.nt = nt; e.vk = s.vk | 0; // mỹ phẩm P4 (vòng dưới chân vg đã gỡ 13/12/2026; vs là vòng sáng võ công ở dòng dưới)
-      e.sg = s.sg ? 1 : 0; e.sgHe = Number.isInteger(s.sgHe) && s.sgHe >= 0 && s.sgHe <= 4 ? s.sgHe : null; // lớp sáng màu hệ phái: cờ + HỆ PHÁI máy chủ gửi (the-gioi.js nhip — hePhai)
-      e.lvl = s.lvl; e.fac = s.fac ?? null; e.co = !!s.co; e.gd = s.gd | 0; e.cp = s.cp ?? this.campPhai(s.fac); // cp: phe đang theo (máy chủ — màu tên, vòng sáng) // co: đội trưởng của đội đang mở, gd: 1 mở giao dịch / 2 đang giao dịch -> cờ trên đầu
+      const key = s.sex + JSON.stringify(s.look);
+      if (e.lookKey !== key) { e.lookKey = key; e.sex = s.sex; e.look = this.P.jx.look({ sex: s.sex, ...s.look }); }
+      e.lvl = s.lvl; e.co = !!s.co; e.gd = s.gd | 0; e.cp = s.cp ?? this.campPhai(s.fac); // cp: phe đang theo (máy chủ — màu tên, vòng sáng) // co: đội trưởng của đội đang mở, gd: 1 mở giao dịch / 2 đang giao dịch -> cờ trên đầu
       e.cc = s.cc | 0; // vầng trăng Nhất Kỷ / Càn khôn đang có (anh 16/11 — bit 1 Hồng Nguyệt, 2 Lam Nguyệt: vocong.js TRANG_CC; máy chủ the-gioi.js ccDau)
       e.hp = s.hp ?? 100; e.mp = s.mp ?? 100; e.vs = s.vs || null; e.qt = !!s.qt; // % sinh lực / nội lực (bảng đội ngũ), vòng sáng hỗ trợ đang bật (vongDoi)
-      // NPC nhân vật mẫu (may-chu/npc-choi.js, cờ npc trong snapshot): đánh được như 1 người chơi — các trường
-      // dưới đây để công thức sát thương (skDamage / heroDamage qua mobRes / serK) không vỡ khi đọc e.res / e.def
-      // / e.series; máu thật ở máy chủ, hp% ở đây chỉ để hiện / xét sống-chết. _npcChoi trỏ tới entity bot để
-      // vcDich dùng (vocong.js); rời khỏi tầm nhìn thì xóa trỏ.
-      if (s.npc === 1) { e.npc = 1; e.alive = (s.hp ?? 100) > 0; e.radius = 14; e.def = 0; e.series = 0; e.res = { phys: 0, cold: 0, fire: 0, light: 0, poison: 0 }; this._npcChoi = e; }
-      else if (e.npc) { e.npc = 0; if (this._npcChoi === e) this._npcChoi = null; }
-      // Tỷ võ (mảnh 7): đối thủ là người chơi thật — bổ sung trường công thức sát thương
-      // (như NPC nhân vật mẫu ở trên) để heroDamage/skDamage không đọc undefined; máu %
-      // lấy từ snapshot như cũ, alive theo hp%.
-      if (this.tv && s.name === this.tv.doiThu && !e.npc) { e.tvDoi = 1; e.alive = (s.hp ?? 100) > 0; e.radius = 14; if (e.def == null) e.def = 0; if (e.series == null) e.series = 0; if (!e.res) e.res = { phys: 0, cold: 0, fire: 0, light: 0, poison: 0 }; }
-      else if (e.tvDoi && !(this.tv && s.name === this.tv.doiThu)) delete e.tvDoi;
       e.bh = typeof s.bh === "string" && s.bh ? s.bh : null; // dòng bang trên đầu "Tên bang(Chức)" (anh 14/11 — máy chủ dựng 1 lần ở nhịp người đó; Tống Kim / phân thân không có)
       e.bhc = e.bh && typeof s.bhc === "string" ? s.bhc : null; // mã chức (chu / lao / doi / de / an) — màu chức vụ (veDongBang)
       e.an = !!(s.bl && s.bl.includes(AN_BL)); // đang ẩn thân (AN_BL)
@@ -1100,7 +609,7 @@ export class World {
       if (e.an && !this.thayAn(e) && this.player && this.player.target === e) this.player.target = null;
       this._moc(e, tr);
     }
-    for (const k of [...this.others.keys()]) if (!seen.has(k)) { const e = this.others.get(k); if (this._npcChoi === e) this._npcChoi = null; this.others.delete(k); }
+    for (const k of [...this.others.keys()]) if (!seen.has(k)) this.others.delete(k);
     for (const k of [...this.ptKhac.keys()]) if (!seen.has(k)) this.ptKhac.delete(k);
   }
   // nối các mốc mới của người khác vào hàng chờ vẽ — từ nhịp (setOthers) hoặc kênh tức thời (themMoc, mốc tới ngay khi họ ghi — anh 01/11 khuya
@@ -1112,24 +621,6 @@ export class World {
     if (e.tkb) return this._mocBot(e, tr, don);
     const now = this.time;
     let got = false;
-    // Dịch chuyển tức thời (chết về thành, đổi map, phù): cả chùm mốc mới nhảy xa
-    // khỏi chỗ cũ trong ≤ ~1 giây (đúng dạng 3 mốc/1 giây của máy chủ) thì đặt thẳng
-    // tới mốc cuối, bỏ nội suy — kể cả đoạn nhảy 600–1800 mà từng cặp mốc kề nhau
-    // chưa tới ngưỡng. Chùm thường (đi bộ/chạy) không bao giờ nhảy > 600 trong 1 giây.
-    const last0 = e.buf[e.buf.length - 1];
-    if (last0) {
-      const tuoi = tr.filter((m) => m[0] / 1000 > last0.ts);
-      if (tuoi.length) {
-        const dau = tuoi[0], cuoi = tuoi[tuoi.length - 1];
-        if (Math.hypot(cuoi[1] - last0.x, (cuoi[2] - last0.y) * 2) > NHAY_XA && cuoi[0] - dau[0] <= 1050) {
-          const [ms, x, y, dir, act, atkN, atk, fight, tx, ty, uid] = cuoi;
-          const ts = ms / 1000;
-          e.buf = [{ ts, x, y, dir, act, atkN, atk: atk === 2 ? "Attack2" : atk === 3 ? "Magic" : "Attack1", fight: !!fight, ...(tx != null ? { tx, ty } : {}), ...(uid > 0 ? { uid } : {}) }];
-          e.off = now - ts; e.vuaDat = 1;
-          return;
-        }
-      }
-    }
     for (const [ms, x, y, dir, act, atkN, atk, fight, tx, ty, uid] of tr) {
       const ts = ms / 1000, last = e.buf[e.buf.length - 1];
       if (last && ts <= last.ts && ts > last.ts - 10) continue; // mốc đã có
@@ -1137,9 +628,8 @@ export class World {
       // -> bỏ mốc đó (giữ lại nếu cùng chỗ quá 0,6 giây — kẹt chân thật)
       const dangDi = !!last && (last.act === "run" || last.act === "jump");
       if (dangDi && (act === "run" || act === "jump") && x === last.x && y === last.y && ts - last.ts < 0.6) continue;
-      // mới thấy / người đó tải lại trang (đồng hồ chạy lại từ 0) / mất tin lâu / nhảy xa (dịch chuyển tức thời): bắt đầu lại
-      const nhayXa = !!last && ts > last.ts && Math.hypot(x - last.x, (y - last.y) * 2) > NHAY_XA;
-      if (!last || ts <= last.ts - 10 || ts - last.ts > 10 || nhayXa) { e.buf = []; e.off = now - ts; e.vuaDat = 1; }
+      // mới thấy / người đó tải lại trang (đồng hồ chạy lại từ 0) / mất tin lâu: bắt đầu lại
+      if (!last || ts <= last.ts - 10 || ts - last.ts > 10) { e.buf = []; e.off = now - ts; }
       // nghỉ rồi chạy tiếp: chèn mốc "còn ở chỗ cũ" ngay trước mốc mới — chỉ khi mốc trước là lúc đứng (đứng / đánh / ngồi…); mốc trước đang chạy mà mốc thưa
       // (tab ẩn 4 mốc / giây, máy yếu) thì nội suy liền — trước chèn cả lúc này: đứng 0,2 giây rồi vọt 0,05 giây (nhảy cóc, anh 14/11)
       else if (ts - last.ts > (dangDi ? Math.max(0.6, e.gap * 3) : Math.max(0.15, e.gap * 2))) { if (last.x !== x || last.y !== y) e.buf.push({ ...last, ts: ts - Math.min(0.1, Math.max(0.03, e.gap)) }); }
@@ -1171,8 +661,8 @@ export class World {
       let D = this._dhBot, nho = 1;
       if (!D || ts <= D.last - 10 || ts - D.last > 10) { // đổi chủ trận / mất tin lâu: đồng hồ mới (mã tăng mãi — tongkim.js có thể xóa _dhBot); bỏ mốc cũ của mọi bot
         D = this._dhBot = { id: (this._dhBotN = (this._dhBotN || 0) + 1), off: now - ts, lag: 0.15, gap: 0.1, last: ts, lastReg: ts, vt: null, luc: null };
-        if (this.tk && this.tk.bots) for (const b of this.tk.bots.values()) if (b.dhBot !== D.id) { b.buf = []; b.dhBot = D.id; b.vuaDat = 1; } // soát 06/11: con không có trong tin này giữ mốc đồng hồ cũ -> vẽ sai; vuaDat: mốc mới sau reset thì updateOther không kẹp (như người)
-        if (this.tk && this.tk.binh) for (const b of this.tk.binh.values()) if (b.dhBot !== D.id) { b.buf = []; b.dhBot = D.id; b.vuaDat = 1; } // + quân NPC trận thật (cùng đồng hồ)
+        if (this.tk && this.tk.bots) for (const b of this.tk.bots.values()) if (b.dhBot !== D.id) { b.buf = []; b.dhBot = D.id; } // soát 06/11: con không có trong tin này giữ mốc đồng hồ cũ -> vẽ sai
+        if (this.tk && this.tk.binh) for (const b of this.tk.binh.values()) if (b.dhBot !== D.id) { b.buf = []; b.dhBot = D.id; } // + quân NPC trận thật (cùng đồng hồ)
       }
       else if (ts > D.last) {
         // tin theo nhịp 100 ms (không có dấu tin báo đòn d, cách tin theo nhịp trước ≥ 80 ms — chủ trận bản cũ không đánh dấu): đo khoảng cách mốc +
@@ -1182,16 +672,10 @@ export class World {
         nho = BOT_NHO ** Math.min(10, kc / 0.1); D.last = ts;
       }
       const age = now - ts; D.off = Math.min(D.off, age); D.lag = Math.max(D.lag * nho, age - D.off);
-      if (e.dhBot !== D.id) { e.dhBot = D.id; e.buf = []; e.vuaDat = 1; } // xóa buf (đổi đồng hồ): mốc mới sau reset thì updateOther không kẹp, như người
+      if (e.dhBot !== D.id) { e.dhBot = D.id; e.buf = []; }
       const z = e.buf[e.buf.length - 1];
       if (z && ts <= z.ts) continue; // mốc đã có / tin cũ
-      // Snap dịch chuyển (mở rộng lưới snap của _moc sang bot TK, 01/12): mốc mới nhảy xa > NHAY_XA khỏi mốc trước trong ≤ 1,05 giây
-      // (đúng nhịp tin) thì đặt thẳng tới mốc mới, bỏ nội suy — chết về doanh / dịch chuyển không lướt. Ngựa nhanh nhất 310 px/s: nhảy
-      // > 600 đòi hỏi dt > 1,94 giây, vượt cửa 1,05 giây nên đợt tin thưa không bao giờ snap nhầm; ngưỡng 600 đã kiểm lại bằng tốc tối đa ×
-      // nhịp tin dài nhất (đo _dhBot lượt sosanh: lag max 1,31 giây, gap tb 0,28 — không có nhịp 2 giây; xem thêm BAO-CAO.md).
-      let snapMoi = false;
-      if (z && ts > z.ts && Math.hypot(x - z.x, (y - z.y) * 2) > NHAY_XA && ts - z.ts <= 1.05) { e.buf = []; e.vuaDat = 1; snapMoi = true; }
-      if (!snapMoi && z && ts - z.ts > D.gap * 1.5 + 0.05 && (z.x !== x || z.y !== y)) e.buf.push({ ...z, ts: ts - D.gap });
+      if (z && ts - z.ts > D.gap * 1.5 + 0.05 && (z.x !== x || z.y !== y)) e.buf.push({ ...z, ts: ts - D.gap });
       e.buf.push({ ts, x, y, dir, act, atkN, atk: atk === 2 ? "Attack2" : atk === 3 ? "Magic" : "Attack1", fight: !!fight, ngua: !!ngua });
     }
     if (e.buf.length > 60) e.buf.splice(0, e.buf.length - 60);
@@ -1208,10 +692,6 @@ export class World {
   // đánh). Đòn mới (atkN đổi) đánh lại từ khung đầu, đánh hết đòn mới đổi động tác khác.
   updateOther(e, dt) {
     e.t += dt;
-    const diDung = diEm("dung"), diQuay = diEm("quay"); // DI-EM: cờ từng cách, đọc 1 lần / bước
-    const xCu = e.x, yCu = e.y, vtCu = e.vt, datMoi = !!e.vuaDat; // kẹp tốc độ vẽ (độ mượt bước 2): vị trí + đồng hồ trước bước này
-    if (datMoi && diQuay) xoaHuongEm(e); // DI-EM: dịch chuyển thì gieo lại hướng từ mốc mới
-    if (datMoi && diDung) e._duoiEm = 0; // DI-EM: dịch chuyển thì hết đuổi theo
     const B = e.buf; if (!B.length) return;
     // thời điểm vẽ (đồng hồ người đó): bám êm thời điểm nên vẽ (buocVe — không nhảy lùi khi tin tới muộn, không nhảy tới khi tin tới lại)
     // người đó đang đứng yên (2 mốc cuối trùng chỗ — độ mượt bước 1, 13/11 tối): đồng hồ vẽ chạy theo thời gian thật, không dừng ở mốc cuối (lúc đứng yên mốc chỉ tới
@@ -1228,24 +708,15 @@ export class World {
       e.x = a.x + (b.x - a.x) * k; e.y = a.y + (b.y - a.y) * k;
       moving = Math.hypot(b.x - a.x, b.y - a.y) > 2;
       if (moving) e.chayLuc = this.time;
-      if (moving) e.dir = diQuay ? huongEm(e, b.x - a.x, (b.y - a.y) * 2) : dirOf(b.x - a.x, (b.y - a.y) * 2);
-    } else { e.x = a.x; e.y = a.y; if (diDung) e._duoiEm = 0; }
-    // Kẹp tốc độ vẽ (độ mượt bước 2, 29/11): vị trí vẽ nhảy quá VE_CAP trong 1 bước thì giữ lại ở VE_CAP và lùi đồng hồ vẽ theo tỉ lệ để đuổi êm ở bước sau; mốc mới sau reset thì không kẹp. Bot Tống Kim cũng bị kẹp như người (gộp luật vẽ 01/12): bot không có e.vt riêng — đồng hồ vẽ là _dhBot chung (_veBot), e.vt không tồn tại (tkTaoBot không đặt) nên điều kiện vtCu != null cũ làm kẹp không bao giờ chạy cho bot; kẹp bot chỉ theo vị trí vẽ, không lùi đồng hồ chung (lùi chung sẽ làm chậm cả trận). Mốc mới sau reset (vuaDat do _mocBot đặt khi xóa buf) thì không kẹp, như người.
-    // DI-EM dừng êm: đuổi theo thì trần co dần (capEm); đuôi đuổi theo (còn < VE_CAP sau khi
-    // đã kẹp) vẫn co tiếp — sàn capEm 5 px nên dưới 5 px thì đặt nốt luôn, không rề rà.
-    // Hết đuổi (đứng ở mốc / dịch chuyển) thì cờ tắt, bước thường sau đó không bị co.
-    if (!e.vuaDat && (vtCu != null || e.tkb)) { const dd = Math.hypot(e.x - xCu, e.y - yCu); let cap = VE_CAP; if (diDung) { if (dd > VE_CAP) { cap = capEm(dd); e._duoiEm = 1; } else if (e._duoiEm) cap = capEm(dd); } if (dd > cap) { const kk = cap / dd; e.x = xCu + (e.x - xCu) * kk; e.y = yCu + (e.y - yCu) * kk; if (vtCu != null) e.vt = vtCu + (e.vt - vtCu) * kk; } } else e.vuaDat = 0;
-    // Pha chạy theo quãng đường THẬT SỰ ĐÃ VẼ trong bước này (sau kẹp VE_CAP): e.t vẫn chạy theo giờ thật cho đòn / nhảy / đứng,
-    // còn e.tChay chỉ nhích theo ldist đã vẽ — chân không chạy tại chỗ lúc bị kẹp / chờ mốc, không reset về khung 0 mỗi lần
-    // chạy -> đứng -> chạy (setAct vẫn reset e.t như cũ). Mốc mới sau reset thì pha về 0, khỏi nhảy khung.
-    if (datMoi) e.tChay = 0; else e.tChay = (((e.tChay || 0) + ldist(xCu, yCu, e.x, e.y) / RUN) % DUR.run + DUR.run) % DUR.run;
+      if (moving) e.dir = dirOf(b.x - a.x, (b.y - a.y) * 2);
+    } else { e.x = a.x; e.y = a.y; }
     e.fight = a.fight;
-    if (a.act === "attack" && a.atkN !== e.atkN) { e.atkN = a.atkN; e.attack = a.atk; e.dir = a.dir; if (diQuay) xoaHuongEm(e); e.act = "attack"; e.t = 0; return; }
+    if (a.act === "attack" && a.atkN !== e.atkN) { e.atkN = a.atkN; e.attack = a.atk; e.dir = a.dir; e.act = "attack"; e.t = 0; return; }
     if (e.act === "attack" && e.t < (e.tkb && e.atkDur ? e.atkDur : DUR.attack)) return; // bot Tống Kim: độ dài đòn theo tốc đánh của bot (tkbot.js tkTaoBot)
     if (a.act === "jump") { e.jumpN = a.atkN | 0; this.setAct(e, "jump"); return; } // khinh công của người khác: số vòng nhảy đi kèm mốc (main.js)
     // dừng ngắn (< GIU_CHAY — giữa 2 mốc gần trùng, tin tới chậm) mà người đó không báo ngồi / chết / bị đánh: giữ động tác chạy, không chớp chạy -> đứng -> chạy
     const giuChay = !moving && !["sit", "die", "hurt"].includes(a.act) && a.act !== "attack" && this.time - (e.chayLuc ?? -9) < GIU_CHAY;
-    if (!moving && !giuChay) { e.dir = a.dir; if (diQuay) xoaHuongEm(e); }
+    if (!moving && !giuChay) e.dir = a.dir;
     this.setAct(e, moving || giuChay ? "run" : ["sit", "die", "hurt"].includes(a.act) ? a.act : "stand");
   }
 
@@ -1254,42 +725,28 @@ export class World {
     _nhipGio(this.P, performance.now()); // bẫy bản nhái (đầu file): tên miền nhà -> thôi ngay
     this.time += dt;
     this.updateHero(dt);
-    // bụi dưới chân (MAP_DEP): chạy được 50 px logic thì bốc 1 cụm, tối đa 30 cụm cùng lúc
-    const dep = depCua(this);
-    if (dep && dep.bui) {
-      const p = this.player;
-      if (p.act === "run" && p.hp > 0) {
-        const dx = p.x - this._buiX, dy = (p.y - this._buiY) * 2;
-        this._buiD += Math.hypot(dx, dy); this._buiX = p.x; this._buiY = p.y;
-        if (this._buiD > 50) { this._buiD = 0; if (this._bui.length < 30) this._bui.push({ x: p.x + rnd(-8, 8), y: p.y + rnd(-2, 3), t: 0, r: rnd(8, 12) }); }
-      } else { this._buiX = p.x; this._buiY = p.y; this._buiD = 0; }
-    }
-    { const giu = []; for (const b of this._bui) { b.t += dt; if (b.t < 0.8) giu.push(b); } this._bui = giu; }
     this.demHao();
-    const _tMob = performance.now();
     for (const m of this.mobs) this.updateMob(m, dt);
     for (const m of this.dongMinh) this.updateMob(m, dt);
-    this._msMob = performance.now() - _tMob; // counter chặng A
     this.separate();
     // quái chết: mờ dần rồi bỏ; giữ đủ số quái
-    { const giu = []; for (const m of this.mobs) if (m.alive || m.coc || m.tkb || m.tkn || m.deadT < 2.5) giu.push(m); this.mobs = giu; } // cọc đảo Tẩy Tủy giữ lại để mọc lại; bot / người phe kia Tống Kim: tongkim.js giữ danh sách
-    if (this.dongMinh.length) { const giu = []; for (const m of this.dongMinh) if (m.alive || m.tkb || m.deadT < 2.5) giu.push(m); this.dongMinh = giu; }
+    this.mobs = this.mobs.filter((m) => m.alive || m.coc || m.tkb || m.tkn || m.deadT < 2.5); // cọc đảo Tẩy Tủy giữ lại để mọc lại; bot / người phe kia Tống Kim: tongkim.js giữ danh sách
+    if (this.dongMinh.length) this.dongMinh = this.dongMinh.filter((m) => m.alive || m.tkb || m.deadT < 2.5);
     if (this.diem && !this.suKien && (this._xaT = (this._xaT || 0) + dt) > 2) { this._xaT = 0; this.boQuaiXa(); }
     if (this.respawnT == null) this.respawnT = 0;
-    let alive = 0; for (const m of this.mobs) if (m.alive && !m.boss) alive++; // sau boQuaiXa (no co the bo quai) — dem bang vong lap, khong loc mang
+    const alive = this.mobs.filter((m) => m.alive && !m.boss).length;
     if (alive < this.cap && !this.dev.noSpawn && !this.suKien && this.zone.m && this.zone.m.length) { this.respawnT -= dt; if (this.respawnT <= 0) { this.spawnMob(false); this.respawnT = rnd(...RESPAWN) / Math.max(1, this.cap - alive); } }
-    for (const n of this.npcs) { n.t += dt; if (n.type === "thanlong") this.tickThanLong(n, dt); }
+    for (const n of this.npcs) n.t += dt;
     for (const e of this.others.values()) this.updateOther(e, dt);
     for (const e of this.ptKhac.values()) this.updateOther(e, dt);
     if (this.phanThan.length) this.capNhatPhanThan(dt);
     for (const t of this.texts) { t.t += dt; t.y -= 38 * dt; }
     if (this.drops.length) this.updateDrops(dt);
     if (this.shots.length) this.updateShots(dt);
-    const _tVc = performance.now();
     if (this.P.vc) this.vcUpdate(dt);
-    this._msVc = performance.now() - _tVc; // counter chặng A
-    { const giu = []; for (const f of this.fxs) { f.t += dt; if (f.t < f.dur) giu.push(f); } this.fxs = giu; }
-    { let w = 0; const T = this.texts; for (let i = 0; i < T.length; i++) if (T[i].t < 1.1) T[w++] = T[i]; T.length = w; } // F3: loc texts tai dung vi tri goc (SAU updateDrops/Shots/vcUpdate) — nen chat trong, khong cap phat mang moi
+    for (const f of this.fxs) f.t += dt;
+    if (this.fxs.length) this.fxs = this.fxs.filter((f) => f.t < f.dur);
+    this.texts = this.texts.filter((t) => t.t < 1.1);
   }
 
   // đếm hao mòn: ra đòn = atkN tăng (đòn thường + chiêu); vùng bản đồ client 512 × 1024 logic = 512 × scale điểm bản đồ web mỗi chiều
@@ -1378,7 +835,7 @@ export class World {
     // tamDung (main.js loadZone — anh 31/10 khuya "về thành nó chạy thẳng ra mộc nhân Ba Lăng"): vào thành lúc tự đánh đang bật thì tạm
     // dừng như thế tới khi bấm bật lại (đánh mộc nhân) hoặc ra bãi. Boss thế giới ở thôn / thành (anh 02/11 — ngoài cổng Ba Lăng / Biện Kinh):
     // đang tạm dừng mà boss còn sống đứng gần (bossGan) thì vẫn tự đánh, chỉ nhắm boss (nearestMob)
-    const tu = this.auto && !this.holdMove && (!this.tamDung || !!this.bossGan(false) || !!this.nhimGan(false) || !!this.tvDoiThuSong()); // tỷ võ (40-tyvo-cham-do): đang đấu thì tự đánh vẫn chạy trong thành — chỉ nhắm đối thủ (nearestMob), không đánh mộc nhân
+    const tu = this.auto && !this.holdMove && (!this.tamDung || !!this.bossGan(false) || !!this.nhimGan(false));
     if (this.P.vc && tu && p.atkT <= 0 && this.autoBuff()) return; // Trợ Thủ: tự dùng bùa / bật vòng sáng / bùa hại trước
     // đang đi tới NPC: đủ gần (70 logic) hoặc đã tới ô đi được gần NPC nhất thì đứng lại, quay mặt, mở hội thoại
     if (p.talkTo) {
@@ -1400,7 +857,7 @@ export class World {
     }
     const theoDi = tu && !p.manual && this.theoSau(p); // theo sau: đang chạy lại gần người đang theo thì chưa tìm đồ / quái
     // đánh cùng mục tiêu ở bãi quái chung / Vượt Ải (anh 02/11): đội trưởng đổi con thì đổi theo ngay (giữa 2 đòn, không đang nhặt đồ)
-    if (!theoDi && tu && !p.manual && !p.loot && p.target && p.act !== "attack" && !p.cast) { const muc = this.mucDoi(); if (muc && muc !== p.target && !this.laTv(p.target)) { p.target = muc; p.tgtT = 0; p.tgtD = null; p.path = null; } } // tỷ võ (40): đang nhắm đối thủ thì không đổi sang mục tiêu đội — giữ đối thủ tới hết trận
+    if (!theoDi && tu && !p.manual && !p.loot && p.target && p.act !== "attack" && !p.cast) { const muc = this.mucDoi(); if (muc && muc !== p.target) { p.target = muc; p.tgtT = 0; p.tgtD = null; p.path = null; } }
     if (!theoDi && !PK && !p.loot && !p.goal && tu && !p.manual && this.drops.length && (!p.target || p.hp > p.hpMax * NHAT_MAU)) {
       const th = this.theo ? this.theo() : null, d = this.nearestLoot(th && th.theo ? [th.x, th.y, THEO_NHAT - 60] : null); // theo sau: vật gần người đang theo
       if (d) this.goLoot(d, false);
@@ -1434,11 +891,11 @@ export class World {
       // trong tầm là đánh — đạn (võ công, ám khí) bay qua vật cản nên không cần đường thẳng trống (bản trước phải chạy vòng tìm góc trống).
       // Đứng trong khu an toàn: chưa đánh — con ở ngoài thì đi ra khỏi cổng rồi mới đánh (như client: qua trap cổng mới sang trạng thái chiến
       // đấu); con cũng ở trong khu an toàn thì bỏ, báo
-      if (p.an && this.map.an(m.x, m.y) && !this.laTv(m)) { p.target = null; p.path = null; this.setAct(p, "stand"); this.skMsg("Khu vực an toàn — cấm đánh nhau. Muốn đánh thì ra ngoài."); return; }
-      const inRange = d <= reach + m.radius && (!p.an || this.laTv(m));
+      if (p.an && this.map.an(m.x, m.y)) { p.target = null; p.path = null; this.setAct(p, "stand"); this.skMsg("Khu vực an toàn — không thể chiến đấu"); return; }
+      const inRange = d <= reach + m.radius && !p.an;
       if (inRange && (p.atkT > 0 || (plan && plan.wait))) { p.path = null; p.dir = dirOf(m.x - p.x, (m.y - p.y) * 2); this.setAct(p, "stand"); if (p.atkT > 0) p.atkT -= dt * K; return; }
       if (inRange && plan) { p.path = null; this.castStart(plan.id, plan.lv, m, null); return; }
-      if (inRange) { if (!p.voHinh) p.hideUntil = 0; p.path = null; p.blur = false; p.dir = dirOf(m.x - p.x, (m.y - p.y) * 2); this.setAct(p, "attack"); p.attack = p.attack === "Attack1" ? "Attack2" : "Attack1"; p.atkN = (p.atkN || 0) + 1; p.hitDone = false; this.P.audio.missile(1, 0, 0.5); return; }
+      if (inRange) { p.hideUntil = 0; p.path = null; p.blur = false; p.dir = dirOf(m.x - p.x, (m.y - p.y) * 2); this.setAct(p, "attack"); p.attack = p.attack === "Attack1" ? "Attack2" : "Attack1"; p.atkN = (p.atkN || 0) + 1; p.hitDone = false; this.P.audio.missile(1, 0, 0.5); return; }
       // tìm lại đường theo nhịp 0,4 s (quái di chuyển) hoặc ngay khi đã đi hết đường mà chưa tới tầm đánh
       p.repath = (p.repath || 0) - dt;
       if (p.repath <= 0 || !p.path || !p.path.length) {
@@ -1446,18 +903,12 @@ export class World {
         const path = this.map.path(p.x, p.y, m.x, m.y, 6000);
         if (path) p.path = path; else { p.path = []; if (!p.manual) { this.boMuc(m); p.target = null; } }
       }
-    } else if (p.goal && !p.path) { p.goal = null; p.manual = false; this._linkDich = false; } // đích không còn đường: bỏ luôn cờ tay để khỏi kẹt trạng thái
+    } else if (p.goal && !p.path) p.goal = null;
     const x0 = p.x, y0 = p.y;
     if (p.path && p.path.length) {
-      if (this.follow(p, p.path, this.tocEp != null ? this.tocEp : RUN * (1 + (p.moveSpeed || 0) / 100) * K, dt)) { p.path = null; if (p.goal) { p.goal = null; p.manual = false; } this._linkDich = false; } // tới đích: lệnh đi theo link tọa độ coi như xong
+      if (this.follow(p, p.path, this.tocEp != null ? this.tocEp : RUN * (1 + (p.moveSpeed || 0) / 100) * K, dt)) { p.path = null; if (p.goal) { p.goal = null; p.manual = false; } } // "Tốc độ di chuyển +%": giày, ngựa; đường đua: tốc cố định (tocEp — duangua.js)
       this.setAct(p, "run");
     } else this.setAct(p, "stand");
-    // Pha chạy của nhân vật mình theo quãng đường THẬT follow() vừa đi được trong bước này
-    // (cùng công thức updateOther, modulo DUR.run để khớp duration DUR.run ở drawHeroBody):
-    // trượt dọc tường thì chỉ tính phần đã trượt được; đứng yên thì không nhích. x0/y0 chụp trước
-    // follow() nên dịch chuyển / khinh công / lướt ở nhánh khác và cú kéo của unstick() (chạy sau)
-    // đều không lọt vào đây.
-    p.tChay = (((p.tChay || 0) + ldist(x0, y0, p.x, p.y) / RUN) % DUR.run + DUR.run) % DUR.run;
     this.unstick(p, x0, y0, dt);
   }
 
@@ -1505,14 +956,13 @@ export class World {
     const dv = this.tk && ((m.tkb && !m.tkq) || m.tkn) ? Math.max(1, Math.round(d.v * (this.tk.hs > 0 ? this.tk.hs : 1))) : d.v; // Tống Kim: hút theo sát thương đã nhân hệ số PK (soát 05/11); quân NPC (tkq) không nhân
     if (!d.miss && hs > 0 && p.hp > 0) p.hp = Math.min(p.hpMax, p.hp + ((dv * hs) / 100) * this.hoiK());
     if (!d.miss && hn > 0 && p.hp > 0) p.mp = Math.min(p.mpMax, p.mp + (dv * hn) / 100);
-    if (!d.miss && d.doc > 0 && m.alive && !m.tkn && !this.laTv(m)) this.docDon(m, d.doc); // người phe kia: không gắn độc lên bản chọn mục tiêu (không ai trừ — dồn mãi); đối thủ tỷ võ cũng vậy (đợt 1: chỉ sát thương trực tiếp qua rơ-le)
+    if (!d.miss && d.doc > 0 && m.alive && !m.tkn) this.docDon(m, d.doc); // người phe kia: không gắn độc lên bản chọn mục tiêu (không ai trừ — dồn mãi)
     if (!d.miss && this.P.fx) { this.spawnFx(id, m); const snd = this.P.fx.sound(id); if (snd) this.P.audio.play(snd, 0.6); }
   }
   // độc của đòn thường ("Độc sát - ngoại công: +N điểm/lần" của đồ — anh 30/10 "các dòng của đồ xanh phải có tác dụng như client"): engine
   // KNpcAttribModify gắn độc của đồ N điểm mỗi 10 vòng trong 60 vòng (defPOISON_DAMAGE_INTERVAL / TIME) — bản trước trừ ngay 1 lần N (chỉ 1/6).
   // Mỗi đòn trúng 1 lớp độc như chiêu (vocong.js mobTick); chưa có võ công (P.vc) thì trừ ngay
   docDon(m, v, pt) { // pt: chỉ số phân thân ra đòn (nhanvatmay.js — lớp độc ghi nguồn, vocong.js mobTick)
-    if (m.npc) return; // NPC nhân vật mẫu: độc không mô hình phía máy chủ — không gắn lớp độc (máy chủ không trừ)
     if (!this.P.vc) return this.hit(pt || this.player, m, { v, poison: true });
     const ev = 10 * TICK, layer = { v, until: this.time + 60 * TICK + ev / 2, ...(pt ? { pt } : {}) }, P0 = m.poison && m.poison.until > this.time ? m.poison : null; // dư nửa nhịp: đủ 6 lần (vocong.js)
     m.poison = P0 ? { ...P0, list: [...P0.list, layer], every: Math.min(P0.every, ev), until: Math.max(P0.until, layer.until) } : { list: [layer], every: ev, next: this.time + ev, until: layer.until };
@@ -1542,9 +992,6 @@ export class World {
   // bãi — m.boss; loại quái đặc biệt về sau gắn m.dacBiet), không có mới tới quái thường
   nearestMob() {
     const p = this.player, A = this.hero.auto && this.hero.auto.danh, pt = this.diemTd(), th = this.auto && this.theo ? this.theo() : null;
-    // Tỷ võ (40-tyvo-cham-do): đang đấu thì Tự đánh chỉ nhắm đối thủ — như quái, kể cả trong thành đang tamDung. Bỏ qua theo đúng cơ chế boQua của quái (không tới được thì thôi 1 lúc). Hết trận: tvDoiThuSong() null nên không còn là mục tiêu.
-    const tv = this.tvDoiThuSong();
-    if (tv && !this.boQua(tv)) return tv;
     // Hoạt động (anh 04/11 lượt 25 — "vào phong hoả hay các hoạt động như boss, khi nào mình bật auto chuyên biệt cho hoạt động lên, thì nó chỉ tự đánh
     // trong phạm vi 500-600 thôi, như v ng chơi kéo đi đâu cũng k bị khựng, khi nào quái tới phạm vi mới đánh"; "auto trong phong hoả rất lạ, nó cứ chạy
     // đi đâu ấy"): Phong Hỏa có bật Trợ Thủ "ở lại trận" / đứng gần boss thế giới (hoatDong) -> chỉ con trong hdR() quanh chỗ nhân vật đang đứng — không
@@ -1682,7 +1129,7 @@ export class World {
     if (this.pkLuiBo && pct >= K.vePct) this.pkLuiBo = false;
     if (!this.pkLuiDang && !this.pkLuiBo && pct < K.vePct) {
       this.pkLuiDang = true; this.pkVe = !an ? [p.x, p.y, this.time] : null;
-      p.target = null; p.path = null; p.goal = null; this.pkLuiRe = 0; this.pkLuiMax = pct; this.pkLuiT = this.pkLuiT0 = this.time; this.skMsg("Sinh lực thấp rồi — về doanh ngay, đừng cố.");
+      p.target = null; p.path = null; p.goal = null; this.pkLuiRe = 0; this.pkLuiMax = pct; this.pkLuiT = this.pkLuiT0 = this.time; this.skMsg("Sinh lực thấp — về doanh");
     } else if (this.pkLuiDang && pct >= Math.max(K.ra, K.vePct + 1)) { this.pkLuiDang = false; p.path = null; if (this.pkVe) this.pkVe[2] = this.time; }
     // đang lui: main.js autoDrink uống tới mức ra lại; máu không lên PK_LUI_CHO giây (hết thuốc…) hoặc cả lần quá PK_LUI_TOI giây (chỉ hồi nhỏ giọt) thì
     // thôi chờ, ra trận lại (soát 06/11: chờ đủ K.ra mà không gì hồi tới đó -> treo máy đứng ở doanh cả trận). Bị đánh tụt máu trên đường về thì mốc so
@@ -1691,7 +1138,7 @@ export class World {
       if (pct < (this.pkLuiMax ?? pct)) this.pkLuiMax = pct;
       if (pct > this.pkLuiMax + 0.5) { this.pkLuiMax = pct; this.pkLuiT = this.time; }
       else if (this.time - (this.pkLuiT ?? this.time) > PK_LUI_CHO || this.time - (this.pkLuiT0 ?? this.time) > PK_LUI_TOI) {
-        this.pkLuiDang = false; this.pkLuiBo = pct < K.vePct; p.path = null; if (this.pkVe) this.pkVe[2] = this.time; this.skMsg("Sinh lực không lên — ra trận lại đi, đứng đây làm gì.");
+        this.pkLuiDang = false; this.pkLuiBo = pct < K.vePct; p.path = null; if (this.pkVe) this.pkVe[2] = this.time; this.skMsg("Sinh lực không lên — ra trận lại");
       }
     }
     if (!this.pkLuiDang) {
@@ -1716,7 +1163,7 @@ export class World {
   neDi(p, pt) {
     const b = this.mobs.find((m) => m.alive && this.neBoss(m) && ldist(p.x, p.y, m.x, m.y) <= (m.vision || 400) + NE_THEM);
     if (!b) return false;
-    const bao = () => { if (this._neBao !== b) { this._neBao = b; this.P.hud.msg(`Trợ Thủ: né ${b.name} — sang chỗ khác mà đánh, đừng đâm đầu vào.`); } };
+    const bao = () => { if (this._neBao !== b) { this._neBao = b; this.P.hud.msg(`Trợ Thủ: né ${b.name} — sang chỗ khác đánh quái`); } };
     if (pt) { this.tdI++; const q = this.diemTd(); if (q && this.walkTo(q[0], q[1])) { bao(); return true; } return false; }
     const A = this.hero.auto.danh, R = (b.vision || 400) + NE_XA, a0 = Math.atan2((p.y - b.y) * 2, p.x - b.x);
     for (const da of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, Math.PI]) {
@@ -1754,7 +1201,7 @@ export class World {
     // đội (m.vaDoi — vadoi.js, anh 31/10) cũng vậy: máy chủ bãi chọn mục tiêu từng con, chưa có mục tiêu thì đứng (máy chủ bãi báo vị trí)
     const p = m.btg || m.vaDoi ? m.muc || BTG_TRONG : this.player, minh = p === this.player;
     // ẩn thân / đứng trong khu an toàn của thôn / thành (anh 02/11 — trạng thái phi chiến đấu): quái không thấy, bỏ đuổi về chỗ
-    const alive = p.hp > 0, spk = this.P.vc ? this.mobSpeedK(m) : 1, seen = alive && !p.voHinh && !(p.hideUntil > this.time) && !this.map.an(p.x, p.y);
+    const alive = p.hp > 0, spk = this.P.vc ? this.mobSpeedK(m) : 1, seen = alive && !(p.hideUntil > this.time) && !this.map.an(p.x, p.y);
     // quân Phong Hỏa có chiêu (vocong.js ganChieuDs — anh 04/11 lượt 25): chiêu vào người chơi ở tầm chiêu (m.reach), đánh NPC phe kia đòn thường ở tầm cũ
     const tam = p.kind === "mob" && m.reachNpc ? m.reachNpc : m.reach;
     if (m.vaDoi) { m.aggro = !!m.muc && seen; m.leash = false; }
@@ -1864,36 +1311,15 @@ export class World {
   // chồng quá nửa thân cũng đẩy (trước con đang đánh không bị đẩy)
   separate() {
     const L = [...this.mobs, ...this.dongMinh].filter((m) => m.alive && !m.dummy && !m.ngoai && !m.tkn); // quái chung vẽ theo chủ bãi (m.ngoai): chủ bãi đã đẩy; người phe kia Tống Kim: chỗ của họ
-    // Bot nhẹ 13/12/2026 (spatial hash kiểu Unity Capacity1000): trước so mọi cặp O(N²) mỗi khung
-    // (128 bot ≈ 8.128 cặp/khung). Nay băm vào ô lưới cạnh = need lớn nhất, chỉ so cặp trong 9 ô kề;
-    // tọa độ ô dùng (x, 2y) đúng metric ldist nên cặp nào d < need đều nằm trong 9 ô kề — không sót cặp.
-    let cell = BOT_GIAN;
-    for (const m of L) { const r = (m.radius || 0) * 1.6; if (r > cell) cell = r; }
-    const grid = new Map();
-    for (let i = 0; i < L.length; i++) {
-      const k = (Math.floor(L[i].x / cell) + 512) * 8192 + Math.floor((L[i].y * 2) / cell) + 512; // khóa số, tránh chuỗi (đo nhanh hơn)
-      const arr = grid.get(k); if (arr) arr.push(i); else grid.set(k, [i]);
-    }
-    for (let i = 0; i < L.length; i++) {
-      const gx = Math.floor(L[i].x / cell), gy = Math.floor((L[i].y * 2) / cell);
-      for (let ox = -1; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++) {
-        const arr = grid.get((gx + ox + 512) * 8192 + gy + oy + 512); if (!arr) continue;
-        for (const j of arr) { if (j <= i) continue;
+    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
       // 2 bot Tống Kim (anh 06/11 "đứng chụm vào hết, vèo cái chết sạch"): giãn tới BOT_GIAN, đẩy nhẹ cả lúc đang đánh (bản trước 22 điểm như quái)
-      const a = L[i], b = L[j], bb = !!(a.tkb && b.tkb && a.tkPhe === b.tkPhe), need = bb ? BOT_GIAN : (a.radius + b.radius) * 0.8; // cùng phe (2 phe khác nhau vẫn áp sát đánh nhau được)
-      // Bỏ cặp xa ngay bằng khoảng cách bình phương (d² = dx² + (2*dy)², đúng định nghĩa ldist): tránh hypot + góc đẩy + walkable cho cặp không bao giờ chạm nhau.
-      // Ngưỡng là đúng need của cặp nên cặp gần đi đúng đường cũ; radius lạ/NaN thì so sánh bình phương sai (NaN) -> rơi xuống đường cũ như trước.
-      const ddx = b.x - a.x, ddy2 = (b.y - a.y) * 2;
-      if (ddx * ddx + ddy2 * ddy2 >= need * need) continue;
-      const d = ldist(a.x, a.y, b.x, b.y);
+      const a = L[i], b = L[j], bb = !!(a.tkb && b.tkb && a.tkPhe === b.tkPhe), d = ldist(a.x, a.y, b.x, b.y), need = bb ? BOT_GIAN : (a.radius + b.radius) * 0.8; // cùng phe (2 phe khác nhau vẫn áp sát đánh nhau được)
       if (d >= need) continue;
       const g = ((a.uid * 7 + b.uid * 13) % 16) * (Math.PI / 8), [ux, uy] = d < 0.001 ? [Math.cos(g), Math.sin(g) / 2] : [(b.x - a.x) / d, (b.y - a.y) / d];
       const push = bb ? (need - d) * 0.06 : (need - d) / 2, dx = ux * push, dy = uy * push, sat = !bb && d < need / 2;
       const day = (m) => (bb ? m.act === "run" : m.act !== "attack" || sat); // 2 bot cùng phe: chỉ con đang chạy
       if (day(a) && this.map.walkable(a.x - dx, a.y - dy)) { a.x -= dx; a.y -= dy; }
       if (day(b) && this.map.walkable(b.x + dx, b.y + dy)) { b.x += dx; b.y += dy; }
-        }
-      }
     }
   }
 
@@ -1902,18 +1328,7 @@ export class World {
   // anh 16/11 — đánh boss phải đứng gần: người ra đòn là mình / phân thân thì phải cách boss ≤ BOSS_TAM (đơn vị client) + thân + 40 dư (đạn bay, boss chạy);
   // nguồn khác (quái, không rõ) không xét
   ganBoss(src, m) { const a = src && (src === this.player || src.pt) ? src : null; return !a || !Number.isFinite(a.x) || ldist(a.x, a.y, m.x, m.y) <= BOSS_TAM * SCALE + (m.radius || 0) + 40; }
-  hit(src, dst, dmg, sk) { // sk: mã chiêu của đòn (npcHit) — đòn thường: 0 / không có
-    // tàng hình test1/test2 (tang-hinh.js): đang ẩn thì không nhận bất kỳ sát thương nào, không chết được — kể cả đòn đang bay, độc,
-    // Tống Kim (tkTrungThang cũng qua đây). Mọi sát thương vào mình đều qua hit() nên chặn ở đây là chặn hết.
-    if (dst === this.player && dst.voHinh) return;
-    // tàng hình — chiều đi (Huy chốt 29/11/2026): đang ẩn thì không gây sát thương cho bất cứ ai (người, bot, quái, boss) — kể cả
-    // đòn thường, chiêu, độc, phản đòn; phân thân của mình cũng vậy. Tắt tàng hình thì đánh lại bình thường ngay.
-    if (dst !== this.player && this.player.voHinh && (src === this.player || (this.phanThan && this.phanThan.includes(src)))) return;
-    // link chat (28/11/2026 — Q6): đang đi theo link tọa độ mà trúng đòn thật (mất máu, không phải độc / phản đòn / né / hụt) thì dừng, không đi tiếp
-    if (dst === this.player && this._linkDich && dmg && dmg.v > 0 && !dmg.poison && !dmg.reflect && !dmg.miss && !dmg.none) {
-      const p = this.player; this._linkDich = false; p.goal = null; p.path = null; p.manual = false;
-      if (this.P && this.P.hud) this.P.hud.msg("Bị đánh trúng — dừng đi theo link tọa độ.");
-    }
+  hit(src, dst, dmg) {
     if (dst.coc && !dst.alive) return; // cọc đảo Tẩy Tủy đã vỡ, chờ mọc lại
     // boss (auto.js laBoss): đòn từ xa hơn BOSS_TAM không tính — bắn chiêu vào đất từ xa, vòng sáng hại… (anh 16/11); độc / phản đòn đã dính từ trước vẫn tính
     // quản trị bật "Một đòn chết" (công cụ thử): đánh từ xa cũng tính (anh 18/11 — siêu boss không chết 1 đòn trên máy thật)
@@ -1921,8 +1336,6 @@ export class World {
     // công cụ thử "Một đòn chết" (anh 18/11 "tất cả quái boss admin đều có thể 1 đòn chết"): bot / quân Tống Kim (máu chung máy chủ — người chơi phe kia không tính)
     if (this.dev.oneHit && dst.tkb && src === this.player) dmg = { v: Math.max(1, Math.ceil(Math.max(dst.hp || 0, dst.hpMax || 0) * 2)), crit: true };
     if (dst.tkb || dst.tkn) return this.tkHit(src, dst, dmg); // Tống Kim: bot (máu chung ở máy chủ) / người phe kia (đòn thường gửi thẳng) — tkbot.js
-    if (dst.tvDoi && !dst.npc) return this.tvHit(src, dst, dmg); // Tỷ võ (mảnh 7): đối thủ người thật — gửi thẳng qua rơ-le tvn/tvt, máy mình không trừ máu họ
-    if (dst.npc) return this.npcHit(src, dst, dmg, sk); // NPC nhân vật mẫu (may-chu/npc-choi.js): máu thật ở máy chủ — chỉ báo sự kiện, không trừ máu ở máy mình
     // đòn của phân thân (src.pt — nhanvatmay.js, anh 05/11): không đánh mộc nhân / cọc, boss thế giới, nhím, quái canh cây nhiệm vụ, quân Phong Hỏa
     const pt = !!(src && src.pt);
     if (pt && dst.kind === "mob" && (dst.dummy || dst.btg || dst.nhim || dst.mcv || dst.ph)) return;
@@ -1942,7 +1355,7 @@ export class World {
     // KNpc::ReceiveDamage: m_CurrentMana += m_CurrentDamage2Mana * nDamage / 100 (nDamage ≤ sinh lực còn)
     if (dst.kind === "hero" && dst.dmg2mana > 0 && dmg.v > 0 && dst.hp > 0) dst.mp = Math.min(dst.mpMax, dst.mp + Math.floor((Math.min(dmg.v, dst.hp) * dst.dmg2mana) / 100));
     dst.hp -= dmg.v;
-    this.text(dst, String(dmg.v), dst.kind === "hero" ? "#df6b58" : dmg.reflect ? "#d99a5e" : dmg.poison ? "#84d389" : dmg.crit ? "#ffd54a" : "#ffffff", dmg.crit); // v3: số dame trầm hơn, hợp tông mực + vàng
+    this.text(dst, String(dmg.v), dst.kind === "hero" ? "#ff6b5b" : dmg.reflect ? "#ffa94d" : dmg.poison ? "#8bff6a" : dmg.crit ? "#ffd54a" : "#ffffff", dmg.crit);
     if (dst.kind === "mob") {
       // Vượt Ải tổ đội: máy chủ bãi quyết con nào đuổi ai (vadoi.js chonMuc) — đánh trúng không tự lao vào / kéo nhóm ở máy mình
       if (!dst.vaDoi) { const moi = !dst.aggro; dst.aggro = true; dst.leash = false; if (moi) this.keoNhom(dst); }
@@ -1962,7 +1375,7 @@ export class World {
     } else {
       dst.sit = false;
       if (this.tk && src && src.tkRef != null) this.tkDon = { ref: src.tkRef, t: this.time }; // Tống Kim: người / bot vừa đánh mình (máy chủ cộng điểm người kết liễu)
-      if (dst.hp <= 0) { dst.hp = 0; if (this.P.vc) this.trigAuto("autodeathskill", null); this.setAct(dst, "die"); dst.deadT = 0; dst.target = null; this.deathPenalty(); if (this.tk && this.onTkChet) this.onTkChet(); if (this.tv && this.onTvChet) this.onTvChet(); return; }
+      if (dst.hp <= 0) { dst.hp = 0; if (this.P.vc) this.trigAuto("autodeathskill", null); this.setAct(dst, "die"); dst.deadT = 0; dst.target = null; this.deathPenalty(); if (this.tk && this.onTkChet) this.onTkChet(); return; }
       // chiêu 120 tự phát khi bị đánh (Thiếu Lâm Đại Thừa Như Lai Chú -> Sư Tử Hống) / khi sinh lực < 25 % (Côn Lôn Lưỡng Nghi Chân Khí)
       const keDanh = src && src.kind === "mob" ? src : this.tk && src && src.tkRef != null ? this.tkThucThe(src.tkRef) : null; // Tống Kim: người / bot vừa đánh (soát 05/11)
       if (this.P.vc && keDanh && !dmg.poison) { this.trigAuto("autoreplyskill", keDanh); if (dst.hp < dst.hpMax * 0.25) this.trigAuto("autorescueskill", keDanh); }
@@ -1973,60 +1386,13 @@ export class World {
     }
   }
 
-  // đòn của mình trúng NPC nhân vật mẫu (may-chu/npc-choi.js — Huy duyệt móc báo đòn 25/11/2026): máu thật của
-  // bot ở máy chủ, máy mình KHÔNG trừ (hp% lấy từ snapshot ở nhịp sau). Chỉ hiện số xem trước + xếp 1 báo sự
-  // kiện [seq, mã chiêu, x, y, thời điểm] vào npcHitQ để gửi kèm nhịp — KHÔNG gửi số sát thương, máy chủ tự
-  // tính sau khi kiểm tra chống giả. Đòn của phân thân / quái / người khác không báo (máy chủ không kiểm
-  // chứng được); đòn độc / phản đòn không báo (không mô hình phía máy chủ); đòn trượt chỉ hiện "Né".
-  npcHit(src, dst, dmg, sk) {
-    if (src !== this.player) return; // chỉ đòn của chính mình mới báo lên máy chủ
-    if (dmg.none || dmg.poison || dmg.reflect || !(dmg.v > 0) && !dmg.miss) return;
-    // Đòn trượt cũng báo (máy chủ tính là đòn hợp lệ, tốn hồi chiêu) — chỉ khác số hiện trên đầu bot.
-    if (this.npcHitQ.length < 40) this.npcHitQ.push([(this._npcHitSeq = (this._npcHitSeq || 0) + 1), sk | 0, Math.round(this.player.x), Math.round(this.player.y), Date.now()]);
-    if (dmg.miss) { this.text(dst, "Né", "#cfd8dc"); return; }
-    this.text(dst, String(dmg.v), dmg.crit ? "#ffd54a" : "#ffffff", dmg.crit);
-    this.P.audio.missile(1, 1, 0.55);
-  }
-
-  // Tỷ võ trong thành (mảnh 7, đợt 1): đòn của mình trúng đối thủ người thật — như
-  // tkHit nhưng không có phe/trận: nhân hệ số PvP của tỷ võ, gửi thẳng qua rơ-le
-  // "tvn" (máy chủ kiểm cặp đấu + hạn mức rồi chuyển "tvt"), máy mình KHÔNG trừ
-  // máu họ (máy họ trừ qua tvTrungThang). Chỉ sát thương trực tiếp; bùa hại /
-  // choáng / chậm / độc của chiêu không relay ở đợt 1 (misHit đã chặn ở vocong.js).
-  tvHit(src, dst, dmg) {
-    const minh = src === this.player;
-    if (!this.tv) return;
-    if (dmg.miss) { if (minh) this.text(dst, "Né", "#cfd8dc"); return; }
-    if (dmg.none || !(dmg.v > 0)) return;
-    const ref = src && src.tvRef != null ? src.tvRef : minh ? "" : null;
-    if (ref == null) return; // không rõ ai đánh (phân thân/quái): bỏ
-    const v = Math.max(1, Math.round(dmg.v * (this.tv.hs > 0 ? this.tv.hs : 1)));
-    if (this.tv.danhNguoi) this.tv.danhNguoi(dst.name, { v, crit: !!dmg.crit }, ref, dmg.reflect ? { ph: 1 } : undefined);
-    if (minh) this.text(dst, String(v), dmg.reflect ? "#ffa94d" : dmg.crit ? "#ffd54a" : "#ffffff", dmg.crit);
-  }
-  // Đòn của đối thủ tỷ võ trúng mình (tin "tvt" — máy chủ đã kiểm): trừ máu qua
-  // hit() như mọi sát thương vào mình (tàng hình/bất tử chặn ở hit). Bùa hại
-  // (st.bua) không áp ở đợt 1 — tkBuaMinh đòi this.tk; choáng/chậm/độc áp như TK.
-  tvTrungThang(t) {
-    const p = this.player; if (p.voHinh) return;
-    if (!this.tv || p.hp <= 0) return;
-    const d = { v: Math.max(0, t.v | 0), crit: !!t.crit };
-    const st = t.st || {};
-    if (d.v > 0) { this.guard({ series: -1, curse: [] }, p, d); this.hit({ tvRef: t.ref || t.tu || "" }, p, d); }
-    if (d.v > 0 && !st.ph && p.hp > 0) this.phanDon(this.tvDoiThu(), d); // phản đòn lên đối thủ (qua tvHit, cờ ph — không phản tiếp)
-    if (p.hp <= 0) return;
-    if (st.cg > 0) this.heroChoang(Math.min(st.cg, 27));
-    if (st.cm > 0) this.heroCham(Math.min(st.cm, 27));
-    if (Array.isArray(st.doc) && st.doc[0] > 0) this.heroDoc({ tvRef: t.ref || "" }, st.doc[0], { f: Math.min(st.doc[1] || 27, 54), e: Math.max(1, st.doc[2] || 9) });
-  }
-
   // quái chết: kinh nghiệm / ngân lượng / rơi đồ do máy chủ tính (25/10) — onKill(m) để main.js báo lên máy chủ
   kill(m) {
     if (m.tkb || m.tkn) return; // Tống Kim: máy chủ báo bot chết (tongkim.js), người phe kia tự báo
     // boss thế giới: máy chủ báo chết (bosstg.js) — không báo giết như quái thường, không đếm thủ lĩnh / tinh anh
-    if (m.btg) { m.alive = false; m.hp = 0; this.setAct(m, "die"); m.deadT = 0; this.P.audio.npc(m.type, "die", 0.6); if (this.player.target === m) this.player.target = null; this.text(m, "Boss thế giới ngã rồi!", "#ffd54a", true); return; }
+    if (m.btg) { m.alive = false; m.hp = 0; this.setAct(m, "die"); m.deadT = 0; this.P.audio.npc(m.type, "die", 0.6); if (this.player.target === m) this.player.target = null; this.text(m, "Hạ boss thế giới!", "#ffd54a", true); return; }
     // nhím Săn Nhím Béo Phì: máy chủ báo bị bắt (sannhim.js — m.ai = người bắt); thưởng máy chủ phát cho người ra đòn kết liễu
-    if (m.nhim) { m.alive = false; m.hp = 0; this.setAct(m, "die"); m.deadT = 0; this.P.audio.npc(m.type, "die", 0.6); if (this.player.target === m) this.player.target = null; if (m.ai && m.ai === this.hero.name) this.text(m, "Bắt được nhím rồi!", NHIM_MAU, true); return; }
+    if (m.nhim) { m.alive = false; m.hp = 0; this.setAct(m, "die"); m.deadT = 0; this.P.audio.npc(m.type, "die", 0.6); if (this.player.target === m) this.player.target = null; if (m.ai && m.ai === this.hero.name) this.text(m, "Bắt được nhím!", NHIM_MAU, true); return; }
     // quái Vượt Ải tổ đội: máy chủ báo chết (vadoi.js) — thưởng đám / đồ rơi máy chủ phát cho từng người, không báo giết loại 4
     if (m.vaDoi) { m.alive = false; m.hp = 0; this.setAct(m, "die"); m.deadT = 0; this.P.audio.npc(m.type, "die", 0.6); if (this.player.target === m) this.player.target = null; return; }
     // quái canh cây (quaicanh.js): máy chủ báo chết — không kinh nghiệm, không rơi đồ, không báo giết
@@ -2037,17 +1403,17 @@ export class World {
     this.P.audio.npc(m.type, "die", 0.6);
     if (this.onKill) this.onKill(m);
     if (this.player.target === m) this.player.target = null;
-    if (m.boss) this.text(m, "Thủ lĩnh ngã rồi!", "#ffd54a", true);
-    else if (m.ta) this.text(m, "Tinh anh ngã rồi!", TA_MAU, true);
+    if (m.boss) this.text(m, "Hạ thủ lĩnh!", "#ffd54a", true);
+    else if (m.ta) this.text(m, "Hạ tinh anh!", TA_MAU, true);
     const cb = this.canBang || {}, Z = this.zone;
     if (this.suKien) return; // thuyền Phong Lăng Độ: đầu lĩnh ra theo giờ (main.js), không thủ lĩnh / tinh anh
     if (!m.boss && this.demBoss >= (cb.thuLinhMoi || THU_LINH_MOI) && Z.boss != null && !this.mobs.some((x) => x.boss && x.alive)) {
       const b = this.spawnMob(true, 400);
-      if (b) this.text(this.player, `Thủ lĩnh ${b.name} ra rồi — tới mà đánh!`, "#ffb74d", true);
+      if (b) this.text(this.player, `Thủ lĩnh ${b.name} xuất hiện!`, "#ffb74d", true);
     }
     if (!m.ta && this.demTA >= (cb.tinhAnhMoi || TINH_ANH_MOI) && cb.ta && cb.ta[Z.id] && Z.m && Z.m.length && !this.mobs.some((x) => x.ta && x.alive)) {
       const t = this.spawnMob(false, 400, { ta: true });
-      if (t) this.text(this.player, `Tinh anh ${t.name} ra rồi — tới mà đánh!`, TA_MAU, true);
+      if (t) this.text(this.player, `Tinh anh ${t.name} xuất hiện!`, TA_MAU, true);
     }
   }
 
@@ -2107,7 +1473,7 @@ export class World {
   // hồi ngay sinh lực / nội lực (bùa Phong Hỏa Hành quân đơn / Tiểu hoàn đơn / Ngũ Hoa Lộ — may-chu/do.js nhatBua: { hp?, mp? })
   hoiNgay(o) {
     const p = this.player; if (!p || p.hp <= 0 || !o) return;
-    if (o.hp > 0) { const v = Math.round(o.hp * this.hoiK()); p.hp = Math.min(p.hpMax, p.hp + v); this.text(p, `+${v}`, "#8fd694"); }
+    if (o.hp > 0) { const v = Math.round(o.hp * this.hoiK()); p.hp = Math.min(p.hpMax, p.hp + v); this.text(p, `+${v}`, "#7cff7c"); }
     if (o.mp > 0) p.mp = Math.min(p.mpMax, p.mp + o.mp);
   }
 
@@ -2163,7 +1529,8 @@ export class World {
     if (N && !N.on) return null;
     let best = null, bd = N ? N.r : LOOT_R;
     const muon = (d) => nhatMon(N, { loai: d.loai, ten: d.name, k: d.k, dong: d.dong, dl: d.dl }, laTrangSuc);
-    for (const d of this.drops) { if (d.picked || d.skip || d.t < R.fallTime(d.id) || !muon(d) || (d.loai === "thuoc" && this.potFull && this.potFull(d.k)) || (gan && ldist(gan[0], gan[1], d.x, d.y) > gan[2])) continue; const k = ldist(p.x, p.y, d.x, d.y); if (k < bd) { bd = k; best = d; } }
+    const du = this.potFull && this.potFull(); // đã mang đủ 60 bình thuốc: không đi nhặt thuốc
+    for (const d of this.drops) { if (d.picked || d.skip || d.t < R.fallTime(d.id) || !muon(d) || (du && d.loai === "thuoc") || (gan && ldist(gan[0], gan[1], d.x, d.y) > gan[2])) continue; const k = ldist(p.x, p.y, d.x, d.y); if (k < bd) { bd = k; best = d; } }
     return best;
   }
   // tự đánh theo tọa độ: tọa độ đang tới (px bản đồ) — chỉ khi danh.td ghi cho bãi này. Tọa độ không còn ở chỗ đi được của bản đồ thì bỏ qua (anh 11/11:
@@ -2187,7 +1554,7 @@ export class World {
       if (this._tdPt[this.tdI]) return this._tdPt[this.tdI];
       this.tdI++;
     }
-    if (!this._tdBao && this.auto && this.P && this.P.hud) { this._tdBao = true; this.P.hud.msg("Trợ Thủ: tọa độ đã lưu không đi được nữa (bãi đã đổi) — đang đánh cả bãi, đặt lại tọa độ trong Trợ Thủ đi."); }
+    if (!this._tdBao && this.auto && this.P && this.P.hud) { this._tdBao = true; this.P.hud.msg("Trợ Thủ: tọa độ đã lưu không còn ở chỗ đi được của bãi này (bản đồ bãi đã đổi) — đang đánh cả bãi, đặt lại tọa độ trong Trợ Thủ"); }
     return null;
   }
   // tự đánh mà không có con nào trong vùng: theo tọa độ -> tới tọa độ, tới rồi vẫn trống thì sang tọa độ kế; quanh chỗ bật -> về chỗ bật
@@ -2242,7 +1609,7 @@ export class World {
     let row = last.findIndex((a) => a > 0.2);
     if (row < 0) row = last.indexOf(Math.max(...last));
     if (mine.length >= TEXT_MAX) this.texts.splice(this.texts.indexOf(mine.reduce((a, b) => (a.t > b.t ? a : b))), 1);
-    this.texts.push({ e, x: e.x + rnd(-10, 10), y: y0 - row * 16, row, s, color, big, t: 0 }); // DEMO-HUD v2: hàng số cách 16
+    this.texts.push({ e, x: e.x + rnd(-10, 10), y: y0 - row * 15, row, s, color, big, t: 0 });
   }
 
   // ngắm chiêu trên điện thoại (dienthoai.js _ngam — this.ngam = { R tầm chiêu, x, y chỗ ngắm, huy }). Anh 31/10 lần 3: bản trước (vòng nét đứt +
@@ -2268,24 +1635,11 @@ export class World {
   }
   // ---------- vẽ ----------
   draw(ctx, cam, vw, vh) {
-    this._soKhung = (this._soKhung || 0) + 1; // CHAN1: so khung ve — dau cho cache theo khung (A1/A2/A5)
     const P = this.P, map = this.map;
-    // GOP-3B: ảnh chụp núm đọc 1 lần đầu khung (main.js đã gán world._tnSnap từ
-    // TN.anhChup() sau simulate, trước draw — §5.2: bậc đổi giữa chừng chỉ có hiệu
-    // lực từ khung sau). Không có snapshot thì dùng B0 (không lược).
-    const _snap = this._tnSnap || TN_SNAP_B0;
-    // FIXES/K1b (muc 3, lam that): ngan sach ve lai silhouette/khung theo bac +
-    // dem luot bi doi sang khung sau (cho hangDoiRong o main.js doc).
-    this._tnK1bCon = (typeof _snap.K1b === "number" ? _snap.K1b : 8);
-    this._tnK1bDoiSo = 0;
-    if (P.jx && P.jx.beginFrame) P.jx.beginFrame(ctx, _snap.K1a); // CHAN2 + K1a: ngân sách nướng pose/khung theo bậc
-    if (P.vc && P.vc.datNganSach) P.vc.datNganSach(_snap.K4); // GOP-3B/K4: ngân sách giải mã khung SPR mới/khung vẽ
     // nền: chỉ phần ảnh trong khung nhìn (1 ảnh, hoặc ô ảnh của bản đồ dựng nguyên từ client)
+    ctx.fillStyle = "#0b0d0e"; ctx.fillRect(0, 0, vw, vh);
     // đo giật (anh 06/11 Tống Kim — Công cụ thử → Tống Kim "Đo giật", chỉ máy mình): ẩn tạm từng loại hình để biết loại nào làm card đồ họa nặng
     const AN = this.anVe || {};
-    // Độ mượt đợt 2 (H1): nền đã phủ kín khung nhìn (map.bgKin) thì lớp nền tối tô trước đó bị đè kín hoàn toàn — khỏi tô toàn màn hình
-    // mỗi khung; nền chưa phủ kín / đang ẩn nền (AN.nen) thì vẫn tô như cũ để không lộ khung hình trước.
-    if (AN.nen || typeof map.bgKin !== "function" || !map.bgKin(cam, vw, vh)) { ctx.fillStyle = "#0b0d0e"; ctx.fillRect(0, 0, vw, vh); }
     if (!AN.nen) map.drawBg(ctx, cam, vw, vh);
     ctx.save(); ctx.translate(-Math.round(cam.x), -Math.round(cam.y));
     if (this.dev.grid) this.drawGrid(ctx, cam, vw, vh);
@@ -2303,38 +1657,14 @@ export class World {
     }
     // vật rơi nằm trên mặt đất: vẽ trước mọi thân (tên vẽ cùng tên người / quái)
     const inView = (e) => e.x > cam.x - 200 && e.x < cam.x + vw + 200 && e.y > cam.y - 60 && e.y < cam.y + vh + 250;
-    const drops = this._bufDrops || (this._bufDrops = []); drops.length = 0;
-    for (const d of this.drops) if (!d.picked && inView(d)) drops.push(d);
+    const drops = this.drops.filter((d) => !d.picked && inView(d));
     for (const d of drops) d.top = this.P.roi.draw(ctx, d.id, d.t, d.x, d.y);
     // ẩn bớt người chơi khác + phân thân của họ (nguoiHien) / sạp hàng — NPC trông sạp (anSap) — Trợ Thủ → Khác → Hiển thị (anh 11/11 "về Tân Thủ
     // Thôn lag quá"): không vẽ thân, tên, vòng sáng của người đang ẩn
-    const chon = this.chonHien(), anSap = !!this.P.settings.anSap;
-    // CHAN1: bo dem tai su dung cho danh sach ve — khong cap phat mang moi moi khung; thu tu + dieu kien loc giu nguyen nhu cu.
-    const list = this._bufList || (this._bufList = []); list.length = 0;
-    const _nhanList = (e) => { if (!e.tkn && !(e.tkb && !e.alive && e.deadT > 2.5) && !(AN.bot && e.tkb && !e.tkq) && !(AN.quan && e.tkq) && e.x > cam.x - 200 && e.x < cam.x + vw + 200 && e.y > cam.y - 60 && e.y < cam.y + vh + 250) list.push(e); };
-    for (const e of this.mobs) if (!chon || chon.objs.has(e)) _nhanList(e);
-    for (const e of this.dongMinh) if (!chon || chon.objs.has(e)) _nhanList(e);
-    for (const e of this.npcs) if (!anSap || !e.sap) _nhanList(e);
-    for (const e of this.others.values()) if ((!chon || chon.objs.has(e)) && (!e.an || this.thayAn(e))) _nhanList(e);
-    for (const e of this.ptKhac.values()) if (!chon || chon.objs.has(e)) _nhanList(e);
-    for (const e of this.phanThan) _nhanList(e);
-    _nhanList(this.player);
-    list.sort((a, b) => a.y - b.y);
-    // Giảm nhẹ vòng sáng khi đông người 30/11/2026 (H4b, Huy duyệt 08:38 "giảm nhẹ, không tắt hẳn"): hệ số mờ theo số thực thể trên màn hình — ≤ 40: đủ sáng (1,0); ≥ 120: còn 0,55 (vẫn thấy rõ). _veLopSang nhân hệ số này vào alpha.
-    const _md = list.length;
-    this._veN = _md; // counter chặng A: số thực thể đưa vào vẽ (đọc qua demTran)
-    // P4: sàn hệ số mờ theo mức chất lượng (0: 0,55; 1: 0,45; 2: 0,35). Ngưỡng mật độ 40/120 không đổi.
-    this._matDoK = _md <= 40 ? 1 : _md >= 120 ? (this.mucChatLuong === 2 ? 0.35 : this.mucChatLuong === 1 ? 0.45 : 0.55) : 1 - ((_md - 40) / 80) * (1 - (this.mucChatLuong === 2 ? 0.35 : this.mucChatLuong === 1 ? 0.45 : 0.55));
-    // FIXES (muc 1): khong con cam bien bac rieng o day — ThichNghi do o main.js.
-    // Chi giu _fpsDo (do EMA khoang cach giua cac draw) vi drill doc no; no
-    // khong quyet bac, khong doi _matDoK, khong doi hinh.
-    const _nowMs = (typeof performance !== "undefined" ? performance.now() : 0);
-    if (this._tnTruoc == null) { this._tnTruoc = 0; this._tnFpsDt = 0; }
-    if (this._tnTruoc) { const _dt = _nowMs - this._tnTruoc; if (_dt > 0 && _dt < 250) this._tnFpsDt = this._tnFpsDt ? this._tnFpsDt * 0.9 + _dt * 0.1 : _dt; }
-    this._tnTruoc = _nowMs;
-    this._fpsDo = this._tnFpsDt ? 1000 / this._tnFpsDt : 60;
-    // CHAN1-A1: tang tinh 1 lan cho moi thuc the trong khung nhin; cac diem goi trong duong ve doc lai qua _tangVeCua.
-    for (const e of list) { e._tangVe = this._tangXa(e); e._tangKhung = this._soKhung; }
+    const hien = this.nguoiHien(), anSap = !!this.P.settings.anSap;
+    const nguoi = [...this.others.values()].filter((e) => (!hien || hien.has(e.name)) && (!e.an || this.thayAn(e))), ptK = hien ? [...this.ptKhac.values()].filter((e) => hien.has(e.chu)) : this.ptKhac.values();
+    // Tống Kim: người phe kia (e.tkn) đã vẽ ở others — bỏ bản để chọn mục tiêu; bot chết quá 2,5 giây thì ẩn tới lúc hồi sinh
+    const list = [...this.mobs, ...this.dongMinh, ...(anSap ? this.npcs.filter((n) => !n.sap) : this.npcs), ...nguoi, ...ptK, ...this.phanThan, this.player].filter((e) => !e.tkn && !(e.tkb && !e.alive && e.deadT > 2.5) && !(AN.bot && e.tkb && !e.tkq) && !(AN.quan && e.tkq) && e.x > cam.x - 200 && e.x < cam.x + vw + 200 && e.y > cam.y - 60 && e.y < cam.y + vh + 250).sort((a, b) => a.y - b.y);
     // bóng tự vẽ cho quái mà hình client không vẽ sẵn bóng (npc.json types[k].shadow) — anh duyệt 23/10; tắt được trong Tùy chỉnh.
     // Vẽ trước mọi thân: bóng nằm trên mặt đất, không đè lên con khác.
     if (this.P.settings.mobShadow) for (const e of list) if (e.kind === "mob" && (!e.tkb || e.tkq) && !(this.P.npc.type(e.type) || {}).shadow) this.P.npc.drawShadow(ctx, e.type, this.mobDrawOpt(e)); // quân NPC Tống Kim (tkq): bóng như quái
@@ -2346,70 +1676,34 @@ export class World {
     // sau nó (vật che lên họ), còn lại vẽ sau cùng. Tên + thanh máu vẽ sau hết để nhà / cây không che mất (như client).
     // hình trạng thái của võ công (bùa, vòng sáng, bùa hại): dưới chân + khung "sau lưng" của hình trên thân vẽ trước thân, còn lại sau thân
     const vc = !!this.P.vc, body = (e) => {
-      // bóng mềm dưới chân (MAP_DEP): người chơi / người khác luôn vẽ (động tác đứng của sprite không có bóng sẵn);
-      // quái / NPC chỉ vẽ khi cài đặt Bóng quái đang tắt và hình đó không có bóng sẵn — tránh chồng 2 bóng.
-      const depB = depCua(this);
-      if (depB && depB.bong && e.act !== "jump") {
-        const coBongSan = (e.kind === "mob" || (e.kind === "npc" && !e.obj)) && ((this.P.npc.type(e.type) || {}).shadow || this.P.settings.mobShadow);
-        if (!coBongSan) {
-          const r = e.radius || 26, S = bongVe();
-          ctx.globalAlpha = 0.55;
-          ctx.drawImage(S, e.x - r, e.y - r * 0.45, r * 2, r * 0.9);
-          ctx.globalAlpha = 1;
-        }
-      }
-      const _xa2 = this._tangVeCua(e) >= 2; // 13/12/2026 đông bot: tầng xa bỏ vòng trạng thái/lớp sáng phụ, giữ thân + tên + máu (mục tiêu/đang đánh mình luôn tầng 0)
-      if (vc && !_xa2 && (e.kind === "hero" || e.kind === "mob" || e.kind === "other")) this.vcDrawStates(ctx, e, true); // other: vòng sáng người khác đang bật (e.vs)
+      if (vc && (e.kind === "hero" || e.kind === "mob" || e.kind === "other")) this.vcDrawStates(ctx, e, true); // other: vòng sáng người khác đang bật (e.vs)
       if (e.kind === "hero" || e.kind === "other" || (e.tkb && !e.tkq)) this.drawHeroBody(ctx, e); else if (e.kind === "npc") this.drawNpcBody(ctx, e); else this.drawMobBody(ctx, e); // bot Tống Kim: vẽ như người; quân NPC (tkq): như quái
-      if (vc && !_xa2 && (e.kind === "hero" || e.kind === "mob" || e.kind === "other")) this.vcDrawStates(ctx, e, false);
+      if (vc && (e.kind === "hero" || e.kind === "mob" || e.kind === "other")) this.vcDrawStates(ctx, e, false);
     };
     const objs = !AN.vat && map.objectsIn ? map.objectsIn(cam, vw, vh) : [];
     if (objs.length) {
-      const left = this._bufLeft || (this._bufLeft = new Set()); left.clear(); for (const e of list) left.add(e);
+      const left = new Set(list);
       for (const o of objs) {
         for (const e of list) if (left.has(e) && map.behind(e, o)) { body(e); left.delete(e); }
         map.drawObj(ctx, o);
       }
       for (const e of list) if (left.has(e)) body(e);
     } else for (const e of list) body(e);
-    if (vc && !AN.fx) this.vcDraw(ctx, cam, vw, vh); // 7-hieu-ung-chieu: dua khung nhin cho tkFxBo chi dem hinh trong man hinh
+    if (vc && !AN.fx) this.vcDraw(ctx); // đạn võ công đang bay + hình vận công / trúng / tan
     if (!this.hero.auto || this.hero.auto.hien.tenVat) for (const d of drops) if (d.top != null) this.label(ctx, d.x, d.top - 4, d.name, d.color);
-    if (!AN.ten) for (const e of list) if (nhanThay(e, cam, vw, vh)) e.kind === "hero" || e.kind === "other" || (e.tkb && !e.tkq) ? this.drawHeroLabel(ctx, e) : e.kind === "npc" ? this.drawNpcLabel(ctx, e) : this.drawMobLabel(ctx, e);
+    if (!AN.ten) for (const e of list) e.kind === "hero" || e.kind === "other" || (e.tkb && !e.tkq) ? this.drawHeroLabel(ctx, e) : e.kind === "npc" ? this.drawNpcLabel(ctx, e) : this.drawMobLabel(ctx, e);
     if (this.chiDan) this.veChiDan(ctx, this.chiDan); // chỉ đường tân thủ (tanthu.js)
     if (this.veThem) this.veThem(ctx, jxText); // lớp vẽ thêm của hoạt động trên cảnh (đua ngựa — duangua.js veDem: đồng hồ đếm ngược trên 2 cổng Hậu doanh, anh 16/11)
-    // Luật khung hình (Huy 20:01 30/11/2026): đạn bay / hiệu ứng trúng ngoài khung hình thì không vẽ (đạn vẫn bay, hiệu ứng vẫn chạy — chỉ bớt lệnh vẽ). Dùng chung biên inView của draw().
-    for (const s of this.shots) if (inView(s)) this.P.fx.drawFly(ctx, s.id, s.dx, s.dy, s.t, s.x, s.y);
-    for (const f of this.fxs) if (inView(f.e) && !(_md > 80 && f.e !== this.player && this._tangVeCua(f.e) >= 2)) this.P.fx.draw(ctx, f.id, f.t, f.e.x, f.e.y); // 13/12/2026 trần FX đông bot: bỏ hiệu ứng trúng của thực thể tầng xa, đạn bay giữ nguyên
-    // bụi dưới chân (MAP_DEP): cụm nở to dần, bay lên nhẹ, mờ dần trong 0,8 giây
-    if (this._bui.length && (this.mucChatLuong | 0) < 2) { // P4: mức 2 bỏ bụi dưới chân
-      const S = buiVe();
-      for (const b of this._bui) {
-        const k = b.t / 0.8, r = b.r * (1 + k * 1.6);
-        ctx.globalAlpha = 0.45 * (1 - k);
-        ctx.drawImage(S, b.x - r, b.y - r * 0.6 - k * 12, r * 2, r * 1.2);
-      }
-      ctx.globalAlpha = 1;
-    }
+    for (const s of this.shots) this.P.fx.drawFly(ctx, s.id, s.dx, s.dy, s.t, s.x, s.y);
+    for (const f of this.fxs) this.P.fx.draw(ctx, f.id, f.t, f.e.x, f.e.y);
     // chữ
     ctx.textAlign = "center"; ctx.lineJoin = "round";
     for (const t of this.texts) {
-      if (!inView(t)) continue; // luật khung hình: số dame ngoài khung hình thì không vẽ
       ctx.globalAlpha = Math.min(1, 1.6 - t.t * 1.4);
-      jxText(ctx, t.s, t.x, t.y, t.color, t.big ? 18 : 13); // DEMO-HUD v2: số dame gần cỡ gốc (thường 13, bạo kích 18)
+      jxText(ctx, t.s, t.x, t.y, t.color, t.big ? 16 : 13);
     }
     ctx.globalAlpha = 1;
     ctx.restore();
-    // sương mỏng trôi phủ trên cảnh (MAP_DEP, tọa độ màn hình): 2 lớp ngược chiều, rất mờ, tấm vẽ sẵn lát kín khung nhìn
-    const depS = depCua(this);
-    if (depS && depS.suong) {
-      const S = suongVe(), t = this.time, W = 1024, H = 512;
-      for (const [sp, a, oy] of [[14, depS.suong, 0], [-8, depS.suong * 0.6, 256]]) {
-        ctx.globalAlpha = a;
-        const ox = -(((t * sp) % W + W) % W);
-        for (let x = ox; x < vw; x += W) for (let y = oy - H; y < vh; y += H) ctx.drawImage(S, x, y, W, H);
-      }
-      ctx.globalAlpha = 1;
-    }
   }
 
   // công cụ thử: ô bị chặn (đỏ) trong khung nhìn + đường đi của nhân vật (xanh lá) và quái đang đuổi / về chỗ (cam)
@@ -2431,162 +1725,6 @@ export class World {
     line(this.player, this.player.path, "rgba(120,255,120,.95)");
   }
 
-  // Mỹ phẩm P4 — phủ sáng vũ khí TẠI NEO TAY CẦM (jx-char.js partCenter, đúng khung/hướng đang vẽ), vẽ SAU thân để thấy
-  // được quanh vũ khí. Đợt 1 chỉ overlay — chưa làm vệt sáng khi chém. FxPack.draw lấy (x, y) là điểm trúng trên đất nên
-  // cộng thêm độ nâng của sprite để tâm hiệu ứng trùng đúng tâm khung vũ khí.
-  _veVkSang(ctx, p, other, jx, A, dir, t, duration, kcZ) {
-    const F = this.P.fx; if (!F) return;
-    const def = MyPham.defVk(other ? (p.vk | 0) : (this.hero.vkSang | 0));
-    if (!def || !def.fx || !F.has(def.fx)) return;
-    const c = jx.partCenter(p.look, "rweapon", { act: A, dir, t, duration }) || { dx: 0, dy: -55 };
-    const f = F.M.fx[def.fx], adj = f ? (f.cy + 10) * (F.M.scale || 0.75) : 67;
-    const d = F.duration(def.fx);
-    F.draw(ctx, def.fx, d > 0 ? (this.time * (def.tocDo || 1)) % d : 0, p.x + c.dx, p.y - kcZ + c.dy + adj);
-  }
-  // Mình: màu hệ PHÁI (Huy lệnh 23:06 01/12/2026 — mỗi hệ 1 màu, phái hệ nào mặc
-  // định màu đó; KHÔNG lấy màu từ bộ đồ). CHỈ SÁNG khi đồ đang mặc KÍCH HẾT HỆ
-  // THEO BẢNG NGŨ HÀNH (Huy lệnh 23:26 01/12/2026 — kichHetNguHanh).
-  // Cache theo dấu hiệu đồ + phái/hệ + hệ đã chọn trên bảng (đổi đồ thì vẽ lại
-  // silhouette như cũ; đổi phái thì tính lại màu). Chữ ký vẫn gồm đồ để silhouette
-  // vẽ lại khi ngoại hình đổi.
-  _sangTatCa() {
-    const h = this.hero; if (!h) return false;
-    const eq = h.equip || {};
-    const nhHe = h.auto && h.auto.nh ? h.auto.nh.he : null;
-    let sig = "s" + (h.series ?? "?") + "/f" + (h.fac ?? "?") + "/nh" + (nhHe ?? "?");
-    for (const k of Object.keys(eq).sort()) { const it = eq[k]; sig += "|" + k + ":" + (it ? (it.s ?? "?") + "/" + ((it.d || []).length) : "-"); }
-    if (sig !== this._sangSig) { this._sangSig = sig; this._sangHe = this._hePhai(h); this._sangBat = this._sangHe != null && kichHetNguHanh(h); }
-    return !!this._sangBat;
-  }
-  // Hệ của phái theo đúng dữ liệu factions (skills.json: 0,1 Kim; 2,3 Mộc; 4,5 Thủy;
-  // 6,7 Hỏa; 8,9 Thổ). Chưa vào phái thì lấy series sẵn có của nhân vật (như facOf:
-  // Vô Môn Phái giữ hệ đã chọn lúc tạo nhân vật). Trả về 0–4 hoặc null.
-  _hePhai(h) {
-    if (!h) return null;
-    const f = h.fac == null ? null : (this.P.factions || []).find((x) => x.id === +h.fac);
-    const s = f ? f.series : h.series;
-    return Number.isInteger(s) && s >= 0 && s <= 4 ? s : null;
-  }
-  // Lớp sáng bao quanh thân người (Huy lệnh 22:50 01/12/2026 — THAY quầng tròn phẳng cũ): vẽ lại ĐÚNG khung sprite đang hiện lên canvas nháp, tô toàn bộ
-  // silhouette bằng MÀU HỆ PHÁI (_hePhai: phái hệ nào mặc định màu đó), rồi dán SAU thân (trước jx.draw) bằng 'lighter', 3 lượt: hào quang rộng
-  // (bản mờ phóng 1,4, alpha thấp) + lớp ôm sát dáng (bản mờ cỡ thật, nhịp sáng/tối)
-  // + viền nét phóng 1,1 quanh tâm thân — ánh sáng bao quanh đúng dáng người/ngựa
-  // theo mọi động tác, hướng, lúc nhảy, lúc cưỡi. Người khác: cờ sg + hệ phái (sgHe)
-  // máy chủ gửi (the-gioi.js nhip — hePhai). Ẩn thân
-  // thì không vẽ (không lộ vị trí). Silhouette chỉ vẽ lại khi khung đổi (đứng yên thì
-  // dùng lại ảnh cũ); người khác vẽ lại tối đa 1/3 khung, lệch pha theo thực thể như
-  // theo thực thể như vòng sen; thực thể tầng xa (2) cũng chỉ dùng lại ảnh cũ.
-  // Cho phep nuong lai lop sang — nhip dem%3 nhu cu; chi o bac B3 thi bo qua
-  // 1 luot dem (nuong lai 1/6 khung thay vi 1/3) de dan viec khi may rat yeu. Lan dau
-  // (!st.sig) va muc cu bi duoi khoi pool (mucCuMat) luon nuong ngay, khong theo ngan sach.
-  // Ngan sach K1b (FIXES muc 3) ap them trong _veLopSang, tren cua cho nay.
-  _choVeLai(st) {
-    if (st.dem !== 0) return false;
-    // FIXES (muc 1): bac chi lay tu anh chup cua ThichNghi; khong snapshot
-    // (World chay doc lap) thi bac 0 — khong con fallback may 0DELTA-4.
-    if ((this._tnSnap ? this._tnSnap.bac : 0) < 3) return true;
-    st._leTN = (st._leTN || 0) + 1;
-    return st._leTN % 2 === 0;
-  }
-  _veLopSang(ctx, p, other, kcZ, hid, A, dir, tVe, dur) {
-    if (hid || !p.look || typeof document === "undefined") return;
-    let he = null;
-    if (!other) { if (!this._sangTatCa()) return; he = this._sangHe; }
-    else { if (!p.sg) return; he = p.sgHe; }
-    if (!Number.isInteger(he) || he < 0 || he > 4) he = 0;
-    // GOP-3B/H8 (Huy duyệt 18:35 02/12/2026): bậc 2–3 ẩn lớp sáng của thực thể xa
-    // (B2: tầng >= 2; B3: tầng >= 1). Mình luôn tầng 0 nên không bao giờ bị ẩn.
-    // Bỏ qua TRƯỚC khi đụng pool: thực thể xa không tốn cả lượt nướng lẫn 3 lượt
-    // dán lighter. Không có snapshot thì không lược (B0/B1 giữ pixel tuyệt đối).
-    const _h8 = this._tnSnap && this._tnSnap.H8;
-    if (_h8 && _h8.glowTu != null && this._tangVeCua(p) >= _h8.glowTu) return;
-    // CHAN1-A3: silhouette chia se theo khoa (sig + he + duration) — pool cap World, tran 64 muc, duoi FIFO.
-    // Nhip ve lai giu nguyen luat cu (dau hieu doi + luot dem%3 + tang < 2, tru lan dau); thuc the chi giu dau hieu + lech pha.
-    // Muc cu bi duoi khoi pool thi dan muc hien tai (tuoi hon <= 1 buoc luong tu 1/6 giay) — chi o lop sang mo.
-    let st = p._lopSang;
-    if (!st || st.cv) st = p._lopSang = { sig: "", dem: (this._lopSangDem = (this._lopSangDem || 0) + 1) % 3 };
-    const dang = (p.look.riding ? "c" : "b") + "|" + (other ? (p.lookKey || "") : (this._sangSig || "") + "|" + (this.hero.nt | 0));
-    const sig = A + "|" + dir + "|" + Math.floor(tVe * 6) + "|" + dang;
-    const khoa = sig + "|" + he + "|" + String(dur);
-    st.dem = (st.dem + 1) % 3;
-    const pool = this._lopSangPool || (this._lopSangPool = new Map());
-    const mucCuMat = !!st.sig && !(st.khoa && pool.get(st.khoa)); // muc cu bi duoi khoi pool: ve lai ngay de khong mat lop sang (chi khi pool chat)
-    const _muonVeLai = mucCuMat || (sig !== st.sig && (!other || this._choVeLai(st) || !st.sig) && (this._tangVeCua(p) < 2 || !st.sig));
-    // FIXES/K1b (muc 3, lam that): ngan sach ve lai/khung (KNOB.K1b, FIFO theo
-    // thu tu y vi draw() duyet list da sap theo y). Het ngan sach thi DOI sang
-    // khung sau, dan anh cu toi da 1 khung: thuc the bi doi o khung truoc
-    // (st._tnK1bDoi === khung truoc) thi EP VE ngay khung nay bat ke ngan sach;
-    // lan dau (!st.sig) va muc cu mat cung ep ve — khong bao gio de trong.
-    const _epVe = mucCuMat || !st.sig || st._tnK1bDoi === (this._soKhung || 0) - 1;
-    let _doiK1b = false;
-    if (_muonVeLai && !_epVe) {
-      if ((this._tnK1bCon || 0) > 0) { this._tnK1bCon--; }
-      else { _doiK1b = true; st._tnK1bDoi = this._soKhung || 0; this._tnK1bDoiSo = (this._tnK1bDoiSo || 0) + 1; }
-    }
-    if (_muonVeLai && !_doiK1b) {
-      let muc = pool.get(khoa);
-      if (!muc) {
-        const cv = document.createElement("canvas"); cv.width = LS_W; cv.height = LS_H;
-        const nho = document.createElement("canvas"); nho.width = LS_W / 4; nho.height = LS_H / 4;
-        muc = { cv, nho, sig: "" }; pool.set(khoa, muc);
-        if (pool.size > LOP_SANG_POOL_TRAN) { const kCu = pool.keys().next().value; if (kCu !== khoa) pool.delete(kCu); }
-      }
-      const g = muc.cv.getContext("2d");
-      g.save();
-      g.clearRect(0, 0, LS_W, LS_H);
-      const r = this.P.jx.draw(g, p.look, { act: A, dir, t: tVe, duration: dur, x: LS_AX, y: LS_AY, alpha: 1, shadow: false, noCache: !other });
-      if (r) {
-        g.globalCompositeOperation = "source-in";
-        g.fillStyle = VK_HE_MAU[he];
-        g.fillRect(0, 0, LS_W, LS_H);
-        muc.sig = sig;
-        const n = muc.nho.getContext("2d");
-        n.save();
-        n.clearRect(0, 0, muc.nho.width, muc.nho.height);
-        n.imageSmoothingEnabled = true; n.imageSmoothingQuality = "high";
-        n.drawImage(muc.cv, 0, 0, muc.nho.width, muc.nho.height);
-        n.restore();
-      }
-      g.restore();
-      if (muc.sig === sig) { st.sig = sig; st.khoa = khoa; }
-    }
-    const muc = st.khoa && pool.get(st.khoa); // CHAN1-F2: chi dan muc cua dau hieu cuoi cua chinh thuc the; muc cu bi duoi thi cho luot ve lai (khong dan muc khoa moi som)
-    if (!muc || !muc.sig) return; // chua co silhouette nao (dang cho luot ve lai): khong ve gi
-    const md = this._matDoK ?? 1, cx = p.x, cy = p.y - kcZ - (LS_AY - LS_CY);
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
-    let s = 1.4; // luot 1 — hao quang rong theo dang (ban mo phong to, alpha thap)
-    ctx.globalAlpha = 0.18 * md;
-    ctx.drawImage(muc.nho, cx - LS_AX * s, cy - LS_CY * s, LS_W * s, LS_H * s);
-    ctx.globalAlpha = (0.55 + 0.13 * Math.sin(this.time * 2.6)) * md; // luot 2 — lop sang om sat dang: nhip sang/toi + giam nhe theo mat do (H4b)
-    ctx.drawImage(muc.nho, p.x - LS_AX, p.y - kcZ - LS_AY, LS_W, LS_H);
-    s = 1.1; // luot 3 — vien net om sat dang (phong to 1,1 quanh tam than)
-    ctx.globalAlpha = 0.45 * md;
-    ctx.drawImage(muc.cv, cx - LS_AX * s, cy - LS_CY * s, LS_W * s, LS_H * s);
-    ctx.restore();
-  }
-
-  // Tầng xa chung (P1/P2): 0 gần, 1 giữa, 2 xa — độ trễ THEO TỪNG THỰC THỂ khi ra xa  // (không làm toàn cục để cả đám không đổi tầng cùng lúc). Mình / mục tiêu đang chọn /
-  // thực thể đang đánh mình luôn tầng 0. Trạng thái giữ trên thực thể (p._lod/_lodLuc).
-  _tangXa(e) {
-    const me = this.player;
-    if (!me || e === me) return 0;
-    if (me.target && e === me.target) return 0;
-    if (e.target === me) return 0; // đang đánh mình: không lược
-    const d = ldist(me.x, me.y, e.x, e.y);
-    const muon = d <= LOD_GAN ? 0 : d <= LOD_XA ? 1 : 2;
-    const cu = e._lod ?? 0;
-    if (muon < cu || this.time - (e._lodLuc ?? -9) >= LOD_GIU_MS) { e._lod = muon; e._lodLuc = this.time; }
-    return e._lod ?? 0;
-  }
-  // CHAN1-A1: doc tang da tinh 1 lan trong khung ve nay; ngoai khung ve (dau khac) thi tinh moi nhu cu.
-  _tangVeCua(e) {
-    if (this._soKhung != null && e._tangKhung === this._soKhung) return e._tangVe;
-    const t = this._tangXa(e);
-    if (this._soKhung != null) { e._tangVe = t; e._tangKhung = this._soKhung; }
-    return t;
-  }
   // p = nhân vật mình (kind "hero") hoặc người chơi khác (kind "other": giới / thế đánh do máy chủ báo)
   drawHeroBody(ctx, p) {
     const jx = this.P.jx, other = p.kind === "other" || !!p.tkb, sex = other ? p.sex : this.hero.sex; // bot Tống Kim (tkb): vẽ như người khác
@@ -2595,16 +1733,9 @@ export class World {
     // khinh công: độ cao như engine KNpc::ServeJump (v0 = 10 × (số vòng − 1) / 2, cao = (v0 × f − 10 × f² / 2) / 8) × 0,75 của kho web; bóng đất: client không có hình bóng cho động tác nhảy
     const kcN = p.act === "jump" ? (other ? p.jumpN : p.jump ? p.jump.n : 0) || 0 : 0, kcF = p.t * 18, kcZ = kcN ? Math.max(0, (5 * (kcN - 1) * kcF - 5 * kcF * kcF) / 8) * SCALE : 0;
     // ngồi: 1 khung mỗi vòng engine như client, hết khung thì giữ khung cuối (động tác không lặp)
-    const dur = { stand: DUR.stand[sex], run: DUR.run, attack: other ? p.atkDur || DUR.attack : p.cast ? p.castDur : p.atkDur, hurt: other ? DUR.hurt : p.hurtDur ?? DUR.hurt, die: 1.2, sit: undefined, jump: (kcN || 18) / 18 }[p.act];
+    const dur = { stand: DUR.stand[sex], run: other ? DUR.run : runDur(p.moveSpeed), attack: other ? p.atkDur || DUR.attack : p.cast ? p.castDur : p.atkDur, hurt: other ? DUR.hurt : p.hurtDur ?? DUR.hurt, die: 1.2, sit: undefined, jump: (kcN || 18) / 18 }[p.act];
     // võ công đánh nhiều đòn (Thiên Vương…): động tác đánh lặp lại mỗi đòn (p.swing giây)
     const sw = !other && p.act === "attack" && p.cast && p.swing;
-    // lúc chạy thì khung chân lấy theo quãng đường thật đã vẽ (p.tChay: người khác/bot từ updateOther,
-    // nhân vật mình từ cuối updateHero), không lấy p.t theo giờ thật — khỏi lướt khi trượt tường / bị chặn
-    const tVe0 = sw ? p.t % p.swing : (p.act === "run" ? (p.tChay ?? p.t) : p.t);
-    // SỬA LƯỚT 05/12/2026: bỏ lượng tử hóa THỜI GIAN VẼ của chân chạy theo tầng xa (gây trượt
-    // 15–50 px/lần giữ khung, mắt thấy chỉ lướt); tVe giữ nguyên tVe0. _tangXa, nội suy vị trí,
-    // snap, tChay, VE_CAP giữ nguyên.
-    let tVe = tVe0;
     // bóng mờ khi vung chiêu (BLUR_* ở đầu tệp): chụp hình đang vẽ mỗi BLUR_GAP, vẽ các bản cũ mờ dần dưới thân
     if (!other) {
       const tt = sw ? p.t % p.swing : p.t, dd = sw ? p.swing : dur, B = p.blurs || (p.blurs = []);
@@ -2612,11 +1743,11 @@ export class World {
       for (let i = 0; i < B.length; ) { // cũ trước, mới sau
         const g = B[i], a = (BLUR_A0 - BLUR_DA * Math.floor((this.time - g.at) / BLUR_GAP)) / 255;
         if (a <= 0) { B.splice(i, 1); continue; }
-        jx.draw(ctx, p.look, { act: g.act, dir: g.dir, t: g.t, duration: g.dur, x: g.x, y: g.y, alpha: a, shadow: false, noCache: true }); i++;
+        jx.draw(ctx, p.look, { act: g.act, dir: g.dir, t: g.t, duration: g.dur, x: g.x, y: g.y, alpha: a, shadow: false }); i++;
       }
     }
     // bóng mờ khi lướt (Đoạn Hồn Thích): bản sao nhạt dần ở các chỗ vừa đi qua
-    if (!other && p.ghosts && p.ghosts.length) for (const g of p.ghosts) { const a = 0.4 * (1 - (this.time - g.at) / 0.3); if (a > 0) jx.draw(ctx, p.look, { act: A, dir: g.dir, t: g.t, duration: dur, x: g.x, y: g.y, alpha: a, shadow: false, noCache: true }); }
+    if (!other && p.ghosts && p.ghosts.length) for (const g of p.ghosts) { const a = 0.4 * (1 - (this.time - g.at) / 0.3); if (a > 0) jx.draw(ctx, p.look, { act: A, dir: g.dir, t: g.t, duration: dur, x: g.x, y: g.y, alpha: a, shadow: false }); }
     // ẩn thân (Ngự Tuyết Ẩn): mình thấy mờ, quái không thấy — độ mờ truyền vào jx.draw (hàm này tự đặt globalAlpha, đặt ngoài bị đè:
     // anh 26/10 "ẩn thân nhưng hình không mờ")
     const hid = other ? p.kind === "other" && !!p.an : p.hideUntil > this.time || (p === this.player && !!(this.tk && this.tk.xem)); // người khác đang ẩn thân: chỉ đồng đội còn thấy (mờ); lôi đài: mình là người xem (loidai.js — anh 15/11) cũng vẽ mờ
@@ -2624,156 +1755,52 @@ export class World {
     // nhuộm bằng bản tô màu giữ sẵn (loc — spr.js anhLoc), không đặt ctx.filter mỗi khung (anh 06/11: "bị làm chậm mà chạy thì fps tụt không phanh")
     const nTT = other && !p.tkb ? this.nguoiTT(p) : null; // người khác vừa bị mình đánh trúng độc / chậm / choáng (anh 17/11 — nguoiTT)
     const tint = nTT ? nTT.tint : (!other || p.tkb) && this.quaiVC && this.tkNhuom(p) ? this.mobTint(p) : ""; // bot Tống Kim: nhuộm choáng / chậm / độc như quái (giới hạn — tkNhuom)
-    const _xa2 = other && this._tangVeCua(p) >= 2; // 13/12/2026: bot/người tầng xa chỉ vẽ thân (cache pose 1 drawImage), bỏ vòng sen/lớp sáng/vũ khí sáng
-    if (!_xa2) this._veLopSang(ctx, p, other, kcZ, hid, A, p.dir, tVe, sw ? p.swing : dur); // lớp sáng bao quanh thân khi kích hết hệ theo bảng ngũ hành (trước thân — ôm silhouette)
-    let r = jx.draw(ctx, p.look, { act: A, dir: p.dir, t: tVe, duration: sw ? p.swing : dur, x: p.x, y: p.y - kcZ, alpha: hid ? HIDE_ALPHA : 1, noCache: !other, ...(tint ? { loc: tint } : {}) });
-    if (!r && kcN) r = jx.draw(ctx, p.look, { act: fight ? "FightRun" : "NormalRun", dir: p.dir, t: tVe, duration: DUR.run, x: p.x, y: p.y - kcZ, alpha: hid ? HIDE_ALPHA : 1, shadow: false, noCache: !other }); // hình nhảy đang tải: tạm hình chạy, không biến mất
-    if (!_xa2) this._veVkSang(ctx, p, other, jx, A, p.dir, tVe, sw ? p.swing : dur, kcZ);
+    let r = jx.draw(ctx, p.look, { act: A, dir: p.dir, t: sw ? p.t % p.swing : p.t, duration: sw ? p.swing : dur, x: p.x, y: p.y - kcZ, alpha: hid ? HIDE_ALPHA : 1, ...(tint ? { loc: tint } : {}) });
+    if (!r && kcN) r = jx.draw(ctx, p.look, { act: fight ? "FightRun" : "NormalRun", dir: p.dir, t: p.t, duration: DUR.run, x: p.x, y: p.y - kcZ, alpha: hid ? HIDE_ALPHA : 1, shadow: false }); // hình nhảy đang tải: tạm hình chạy, không biến mất
     p.top = p.y - kcZ + (r ? Math.max(-150, r.top) : -90);
   }
   drawHeroLabel(ctx, p) {
-    // F7 (client showplayername): tên; F8 (showplayerlife): thanh máu dưới tên như client.
-    // Người chơi khác: có thanh máu (máy chủ báo sinh lực % — setOthers e.hp; chưa có thì đầy).
-    // Bot Tống Kim đã chết thì không thanh máu (như cũ).
-    const _tangTen = this._tangVeCua(p); // P2: tầng tên — 2: bỏ chữ; 1: chỉ tên chính; 0: đủ
-    const other = p.kind === "other" || !!p.tkb, life = this.P.settings.showLife && (p.tkb ? !!p.alive : true);
+    // F7 (client showplayername): tên; F8 (showplayerlife): thanh máu dưới tên như client. Người khác: không có thanh máu
+    // (máy chủ chưa báo sinh lực)
+    // Tống Kim: thanh máu cả người khác (hp % — nhịp) và bot (máu chung)
+    const other = p.kind === "other" || !!p.tkb, life = this.P.settings.showLife && (!other || (!!this.tk && (p.tkb ? p.alive : true)));
     const top = p.top ?? p.y - 90, S = this.P.settings, ny = top - (life ? NAME_UP : 8);
     // ẩn thân: tên ghi "(Ẩn thân)" như client (KNpc::PaintInfo nối "(隐)" sau tên)
     // màu tên theo phe đang theo (PHE_MAU — người khác: cp máy chủ gửi; mình: pheMinh)
     const mauTen = (other ? p.qt : this.laQt) ? QT_MAU : PHE_MAU[other ? p.cp | 0 : this.pheMinh()] || "#ffffff";
-    // Huy 26/11 (chốt 20:09, thay kiểu A 1 dòng): nhãn 2 dòng — trên "Cấp X · Môn phái", dưới TÊN, cùng chuỗi tên nên F7 tắt thì tắt cả. Kiểu chữ: kiểu CŨ (Huy 20:37) — mọi dòng 13px như bản gốc 882a71a9 (label mặc định px=13). Hậu tố (Ẩn thân/Người xem/chức) theo dòng trên; thiếu cấp thì chỉ tên, không bịa cấp
-    const lv = other ? p.lvl : this.hero.lvl, coCap = Number.isFinite(+lv) && +lv > 0;
-    const hau = other ? ((this.nguoiTT(p) || {}).chu || "") : (this.tk && this.tk.xem ? " (Người xem)" : p.hideUntil > this.time ? " (Ẩn thân)" : "");
-    const ten = other ? p.name : this.hero.name;
-    const tren = coCap ? `Cấp ${+lv | 0} · ${this.tenPhai(other ? p.fac : this.hero.fac)}${hau}` : null; // nhãn ×N chuyển sinh đã gỡ 13/12/2026
-    const themDong = S.showName !== false && tren ? 13 : 0; // có dòng trên thì các dòng phía trên dời lên thêm 1 dòng
-    if (S.showName !== false) { if (tren && _tangTen === 0) this.label(ctx, p.x, ny - 13, tren, mauTen); this.label(ctx, p.x, ny, ten + (tren && _tangTen === 0 ? "" : hau), mauTen); } // 13/12/2026 tầng xa vẫn hiện tên chính // lôi đài: "(Người xem)" (loidai.js st.xem) — P2: tầng 2 bỏ chữ, tầng 1 chỉ tên chính
+    if (S.showName !== false) this.label(ctx, p.x, ny, other ? p.name + ((this.nguoiTT(p) || {}).chu || "") : this.hero.name + (this.tk && this.tk.xem ? " (Người xem)" : p.hideUntil > this.time ? " (Ẩn thân)" : ""), mauTen); // lôi đài: "(Người xem)" (loidai.js st.xem)
     // dòng bang (anh 14/11 — Bang hội đợt 1; vị trí như engine KNpc::PaintInfo :8897): ngay trên tên một dòng, viền đen. Kiểu chữ: mẫu 4 anh chọn 14/11 "Chức · Tên bang"
     // (veDongBang). Người khác: chuỗi máy chủ dựng "Tên bang(Chức)" + mã chức (setOthers e.bh / e.bhc); mình: main.js bhVeLai (World.bhMinh { nhan, cv }). Trong Tống
     // Kim không vẽ (bot không có bang — không để lộ ai là bot). Có dòng bang thì danh hiệu Tống Kim / bảng hiệu sạp / cờ đội dời lên 1 dòng (dB)
     const bh = this.tk || S.showName === false ? null : other ? (p.kind === "other" ? p.bh : null) : this.bhMinh && this.bhMinh.nhan;
-    if (bh && _tangTen === 0) this.veDongBang(ctx, p.x, ny - 14 - themDong, bh, mauTen, other ? p.bhc : this.bhMinh && this.bhMinh.cv); // dòng bang trên cùng, kiểu chữ cũ 13px như bản gốc (Huy 26/11 20:16 + 20:37)
+    if (bh) this.veDongBang(ctx, p.x, ny - 14, bh, mauTen, other ? p.bhc : this.bhMinh && this.bhMinh.cv);
     const dB = bh ? 14 : 0;
-    if (this.tk && S.showName !== false && _tangTen === 0) { const dh = this.tkDanhHieu(p, other); if (dh) this.label(ctx, p.x, ny - 14 - dB - themDong, dh, "rgb(236,73,242)"); } // danh hiệu Tống Kim (màu client playertitle.txt — anh 09/11)
+    if (this.tk && S.showName !== false) { const dh = this.tkDanhHieu(p, other); if (dh) this.label(ctx, p.x, ny - 14 - dB, dh, "rgb(236,73,242)"); } // danh hiệu Tống Kim (màu client playertitle.txt — anh 09/11)
     // chợ trời: đang ngồi đúng chỗ sạp của mình -> bảng hiệu lời rao trên tên (main.js sapTick — World.bangHieu: tên -> lời rao)
     const qc = this.bangHieu && !(other && S.anSap) && this.bangHieu.get(other ? p.name : this.hero.name); // anSap: ẩn bảng hiệu người khác (Trợ Thủ → Khác — anh 11/11)
-    if (qc && _tangTen < 2) this.veBangHieu(ctx, p.x, ny - 14 - dB - themDong, qc);
+    if (qc) this.veBangHieu(ctx, p.x, ny - 14 - dB, qc);
     if (life) this.lifeBar(ctx, p.x, ny, !other ? p.hp / p.hpMax : p.tkb ? p.hp / Math.max(1, p.hpMax) : (p.hp ?? 100) / 100, other && this.tkDichVe(p));
     // cờ đội trưởng: mình — main.js doiApply đặt coDoi; người khác — máy chủ gửi co (setOthers). Cờ giao dịch: mình — main.js gdApply đặt gdCo,
     // người khác — gd (1 mở giao dịch / 2 đang giao dịch). Đỉnh khối tên ≈ chân chữ − 12
     const gd = other ? p.gd : this.gdCo, C = gd === 2 ? coAnh("menustate03") : gd === 1 ? coAnh("menustate02") : (other ? p.co : this.coDoi) && coAnh("menustate01");
     if (C) {
-      const M = C.m, k = SCALE, f = Math.floor((this.time * 1000) / M.ms) % M.n, ay = ny - 12 - dB - themDong - 40 * k;
+      const M = C.m, k = SCALE, f = Math.floor((this.time * 1000) / M.ms) % M.n, ay = ny - 12 - dB - 40 * k;
       ctx.drawImage(C.img, f * M.w, 0, M.w, M.h, Math.round(p.x - M.cx * k), Math.round(ay - M.cy * k), M.w * k, M.h * k);
     }
   }
 
   mobDrawOpt(m) {
-    if (this._soKhung != null && m._optKhung === this._soKhung && m._optVe) return m._optVe; // CHAN1-A5(a): 1 lan/quai/khung (bong + than)
     const act = { stand: m.aggro ? "fightStand" : "stand1", walk: "walk", run: "run", attack: m.atkAct || "attack1", hurt: "hurt", die: "die" }[m.act];
     // quái bản chung đánh nhanh hơn (m.tocDanh — quaichung.js): hình vung đòn chạy nhanh theo, vừa khít atkDur đã rút
-    // quân Tống Kim lúc chạy thì khung chân theo quãng đường (m.tChay) như người khác — cả máy chủ trận (tkCapNhatBinh tích m.tChay) lẫn máy khác (updateOther); trước đây chỉ máy khác có tChay
-    const tMob0 = m.act === "run" && m.tkb ? (m.tChay ?? m.t) : (m.act === "attack" && m.tocDanh ? m.t * m.tocDanh : m.t);
-    // SỬA LƯỚT 05/12/2026: bỏ lượng tử hóa khung chạy của quân theo tầng xa như trên; tMob giữ nguyên tMob0.
-    let tMob = tMob0;
-    const opt = { act, dir: m.dir, t: tMob, x: m.x, y: m.y, alpha: m.alive ? 1 : Math.max(0, 1 - Math.max(0, m.deadT - 1.2) / 1.3) };
-    if (this._soKhung != null) { m._optVe = opt; m._optKhung = this._soKhung; }
-    return opt;
+    return { act, dir: m.dir, t: m.act === "attack" && m.tocDanh ? m.t * m.tocDanh : m.t, x: m.x, y: m.y, alpha: m.alive ? 1 : Math.max(0, 1 - Math.max(0, m.deadT - 1.2) / 1.3) };
   }
 
   // NPC: động tác đứng của kho NPC, tên trên đầu (TẠM màu vàng nhạt — client chưa tìm được màu tên NPC hội thoại)
   drawNpcBody(ctx, n) {
     if (n.obj) { const top = this.P.roi ? this.P.roi.draw(ctx, n.obj, n.t, n.x, n.y) : null; n.top = top ?? n.y - 70; return; } // vật bản đồ: hình lặp của kho vật
-    if (n.type === "thanlong") return this.veThanLong(ctx, n); // Thần Long: chuyển động như sinh vật thật (Huy lệnh 17:40 29/11/2026)
     const r = this.P.npc.draw(ctx, n.type, { act: "stand1", dir: n.dir, t: n.t, x: n.x, y: n.y });
     n.top = r ? Math.max(n.y - 220, r.top) : n.y - 90;
   }
-  // Thần Long NHƯ 1 NPC NGƯỜI mà hình rồng (Huy lệnh 18:18 ngày 29/11/2026): hành vi theo pipeline nhân
-  // vật người — dir 8 hướng, quay mặt theo hướng đi / về phía người tới nói chuyện, bước gắn theo quãng
-  // đường, đứng chờ như NPC. SPR chỉ có 1 hướng nên hướng thể hiện bằng lật ngang mềm (qua 0 như quay
-  // người). CHỈ phía hiển thị, không đụng máy chủ / hội thoại / đổi vòng; neo tương đối như trước.
-  tickThanLong(n, dt) {
-    const s = n._rl || (n._rl = { hx: n.x, hy: n.y, che: "nghi", nghiT: rnd(2, 5), tx: n.x, ty: n.y, diT: 0, luaDen: n.t + rnd(4, 8), luaT: -1, flip: 1, buoc: 0, quayT: rnd(6, 12) });
-    const p = this.player, gan = !!(p && ldist(p.x, p.y, n.x, n.y) < RL_THANLONG.GAN);
-    const dangNoi = !!(p && p.talkTo === n); // người chơi đang đi tới bấm rồng: quay mặt chờ sẵn
-    if (s.luaT >= 0) { // đang phun lửa: chạy hết 6 khung rồi hẹn lượt sau
-      s.luaT += dt;
-      if (s.luaT >= RL_THANLONG.LUA_LEN) { s.luaT = -1; s.luaDen = n.t + rnd(9, 16); }
-    } else if (!gan && !dangNoi && (n.t % 5.28) >= 1.76 && (n.t % 5.28) <= 2.20) s.luaT = 0; // R2-vong2: lửa chỉ ở đỉnh thở ra, pha [1,76; 2,20] s của chu kỳ 5,28 s (thiết kế §4)
-    if (gan || dangNoi) { // có người tới gần / đang tới nói chuyện: đứng lại, quay mặt về phía người chơi (như nhân vật người đứng nói chuyện), dời lịch phun lửa
-      if (p) n.dir = dirOf(p.x - n.x, (p.y - n.y) * 2);
-      if (s.che === "di") s.che = "nghi";
-      s.nghiT = Math.max(s.nghiT, 1.2);
-      if (s.luaT < 0) s.luaDen = Math.max(s.luaDen, n.t + 3);
-    } else if (s.che === "nghi") {
-      s.nghiT -= dt;
-      if (s.nghiT <= 0) {
-        let dat = false;
-        for (let k = 0; k < (RL_THANLONG.R > 0 ? 8 : 0); k++) { // đích mới trong vòng R quanh nhà (R2-vong2: R=0 -> không đi lại), ô đi được, đường tới không vướng
-          const a = rand() * Math.PI * 2, r = 30 + rand() * (RL_THANLONG.R - 30);
-          const tx = s.hx + Math.cos(a) * r, ty = s.hy + Math.sin(a) * r * 0.6;
-          if (this.map.walkable(tx, ty) && this.map.clear(n.x, n.y, tx, ty)) { s.tx = tx; s.ty = ty; s.che = "di"; s.diT = 0; dat = true; break; }
-        }
-        s.nghiT = dat ? 0 : rnd(4, 8); // quanh nhà toàn ô chặn: nghỉ rồi thử lại
-      }
-      // đứng chờ: thỉnh thoảng đảo mắt nhìn quanh như NPC (đổi hướng đứng, lật mềm ở veThanLong)
-      s.quayT -= dt;
-      if (s.quayT <= 0) { n.dir = Math.floor(rand() * 8); s.quayT = rnd(8, 20); }
-    } else { // đang đi: quay mặt theo hướng đi như nhân vật người
-      const dx = s.tx - n.x, dy = s.ty - n.y, d = Math.hypot(dx, dy);
-      if (d < 2) { n.x = s.tx; n.y = s.ty; s.che = "nghi"; s.nghiT = rnd(6, 14); }
-      else {
-        n.dir = dirOf(dx, dy * 2);
-        s.diT += dt;
-        const buoc = Math.min(d, RL_THANLONG.TOC * Math.min(1, s.diT / 0.8) * Math.min(1, d / 25) * dt);
-        const nx = n.x + (dx / d) * buoc, ny = n.y + (dy / d) * buoc;
-        // vật cản giữa đường / NPC khác chắn: không xuyên — dừng, chọn đích khác lượt sau
-        const vuong = !this.map.walkable(nx, ny) || !this.map.clear(n.x, n.y, nx, ny)
-          || this.npcs.some((m) => m !== n && !m.obj && ldist(nx, ny, m.x, m.y) < 36);
-        if (vuong) { s.che = "nghi"; s.nghiT = rnd(2, 5); }
-        else { n.x = nx; n.y = ny; s.buoc += buoc; }
-      }
-    }
-    // lật ngang mềm về phía hướng đang nhìn: hướng 1–3 (nửa trái) lật, 5–7 (nửa phải) không lật,
-    // hướng 0/4 (thẳng xuống/lên) giữ phía đang nhìn — nới dần qua 0 nên nhìn như quay người, không nhảy hình
-    const muc = n.dir >= 1 && n.dir <= 3 ? -1 : n.dir >= 5 && n.dir <= 7 ? 1 : s.flip;
-    s.flip += Math.max(-4 * dt, Math.min(4 * dt, muc - s.flip));
-  }
-  veThanLong(ctx, n) {
-    const t = n.t, s = n._rl, dangLua = !!(s && s.luaT >= 0);
-    const phaTho = Math.sin((t * Math.PI * 2) / RL_UON2.T - RL_UON2.PHA_THO);
-    const scale = 1 + 0.012 * phaTho + (dangLua ? 0.02 : 0);
-    const flip = s ? s.flip : 1;
-    const x = n.x, y = n.y - 1.0 * phaTho; // nhun tho nhe, cung ap cho lua
-    if (RL_UON2.BONG_NEN) {
-      ctx.save();
-      ctx.globalAlpha = bongAlpha(t);
-      ctx.fillStyle = 'rgb(35,35,35)';
-      ctx.beginPath();
-      ctx.ellipse(x + 8 * scale, y + 1, bongRx(t) * scale, 8 * scale, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(flip * scale, scale);
-    ctx.translate(-x, -y);
-    const draw = this.P.npc.drawCoiled
-      ? (o) => this.P.npc.drawCoiled(ctx, n.type, o)
-      : (o) => this.P.npc.draw(ctx, n.type, o);
-    const r = draw({ act: 'stand1', dir: n.dir, frame: 0, t, x, y, scale: 1 });
-    if (this.P.vc) {
-      this.P.vc.spr(RL_LUA2.SPR);
-      if (dangLua) {
-        const phaLua = Math.min(5, Math.floor(s.luaT / RL_LUA2.MS));
-        const neo = luaNeo(t, RL_LUA2.KHUNG[phaLua], scale);
-        this.P.vc.draw(ctx, RL_LUA2.SPR, RL_LUA2.KHUNG[phaLua],
-          x + neo.dx, y + neo.dy, 0, 1, RL_LUA2.TO * scale);
-      }
-    }
-    ctx.restore();
-    n.top = r ? Math.max(n.y - 220, r.top) : n.y - 90;
-}
   // tên vật bản đồ: màu tên vật client (ObjNameColor 0 — trắng)
   // mũi tên vàng nhấp nhô trên tên NPC của bước tân thủ (mẫu anh chọn 10/11)
   veChiDan(ctx, n) {
@@ -2789,8 +1816,7 @@ export class World {
   veBangHieu(ctx, x, yDay, s) {
     const B = bhAnh(this.P); if (!B) return;
     ctx.font = `13px "VK Sans Serif 13", "IBM Plex Mono", monospace`;
-    const _wDo = rongChu(ctx, s, 13); // CHAN1-A5(f): be ngang chu bang hieu giu san (cung phong chuFont(13))
-    const w = Math.max(40, Math.ceil(_wDo) + 10), x0 = Math.round(x - w / 2), y0 = Math.round(yDay - 20);
+    const w = Math.max(40, Math.ceil(ctx.measureText(s).width) + 10), x0 = Math.round(x - w / 2), y0 = Math.round(yDay - 20);
     ctx.drawImage(B.L, x0 - B.L.width, y0);
     ctx.drawImage(B.M, x0, y0, w, B.M.height);
     ctx.drawImage(B.R, x0 + w, y0);
@@ -2817,23 +1843,16 @@ export class World {
   // người chơi khác trong Tống Kim / lôi đài (anh 17/11): trạng thái mình vừa đánh trúng họ (tkbot.js tkTrungNguoi — hienDoc / hienCham / hienChoang / hienMatNoi trên
   // bản chọn mục tiêu cùng tên) -> { tint, chu } | null
   nguoiTT(p) {
-    if (p && this._soKhung != null && p._nTTKhung === this._soKhung) return p._nTTVe; // CHAN1-A5(d): 1 lan/nguoi/khung (than + nhan)
-    let kq = null;
-    const n = p && p.kind === "other" && this.tk && this.tk.nguoi && this.tk.nguoi.get(p.name);
-    if (n) {
-      const t = this.time, L = [];
-      if ((n.hienChoang || 0) > t) L.push("Choáng");
-      const buaCham = (n.curse || []).some((c) => c.until > t && c.attrs.fastwalkrun_p && c.attrs.fastwalkrun_p[0] < 0); // bùa giảm tốc chạy (Ki Bán phù…) đang gắn
-      if ((n.hienCham || 0) > t || buaCham) L.push("Chậm");
-      if ((n.hienDoc || 0) > t) L.push("Độc");
-      if ((n.hienMatNoi || 0) > t) L.push("Mất nội lực");
-      if (L.length) {
-        const tint = (n.hienChoang || 0) > t ? "brightness(1.45) saturate(0.35)" : (n.hienCham || 0) > t || buaCham ? "sepia(1) saturate(3.5) hue-rotate(165deg) brightness(1.05)" : (n.hienDoc || 0) > t ? "sepia(1) saturate(3) hue-rotate(55deg)" : "";
-        kq = { tint, chu: ` (${L.join(", ")})` };
-      }
-    }
-    if (p && this._soKhung != null) { p._nTTVe = kq; p._nTTKhung = this._soKhung; }
-    return kq;
+    const n = p && p.kind === "other" && this.tk && this.tk.nguoi && this.tk.nguoi.get(p.name); if (!n) return null;
+    const t = this.time, L = [];
+    if ((n.hienChoang || 0) > t) L.push("Choáng");
+    const buaCham = (n.curse || []).some((c) => c.until > t && c.attrs.fastwalkrun_p && c.attrs.fastwalkrun_p[0] < 0); // bùa giảm tốc chạy (Ki Bán phù…) đang gắn
+    if ((n.hienCham || 0) > t || buaCham) L.push("Chậm");
+    if ((n.hienDoc || 0) > t) L.push("Độc");
+    if ((n.hienMatNoi || 0) > t) L.push("Mất nội lực");
+    if (!L.length) return null;
+    const tint = (n.hienChoang || 0) > t ? "brightness(1.45) saturate(0.35)" : (n.hienCham || 0) > t || buaCham ? "sepia(1) saturate(3.5) hue-rotate(165deg) brightness(1.05)" : (n.hienDoc || 0) > t ? "sepia(1) saturate(3) hue-rotate(55deg)" : "";
+    return { tint, chu: ` (${L.join(", ")})` };
   }
   // trạng thái võ công trong ngoặc sau tên quái như client (anh dặn 25/10): "Hắc Cẩu (Choáng, Chậm, Độc)"
   mobStatus(m) {
@@ -2853,29 +1872,21 @@ export class World {
   drawMobLabel(ctx, m) {
     if (!m.alive) return;
     const top = m.top ?? m.y - 80;
-    const _tangTen = this._tangVeCua(m); // P2: tầng tên quái — 2 (+không aggro): bỏ chữ; 1: chỉ tên; 0: đủ
-    const _anTen = false; // 13/12/2026 tầng xa vẫn hiện tên quái/quân (luật đủ thông tin trong khung hình), chỉ bỏ icon ngũ hành phụ
     // như client (ảnh anh gửi 23/10): tên trắng, không kèm cấp; ngũ hành sau tên; thanh máu xanh luôn hiện, dưới tên. Thủ lĩnh (trùm) tên
     // cam, tinh anh tên xanh dương (anh 27/10).
     // boss thế giới (Boss Hoàng Kim — bosstg.js; anh 31/10 "tên boss xấu quá … đổi màu chữ đẹp hơn để phân biệt với boss sát thủ, thêm tiền tố
     // Boss Hoàng Kim -"): tiền tố vàng + tên đỏ (boss Sát thủ / thủ lĩnh: cam)
-    // Huy 26/11 (chốt 20:09, thay kiểu A 1 dòng): nhãn quái 2 dòng — trên "Cấp X", dưới TÊN; chân chữ tên + thanh máu giữ nguyên như cũ. Kiểu chữ: kiểu CŨ (Huy 20:37) — mọi dòng 13px như bản gốc 882a71a9. Quái không có lvl thì chỉ tên, không bịa cấp
-    const ly = top - NAME_UP;
-    const coCapQ = Number.isFinite(m.lvl);
-    const ten = m.name + this.mobStatus(m);
-    const mauQ = m.mauTen || (m.nhim ? NHIM_MAU : m.boss || m.sat || m.vaBoss || m.mcv ? "#ffb74d" : m.ta ? TA_MAU : "#ffffff");
-    if (coCapQ && _tangTen === 0) this.label(ctx, m.x, ly - 13, `Cấp ${m.lvl | 0}`, mauQ);
-    const w = _anTen ? 0 : m.btg || m.tenBtg ? this.label2(ctx, m.x, ly, 13, [m.sk ? "Siêu boss sự kiện - " : "Boss Hoàng Kim - ", BTG_TIEN], [ten, BTG_MAU])
-      : this.label(ctx, m.x, ly, ten, mauQ); // nhím Săn Nhím: vàng; Phong Hỏa: m.mauTen (phonghoa.js)
+    const ly = top - NAME_UP, w = m.btg || m.tenBtg ? this.label2(ctx, m.x, ly, [m.sk ? "Siêu boss sự kiện - " : "Boss Hoàng Kim - ", BTG_TIEN], [m.name + this.mobStatus(m), BTG_MAU])
+      : this.label(ctx, m.x, ly, m.name + this.mobStatus(m), m.mauTen || (m.nhim ? NHIM_MAU : m.boss || m.sat || m.vaBoss || m.mcv ? "#ffb74d" : m.ta ? TA_MAU : "#ffffff")); // nhím Săn Nhím: vàng; Phong Hỏa: m.mauTen (phonghoa.js)
     this.lifeBar(ctx, m.x, ly, m.hp / m.hpMax, !!m.tkq && this.tkDichVe(m)); // quân NPC Tống Kim phe kia: thanh đỏ
     // số máu "còn/tối đa" một dòng trên tên, màu thanh máu (anh 28/10: cọc đảo Tẩy Tủy "500000/500000" — mocnhan.js datCocDao soMau; rồi
     // "thêm vào cho tinh anh, thủ lĩnh, boss, tiểu boss, sát thủ, vv": trùm bãi / Thủy tặc đầu lĩnh m.boss, tinh anh / Boss Sát thủ / boss,
     // tiểu boss, sát thủ Vượt Ải m.dacBiet). Quái thường không có
-    if ((m.soMau || m.boss || m.dacBiet) && _tangTen === 0) this.label(ctx, m.x, ly - 15 - (coCapQ ? 13 : 0), `${Math.ceil(m.hp)}/${m.hpMax}`, "#00ff00");
+    if (m.soMau || m.boss || m.dacBiet) this.label(ctx, m.x, ly - 15, `${Math.ceil(m.hp)}/${m.hpMax}`, "#00ff00");
     // ngũ hành (ui\npcbobo.ini [Series]) ngay sau tên như client: cách chữ 2 điểm, hình 18×18 đặt từ đường chân chữ − 13 (đo trên
     // ảnh client anh gửi: giữa hình ngang giữa chữ hoa); không thu nhỏ — chữ tên cũng vẽ cỡ thật
     const im = this.P.hud && this.P.hud.seriesImg(m.series);
-    if (im && _tangTen < 2) ctx.drawImage(im, Math.round(m.x + w / 2 + 2), Math.round(ly) - 13);
+    if (im) ctx.drawImage(im, Math.round(m.x + w / 2 + 2), Math.round(ly) - 13);
   }
 
   // thanh máu dưới tên như client: xanh lá thuần (ảnh client 0,252,0 = 255 ở màu 16 bit), 41 × 4 điểm giữa theo x, đỉnh = chân chữ + 5
@@ -2901,33 +1912,37 @@ export class World {
   }
 
   // chữ giữa tại (x, y = đường chân chữ); trả về bề ngang chữ
-  label(ctx, x, y, s, color, px = 13) {
+  label(ctx, x, y, s, color) {
     ctx.textAlign = "center";
-    return jxText(ctx, s, x, y, color, px); // bề ngang chữ (jxText giữ sẵn — không đo lại mỗi khung)
+    return jxText(ctx, s, x, y, color, 13); // bề ngang chữ (jxText giữ sẵn — không đo lại mỗi khung)
   }
   // dòng bang mẫu 4 (anh 14/11 chọn — "Chức · Tên bang"): chức vụ màu theo bậc (BH_CV_MAU theo mã chức máy chủ gửi — danh hiệu tự đặt / Hộ Bang vẫn đúng màu bậc;
   // thiếu mã thì đoán theo chữ mặc định), dấu · xám nhạt, tên bang màu tên nhân vật. Chuỗi máy chủ vẫn "Tên bang(Chức)" như engine (tên bang không có "(") — tách ở đây.
   // Ẩn sỹ (không chức): chỉ tên bang, chữ trắng (engine :8890). Bề ngang từng phần giữ sẵn (BH_RONG) khi phông đã nạp — không đo lại mỗi khung
-  veDongBang(ctx, x, y, bh, mauTen, cv, px = 13) {
+  veDongBang(ctx, x, y, bh, mauTen, cv) {
     const m = /^([^(]*)\((.+)\)$/.exec(bh);
-    if (!m) return this.label(ctx, x, y, bh, "#ffffff", px);
+    if (!m) return this.label(ctx, x, y, bh, "#ffffff");
     // có mã chức thì chỉ theo mã (đệ tử được đặt danh hiệu chung "Bang chủ" vẫn chữ trắng); chữ đoán chỉ khi thiếu mã
-    const P = [[m[2], (cv ? BH_CV_MAU[cv] : BH_CV_MAU[BH_CV_CHU[m[2]]]) || "#ffffff"], [" · ", "#c8c8c8"], [m[1], mauTen]];
+    const P = [[m[2], (cv ? BH_CV_MAU[cv] : BH_CV_MAU[BH_CV_CHU[m[2]]]) || "#ffffff"], [" · ", "#c8c8c8"], [m[1], mauTen]], font = chuFont(13);
     let w = 0;
-    const ws = P.map(([s]) => { const v = rongChu(ctx, s, px); w += v; return v; });
+    const ws = P.map(([s]) => {
+      let v = BH_RONG.get(s);
+      if (v == null) { ctx.font = font; v = ctx.measureText(s).width; if (typeof document === "undefined" || !document.fonts || document.fonts.check(font, s)) { if (BH_RONG.size > 3000) BH_RONG.clear(); BH_RONG.set(s, v); } }
+      w += v; return v;
+    });
     ctx.textAlign = "left";
     let x0 = x - w / 2;
-    P.forEach(([s, c], i) => { jxText(ctx, s, x0, y, c, px); x0 += ws[i]; });
+    P.forEach(([s, c], i) => { jxText(ctx, s, x0, y, c, 13); x0 += ws[i]; });
     ctx.textAlign = "center";
     return w;
   }
   // tên 2 màu (boss thế giới: tiền tố + tên), giữa theo x — [[chữ, màu], …] -> tổng bề rộng
-  label2(ctx, x, y, px = 13, ...phan) {
-    ctx.font = `${px}px "VK Sans Serif ${px}", "IBM Plex Mono", monospace`;
-    const ws = phan.map(([s]) => rongChu(ctx, s, px)), w = ws.reduce((a, b) => a + b, 0);
+  label2(ctx, x, y, ...phan) {
+    ctx.font = `13px "VK Sans Serif 13", "IBM Plex Mono", monospace`;
+    const ws = phan.map(([s]) => ctx.measureText(s).width), w = ws.reduce((a, b) => a + b, 0);
     ctx.textAlign = "left";
     let x0 = x - w / 2;
-    phan.forEach(([s, c], i) => { jxText(ctx, s, x0, y, c, px); x0 += ws[i]; });
+    phan.forEach(([s, c], i) => { jxText(ctx, s, x0, y, c, 13); x0 += ws[i]; });
     ctx.textAlign = "center";
     return w;
   }
@@ -2995,17 +2010,6 @@ export class World {
   }
   // phe theo phái (factions[].camp: 1 chính, 2 tà, 3 trung lập; chưa vào phái 0)
   campPhai(fac) { return fac == null ? 0 : ((this.P.factions || []).find((f) => f.id === +fac) || {}).camp | 0; }
-  // tên môn phái cho nhãn trên đầu (Huy 26/11: tên + cấp + môn phái; Huy 12:22 ngày 28/11/2026: chỉ tên phái ngắn) — chưa nhập môn: "Vô Môn Phái" như main.js facOf
-  tenPhai(fac) { // CHAN1-A5(c): tra 1 lan cho moi facId; vo hieu khi mang factions doi identity, do dai HOAC noi dung (chu ky so id+key+n bat ca sua tai cho cung do dai)
-    if (fac == null) return "Vô Môn Phái";
-    const F = this.P.factions || [];
-    let sig = F.length;
-    for (const fr of F) { sig = (Math.imul(sig, 31) + (fr.id | 0)) | 0; const kk = fr.key || "", nm = fr.n || ""; for (let i = 0; i < kk.length; i++) sig = (Math.imul(sig, 31) + kk.charCodeAt(i)) | 0; for (let i = 0; i < nm.length; i++) sig = (Math.imul(sig, 31) + nm.charCodeAt(i)) | 0; }
-    if (this._tenPhaiFac !== F || this._tenPhaiSig !== sig) { this._tenPhaiFac = F; this._tenPhaiSig = sig; this._tenPhaiMap = new Map(); }
-    const k = +fac; let v = this._tenPhaiMap.get(k);
-    if (v == null) { const f = F.find((x) => x.id === k); v = (f && TEN_PHAI_NGAN[f.key]) || (f && f.n) || "Vô Môn Phái"; this._tenPhaiMap.set(k, v); }
-    return v;
-  }
   // phe đang theo của mình: máy chủ báo qua nhịp (this.phe — trong đội: phe đội trưởng); chưa có thì theo phái mình
   pheMinh() { return this.phe ?? this.campPhai(this.hero.fac); }
   // vòng sáng hỗ trợ của mình còn tác dụng (đang bật ở ô tay phải + vòng ghép — auraGhep, + vòng vừa đổi chưa hết hạn — vongCapNhat) gửi qua
@@ -3120,14 +2124,11 @@ export class World {
     this.pkTam = null;
     if (!A || p.hp <= 0 || this.resting || p.sit) return false;
     const O = (this.hero.oChieu = this.hero.oChieu || {}), H = A.hoi;
-    // cờ "Chiêu hỗ trợ" của bảng Auto nhanh (danh.hoTro, mặc định bật): tắt thì không tự hồi máu / xoay vòng / bùa lợi / bùa đồng đội
-    // khi train quái; đường PK (K.bua / pkHai) không bị chặn, bùa hại vẫn chạy như cũ
     // Nga My (anh 25/10): chiêu hồi máu khi sinh lực dưới x %
-    if ((A.hoTro !== 0 || K) && H && H.on && H.id && !(this.P.skillDb[H.id] || {}).aura && this.skLv(H.id) > 0 && p.hp < (p.hpMax * H.pct) / 100 && this.skCan(H.id).ok) return this.castSelf(H.id); // cài cũ chọn nhầm vòng sáng (vocong.js isHeal): bỏ
+    if (H && H.on && H.id && !(this.P.skillDb[H.id] || {}).aura && this.skLv(H.id) > 0 && p.hp < (p.hpMax * H.pct) / 100 && this.skCan(H.id).ok) return this.castSelf(H.id); // cài cũ chọn nhầm vòng sáng (vocong.js isHeal): bỏ
     if (K && (this.pkLuiDang || (K.ve && !this.pkLuiBo && p.hp * 100 < p.hpMax * K.vePct))) return false; // PK đang / sắp về doanh (pkLuiTick ngay sau): chỉ hồi máu (dòng trên), không ra bùa mới; đã thôi chờ (pkLuiBo) thì dùng bùa lại
-    if ((A.hoTro !== 0 || K) && A.vong && O.phai !== A.vong && this.skLv(A.vong) > 0 && this.vongXoay().length < 2) { O.phai = A.vong; this.refreshStats(false); if (this.onSkills) this.onSkills(); } // Nga My xoay ≥ 2 vòng: xoayVong lo
-    const buaList = K && K.bua.some((x) => x) ? K.bua : A.hoTro !== 0 ? A.bua : [];
-    for (const id of buaList || []) { // PK: bùa lợi của thẻ PK (chưa chọn bùa nào: của thẻ Kỹ năng)
+    if (A.vong && O.phai !== A.vong && this.skLv(A.vong) > 0 && this.vongXoay().length < 2) { O.phai = A.vong; this.refreshStats(false); if (this.onSkills) this.onSkills(); } // Nga My xoay ≥ 2 vòng: xoayVong lo
+    for (const id of (K && K.bua.some((x) => x) ? K.bua : A.bua) || []) { // PK: bùa lợi của thẻ PK (chưa chọn bùa nào: của thẻ Kỹ năng)
       if (!id || this.skLv(id) < 1) continue;
       const b = p.buffs.get(id); if (b && b.until - this.time > 3) continue;
       // chiêu 120 tác dụng vùng (anh 13/11 lượt 88 "auto hỗ trợ dùng 120 thiên nhẫn, võ đang … xem có hoạt động đúng chưa"): Thiên Nhẫn Ma Âm Phệ Phách (hoảng loạn địch
@@ -3138,7 +2139,7 @@ export class World {
       else if (this.buffDur(id) <= 5 && p.hp > p.hpMax * 0.6) continue;
       if (this.skCan(id).ok) return this.castSelf(id);
     }
-    if ((A.hoTro !== 0 || K) && this.buaDoi(A, H)) return true;
+    if (this.buaDoi(A, H)) return true;
     const m = p.target;
     if (K) return this.pkHai(K, m); // PK: bùa hại theo thẻ PK (người chơi phe kia cũng ra — không theo "dùng lên" của thẻ Kỹ năng)
     // mục tiêu của từng bùa hại (anh 03/11 — danh.haiMuc): "db" chỉ tinh anh / thủ lĩnh / Boss Sát thủ / Boss Hoàng Kim / boss khác; "nguoi" người chơi
@@ -3206,9 +2207,9 @@ export class World {
   khinhCong(x, y) {
     const p = this.player, M = this.map;
     if (p.hp <= 0 || p.jump || p.dash) return true;
-    if (this.riding()) { this.skMsg("Đang cưỡi ngựa thì Khinh công không dùng được. Xuống ngựa đi!"); return true; }
+    if (this.riding()) { this.skMsg("Đang cưỡi ngựa không dùng được Khinh công"); return true; }
     if (p.act === "attack" || (p.act === "hurt" && p.t < (p.hurtDur ?? DUR.hurt))) { p.queueAt = { id: KC_ID, pt: [x, y] }; return true; }
-    if (p.st < KC_PHI) { this.skMsg("Thể lực không đủ. Nghỉ đi, đừng cố."); return true; }
+    if (p.st < KC_PHI) { this.skMsg("Không đủ thể lực"); return true; }
     const V = 12 * SCALE, dx = x - p.x, dy = (y - p.y) * 2, L = Math.hypot(dx, dy); if (L < 1) return true;
     const ux = dx / L, uy = dy / L, n = Math.floor(Math.min(L, 400 * SCALE) / V), vung = M.vung(p.x, p.y);
     let ok = 0;
@@ -3217,7 +2218,7 @@ export class World {
       if (!M.nhayQua(tx, ty)) break;
       if (M.walkable(tx, ty) && (vung < 0 || M.vung(tx, ty) === vung)) ok = i;
     }
-    if (ok < 1) { this.skMsg("Chỗ đó nhảy không tới. Chọn chỗ khác đi."); return true; }
+    if (ok < 1) { this.skMsg("Không nhảy tới chỗ đó được"); return true; }
     if (p.sit) this.sit(false);
     p.st = Math.max(0, p.st - KC_PHI);
     p.target = null; p.path = null; p.goal = null; p.talkTo = null; p.loot = null; p.once = null; p.manual = true;
@@ -3238,7 +2239,7 @@ export class World {
   useRight(mob, x, y) {
     const p = this.player, id = this.hero.oChieu && this.hero.oChieu.phai, s = id && this.skDef(id);
     if (!s || p.hp <= 0 || !this.P.vc) return false;
-    if (kindOf(s, this.P.skillDb) === "aura") { this.skMsg(`${s.n}: vòng sáng đang bật (ô tay phải) — đừng tắt bừa.`); return true; }
+    if (kindOf(s, this.P.skillDb) === "aura") { this.skMsg(`${s.n}: vòng sáng đang bật (ô tay phải)`); return true; }
     return this.castAt(id, mob, x, y);
   }
   // Shift + chuột trái (client Mouse_Force0 — anh 26/10): chiêu ô tay trái vào quái dưới chuột hoặc vào khoảng không chỗ trỏ; ô trái trống
@@ -3250,7 +2251,7 @@ export class World {
     if (s && this.P.vc) return this.castAt(id, mob, x, y);
     if (mob) { this.clickMob(mob); return true; }
     if (p.act === "attack" || p.dash) return true;
-    if (p.an) { this.skMsg("Khu vực an toàn — cấm đánh nhau. Muốn đánh thì ra ngoài."); return true; } // trong thôn / thành (map.an): không vung đòn
+    if (p.an) { this.skMsg("Khu vực an toàn — không thể chiến đấu"); return true; } // trong thôn / thành (map.an): không vung đòn
     if (p.sit) this.sit(false);
     p.target = null; p.path = null; p.goal = null; p.manual = true;
     p.dir = dirOf(x - p.x, (y - p.y) * 2); this.setAct(p, "attack"); p.attack = p.attack === "Attack1" ? "Attack2" : "Attack1"; p.atkN = (p.atkN || 0) + 1; p.hitDone = false;
@@ -3265,19 +2266,17 @@ export class World {
     if (this.camVc) { this.skMsg(this.camVc); return true; } // đường đua (duangua.js): cấm mọi võ công — cả Khinh công, di hình, bùa
     const kind = kindOf(s, this.P.skillDb);
     if (kind === "jump") return this.khinhCong(x, y);
-    if (kind === "buff") { const ok = this.castSelf(id); if (ok) { p.target = null; p.path = null; p.goal = null; p.loot = null; p.talkTo = null; } return ok; } // bùa tay phải: ra bùa xong thì đứng yên — hủy lệnh đi/đánh cũ (chủ server 23/11/2026)
+    if (kind === "buff") return this.castSelf(id);
     const c = this.skCan(id); if (!c.ok) { this.skMsg(c.why); return true; }
     if (p.sit) this.sit(false);
     // di hình (Mê Ảnh Tung): tới ngay chỗ trỏ / con quái dưới chuột
     if (kind === "move") { if (p.act === "attack" || p.dash) return true; this.castStart(id, this.skLv(id), null, mob && mob.alive ? [mob.x, mob.y] : [x, y]); return true; }
     if (mob && mob.alive) { this.clickMob(mob); p.once = id; return true; }
     if (p.dash) return true;
-    if (p.an) { this.skMsg("Khu vực an toàn — cấm đánh nhau. Muốn đánh thì ra ngoài."); return true; } // trong thôn / thành (map.an): không tung chiêu vào khoảng không
+    if (p.an) { this.skMsg("Khu vực an toàn — không thể chiến đấu"); return true; } // trong thôn / thành (map.an): không tung chiêu vào khoảng không
     if (p.act === "attack" || (p.act === "hurt" && p.t < (p.hurtDur ?? DUR.hurt))) { p.queueAt = { id, pt: [x, y] }; return true; }
     const lv = this.skLv(id), R = this.skRange(id, lv), d = ldist(p.x, p.y, x, y);
     if (d > R) { x = p.x + ((x - p.x) * R) / d; y = p.y + ((y - p.y) * R) / d; }
-    // ra chiêu vào khoảng không: hủy lệnh đi/đánh/nhặt/nói chuyện cũ — khỏi tự chạy tiếp sau khi ra chiêu (chủ server 23/11/2026)
-    p.target = null; p.path = null; p.goal = null; p.loot = null; p.talkTo = null;
     this.castStart(id, lv, null, [x, y]);
     return true;
   }

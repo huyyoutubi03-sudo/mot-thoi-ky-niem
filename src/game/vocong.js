@@ -51,15 +51,15 @@ const DOC_TOI_DA = 1080; // độc lên mình tối đa 1080 khung (60 giây —
 // bùa / vòng sáng bot xa > 420 không vẽ
 // anh 06/11 lần 6 ("có thể ẩn những skill ở xa người chơi quá, cái này không vấn đề" — 10 bot / phe, muốn ổn định 50–60): hình chiêu của bot / quân / người khác
 // xa mình hơn TK_FX_XA không vẽ
-const TK_FX = 40, TK_BUA_XA = 420, TK_FX_XA = 650; // TK_FX 20 -> 40 (7-hieu-ung-chieu, staging): tran dong 208 bot + nguoi that, 20 hinh/khung khong du cho cum trong man hinh (video 01:40 30/11). Cap van co, chi hieu ung TRONG khung nhin moi tinh (tkFxBo) — can Huy kiem mat + fps tran that, neu lag thi tra ve 20 (1 hang nay).
+const TK_FX = 20, TK_BUA_XA = 420, TK_FX_XA = 650;
 const vungO = (dmgR) => { const r = Math.max(1, dmgR || 1); return Math.max(Math.floor(r / 2), Math.min(r, VUNG_MAX)); };
 const inVung = (x, y, e, n) => { const h = (n + 0.5) * CELL + (e.radius || 0); return Math.abs(e.x - x) <= h && Math.abs(e.y - y) * 2 <= h; };
 const SLOW_T = 18, SLOW_K = 0.5;         // băng sát: chậm 50 % trong 18 vòng (1 giây) × (1 + coldenhance %) — TẠM (quái có võ công bật: khungCham như engine)
 const CHAM_MIN = 60;                     // băng sát làm chậm ít nhất 60 vòng (engine defNORMAL_COLD_TIME — 3,3 giây) — khungCham
 const HURT_T = 12 * TICK;                // động tác bị đánh của nhân vật (world.js DUR.hurt) — giật lúc quái có võ công (giatHero)
-const WEAPON_MSG = "Cầm sai vũ khí rồi. Chiêu này đòi đúng loại — đổi đi, đừng để ta nhắc lần nữa."; // client stringtable_core G_SkillList_1
+const WEAPON_MSG = "Vũ khí mà bạn trang bị không phù hợp với loại võ công mà bạn hiện đang sử dụng"; // client stringtable_core G_SkillList_1
 // cột HorseLimited của skills.txt (s.horse): 1 = cưỡi ngựa không dùng được, 2 = phải cưỡi ngựa mới dùng được — câu báo G_SkillList_2 / 3
-const HORSE_MSG = ["", "Chiêu này không dùng được khi cưỡi ngựa. Xuống ngựa đi rồi đánh!", "Chiêu này phải cưỡi ngựa mới dùng được. Lên ngựa đi!"];
+const HORSE_MSG = ["", "Võ công mà bạn sử dụng hiện giờ không thể cỡi ngựa!", "Võ công mà bạn hiện đang sử dụng cần phải cỡi ngựa!"];
 const TURN = (Math.PI * 2) / 32;        // đạn bám mục tiêu (MoveKind 5) quay tối đa 1/32 vòng mỗi vòng engine — TẠM
 const TRAP_MAX = 5, TRAP_LIFE = 180;     // bẫy: tối đa 5 cái mỗi loại (TẠM), đạn đứng yên trúng là mất sống ≥ 10 giây mới tính là bẫy
 const AURA_T = 18;                       // vòng sáng đánh địch: phát chiêu con mỗi 18 vòng (1 giây — TẠM)
@@ -137,7 +137,7 @@ export class VoCongPack {
     if (!e) {
       e = { o: null, fr: [] }; this.files.set(k, e);
       fetch(this.base + "spr/" + k + ".spr").then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status))))
-        .then((ab) => { e.o = openSpr(ab); }).catch((err) => { e.bad = true; if (!e._daBao) { e._daBao = true; console.warn("[vocong] khong tai / mo duoc SPR", k, this.base + "spr/" + k + ".spr", err && err.message); } }); // 7-hieu-ung-chieu: truoc day loi tai SPR im lang (bad=true, khong log) nen hieu ung mat ma console sach — bao 1 lan / khoa de Huy thay trong tran that
+        .then((ab) => { e.o = openSpr(ab); }).catch(() => { e.bad = true; });
     }
     return e.o ? e : null;
   }
@@ -148,36 +148,23 @@ export class VoCongPack {
     i = ((i % n) + n) % n;
     let f = e.fr[i];
     if (!f) {
-      // GOP-3B/K4: ngân sách giải mã khung SPR mới / khung vẽ (world.draw đặt lại
-      // 1 lần đầu khung qua datNganSach). Hết ngân sách thì trả null — khung chưa
-      // giải, không vẽ khung này (đúng hành vi tải lười hiện tại); khung sau ngân
-      // sách đặt lại thì giải tiếp, không mất hình. Chưa đặt ngân sách thì không
-      // giới hạn như cũ. Khung đã cache thì không tốn ngân sách.
-      if (this._giaiHan != null) {
-        if (this._giaiCon <= 0) return null;
-        this._giaiCon--;
-      }
       const d = e.o.frame(i), cv = d.w && d.h ? mkCanvas(d.w, d.h) : null;
       if (cv) cv.getContext("2d").putImageData(new ImageData(d.rgba, d.w, d.h), 0, 0);
       f = e.fr[i] = { cv, w: d.w, h: d.h, ox: d.ox, oy: d.oy };
     }
     return f;
   }
-  // GOP-3B/K4: đặt lại ngân sách giải mã khung mới cho khung vẽ mới (world.draw gọi
-  // 1 lần đầu khung; giá trị theo bậc từ ảnh chụp núm). null = không giới hạn.
-  datNganSach(k) { this._giaiHan = k; this._giaiCon = k; }
   // vẽ khung i của hình k: điểm neo (cx, cy) của file đặt vào (x, y), nâng h (đơn vị client)
   draw(ctx, k, i, x, y, h = 0, alpha = 1, to = 1) {
     const f = this.frame(k, i); if (!f || !f.cv) return;
     const m = this.M.spr[k], s = (this.M.scale || SCALE) * to; // to: phóng hình (vòng Vô Hình Độc dưới chân siêu boss — bosstg.js vongVhd)
     let cx = m.cx, cy = m.cy;
     if (!cx && !cy) { cx = m.w / 2; cy = m.h * 0.6; } // file không ghi điểm neo (vd mag_bz_bin1 爆炸效果): giữa ngang, 60 % dọc — TẠM
-    const pa = ctx.globalAlpha; // CHAN1-K2: chi cham composite khi blend add; khong thi de nguyen (khoi phuc = gia tri hien tai)
-    let pc = null;
+    const pa = ctx.globalAlpha, pc = ctx.globalCompositeOperation;
     if (alpha !== 1) ctx.globalAlpha = pa * alpha;
-    if (m.blend === "add") { pc = ctx.globalCompositeOperation; ctx.globalCompositeOperation = "lighter"; }
+    if (m.blend === "add") ctx.globalCompositeOperation = "lighter";
     ctx.drawImage(f.cv, Math.round(x + (f.ox - cx) * s), Math.round(y + (f.oy - cy - h) * s), Math.round(f.w * s), Math.round(f.h * s));
-    ctx.globalAlpha = pa; if (pc !== null) ctx.globalCompositeOperation = pc;
+    ctx.globalAlpha = pa; ctx.globalCompositeOperation = pc;
   }
   sound(k) { const f = k && this.M.snd[k]; return f ? "../vocong/snd/" + f : null; } // GameAudio.play tính từ assets/web/sound/
   // nạp sẵn hình của chiêu id (vận công, đạn, chiêu con / sự kiện, hình trạng thái) — lúc chọn chiêu, để lần ra chiêu đầu có hình
@@ -229,7 +216,7 @@ const SUA = {
 // Khinh công (anh 10/11 — client settings\skills.txt 210, script\skill\special\轻功.lua): SkillStyle 1 kiểu Melee_Jump, tầm 400, 50 thể lực, chỉ tay phải (LRSkill 2), cấm cưỡi ngựa, trong
 // thành dùng được; ai đã vào phái đều có (script\global\skills_table.lua AddMagic(210)) nên không nằm trong hero.skills, không tốn điểm. Cách nhảy: World.khinhCong (world.js)
 export const KC_ID = 210, KC_PHI = 50;
-const KHINH_CONG = { id: KC_ID, n: "Khinh công", prop: "", desc: "Nhảy vọt tới chỗ chỉ định, tốn thể lực. Đang cưỡi ngựa thì đừng hòng dùng.", series: -1, req: 1, max: 1, style: 1, attrib: 0, eqt: -2, horse: 1, melee: 0, phys: 0, aura: 0, radius: 400, anim: 13, wait: 0, target: { enemy: 0, ally: 0, self: 0, only: 0 }, missileN: 0, missileLevel: -1, base: 0, exp: 0, cost: { type: 1, v: KC_PHI }, state: 0, sub: { child: 0, start: 0, fly: 0, collide: 0, vanish: 0 }, script: "", lv: { skill_cost_v: [[KC_PHI, 0, 0]] }, lvKeys: ["skill_cost_v"] };
+const KHINH_CONG = { id: KC_ID, n: "Khinh công", prop: "", desc: "Tung mình tới chỗ chỉ định, tốn thể lực. Không dùng được khi đang cưỡi ngựa.", series: -1, req: 1, max: 1, style: 1, attrib: 0, eqt: -2, horse: 1, melee: 0, phys: 0, aura: 0, radius: 400, anim: 13, wait: 0, target: { enemy: 0, ally: 0, self: 0, only: 0 }, missileN: 0, missileLevel: -1, base: 0, exp: 0, cost: { type: 1, v: KC_PHI }, state: 0, sub: { child: 0, start: 0, fly: 0, collide: 0, vanish: 0 }, script: "", lv: { skill_cost_v: [[KC_PHI, 0, 0]] }, lvKeys: ["skill_cost_v"] };
 // Ngự Tuyết Ẩn (Thúy Yên 120 — anh 12/11 "tàng hình của thúy yên 120 có thể dùng khi lên ngựa"): bỏ cờ cấm cưỡi ngựa của dữ liệu client (horse 1)
 export const NGU_TUYET_AN = 713;
 export function suaVoCong(db) {
@@ -239,10 +226,10 @@ export function suaVoCong(db) {
     const s = db && db[id]; if (!s || !s.lv) continue;
     for (const [k, f] of Object.entries(r.doi || {})) if (s.lv[k]) s.lv[k] = s.lv[k].map(f);
     // dòng mới thêm cuối (moi: { tên: (cấp) => [p1, p2, p3] }) — chiêu client không có dòng đó (375 thêm choáng)
-    if (r.moi) { const n = Math.max(...Object.values(s.lv).map((a) => (a || []).length)); for (const [t, f] of Object.entries(r.moi)) { s.lv[t] = Array.from({ length: n }, (_, i) => f(i + 1)); if (Array.isArray(s.lvKeys) && !s.lvKeys.includes(t)) s.lvKeys.push(t); } }
+    if (r.moi) { const n = Math.max(...Object.values(s.lv).map((a) => a.length)); for (const [t, f] of Object.entries(r.moi)) { s.lv[t] = Array.from({ length: n }, (_, i) => f(i + 1)); if (Array.isArray(s.lvKeys) && !s.lvKeys.includes(t)) s.lvKeys.push(t); } }
     if (!r.bo) continue;
     // dòng mới đặt vào chỗ dòng bỏ đầu tiên (giữ thứ tự dòng trong ô xem chiêu)
-    const n = Math.max(...Object.values(s.lv).map((a) => (a || []).length)), lv = {};
+    const n = Math.max(...Object.values(s.lv).map((a) => a.length)), lv = {};
     let them = false;
     for (const [k, a] of Object.entries(s.lv)) {
       if (!r.bo.includes(k)) { lv[k] = a; continue; }
@@ -459,14 +446,13 @@ export function installVoCong(World) {
     skCan(id, cost = true) {
       const s = this.skDef(id), k = this.P.vc && this.P.vc.sk(id), lv = this.skLv(id), p = this.player;
       if (this.camVc) return { why: this.camVc }; // đường đua (duangua.js): cấm võ công — bùa / Trợ Thủ / chiêu đánh
-      if (!this.vcOpen) return { why: "Chiêu phái này đang soát, sắp mở. Đánh đòn thường tạm đi!" };
-      if (!s || !k) return { why: "Chiêu này chưa dùng được. Đừng bấm bừa." };
-      if (p.voHinh) { const kd = kindOf(s, this.P.skillDb); if (kd === "attack" || kd === "curse") return { why: "Đang tàng hình — không đánh được ai. Tắt tàng hình (phím H) rồi đánh." }; } // tàng hình: chỉ chặn chiêu đánh / gây trạng thái lên địch — bùa lợi, di chuyển, khinh công vẫn dùng
-      if (lv < 1) return { why: `Chiêu ${s.n} chưa học. Học đi rồi hãy dùng.` };
+      if (!this.vcOpen) return { why: "Võ công phái này đang soát — sắp mở (tạm đánh đòn thường)" };
+      if (!s || !k) return { why: "Chiêu này chưa dùng được" };
+      if (lv < 1) return { why: `Chưa học ${s.n}` };
       if (!eqtOk(s, this.wk)) return { why: WEAPON_MSG, weapon: true };
       if (s.horse === 1 ? this.riding() : s.horse === 2 && !this.riding()) return { why: HORSE_MSG[s.horse], horse: s.horse };
-      if ((p.cd[id] || 0) > this.time) return { why: `${s.n} chưa hồi chiêu. Đợi đi, giục cũng vô ích.`, cd: true };
-      if (cost) { const c = this.skCost(id, lv), t = s.cost ? s.cost.type : 0, have = t === 1 ? p.st : t === 2 ? p.hp - 1 : p.mp; if (have < c) return { why: t === 1 ? "Thể lực cạn rồi. Nghỉ một hơi đã, bấm bừa cũng vô ích." : t === 2 ? "Sinh lực không đủ. Hồi máu trước đã, đừng cố dùng." : "Nội lực cạn rồi. Đứng yên mà hồi, bấm bừa cũng vô ích.", mp: true }; }
+      if ((p.cd[id] || 0) > this.time) return { why: `${s.n}: chưa hồi chiêu`, cd: true };
+      if (cost) { const c = this.skCost(id, lv), t = s.cost ? s.cost.type : 0, have = t === 1 ? p.st : t === 2 ? p.hp - 1 : p.mp; if (have < c) return { why: t === 1 ? "Không đủ thể lực" : t === 2 ? "Không đủ sinh lực" : "Không đủ nội lực", mp: true }; }
       return { ok: true };
     },
     // chiêu sẽ đánh con đang nhắm: chiêu 1 lần (chuột phải) > chiêu đánh chính (Trợ Thủ) / ô tay trái; không dùng được -> đòn thường
@@ -494,14 +480,14 @@ export function installVoCong(World) {
       if (!c.ok && c.horse === 1 && this.auto && !p.manual && p.target && ldist(p.x, p.y, p.target.x, p.target.y) > range + (p.target.radius || 0) + 60) return { id: want, lv, range };
       if (!c.ok && c.horse === 1 && this.auto && !p.manual) { if (this.doiNgua(false)) return this.atkPlan(); return { id: want, lv, range, block: true }; } // chưa đủ 3 giây từ lần lên ngựa: đứng chờ
       if (!c.ok && c.horse && p.once !== want) { this.skMsg(c.why); return { id: want, lv, range, block: true }; }
-      if (!c.ok) { if (p.once === want && !c.cd) { p.once = null; this.skMsg(c.why); p.target = null; p.path = null; p.goal = null; } else if (c.mp) this.skMsg(c.why); return null; } // chiêu 1 lần không ra được thì ngưng luôn, không đánh thường (chủ server 22/11/2026)
+      if (!c.ok) { if (p.once === want && !c.cd) { p.once = null; this.skMsg(c.why); } else if (c.mp) this.skMsg(c.why); return null; }
       return { id: want, lv, range };
     },
     skMsg(t) { if (this.onSkMsg && (this.time - (this._skMsgT || -9) > 3 || t !== this._skMsgL)) { this._skMsgT = this.time; this._skMsgL = t; this.onSkMsg(t); } },
     // bắt đầu ra chiêu id (đã đứng trong tầm): động tác đánh / thi pháp, hình vận công + tiếng hô; đạn ra ở HIT_AT của động tác (castFire)
     castStart(id, lv, target, point) {
       const p = this.player, s = this.skDef(id), k = this.P.vc.sk(id);
-      if (!p.voHinh) p.hideUntil = 0; // ra chiêu là hiện hình — trừ khi đang tàng hình test1/test2 (tang-hinh.js giữ hideUntil rất lớn)
+      p.hideUntil = 0; // ra chiêu là hiện hình
       const spd = s.phys ? p.atkSpeed || 0 : p.castSpeed || 0;
       p.cast = { id, lv, target, point };
       // động tác (anh báo 25/10: chiêu đánh khác động tác bùa — bản đầu theo đúng cột CharAnimId nên chiêu đao Thiếu Lâm, bổng Cái Bang,
@@ -563,7 +549,7 @@ export function installVoCong(World) {
       if (t === 1) p.st = Math.max(0, p.st - cost); else if (t === 2) p.hp = Math.max(1, p.hp - cost); else p.mp = Math.max(0, p.mp - cost);
       const cdT = (A.skill_mintimepercast_v && A.skill_mintimepercast_v[0]) || k.tpc || 0;
       if (cdT && !(this.dev && this.dev.noCd)) { p.cd[id] = this.time + cdT * TICK; (p.cdLen = p.cdLen || {})[id] = cdT * TICK; } // cdLen: độ dài hồi chiêu (lớp hồi chiêu trên ô); công cụ thử: không hồi chiêu
-      if (p.once === id) { p.once = null; p.target = null; p.path = null; p.goal = null; } // chiêu 1 lần xong thì ngưng — không đánh thường tiếp (chủ server 22/11/2026)
+      if (p.once === id) p.once = null;
     },
     // tới nhịp ra đòn: trừ nội lực, ra chiêu (xong động tác là ra chiêu kế ngay — không đứng chờ)
     castFire() {
@@ -792,7 +778,7 @@ export function installVoCong(World) {
         }
       }
       if (p.ghosts && p.ghosts.length) p.ghosts = p.ghosts.filter((g) => this.time - g.at < GHOST_T);
-      if (this.mis && this.mis.length) { const _tm = performance.now(); for (const m of this.mis) this.misStep(m, dt * 18); this._msMis = performance.now() - _tm; this.mis = this.mis.filter((m) => !m.done); } // counter chặng A (tkFxBo giữ nguyên — không chồng trần thứ ba)
+      if (this.mis && this.mis.length) { for (const m of this.mis) this.misStep(m, dt * 18); this.mis = this.mis.filter((m) => !m.done); }
       if (this.vfx && this.vfx.length) { for (const f of this.vfx) f.t += dt; this.vfx = this.vfx.filter((f) => f.t < f.dur && !(f.e && f.e.kind === "mob" && !f.e.alive && f.e.deadT > 0.5)); }
     },
     misStep(m, dk) {
@@ -873,8 +859,8 @@ export function installVoCong(World) {
       }
     },
     vcNearMob(x, y, R) { let best = null, bd = R; for (const e of this.mobs) { if (!e.alive || e.an) continue; const k = ldist(x, y, e.x, e.y); if (k < bd) { bd = k; best = e; } } return best; },
-    // mục tiêu đạn có thể trúng: đạn người chơi -> quái (+ NPC nhân vật mẫu khi không phải đạn quái / phân thân / Tống Kim / phát lại — vocong.js vcDich: đạn "ao" của người khác tuyệt đối không báo đòn lên bot); đạn của quái có võ công (m.src.who) -> người chơi; đạn Tống Kim (tkA) -> theo phe (tkbot.js tkDich); đạn tỷ võ trong thành -> thêm đúng đối thủ tỷ võ (mảnh 7), không thêm người ngoài (đạn lan không trúng người xem)
-    vcDich(m) { if (m.src.tkA && this.tk) return this.tkDich(m.src.tkA); if (m.src.who) return this.player.hp > 0 ? [this.player] : []; const ds = this.mobs; if (m.src.ptA || m.src.ao) return ds; const them = []; if (this._npcChoi && this._npcChoi.alive) them.push(this._npcChoi); const tv = this.tvDoiThu ? this.tvDoiThu() : null; if (tv && tv !== this._npcChoi && tv.alive !== false) them.push(tv); return them.length ? [...ds, ...them] : ds; },
+    // mục tiêu đạn có thể trúng: đạn người chơi -> quái; đạn của quái có võ công (m.src.who) -> người chơi; đạn Tống Kim (tkA) -> theo phe (tkbot.js tkDich)
+    vcDich(m) { if (m.src.tkA && this.tk) return this.tkDich(m.src.tkA); return m.src.who ? (this.player.hp > 0 ? [this.player] : []) : this.mobs; },
     evLv(m) { const A = lvAttrs(this.skDef(m.src.id), m.src.lv); return (A.skill_eventskilllevel && A.skill_eventskilllevel[0]) || m.src.lv; },
     // sát thương vùng: ±DmgRange ô quanh tâm tới mép thân quái (vungO / inVung). 26/10 đã thu về đúng cỡ engine ±DmgRange/2 ô ("phạm vi cho
     // chính xác") -> 27/10 anh thấy chiêu vùng gần như đánh đơn (quái ở đây đứng thưa hơn client) nên nới lại
@@ -934,21 +920,19 @@ export function installVoCong(World) {
       if (e.tkn && this.tk) return this.tkTrungNguoi(m, e); // Tống Kim: vòng sáng / cú lướt của mình trúng người phe kia — gửi thẳng (tkbot.js)
       if (m.src.who) return this.misHitHero(m); // đạn của quái có võ công trúng người chơi
       if (m.src.ptA) return this.ptTrung(m, e); // đạn của phân thân (Phân Thân — anh 05/11)
-      if (this.player.voHinh) return; // tàng hình: đạn của mình không gây gì cho ai (đạn của quái / phân thân / phát lại đã rẽ nhánh trên)
       const p = this.player, s = this.skDef(m.src.id), A = lvAttrs(s, m.src.lv);
       // boss (anh 16/11 — soát: trước chỉ chặn đòn trực tiếp, độc / bùa / choáng / hút vẫn dính): mình đứng xa hơn BOSS_TAM thì đạn trúng boss không gây gì cả
       if (e.kind === "mob" && laBossVc(e) && this.ganBoss && !this.ganBoss(p, e)) return;
-      if (!Object.keys(A).some((k) => DMG.test(k))) { if (e.tvDoi) return; return this.curseOn(e, m.src.id, m.src.lv, A); } // bùa hại / chiêu chỉ gây trạng thái (đợt 1: đối thủ tỷ võ không nhận bùa cục bộ — xem tvHit/tvTrungThang)
+      if (!Object.keys(A).some((k) => DMG.test(k))) return this.curseOn(e, m.src.id, m.src.lv, A); // bùa hại / chiêu chỉ gây trạng thái
       const r = this.skDamage(s, A, m.src, e);
-      if (r.miss) return this.hit(p, e, r, m.src.id);
-      this.hit(p, e, r, m.src.id);
+      if (r.miss) return this.hit(p, e, r);
+      this.hit(p, e, r);
       // hút sinh lực / nội lực: của võ công bị động mọi chiêu; của đồ (hutSinh / hutNoi) chỉ chiêu ngoại công (engine "Hut ... o ngoai cong");
       // + dòng hút của chính chiêu đang đánh (anh 12/11 "skill 90 của vân long kích không có tác dụng hút sinh nội lực" — steallife_p /
       // stealmana_p của Vân Long Kích, Thâu Thiên Hoán Nhật, Nhân Kiếm Hợp Nhất, chiêu 150; bản trước chỉ cộng của bị động + đồ).
       // Anh 13/11 lượt 87 ("nhân kiếm hợp nhất võ đang đánh quái k có hút mana"): hút ngay sau đòn trúng, cả đòn kết liễu — bản trước nằm sau "quái chết thì
       // thôi" nên đòn hạ quái (Nhân Kiếm Hợp Nhất 3 đạn, quái bãi thường chết ngay) không bao giờ hút; đòn thường (World.land) vốn hút cả đòn kết liễu
       this.hutChieu(s, A, r.v);
-      if (e.tvDoi) return; // Tỷ võ (mảnh 7, đợt 1): sát thương đã qua rơ-le tvn/tvt ở hit(); không đếm luyện kỹ năng, không gắn choáng/chậm/độc/bùa hại cục bộ lên đối thủ (máy họ không trừ theo đó)
       // luyện kỹ năng (anh 29/10 — engine KNpc::ReceiveDamage "Luyen ky nang"): chiêu luyện trúng quái (cả cọc / mộc nhân như đảo Tẩy Tủy
       // của client) -> đếm theo chiêu gốc, gửi kèm nhịp (main.js takePending), máy chủ cộng độ luyện (may-chu/do.js luyenDon). 5 mộc nhân
       // Ba Lăng (mocnhan.js — dummy không phải cọc đảo) không tính (anh 29/10 lần 3: "đánh mộc nhân ở Ba Lăng không tính, trên đảo Tẩy Tủy thì được")
@@ -959,7 +943,7 @@ export function installVoCong(World) {
       if (A.stun_p && Math.random() * 100 < A.stun_p[0]) e.stunUntil = Math.max(e.stunUntil || 0, this.time + (A.stun_p[1] || 9) * TICK);
       if (r.cold > 0) this.slowMob(e, this.quaiVC ? this.khungCham(A) : null);
       if (e.vaDoi && this.onVaTT) this.onVaTT(e); // Vượt Ải tổ đội: choáng / chậm vừa gây chuyển cho máy khác cùng ải (vadoi.js)
-      if (A.poisondamage_v && !e.npc) { // NPC nhân vật mẫu: độc không mô hình phía máy chủ — không gắn lớp độc lên bot
+      if (A.poisondamage_v) {
         const po = this.poisonOf(s, A, m.src), res = this.khangDoc(e), dur = po.dur * (1 - this.mobMod(e, "poisontimereduce_p") / 100);
         // độc CỘNG DỒN (anh báo 26/10 bẫy độc sai sát thương — bản đầu mỗi lần trúng ghi đè độc cũ, bẫy Độc Thích Cốt nổ 5 lần mà quái chỉ
         // chịu 1 lớp): mỗi lần trúng là 1 lớp riêng (điểm / lần, hết hạn riêng), mỗi nhịp mất tổng các lớp còn hạn
@@ -973,7 +957,7 @@ export function installVoCong(World) {
         // 60 vòng (KNpcAttribModify defPOISON_DAMAGE_INTERVAL / TIME) — như đòn thường (World.docDon)
         // anh 17/11 ("CBR mang vũ khí độc sát nội đánh ra độc sát"): chỉ đồ NGOẠI công gắn độc vào chiêu ngoại không có độc; độc sát nội của đồ / hoàn chỉ vào chiêu nội CÓ độc (poisonOf)
         const add = s.phys ? p.elem.poison || 0 : 0;
-        if (add > 0 && e.alive && !e.npc) this.docDon(e, Math.max(1, Math.floor(((add * (100 - this.khangDoc(e))) / 100) * this.serK(s, A, m.src, e))));
+        if (add > 0 && e.alive) this.docDon(e, Math.max(1, Math.floor(((add * (100 - this.khangDoc(e))) / 100) * this.serK(s, A, m.src, e))));
       }
       // chiêu không có bùa riêng mà có dòng âm (vd Vô Hình Độc làm chậm): gắn như bùa hại
       const neg = Object.fromEntries(Object.entries(A).filter(([k, v]) => !DMG.test(k) && v[1] > 0 && v[0] < 0 && !/^(skill_|missle_|addskill|seriesdamage|stun_p|deadlystrike)/.test(k)));
@@ -982,8 +966,7 @@ export function installVoCong(World) {
     // hút sinh lực / nội lực của mình sau đòn chiêu gây v sát thương (misHit; Tống Kim: tkTrung — anh 12/11 "vân long kích … nhân kiếm hợp nhất … cơ chế hút,
     // nhưng chưa có hiệu quả": trong trận chiêu trúng bot / quân / người phe kia trước không hút gì, chỉ đòn thường có)
     hutChieu(s, A, v) {
-      const p = this.player; if (p.voHinh) return; // tàng hình: đòn không vào thì không hút máu / nội lực theo
-      if (!(v > 0) || p.hp <= 0) return;
+      const p = this.player; if (!(v > 0) || p.hp <= 0) return;
       const hs = (p.lifeSteal || 0) + (s.phys ? p.hutSinh || 0 : 0) + ((A.steallife_p && A.steallife_p[0]) || 0);
       const hn = (p.manaSteal || 0) + (s.phys ? p.hutNoi || 0 : 0) + ((A.stealmana_p && A.stealmana_p[0]) || 0);
       if (hs > 0) p.hp = Math.min(p.hpMax, p.hp + ((v * hs) / 100) * this.hoiK());
@@ -993,7 +976,6 @@ export function installVoCong(World) {
     // công của người bị sao chép (voiPhanThan), đòn ghi cho phân thân (World.hit src.pt: quái chung gửi riêng mục dp, giết -> r[7] — người thuê đủ
     // kinh nghiệm, không tiền / đồ). Độc / bùa hại ghi nguồn pt (mobTick). Không luyện kỹ năng, không chiêu 120 tự phát, không hút sinh lực / nội lực
     ptTrung(m, e) {
-      if (this.player.voHinh) return; // tàng hình: phân thân cũng không gây sát thương / hiệu ứng cho ai
       // mộc nhân / cọc, boss thế giới, nhím, quái canh cây, quân Phong Hỏa: phân thân không đánh (World.hit) -> cũng không choáng / chậm / độc / bùa hại
       // (soát 05/11: trước vẫn gắn độc -> mobTick ghi cả lượt độc cho phân thân, World.hit bỏ -> độc của người thuê lên boss mất theo)
       if (e.dummy || e.coc || e.btg || e.nhim || e.mcv || e.ph) return;
@@ -1313,7 +1295,6 @@ export function installVoCong(World) {
     // độc docPct % đòn rải theo khung độc của chiêu, choáng theo xác suất; giật ở World.hit (giatHero)
     misHitHero(m) {
       const p = this.player, q = m.src.who, V = (m.src.once && m.src.once.V) || (q && q.vc), C = this.quaiVC; if (!V || !C || p.hp <= 0) return;
-      if (p.voHinh) return; // tàng hình: đạn quái không dính gì (đạn đã bay tới thì bỏ)
       if (q && q.sk && !q.skMinhDanh) return; // siêu boss (anh 18/11): chiêu chỉ trúng người đã đánh nó (bosstg.js daDanh)
       if (m.src.once) { if (m.src.once.done) return; m.src.once.done = true; }
       // quân Phong Hỏa hạng cao: sát thương chiêu × st (ganChieuDs)
@@ -1348,8 +1329,7 @@ export function installVoCong(World) {
     // giật (luật gốc của engine — client KNpc::DoHurt: động tác bị đánh × (100 − Thời gian phục hồi) / 100; máy chủ lậu sửa thành mốc 10): mỗi
     // đòn trúng giat % (chiêu có skill_dohurt thì theo đó); đang ra chiêu / đánh thì bị ngắt (chưa tới nhịp ra chiêu thì bỏ, chưa tốn nội lực)
     giatHero(q, dmg) {
-      const p = this.player, C = this.quaiVC; if (p.voHinh) return; // tàng hình: không bị giật / ngắt chiêu
-      if (!C || p.hp <= 0 || p.dash || p.jump || this.giaiXau() > 0) return;
+      const p = this.player, C = this.quaiVC; if (!C || p.hp <= 0 || p.dash || p.jump || this.giaiXau() > 0) return;
       // chỉ quái hệ trong giatHe làm giật / thọ thương (anh 30/10 lần 2: "quái nào đánh cũng ngất người là không đúng, hệ Kim mới có" — Thổ choáng,
       // Thủy làm chậm, Mộc độc như cũ)
       if (Array.isArray(C.giatHe) && !C.giatHe.includes(q.series | 0)) return;
@@ -1364,7 +1344,6 @@ export function installVoCong(World) {
     // 738) không dính trạng thái mới — engine KNpc: m_IgnoreNegativeState.nTime > 0 / nValue[0] > 1
     giaiXau() { let v = 0; for (const b of this.player.buffs.values()) if (b.until > this.time && b.attrs.ignorenegativestate_p) v = Math.max(v, b.attrs.ignorenegativestate_p[0]); return v; },
     heroCham(f) {
-      if (this.player.voHinh) return; // tàng hình: không dính hiệu ứng
       if (this.giaiXau() > 1) return;
       const p = this.player, red = Math.min(this.quaiVC.tglcToiDa ?? 77, (p.tglc || 0) + this.tkMod("freezetimereduce_p"));
       if (f > 0 && !((p.slowUntil || 0) > this.time)) p.slowUntil = this.time + ((f * (100 - red)) / 100) * TICK;
@@ -1372,7 +1351,6 @@ export function installVoCong(World) {
     // Hấp Tinh Yểm_Quyết Chú (poison2decmana_p [%, khung] — engine KNpc m_LoseMana, anh 12/11): mỗi 18 khung mất % nội lực đang có, trong p2 khung; xong thì miễn
     // gấp 3 thời gian đó (không dính liên tục). Xuất Ứ Bất Nhiễm (giaiXau > 1): miễn
     heroMatNoi(a) {
-      if (this.player.voHinh) return; // tàng hình: không dính hiệu ứng
       if (this.giaiXau() > 1) return;
       const p = this.player; if (!a || !(a[0] > 0)) return;
       const f = a[1] > 0 ? a[1] : 54; if (p.matNoi && p.matNoi.mien > this.time) return;
@@ -1381,10 +1359,9 @@ export function installVoCong(World) {
     // tổng 1 dòng của bùa người phe kia đang dính lên mình (Tống Kim — p.tkBua, tkbot.js tkBuaMinh): giảm thời gian choáng / chậm / độc âm = dính lâu hơn
     tkMod(k) { const p = this.player; let v = 0; if (p.tkBua) for (const c of p.tkBua) if (c.until > this.time && c.attrs[k]) v += c.attrs[k][0]; return v; },
     // hoảng loạn (Thiên Nhẫn 120 — chiêu phụ 723 randmove, tkbot.js tkBuaMinh): như choáng — đứng yên, không xuất chiêu — f khung; không giảm theo "giảm thời gian choáng"
-    heroHoangLoan(f) { if (this.player.voHinh) return; if (this.giaiXau() > 1) return; const p = this.player, t = f * TICK; if (t > 0) { p.hlUntil = Math.max(p.hlUntil || 0, this.time + t); this.text(p, "Hoảng loạn", "#e0a8ff"); } },
-    heroChoang(f) { if (this.player.voHinh) return; if (this.giaiXau() > 1) return; const p = this.player, t = ((f * (100 - Math.min(100, (p.tgc || 0) + this.tkMod("stuntimereduce_p")))) / 100) * TICK; if (t > 0) p.stunUntil = Math.max(p.stunUntil || 0, this.time + t); },
+    heroHoangLoan(f) { if (this.giaiXau() > 1) return; const p = this.player, t = f * TICK; if (t > 0) { p.hlUntil = Math.max(p.hlUntil || 0, this.time + t); this.text(p, "Hoảng loạn", "#e0a8ff"); } },
+    heroChoang(f) { if (this.giaiXau() > 1) return; const p = this.player, t = ((f * (100 - Math.min(100, (p.tgc || 0) + this.tkMod("stuntimereduce_p")))) / 100) * TICK; if (t > 0) p.stunUntil = Math.max(p.stunUntil || 0, this.time + t); },
     heroDoc(q, tong, D) {
-      if (this.player.voHinh) return; // tàng hình: không dính hiệu ứng
       if (this.giaiXau() > 1) return;
       const p = this.player, tg = Math.max(-300, Math.min(this.tk ? 77 : 100, (p.tgtd || 0) + this.tkMod("poisontimereduce_p")));
       if (tg >= 100 || !(tong > 0)) return;
@@ -1434,7 +1411,7 @@ export function installVoCong(World) {
       this.player.buffs.set(id, { id, lv, attrs: A, until: this.time + dur * TICK, st: k ? k.state : 0 });
       // ẩn thân (dòng hide [1, vòng] — Thúy Yên Ngự Tuyết Ẩn, anh 26/10 "chiêu tàng hình lỗi": bản đầu bỏ qua dòng này): quái không thấy, thôi
       // đuổi; ra chiêu / đánh là hiện hình (engine KNpc::DoSkill: m_Hide.nTime = 0)
-      if (A.hide && A.hide[1] > 0 && !this.player.voHinh) this.player.hideUntil = this.time + A.hide[1] * TICK; // không rút ngắn hideUntil rất lớn của tàng hình
+      if (A.hide && A.hide[1] > 0) this.player.hideUntil = this.time + A.hide[1] * TICK;
       this.refreshStats(false);
     },
     // thời gian tác dụng (giây) của bùa id ở cấp đang học: p2 dài nhất các dòng chỉ số
@@ -1461,29 +1438,19 @@ export function installVoCong(World) {
     // Tống Kim (anh 06/11 "20 bot giật tưng bừng, 3–9 fps"): 40 bot + quân xả chiêu 90 cùng lúc — hình đạn / trúng phủ kín màn, card đồ họa gánh không
     // nổi. Vẽ tối đa TK_FX hình của bot / quân / người khác mỗi khung (gần mình trước); đạn của mình hoặc nhắm vào mình luôn vẽ. Chỉ bớt vẽ — đạn vẫn bay,
     // vẫn trúng như cũ
-    tkFxBo(view) {
+    tkFxBo() {
       if (!this.tk) return null;
       const p = this.player, L = [], bo = new Set();
-      // 7-hieu-ung-chieu: chi tinh hinh TRONG khung nhin vao cap TK_FX. Ban cu dem ca hinh ngoai man hinh (ban kinh 650 quanh nguoi choi ~3 lan
-      // dien tich man hinh 854x480) nen hinh ngoai man hinh chiem het 20 suat, hinh trong man hinh bi bo ve. Hinh ngoai man hinh van bi bo ve
-      // (vo hinh tren canvas) nhung khong chiem suat nua; dan van bay / trung nhu cu (vcUpdate khong dung bo nay).
-      const M = 200, inView = view && view.cam ? (x, y) => x > view.cam.x - M && x < view.cam.x + view.vw + M && y > view.cam.y - M && y < view.cam.y + view.vh + M : null;
-      const them = (x, d, xv, yv) => { if (d > TK_FX_XA) { bo.add(x); return; } if (inView && !inView(xv, yv)) { bo.add(x); return; } L.push([x, d]); }; // xa quá / ngoài màn hình: bỏ luôn
-      for (const m of this.mis || []) { if (m.t < 0) continue; const s = m.src || {}; if ((!s.ptA && !s.ao) || m.tgt === p) continue; them(m, ldist(m.x, m.y, p.x, p.y), m.x, m.y); }
-      for (const f of this.vfx || []) { if (!f.e || f.e === p) continue; them(f, ldist(f.e.x, f.e.y, p.x, p.y), f.e.x, f.e.y); }
-      // P4: cap hình đạn/trúng theo mức chất lượng (0: 40, 1: 24, 2: 12). Đạn của mình / nhắm
-      // vào mình luôn vẽ (đã loại ở them); chỉ bớt vẽ, đạn vẫn bay/trúng như cũ.
-      const capFx = this.mucChatLuong === 2 ? 12 : this.mucChatLuong === 1 ? 24 : TK_FX;
-      if (L.length > capFx) { L.sort((a, b) => a[1] - b[1]); for (const [x] of L.slice(capFx)) bo.add(x); }
+      const them = (x, d) => { if (d > TK_FX_XA) bo.add(x); else L.push([x, d]); }; // xa quá: bỏ luôn
+      for (const m of this.mis || []) { if (m.t < 0) continue; const s = m.src || {}; if ((!s.ptA && !s.ao) || m.tgt === p) continue; them(m, ldist(m.x, m.y, p.x, p.y)); }
+      for (const f of this.vfx || []) { if (!f.e || f.e === p) continue; them(f, ldist(f.e.x, f.e.y, p.x, p.y)); }
+      if (L.length > TK_FX) { L.sort((a, b) => a[1] - b[1]); for (const [x] of L.slice(TK_FX)) bo.add(x); }
       return bo.size ? bo : null;
     },
-    vcDraw(ctx, cam, vw, vh) {
-      const VC = this.P.vc, bo = this.tkFxBo(cam ? { cam, vw, vh } : null); // khong co cam (goi cu): ve nhu ban cu, chi theo ban kinh
-      // Luật khung hình (Huy 20:01 30/11/2026): ngoài trận (bo null) cũng lược đạn/hiệu ứng ngoài khung hình. Trong trận tkFxBo đã lược theo khung nhìn.
-      const inViewFx = (!bo && cam) ? (x, y) => x > cam.x - 200 && x < cam.x + vw + 200 && y > cam.y - 200 && y < cam.y + vh + 200 : null;
+    vcDraw(ctx) {
+      const VC = this.P.vc, bo = this.tkFxBo();
       for (const m of this.mis || []) {
         if (m.t < 0 || (bo && bo.has(m))) continue;
-        if (inViewFx && !inViewFx(m.x, m.y)) continue;
         const d = m.d;
         // lớp B chỉ vẽ khi MultiShow = 1 (client: vụ nổ bẫy Địa Diệm Hỏa / Xuyên Tâm / Hàn Băng / Lôi Kích có lớp B "bz_du3" mà MultiShow 0
         // — bản đầu vẽ cả 2 lớp, anh báo "nổ 2 loại hiệu ứng")
@@ -1498,7 +1465,7 @@ export function installVoCong(World) {
           VC.draw(ctx, an.spr, dir * per + f, m.x, m.y, d.h + z);
         }
       }
-      for (const f of this.vfx || []) if (!(bo && bo.has(f)) && !(inViewFx && f.e && !inViewFx(f.e.x, f.e.y))) VC.draw(ctx, f.k, Math.min(f.n - 1, (f.k0 || 0) + Math.floor(f.t / f.per)), f.e.x, f.e.y, f.h);
+      for (const f of this.vfx || []) if (!(bo && bo.has(f))) VC.draw(ctx, f.k, Math.min(f.n - 1, (f.k0 || 0) + Math.floor(f.t / f.per)), f.e.x, f.e.y, f.h);
     },
     // bùa hại đang dính của người chơi khác e trong Tống Kim (bản chọn mục tiêu cùng tên — tongkim.js datNguoi) | null
     vcBuaNguoi(e) { const T = this.tk; if (!T || e.kind !== "other" || !T.nguoi) return null; const n = T.nguoi.get(e.name); return n && n.curse && n.curse.length ? n.curse : null; },
@@ -1530,7 +1497,8 @@ export function installVoCong(World) {
         if (e.curse) for (const c of e.curse) if (c.st && c.until > this.time) L.push(c.st);
         if (e.vongSt && !L.includes(e.vongSt)) L.push(e.vongSt); // vòng Vô Hình Độc của siêu boss (bosstg.js vongVhd — anh 18/11)
       }
-      // QT_VONG (vòng sáng danh hiệu Quán quân — sprite 0f0b7671be) BỎ HẲN theo lệnh Huy 13:24 ngày 28/11/2026 — không đẩy vào danh sách trạng thái cho bất kỳ ai, kể cả tài khoản quản trị. Tên vàng kim quản trị (QT_MAU, world.js) giữ nguyên.
+      // tài khoản quản trị (QT_VONG — vòng sáng danh hiệu Quán quân liên đấu): mình (World.laQt) / người khác (cờ qt máy chủ gửi)
+      if ((e.kind === "hero" && this.laQt) || (e.kind === "other" && e.qt)) L.push(QT_VONG);
       // vầng trăng Nhất Kỷ / Càn khôn (TRANG_CC — anh 16/11): mình theo hero.ccKn còn hạn, người khác theo cờ cc máy chủ gửi (the-gioi.js ccDau); phân thân không có
       { const m = e.kind === "hero" ? ccTrang(this.hero) : e.kind === "other" && !e.pt ? e.cc | 0 : 0; if (m) for (const [b, id] of TRANG_CC) if (m & b) L.push(id); }
       // vòng sáng tân thủ (anh 02/11 — mẫu A vòng xanh lá, World.tanThu.vong): mình / người khác (cấp máy chủ gửi) dưới capDuoi cấp; quản trị giữ vòng riêng
@@ -1548,30 +1516,10 @@ export function installVoCong(World) {
     //    +38, Foot sát đất (bản đầu vẽ mọi loại ở độ cao 0 -> biểu tượng trấn phái đè lên người dưới tên — anh 26/10).
     // back = true: lượt vẽ trước thân, false: sau thân
     vcDrawStates(ctx, e, back) {
-      // LOD Phần B3: thực thể không phải mình/mục tiêu ở tầng xa thì trạng thái vẽ thưa (tầng 1:
-      // cách 1 vòng engine) hoặc bỏ (tầng 2). Khung trạng thái tính từ this.time nên vẽ lại
-      // đúng pha, không nhảy hình. Mình + mục tiêu + kẻ đang đánh mình luôn đủ (qua _tangXa).
-      // Đặt TRƯỚC dòng bỏ trạng thái tkb xa sẵn có để không chồng lấp hunk P4 (đổi ngưỡng dòng đó).
-      if (e.kind !== "hero") {
-        const _tang = typeof this._tangVeCua === "function" ? this._tangVeCua(e) : this._tangXa(e); // CHAN1-A1: doc tang da tinh 1 lan/khung (fallback khi goi ngoai draw)
-        if (_tang === 2) return;
-        if (_tang === 1 && Math.floor(this.time * 18) % 2 !== 0) return;
-        // GOP-3B/H8 (Huy duyệt 18:35 02/12/2026): bậc 3 ẩn hẳn aura của thực thể
-        // tầng >= 1 (mạnh hơn luật LOD sẵn có: tầng 2 bỏ, tầng 1 thưa). Bậc 2 giữ
-        // luật cũ (auraTu null). Không có snapshot thì không lược thêm (B0/B1).
-        const _h8 = this._tnSnap && this._tnSnap.H8;
-        if (_h8 && _h8.auraTu != null && _tang >= _h8.auraTu) return;
-      }
       // Tống Kim: hình bùa / vòng sáng của bot, quân ở xa mình (> TK_BUA_XA) không vẽ (cùng lý do TK_FX — 40 bot mỗi con 2–4 hình trạng thái)
-      // P4: ngưỡng bỏ trạng thái xa tăng theo mức (0: 420, 1: 520, 2: 650).
-      if (this.tk && e.tkb && ldist(e.x, e.y, this.player.x, this.player.y) > (this.mucChatLuong === 2 ? 650 : this.mucChatLuong === 1 ? 520 : TK_BUA_XA)) return;
+      if (this.tk && e.tkb && ldist(e.x, e.y, this.player.x, this.player.y) > TK_BUA_XA) return;
       const VC = this.P.vc, hero = e.kind === "hero", ride = hero && this.riding();
-      // CHAN1-A2: vcStateList tinh 1 lan/thuc the/khung (cache theo dau _soKhung cua draw); 2 luot back=false/true doc lai cung danh sach.
-      // Luot dau ve som (tang 2 / tang 1 le khung / xa TK) thi khong tinh — nhu cu. Ngoai draw() thi tinh moi moi lan.
-      let _vcL;
-      if (this._soKhung != null && e._vcKhung === this._soKhung) _vcL = e._vcL;
-      else { _vcL = this.vcStateList(e); if (this._soKhung != null) { e._vcL = _vcL; e._vcKhung = this._soKhung; } }
-      for (const id of _vcL) {
+      for (const id of this.vcStateList(e)) {
         const st = VC.st(id); if (!st || !st.spr) continue;
         const n = Math.max(1, st.n || VC.frames(st.spr) || 1), f = Math.floor((this.time + (e.uid || 0) * 0.37) / TICK) % n;
         const behind = st.part === "Foot" || (st.part === "Body" && st.behind && f >= st.behind[0] && f < st.behind[1]);

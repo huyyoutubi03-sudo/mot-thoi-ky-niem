@@ -31,7 +31,7 @@
 //   GW.openGiupDo()  khung HỖ TRỢ (F1 / Esc → Giúp đỡ — nội dung src/game/giupdo.js) · GW.openTin() khung Tin cập nhật (Esc → Tin cập nhật)
 //   GW.datTinMoi(có tin chưa xem) — chữ "Mới" ở nút Tin cập nhật + chấm đỏ ở nút Tùy chỉnh thanh dưới
 
-import { ItemDB, soKich, SINH, canWear, isPotion, benMax, benCua, giaSua, SLOT_OF, laHoan } from "./itemdb.js";
+import { ItemDB, soKich, canWear, isPotion, benMax, benCua, giaSua, SLOT_OF, laHoan } from "./itemdb.js";
 import { MUC_GIUP, giupHtml } from "./giupdo.js";
 import { skillTipHtml, wrapRich } from "./skilltip.js";
 import { capChieu, LUYEN, MOC, chanNang, khangDu, ccCong, capCong, skCong, xungHieu } from "./rules.js"; // ccCong / capCong / skCong: +cấp kỹ năng Báo Đáp Ân Sư (anh 16/11)
@@ -42,7 +42,7 @@ const CC_KIEU = "goc", CC_MAU = "rgb(120,160,255)";
 // (bản trắng viền tím trước "lên hình xấu")
 const CC_GOC = { color: "rgb(188,64,255)", fontWeight: "bold", textShadow: "1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 0 0 2px #000" };
 import { fmtMoney } from "./money.js";
-import { itemTipHtml, gioMoKhoa, TEN_O } from "./itemtip.js";
+import { itemTipHtml, gioMoKhoa } from "./itemtip.js";
 import { richText, ganCuon, chiaTrang, chuMau } from "./npcdlg.js";
 import { shadow } from "./uiwin.js";
 import { popup } from "./hud.js"; // menu thả xuống kiểu .jx-menu (Bang phái: sắp xếp thành viên, khuynh hướng / hoạt động chiêu mộ — anh 14/11)
@@ -59,15 +59,13 @@ function khangO(w, ten, A, v, c) {
 }
 
 const SERIES = ["Kim", "Mộc", "Thủy", "Hỏa", "Thổ"];
-// Mẫu A (Huy chốt 01:59 ngày 27/11/2026): viền + nền nhẹ theo màu ngũ hành của món — đúng màu tip.json (Metal/Wood/Water/Fire/Earth), icon giữ nguyên
-const MAU_HE = ["rgb(246,255,117)", "rgb(0,255,120)", "rgb(78,124,255)", "rgb(255,90,0)", "rgb(254,207,179)"];
 const fmt = (n) => Math.round(n).toLocaleString("vi-VN");
 // mua lại đồ đã bán cho NPC (anh 13/11 lượt 88 — may-chu/do.js act muaLai): câu khịa của chủ tiệm; danh sách hero.muaLai [{ it: món, gia, het: giờ máy chủ }] còn hạn —
 // now = giờ máy chủ ước tính (lech: GameWindows.mlLech — main.js applyServer)
-const CAU_KHIA = "Bán rồi còn đòi lại à? Được thôi — trả giá gấp mấy lần đi, đừng có mặc cả với ta, hahaha!";
+const CAU_KHIA = "Bán rồi còn đòi lại à? Vậy thì phải trả cái giá tương xứng nhé đại hiệp, hahaha!";
 const dsMuaLai = (h, lech = 0) => { const t = Date.now() + lech; return (Array.isArray(h && h.muaLai) ? h.muaLai : []).filter((e) => e && e.it && e.it.k && e.het > t && e.gia > 0); };
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-const SERVER_ONLY = "chưa mở — máy chủ chưa dựng xong, đợi đấy";
+const SERVER_ONLY = "cần máy chủ chơi nội bộ — làm khi dựng máy chủ";
 // Bang hội đợt 1 (anh 14/11 — THIET-KE-BANG-HOI.md): tên chức vụ theo mã máy chủ (client tong_header.lua = core 325–329, bỏ dấu cách thừa), thứ tự chức, phe bang
 // (mã phe của game: 1 Chánh, 2 Tà, 3 Trung lập — chữ của 帮会基础信息页面.ini), số dòng mỗi trang danh sách thành viên (23 × 14: hàng nút y 343 đè đáy ô 340),
 // danh hiệu tối đa 12 chữ (ini cho 80, NPC client nói "4 chữ hán" — kq3 F.6), câu nút của đợt sau
@@ -87,46 +85,20 @@ let BH_CONG = () => 0; // điểm cống hiến cá nhân đang có (cửa hàng
 const bhTen = (s) => String(s ?? "").replace(/[<>]/g, "").replace(/%/g, "%\u200b").replace(/\{/g, "{\u200b"); // ký tự rộng 0 viết dạng thoát (soát 14/11 — công cụ xóa ký tự vô hình không làm hỏng)
 const bhVang = (s) => `<color=yellow>${bhTen(s)}<color>`;
 const bhSo = (v) => { const n = v == null || v === "" ? -1 : Math.floor(+v); return Number.isFinite(n) ? n : -1; }; // mục menu chiêu mộ: số từ 0, -1 = chưa chọn
-const KBH_DAT = "Món khóa bảo hiểm thì đừng hòng đặt vào đây!"; // client G_STR_NO_BINDITEM — món khóa bảo hiểm (anh 05/11) vào khung giao dịch / sạp
-const STATUS_TABS = { BtnAttribPage: "attr", BtnEquipPage: "equip", BtnNguHanhPage: "nguhanh", BtnJudgePage: "judge", BtnMeridianPage: "meridian" };
-// Gợi ý cộng điểm tiềm năng theo phái (anh 29/11: nút Gợi ý ở trang Thuộc tính, bấm -> hiện phương án -> xác nhận thì tự phân phối hết điểm dư).
-// Tỉ lệ theo 3 kiểu cộng phổ biến của do-toc-do.js (DIEM: ngoại .45/.25/.30, xa .15/.35/.50, nội .30/.50/.20), chỉnh nhẹ theo hướng đánh từng phái;
-// căn cứ engine: ngoại cận chiến lấy Sức mạnh / 5 vào sát thương, ám khí lấy Thân pháp / 5, nội công lấy Nội công × %, Sinh khí lấy máu (rules.js heroStats).
-const GOI_Y_TN = {
-  shaolin: { ti: { str: 0.45, vit: 0.35, dex: 0.2, eng: 0 }, lyDo: "Ngoại công cận chiến, chịu đòn tuyến đầu: Sức mạnh lấy sát thương, Sinh khí lấy máu." },
-  tianwang: { ti: { str: 0.5, vit: 0.3, dex: 0.2, eng: 0 }, lyDo: "Thương ngoại công xông trận: Sức mạnh là chính, Sinh khí giữ mạng." },
-  tangmen: { ti: { str: 0.15, vit: 0.35, dex: 0.5, eng: 0 }, lyDo: "Phi đao tầm xa: Thân pháp vừa tăng sát thương ám khí vừa tăng chính xác, né tránh." },
-  wudu: { ti: { str: 0, vit: 0.45, dex: 0.2, eng: 0.35 }, lyDo: "Chưởng độc nội công: Nội công tăng sát thương độc, Sinh khí giữ mạng cho độc ngấm." },
-  emei: { ti: { str: 0, vit: 0.5, dex: 0.2, eng: 0.3 }, lyDo: "Chưởng nội kiêm hồi máu: Nội công lấy nội lực, Sinh khí lấy máu trụ lâu." },
-  cuiyan: { ti: { str: 0, vit: 0.4, dex: 0.25, eng: 0.35 }, lyDo: "Băng nội công: Nội công lấy sát thương, Thân pháp thêm chính xác, né tránh." },
-  gaibang: { ti: { str: 0, vit: 0.4, dex: 0.25, eng: 0.35 }, lyDo: "Chưởng nội cận chiến: Nội công lấy sát thương, Sinh khí + Thân pháp trụ và né." },
-  tianren: { ti: { str: 0, vit: 0.4, dex: 0.2, eng: 0.4 }, lyDo: "Ma công nội: Nội công lấy sát thương lớn, Sinh khí giữ mạng." },
-  wudang: { ti: { str: 0, vit: 0.4, dex: 0.2, eng: 0.4 }, lyDo: "Khí nội công: Nội công lấy sát thương, Sinh khí giữ mạng." },
-  kunlun: { ti: { str: 0, vit: 0.4, dex: 0.2, eng: 0.4 }, lyDo: "Sét nội công: Nội công lấy sát thương, Sinh khí giữ mạng." },
-  none: { ti: { str: 0.45, vit: 0.3, dex: 0.25, eng: 0 }, lyDo: "Chưa vào phái, đánh đòn thường: Sức mạnh lấy sát thương, Sinh khí giữ mạng." },
-};
-// chia n điểm theo tỉ lệ (phần lẻ lớn nhất hưởng điểm thừa — tổng đúng n)
-const chiaDiem = (n, ti) => {
-  const ks = ["str", "vit", "dex", "eng"], out = {}, du = [];
-  let tong = 0;
-  for (const k of ks) { const v = n * (ti[k] || 0); out[k] = Math.floor(v); du.push([v - out[k], ti[k] || 0, k]); tong += out[k]; }
-  du.sort((a, b) => b[0] - a[0] || b[1] - a[1]);
-  for (let i = 0; tong < n && i < du.length; i++) { out[du[i][2]]++; tong++; }
-  if (tong < n) out.vit += n - tong;
-  return out;
-};
+const KBH_DAT = "Không thể đặt vào vật phẩm đã được khóa bảo hiểm!"; // client G_STR_NO_BINDITEM — món khóa bảo hiểm (anh 05/11) vào khung giao dịch / sạp
+const STATUS_TABS = { BtnAttribPage: "attr", BtnEquipPage: "equip", BtnJudgePage: "judge", BtnMeridianPage: "meridian" };
 const EQUIP_SLOTS = ["Cap", "Weapon", "Necklace", "Mask", "Bangle", "Cloth", "Sash", "Ring1", "Ring2", "Pendant", "Shoes", "Horse", "Mantle", "Signet", "Shipin"];
 const UNIT = 28; // 1 ô túi đồ = 28 px (ItemBox 168×280 / HUnits 6 × VUnits 10)
 // cửa hàng bán bằng điểm (openShop(id, tiền)): pd — phúc duyên (Thần bí Thương Nhân Liễu Ất, Sale 93); tk — điểm Tống Kim (Quân Nhu quan Biện Kinh, anh 06/11 —
 // đặc tả đợt 2: hero.diemTk, máy chủ do.js muaTk). ten: ghi ở gợi ý giá, o: ô đơn vị khung mua (~5 chữ), co(h): đang có, act: việc mua, thieu: nút Mua tối đa
 const TK_GIA_THUOC = 1; // thuốc mua ở Quân y trong trận Tống Kim: mọi loại 1 lượng / bình (anh 13/11 lượt 86 "máu tống kim giờ mua đồng giá 1 đồng" — máy chủ tong-kim.js CF.giaThuocCo)
 const TIEN_DIEM = {
-  pd: { ten: "điểm phúc duyên", o: "điểm", co: (h) => ((h && h.pd) || {}).diem | 0, act: "muaPd", thieu: "Phúc duyên không đủ" },
-  tk: { ten: "điểm Tống Kim", o: "điểm", co: (h) => (h && h.diemTk) | 0, act: "muaTk", thieu: "Điểm Tống Kim không đủ" },
+  pd: { ten: "điểm phúc duyên", o: "điểm", co: (h) => ((h && h.pd) || {}).diem | 0, act: "muaPd", thieu: "Không đủ phúc duyên" },
+  tk: { ten: "điểm Tống Kim", o: "điểm", co: (h) => (h && h.diemTk) | 0, act: "muaTk", thieu: "Không đủ điểm Tống Kim" },
   // Lễ phẩm của Khu Lễ vật (Bang hội đợt 2 — anh 14/11): giá bằng điểm cống hiến cá nhân (BangXem toi.cong), mua qua api.bh({ viec: "lePham" }) — không qua /api/do (_bhMua)
-  bh: { ten: "điểm cống hiến", o: "điểm", co: () => BH_CONG(), thieu: "Điểm cống hiến không đủ", bh: 1 },
+  bh: { ten: "điểm cống hiến", o: "điểm", co: () => BH_CONG(), thieu: "Không đủ điểm cống hiến", bh: 1 },
   // Shop đặc biệt của Thương nhân thần bí (anh 17/11 lần 2 — Hoán Linh Thạch, Hoán Hình Phù, Hoán Tính Lệnh): giá Xu, mua qua api.khamNam({ viec: "muaDb" }) (_dbMua)
-  db: { ten: "Xu", o: "Xu", co: (h) => (h && h.xu) | 0, thieu: "Xu không đủ", db: 1 },
+  db: { ten: "Xu", o: "Xu", co: (h) => (h && h.xu) | 0, thieu: "Không đủ Xu", db: 1 },
 };
 // lưới nhận món (data-tha) -> món cầm từ đâu thì bấm vào lưới đó là đặt đúng ô dưới chuột (khung chỗ đặt — _oDat; ô trang bị "mac": riêng)
 const THA = { tui: ["bag", "kho", "equip"], kho: ["bag", "kho"], giao: ["bag", "giao"], gd: ["bag", "gd"] };
@@ -145,7 +117,7 @@ export class GameWindows {
   constructor(W, api) {
     this.W = W; this.api = api; this.itTip = null;
     this._status(); this._items(); this._itemex(); this._skills(); this._task(); this._system(); this._options(); this._other();
-    this._portrait(); this._market(); this._cart(); this._team(); this._faction(); this._chatroom(); this._friend(); this._shop(); this._trade();
+    this._portrait(); this._market(); this._cart(); this._team(); this._chatroom(); this._friend(); this._shop(); this._trade();
     this._store(); this._money(); this._loginprize(); this._hoi(); this._xephang(); this._banPhim(); this._mk("datmk"); this._mk("doimk"); this._soLuong(); this._nhapChu(); this._tumau(); this._giao(); this._kham(); this._giaoDich(); this._thuong(); this._giupDo(); this._tin(); this._tipChu();
     // chợ trời — bày bán kiểu client (anh 02/11 — src/game/chotroi.js): nút Lời rao / Định giá / Rao bán của Hành trang, khung RAO BÁN, bảng Chợ Trời
     this.cho = new ChoTroi(this);
@@ -157,30 +129,15 @@ export class GameWindows {
   // nút thanh dưới -> cửa sổ (nút Tùy chỉnh = 系统按钮 của client mở bảng hệ thống như phím Esc)
   toggle(btn) {
     if (btn === "ItemEx") { this.toggleTuMau(); return true; }
-    if (btn === "Faction") { this.moBangPhai(); return true; } // Bang phái (khung _faction — may-chu/bang-hoi.js đợt 1)
+    if (btn === "Faction") { this.api.msg("Bang hội: không có trong bản Võ Lâm Idle - HuyHuyy"); return true; } // bản chia sẻ: bang hội (làm sau Tống Kim) đã gỡ // túi tử mẫu (khung "Mở rộng rương" giờ mở từ nút Mở rộng của rương)
     const key = { Status: "status", Items: "items", Skills: "skills", Task: "task", Options: "system", Market: "market", Team: "team", Faction: "faction", ChatRoom: "chatroom", Friend: "friend" }[btn];
     if (!key) return false;
     this.W.get(key).toggle();
     this.refresh(true);
     return true;
   }
-  // Esc như client nhưng đóng HẾT (Huy lệnh 23:15/30/11: tắt được ô bản đồ và tất cả các ô, không chỉ ô trên cùng):
-  // khung hỏi (Hủy) -> món cầm tay đặt xuống -> đóng hết các ô đang mở không sticky + tắt ô bản đồ nhỏ + đóng bản đồ lớn;
-  // không còn gì để đóng thì mở bảng hệ thống như cũ. Bảng trọng thương (sticky) không đóng. Đang gõ ô chữ thì phím Esc tới
-  // ô chữ trước (main.js chặn, hud.js blur), bấm Esc lần nữa mới tới đây.
-  esc() {
-    this._hideTip(); this._hideSkTip();
-    if (this._hoiCb) return void this.W.get("hoi").hide();
-    if (this._handDrop()) return;
-    let dong = false;
-    for (const w of this.W.open()) if (!w.sticky) { w.hide(); dong = true; }
-    const hud = this.api && this.api.P && this.api.P.hud;
-    if (hud) {
-      if (hud.dongBang && hud.dongBang()) dong = true; // bản đồ lớn (thế giới / sơn động) đang mở
-      if (hud.anBanDo && !hud.mmAn) { hud.anBanDo(true); dong = true; } // ô bản đồ nhỏ
-    }
-    if (!dong) this.W.get("system").show();
-  }
+  // Esc như client: đóng cửa sổ trên cùng, không còn cửa sổ nào thì mở bảng hệ thống. Khung hỏi đang mở: Esc = hủy, món cầm tay vẫn giữ
+  esc() { this._hideTip(); this._hideSkTip(); if (this._hoiCb) return void this.W.get("hoi").hide(); if (this._handDrop()) return; if (!this.W.closeTop()) this.W.get("system").show(); }
   closeAll() { this._hideTip(); this._hideSkTip(); this._handDrop(); this.W.closeAll(); }
   get holding() { return this.hand ? this.hand.it : null; }
   drop() { return this._handDrop(); }
@@ -192,7 +149,7 @@ export class GameWindows {
     const h = this.api.hero(), w = this.api.world();
     if (!h || !w) return;
     const st = this.W.get("status");
-    if (st.visible) { if (st.cur === "attr") this._fillAttr(h, w); if (st.cur === "equip") this._fillEquip(h); if (st.cur === "nguhanh") this._nhVe(); } // tab Ngũ hành vẽ khi đang mở
+    if (st.visible) { if (st.cur === "attr") this._fillAttr(h, w); if (st.cur === "equip") this._fillEquip(h); }
     if (this.W.get("items").visible) this._fillItems(h);
     if (this.W.get("shop").visible && !this.shopTien) this._muaLaiFill(); // mua lại (lượt 88): vừa bán / mua lại -> danh sách + số trên nút
     if (this.W.get("store").visible) this._fillStore(h);
@@ -209,15 +166,10 @@ export class GameWindows {
   // ---------- Nhân vật ----------
   _status() {
     const w = this.W.get("status"), api = this.api;
-    { const c = w.item("Close"); if (c) { c.el.classList.add("jw-dong-to"); c.el.style.top = (c.s.y - 2) + "px"; } } // Huy 01/12/2026: chữ nút Đóng to lên (phóng cả nút, vừa khung)
     this._suaNen(w, "Nhân vật"); // tiêu đề / nhãn Xếp hạng in sai trong hình nền client (anh 17/11)
     const tab = (p) => { w.page(p); for (const [b, pp] of Object.entries(STATUS_TABS)) w.check(b, pp === p); this.refresh(true); };
-    // tab Ngũ hành trong hàng tab (anh 01/12 — redirect 23:42 "cho nó thành 1 mục trong đây nè", thay panel dock bên phải): dựng nút tab + trang nội dung
-    // TRƯỚC vòng nối dây tab bên dưới — nút mới phải có mặt trong w.it thì w.on mới gắn được fn
-    this._nhTab(w);
     for (const [b, p] of Object.entries(STATUS_TABS)) w.on(b, () => { api.P.audio.ui("click"); tab(p); });
     tab(["attr", "equip", "judge"][w.def.sec.Init?.initPage ?? 0] || "attr");
-    w.cb.show = () => tab("equip"); // Huy 23/11: bấm F3 mở khung Nhân vật thì ở sẵn trang Trang bị
     w.on("Item", () => this.W.get("items").toggle());
     // thuộc tính
     const A = "attr";
@@ -229,37 +181,6 @@ export class GameWindows {
     for (const [b, k] of [["AddStrength", "str"], ["AddVitality", "vit"], ["AddDexterity", "dex"], ["AddEnergy", "eng"]]) {
       w.on(b, (_, e) => { const n = api.world().addPoint(k, e && e.ctrlKey ? 10 : 1); if (n) { api.P.audio.ui("click"); api.save(); this.refresh(true); } }, A);
     }
-    // nút Gợi ý cộng điểm tiềm năng (anh 29/11 — chỗ khoanh đỏ: góc trên-phải trang Thuộc tính, trên dãy nút +, ngang dòng Thuộc tính):
-    // đặt theo tọa độ nút AddStrength trong win.json (trang Thuộc tính không có mục này sẵn) — bấm -> hiện phương án của phái -> xác nhận thì tự phân phối hết điểm dư
-    if (!this._goiYBtn) {
-      const pg = w.pages[A] && w.pages[A].el, add = (w.def.pages[A] || {}).sec && w.def.pages[A].sec.AddStrength;
-      if (pg && add) {
-        const b = document.createElement("div");
-        b.className = "jw-btn goi-y-tn";
-        const BW = 60, BH = 16;
-        Object.assign(b.style, { left: (add.x + (add.w || 14) - 11 - BW) + "px", top: (add.y - 9 - BH) + "px", width: BW + "px", height: BH + "px" });
-        b.textContent = "Gợi ý";
-        b.title = "Gợi ý cộng điểm tiềm năng theo phái";
-        b.onclick = async (e) => {
-          e.stopPropagation();
-          if (b.classList.contains("dis")) return;
-          const h = api.hero(), wd = api.world();
-          if (!h || !wd) return;
-          const con = h.pts | 0;
-          if (con < 1) return api.msg("Hết điểm tiềm năng rồi. Đừng cộng nữa.");
-          const f = h.fac == null ? null : api.P.factions.find((x) => x.id === h.fac);
-          const g = GOI_Y_TN[(f && f.key) || "none"];
-          const phan = chiaDiem(con, g.ti), ten = (f && f.n) || "Vô Môn Phái";
-          const dong = [["Sức mạnh", "str"], ["Sinh khí", "vit"], ["Thân pháp", "dex"], ["Nội công", "eng"]].filter(([, k]) => phan[k] > 0).map(([t, k]) => `${t} +${phan[k]}`).join(" · ");
-          if (!(await this.hoi(`Gợi ý ${ten} (${con} điểm):<enter><color=yellow>${dong}<color><enter>${g.lyDo}<enter>Cộng theo gợi ý? Cộng rồi thì đừng đòi trả lại (trừ Tẩy Tủy).`))) return;
-          let tong = 0;
-          for (const k of ["str", "vit", "dex", "eng"]) if (phan[k] > 0) tong += wd.addPoint(k, phan[k]) || 0;
-          if (tong > 0) { api.P.audio.ui("click"); api.save(); this.refresh(true); }
-        };
-        pg.appendChild(b);
-        this._goiYBtn = b;
-      }
-    }
     // cộng nhiều điểm 1 lần (anh 30/10 lần 2: "bấm vào chỉ số để tăng nhanh bằng cách nhập và có thêm bước xác nhận"): bấm số Sức mạnh / Sinh
     // khí / Thân pháp / Nội công -> khung số lượng của client (tối đa = điểm tiềm năng còn) -> khung hỏi xác nhận -> cộng
     for (const [o, k, ten] of [["Strength", "str", "Sức mạnh"], ["Vitality", "vit", "Sinh khí"], ["Dexterity", "dex", "Thân pháp"], ["Energy", "eng", "Nội công"]]) {
@@ -267,9 +188,9 @@ export class GameWindows {
       el.classList.add("jw-link"); el.style.pointerEvents = "auto";
       el.onclick = async () => {
         const con = api.hero().pts | 0;
-        if (con < 1) return api.msg("Hết điểm tiềm năng rồi. Đừng cộng nữa.");
+        if (con < 1) return api.msg("Không còn điểm tiềm năng để cộng");
         const n = await this.chonSo({ tieuDe: "Cộng điểm tiềm năng", ten, toiDa: con, san: con, thongTin: (v) => `Còn lại ${con - v} điểm` });
-        if (!n || !(await this.hoi(`Cộng <color=yellow>${n}<color> điểm vào <color=yellow>${ten}<color>?<enter>Cộng rồi thì đừng đòi trả lại (trừ Tẩy Tủy).`))) return;
+        if (!n || !(await this.hoi(`Cộng <color=yellow>${n}<color> điểm vào <color=yellow>${ten}<color>?<enter>Cộng rồi không trả lại được (trừ Tẩy Tủy).`))) return;
         if (api.world().addPoint(k, n)) { api.P.audio.ui("click"); api.save(); this.refresh(true); }
       };
     }
@@ -282,13 +203,13 @@ export class GameWindows {
       const el = w.node(s, E); if (!el) continue;
       el.classList.add("jw-slot");
       el.dataset.tha = "mac"; el.dataset.o = s; // khung chỗ đặt (_oDat)
-      el.oncontextmenu = (e) => { e.preventDefault(); this._hideTip(); const it = (api.hero().equip || {})[s]; if (!this.hand && it && !this._khoaChan()) { if (e.ctrlKey || e.shiftKey) return this._banDo(it, true); api.doItem({ act: "thao", slot: s }); } };
+      el.oncontextmenu = (e) => { e.preventDefault(); this._hideTip(); if (!this.hand && (api.hero().equip || {})[s] && !this._khoaChan()) api.doItem({ act: "thao", slot: s }); };
       el.onclick = (e) => {
         const it = (api.hero().equip || {})[s];
         if (it && e.ctrlKey && !e.shiftKey && !e.altKey && !this.hand && api.khoe) { this._hideTip(); return api.khoe(it); } // Ctrl + bấm: khoe đồ (anh 12/11)
         this._slotClick(s, e);
       };
-      el.onmousemove = (e) => { const it = (api.hero().equip || {})[s]; if (it && !this.hand) this._showTip(it, e, this._sua() ? this._suaHint(it) : ["Bấm: cầm lên · Chuột phải: tháo · Ctrl + chuột phải: bán", KHOE], s); else this._hideTip(); };
+      el.onmousemove = (e) => { const it = (api.hero().equip || {})[s]; if (it && !this.hand) this._showTip(it, e, this._sua() ? this._suaHint(it) : ["Bấm: cầm lên · Chuột phải: tháo", KHOE], s); else this._hideTip(); };
       el.onmouseleave = () => this._hideTip();
     }
     for (const b of ["BtnBind", "BtnUnBind"]) w.on(b, () => api.msg(`${{ BtnBind: "Gắn", BtnUnBind: "Gỡ gắn" }[b]} đồ — làm cùng đồ (M4)`), E);
@@ -296,63 +217,6 @@ export class GameWindows {
     // trang bị trên người không mặc / tháo được, đồ + tiền trong rương không lấy ra được; ô đánh dấu theo trạng thái (_fillEquip)
     w.on("BtnLock", () => this._khoaBam(), E);
     w.cb.hide = () => { this._hideTip(); if (this.hand && this.hand.from === "equip") this._handDrop(); };
-  }
-  // tab Ngũ hành trong khung Nhân vật (TroThu.nguHanhDom — panel gốc: hàng nút chọn hệ, khung trang bị, danh sách theo hệ, dòng ghi hệ kích): nút tab mượn khung art
-  // của nút tab có sẵn; hàng tab vốn kín 4 nút × 77px nên co cả 5 nút về 61px (khung art vẽ lại theo tỉ lệ, chữ 11px) cho vừa hàng, nút mới
-  // đứng giữa, ngay sau tab Trang bị ("kế ô trang bị"). Chỉ đổi s riêng của từng item — không đụng def chung win.json, khỏi ảnh hưởng khung soi đồ
-  _nhTab(w) {
-    if (this._nhTabDone) return; this._nhTabDone = true;
-    const TAB_W = 61, X0 = [2, 65, 128, 191, 254], TEN = ["BtnAttribPage", "BtnEquipPage", "BtnNguHanhPage", "BtnJudgePage", "BtnMeridianPage"];
-    const s0 = w.def.sec.BtnJudgePage;
-    const el = document.createElement("div");
-    el.className = "jw-i jw-btn"; el.dataset.n = "BtnNguHanhPage";
-    const lab = document.createElement("span"); lab.className = "jw-t"; lab.textContent = "Ngũ hành";
-    Object.assign(lab.style, { textAlign: "center", lineHeight: "13px", paddingTop: "1px", whiteSpace: "nowrap", fontSize: "11px" });
-    el.appendChild(lab);
-    Object.assign(el.style, { left: X0[2] + "px", top: s0.y + "px", width: TAB_W + "px", height: s0.h + "px" });
-    const item = { s: { ...s0, label: "Ngũ hành", tip: undefined, img: { ...s0.img, w: TAB_W } }, el, lab, on: false, dis: false, over: false };
-    w.it.BtnNguHanhPage = item;
-    w.el.appendChild(el);
-    w._wire(item, "BtnNguHanhPage"); w._paint(item);
-    for (let i = 0; i < TEN.length; i++) {
-      const t = w.item(TEN[i]); if (!t) continue;
-      t.s = { ...t.s, img: t.s.img ? { ...t.s.img, w: TAB_W } : t.s.img };
-      t.el.style.left = X0[i] + "px"; t.el.style.width = TAB_W + "px";
-      t.lab.style.fontSize = "11px";
-      w._paint(t);
-    }
-    // trang nội dung: hộp bằng trang Đánh giá, nền hoa như trang Đánh giá, cuộn dọc nếu nội dung dài
-    const pg = document.createElement("div");
-    pg.className = "jw-page";
-    Object.assign(pg.style, { left: "1px", top: "56px", width: "314px", height: "356px", boxSizing: "border-box", overflowY: "auto" });
-    const nen = w.def.pages.judge && w.def.pages.judge.sec.Main && w.def.pages.judge.sec.Main.img;
-    if (nen) { pg.style.backgroundImage = `url(${this.W.base}${nen.file})`; pg.style.backgroundSize = "314px 356px"; }
-    const nd = document.createElement("div"); nd.className = "jw-nh-tab"; pg.appendChild(nd);
-    this._nhEl = nd;
-    w.el.appendChild(pg);
-    w.pages.nguhanh = { el: pg, it: {} };
-  }
-  // tab Ngũ hành trong khung Nhân vật: dời NGUYÊN BẢN panel Hướng dẫn (huongdan.js _veNh cũ, mẫu C: hàng nút chọn hệ + khung trang bị
-  // vẽ lại + danh sách "Mặc đồ theo hệ" + dòng ghi hệ kích) vào làm trang của tab. 21D (anh 02/12: mobi chữ nhỏ quá): XẾP DỌC — khung art trên,
-  // danh sách xuống dưới, chữ to, không co nhỏ toàn panel nữa; trang cuộn dọc nếu dài
-  _nhVe() {
-    const nd = this._nhEl; if (!nd) return;
-    const st = this.W.get("status");
-    if (!st.visible || st.cur !== "nguhanh") return;
-    const h = this.api.hero();
-    if (!h || !h.auto || !this.api.nguHanh) { nd.replaceChildren(); return; }
-    const N = this.api.nguHanh(h, () => this._nhVe());
-    if (!N || !N.bang) { nd.replaceChildren(); return; }
-    const o = document.createElement("div"); o.className = "hd-nh hd-nh-doc"; // 21D: xếp dọc — khung art trên, danh sách xuống dưới
-    const bang = document.createElement("div"); bang.className = "hd-nh-bang"; bang.append(N.bang);
-    const ds = document.createElement("div"); ds.className = "hd-nh-ds";
-    ds.innerHTML = `<div class="hd-nh-tieu">Mặc đồ theo hệ</div>` + N.nhom.map((x) => `<div class="hd-nh-o" style="border-left-color:${x.mau}"><b style="color:${x.mau}">${esc(x.ten.toUpperCase())}</b><div>${x.o.map(esc).join(" · ")}</div></div>`).join("");
-    if (N.ghi) { N.ghi.className = "hd-nh-ghi"; ds.append(N.ghi); }
-    o.append(N.hang, bang, ds);
-    const go = document.createElement("div"); go.className = "jw-nh-go"; go.append(o);
-    nd.replaceChildren(go);
-    // khung art giữ tỉ lệ 1:1 (296px); khung bọc cao đúng khung để không thừa/khuyết, trang cuộn dọc phần còn lại
-    bang.style.height = N.bang.offsetHeight + "px";
   }
   _fillAttr(h, wd) {
     const w = this.W.get("status"), A = "attr", p = wd.player, P = this.api.P;
@@ -365,7 +229,6 @@ export class GameWindows {
     w.set("Life", `${fmt(p.hp)}/${fmt(p.hpMax)}`, A).set("Mana", `${fmt(p.mp)}/${fmt(p.mpMax)}`, A).set("Stamina", `${fmt(p.st)}/${fmt(p.stMax)}`, A).set("Status", SERIES[h.series] ?? "", A);
     w.set("Strength", p.str, A).set("Vitality", p.vit, A).set("Dexterity", p.dex, A).set("Energy", p.eng, A);
     for (const b of ["AddStrength", "AddVitality", "AddDexterity", "AddEnergy"]) w.disable(b, !(h.pts > 0), A);
-    if (this._goiYBtn) this._goiYBtn.classList.toggle("dis", !(h.pts > 0));
     w.set("Exp", `${fmt(h.exp || 0)}/${fmt(need)}`, A);
     // lực tay trái / phải = sát thương chiêu ở ô T / P (World.handDamage — engine GetEchoDamage); chưa có võ công: lực vũ khí
     const O = h.oChieu || {}, hand = (id) => { const d = wd.handDamage ? wd.handDamage(id) : p.dmg; return d ? `${d[0]} - ${d[1]}` : ""; };
@@ -390,7 +253,7 @@ export class GameWindows {
     w.set("Name", h.name, E).set("PKValue", 0, E).set("TransLife", "", E);
     if (!ItemDB.pack) { ItemDB.load().then(() => this.refresh(true)).catch((e) => this.api.msg("Không tải được kho đồ: " + e.message)); return; }
     const held = this.hand && this.hand.from === "equip" ? this.hand.slot : "";
-    const eq = h.equip || {}, sig = JSON.stringify([eq, held, this._seriesCua(h)]);
+    const eq = h.equip || {}, sig = JSON.stringify([eq, held]);
     if (sig === this._eqSig) return;
     this._eqSig = sig;
     for (const s of EQUIP_SLOTS) {
@@ -398,7 +261,6 @@ export class GameWindows {
       const x = eq[s] && s !== held && ItemDB.item(eq[s].k); // món đang cầm trên tay: ô để trống
       el.querySelector("img")?.remove();
       if (x && x.ic) { const im = document.createElement("img"); im.src = "assets/web/icon/" + x.ic; im.className = "jw-icon"; el.appendChild(im); }
-      this._toHe(el, eq[s], x, true); // mẫu A trên ô trang bị đang mặc: chỉ viền hệ (ô đã có nền riêng của khung)
     }
   }
 
@@ -426,7 +288,6 @@ export class GameWindows {
     const W = this.W, E = "equip", A = "attr";
     W.M.soido = W.M.soido || W.M.status;
     const w = W.get("soido");
-    { const c = w.item("Close"); if (c) { c.el.classList.add("jw-dong-to"); c.el.style.top = (c.s.y - 2) + "px"; } } // Huy 01/12/2026: chữ nút Đóng to lên (như khung Nhân vật)
     if (!w.soi) {
       for (const b of [...Object.keys(STATUS_TABS), "Item"]) w.hideItem(b, b !== "BtnEquipPage" && b !== "BtnAttribPage");
       for (const b of ["MaskFeature", "BtnLock", "BtnBind", "BtnUnBind", "Settings"]) w.hideItem(b, true, E);
@@ -465,7 +326,6 @@ export class GameWindows {
       const x = w.soi.equip[s] && ItemDB.item(w.soi.equip[s].k);
       el.querySelector("img")?.remove();
       if (x && x.ic) { const im = document.createElement("img"); im.src = "assets/web/icon/" + x.ic; im.className = "jw-icon"; el.appendChild(im); }
-      this._toHe(el, w.soi.equip[s], x, true); // mẫu A trên ô trang bị của người được xem: chỉ viền hệ
     }
     // thẻ Thuộc tính (mẫu B)
     this._suaNen(w, "Thông tin nhân vật");
@@ -644,8 +504,8 @@ export class GameWindows {
         q.ten.textContent = x.n.trim(); q.so1.textContent = q.so2.textContent = h.gia;
         q.box.innerHTML = x.ic ? `<img src="assets/web/icon/${esc(x.ic)}" alt="" style="max-width:${IB.w + 6}px;max-height:${IB.h + 6}px;image-rendering:pixelated">` : "";
         // món mua bằng Xu khóa bảo hiểm vĩnh viễn (anh 12/11 — may-chu/do.js muaKtc): ô xem hiện sẵn dòng khóa + cách hủy như món sẽ nhận
-        const it = { k: h.k, kbh: 2 }, KHOA_XU = "Không giao dịch, bày bán, vứt hay bán được — không cần nữa thì tới Lễ quan (Ba Lăng) mà hủy.";
-        q.box.onmousemove = (e) => this._showTip(it, e, x.dung ? [KHOA_XU, "Bấm Mua mà mua."] : [x.goiY || "Chưa dùng được — game chưa có chức năng này.", KHOA_XU, "Bấm Mua mà mua."], null, h.gia);
+        const it = { k: h.k, kbh: 2 }, KHOA_XU = "Không giao dịch, bày bán, vứt, bán — hủy ở Lễ quan (Ba Lăng)";
+        q.box.onmousemove = (e) => this._showTip(it, e, x.dung ? [KHOA_XU, "Bấm Mua để mua"] : [x.goiY || "Chưa dùng được (game chưa có chức năng này)", KHOA_XU, "Bấm Mua để mua"], null, h.gia);
         q.box.onmouseleave = () => this._hideTip();
         q.bi.fn = () => { this._hideTip(); api.P.audio.ui("click"); this._ktcMua(h, x); };
       });
@@ -654,7 +514,7 @@ export class GameWindows {
     const trang = (d) => { const n = (this.ktcTrang[this.shopTab | 0] || []).length; if (n < 2) return; this.ktcSo = ((this.ktcSo | 0) + d + n) % n; this._hideTip(); ve(); };
     w.on("LeftBtn", () => trang(-1)).on("RightBtn", () => trang(1));
     w.on("PrePaid", () => api.msg(`Trên người có ${fmt(api.hero().xu | 0)} Xu — đổi ngân lượng lấy Xu ở Chủ tiền trang (Ba Lăng), nhận Xu mỗi ngày ở Đăng nhập nhận thưởng`));
-    w.on("ShoppingCart", () => api.msg("Bấm nút Mua ở từng món mà mua."));
+    w.on("ShoppingCart", () => api.msg("Bấm nút Mua ở từng món để mua"));
     w.cb.hide = () => this._hideTip();
     w.cb.show = () => ve(); // mở lại khung: hàng sự kiện theo trạng thái lúc này (anh 16/11 — Báo Đáp Ân Sư)
     if (tabs.length) tabs[0].fn();
@@ -672,16 +532,16 @@ export class GameWindows {
   // mua món Kỳ Trân Các: khung mua bán của client (Số lượng / Tổng + − / Giá Xu / Mua tối đa) — 1 bước, Xác nhận là mua
   _ktcMua(h, x) {
     // chỉ mua ở thành thị / thôn trang, ở bãi luyện công chỉ xem (anh 28/10 lần 3 — máy chủ cũng chặn: may-chu/do.js muaKtc)
-    if (this.api.oThanh && !this.api.oThanh()) return this.bao("Bảo vật chỉ mua được ở <color=yellow>thành thị<color> hoặc <color=yellow>thôn trang<color> — ở bãi luyện công thì chỉ xem thôi.");
+    if (this.api.oThanh && !this.api.oThanh()) return this.bao("Bảo vật chỉ mua được ở <color=yellow>thành thị<color> hoặc <color=yellow>thôn trang<color> — ở bãi luyện công chỉ xem được.");
     const co = this.api.hero().xu | 0;
-    if (co < h.gia) return this.bao(`Xu không đủ — <color=yellow>${x.n.trim()}<color> giá ${h.gia} Xu, trên người có ${co} Xu.<enter>Đổi ngân lượng lấy Xu ở Chủ tiền trang (Ba Lăng).`);
+    if (co < h.gia) return this.bao(`Không đủ Xu — <color=yellow>${x.n.trim()}<color> giá ${h.gia} Xu, trên người có ${co} Xu.<enter>Đổi ngân lượng lấy Xu ở Chủ tiền trang (Ba Lăng).`);
     this._tradeOpen("ktc", { k: h.k, gia: h.gia });
   }
   _cart() {
     const w = this.W.get("cart"), api = this.api;
     for (const k of w.def.order) if (/^GoodsInfo/.test(k)) w.hideItem(k, true);
     w.on("PrePaid", () => api.msg("Nạp thẻ: " + SERVER_ONLY));
-    w.on("ConfirmBuy", () => api.msg("Giỏ hàng trống trơn."));
+    w.on("ConfirmBuy", () => api.msg("Giỏ hàng trống"));
     w.cb.show = () => w.set("TotalCostValueText", 0).set("TotalSaveValueText", 0).set("OwnValueText", fmt(api.hero().coin || 0));
   }
 
@@ -711,7 +571,7 @@ export class GameWindows {
     w.node("InputEdit").appendChild(inp);
     const moi = () => {
       const ten = inp.value.trim() || chonGan;
-      if (!ten) return api.msg("Chọn người chơi ở danh sách bên phải hoặc gõ tên vào ô Tìm kiếm đi.");
+      if (!ten) return api.msg("Chọn người chơi ở danh sách bên phải hoặc gõ tên vào ô Tìm kiếm");
       api.doi({ viec: "moi", ten }).then((j) => { if (j) inp.value = ""; });
     };
     inp.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter") moi(); else if (e.key === "Escape") inp.blur(); };
@@ -745,7 +605,7 @@ export class GameWindows {
       const t = this.doiTt;
       if (!t) api.doi({ viec: "lap" });
       else if (t.truong === (api.hero() || {}).name) api.doi({ viec: "mo", on: t.mo ? 0 : 1 });
-      else api.msg("Chỉ nhóm trưởng mới mở / đóng nhận người vào nhóm được.");
+      else api.msg("Chỉ nhóm trưởng mới mở / đóng nhận người vào nhóm");
       draw();
     });
     w.on("Cancel", () => w.hide());
@@ -757,455 +617,16 @@ export class GameWindows {
   // thoát nhân vật (main.js bhThoat): quên dữ liệu bang của nhân vật cũ
   bangXoa() {
     const st = this._bh; if (!st) return;
-    Object.assign(st, { bh: null, ds: null, coBh: null, chon: null, sua: false, cm: null, cmSua: false, q: null, qSua: false, dsLuc: 0, loi: "", oz: 0, ozChon: null, donChon: null, xin: new Set(), cho: 0, trang: "base", trangTv: 0, donTrang: 0, dsTrang: 0, phe: 0, bnCv: "de", dhTen: "", ccSua: false, cmMo: 1, taiLuc: 0, dsTaiLuc: 0 });
+    Object.assign(st, { bh: null, ds: null, coBh: null, chon: null, sua: false, cm: null, cmSua: false, q: null, qSua: false, dsLuc: 0, loi: "", oz: 0, ozChon: null, donChon: null, xin: new Set(), cho: 0 });
     for (const k of ["faction", "bhTao", "bhDs", "bhBoNhiem", "bhDanhHieu"]) { const x = this.W.M[k] && this.W.get(k); if (x && x.visible) x.hide(); }
     if (this.shopTien === "bh") this.W.get("shop").hide(); // cửa hàng Lễ phẩm của bang cũ (đợt 2)
   }
   // mở khung Bang phái ở 1 trang (main.js — NPC Người hướng dẫn bang hội "Mở giao diện chiêu mộ bang hội": chưa có bang -> chiêu mộ của bang khác, có bang -> Chiêu mộ)
   moBangPhai(trang) {
     const w = this.W.get("faction"), st = this._bh; if (!st) return;
-    st.trang = trang === "zhaomu" ? "zhaomu" : trang === "otherzhaomu" ? "otherzhaomu" : trang === "record" ? "record" : trang === "funuse" ? "funuse" : "base";
-    if (st.trang === "zhaomu" && !st.bh && this.api.bhMinh && !this.api.bhMinh()) st.trang = "otherzhaomu"; // chưa có bang: xem chiêu mộ của bang khác
-    if (!w.visible) w.show(); else this._bhVe();
-    if (st.trang === "otherzhaomu") this._bhTaiDs && this._bhTaiDs();
-    else if (!st.bh) this._bhTaiXem && this._bhTaiXem();
-    this.refresh(true);
+    if (trang) st.trang = trang;
+    if (!w.visible) { w.show(); this.refresh(true); } else this._bhVe();
   }
-  // ---------- Bang phái (khung client 帮会主窗口.ini + bhTao / bhDs / bhBoNhiem / bhDanhHieu — máy chủ may-chu/bang-hoi.js đợt 1) ----------
-  // Trang: base (tin tức + thành viên) · zhaomu (chiêu mộ + đơn xin của bang mình) · otherzhaomu (chiêu mộ của bang khác — ds bang) ·
-  // funuse (chức năng: chuyển vị / đuổi / bổ nhiệm / danh hiệu / rời / ẩn) · record (công cáo). Tác phường / Phân quyền: đợt sau (bấm báo).
-  // Mọi việc qua api.bh (main.js bhLam — đã áp tiền / túi, câu báo, bangFill); lỗi máy chủ hiện 1 lần ở khung chat (goi). Việc cần mật khẩu
-  // cấp 2 (chuyển vị, giải tán, đuổi): Net.call tự hỏi mở khóa rồi gửi lại — khung chỉ gọi API. Trạng thái trong this._bh (bangXoa quên khi
-  // thoát nhân vật). bangFill / bangTai / moTaoBang gắn ở đây như teamFill của _team (main.js bhNhan / bhMinhApply gọi).
-  _faction() {
-    const w = this.W.get("faction"), api = this.api;
-    const st = this._bh = { bh: null, ds: null, coBh: null, chon: null, sua: false, cm: null, cmSua: false, q: null, qSua: false, dsLuc: 0, loi: "", oz: 0, ozChon: null, donChon: null, xin: new Set(), cho: 0,
-      trang: "base", trangTv: 0, onlineFirst: false, sapTv: 0, donTrang: 0, dsTrang: 0, phe: 0, taoCb: null, taoQt: 0, bnCv: "de", dhTen: "", ccSua: false, cmMo: 1, taiLuc: 0, dsTaiLuc: 0 };
-    const PHE = { 1: "Chánh", 2: "Tà", 3: "Trung lập" };
-    const cvCua = (m) => (m && m.an ? "ẩn sỹ" : BH_CV[(m && m.cv) || "de"] || (m && m.cv) || "");
-    const toi = () => (st.bh && st.bh.toi) || {};
-    const cvToi = () => toi().cv || "";
-    const coChu = () => cvToi() === "chu", coDuyet = () => coChu() || cvToi() === "lao", coMoi = () => ["chu", "lao", "doi"].includes(cvToi()),
-      coBoNhiem = () => coChu(), coDanhHieu = () => coDuyet(), coCongCao = () => coDuyet(), coDuoi = () => coChu() || cvToi() === "lao";
-    // việc bang hội (im: khung tự hiện lỗi 1 lần, không để bhLam báo thêm ở khung chat)
-    const goi = async (viec, data = {}, silent = false) => {
-      if (!api.bh) { api.msg("Bang hội: chưa nối được máy chủ."); return null; }
-      const j = await api.bh({ viec, ...data }, { im: true });
-      if (j && j.loi && !j.boQua && !silent) api.msg(j.loi);
-      return j;
-    };
-    const taiXem = (force) => { if (!force && Date.now() - st.taiLuc < 2000) return Promise.resolve(null); st.taiLuc = Date.now(); return goi("xem", {}, true); };
-    const taiDs = (force) => { if (!force && Date.now() - st.dsTaiLuc < 10000) return Promise.resolve(null); st.dsTaiLuc = Date.now(); return goi("ds", {}, true); };
-    this._bhTaiXem = taiXem; this._bhTaiDs = taiDs;
-    // nút chữ tự vẽ (không có trong mẫu ini): div + viền như nút client, bấm là làm
-    const nut = (cha, x, y, wpx, h, text, fn) => {
-      const d = document.createElement("div");
-      d.textContent = text;
-      Object.assign(d.style, { position: "absolute", left: x + "px", top: y + "px", width: wpx + "px", height: h + "px", lineHeight: h + "px", textAlign: "center", cursor: "pointer", color: "rgb(255,253,122)", background: "rgba(0,0,0,.55)", border: "1px solid rgba(255,237,165,.6)", boxSizing: "border-box", overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis", font: '13px "VK Sans Serif 13", monospace' });
-      d.onclick = (e) => { e.stopPropagation(); api.P.audio.ui("click"); fn(); };
-      cha.appendChild(d);
-      return d;
-    };
-    // ô nhập chữ trong 1 mục ini (như _team gõ tên tìm người): input phủ kín mục
-    const oNhap = (node, maxLen) => {
-      const inp = document.createElement("input");
-      inp.className = "jw-num"; inp.maxLength = maxLen; inp.spellcheck = false; inp.autocomplete = "off"; inp.name = "bh-" + Math.random().toString(36).slice(2);
-      node.appendChild(inp);
-      inp.onkeydown = (e) => e.stopPropagation();
-      return inp;
-    };
-    // ô chữ nhiều dòng trong 1 mục ini (tin chiêu mộ, công cáo — class bh-ta của game.css)
-    const oTa = (node) => {
-      const ta = document.createElement("textarea");
-      ta.className = "bh-ta"; ta.spellcheck = false;
-      Object.assign(ta.style, { position: "absolute", left: "0px", top: "0px", width: "100%", height: "100%", boxSizing: "border-box", background: "transparent", border: "0", outline: "0", color: "rgb(218,255,165)" });
-      const lab = node.querySelector(".jw-t"); if (lab) lab.style.display = "none";
-      node.appendChild(ta);
-      ta.onkeydown = (e) => e.stopPropagation();
-      return ta;
-    };
-    // ---------- khung chính: thẻ trên + nút dưới ----------
-    const TAB = { BtnBaseInfo: "base", BtnZhaoMu: "zhaomu", BtnOtherZhaoMu: "otherzhaomu", BtnWorkshop: "workshop", BtnFunUse: "funuse", BtnRightManage: "right", BtnTongRecord: "record" };
-    const datTrang = (p) => {
-      st.trang = p; w.page(p); ve();
-      if (p === "otherzhaomu") taiDs();
-      else if (p === "base" && !st.bh) taiXem();
-    };
-    for (const [b, p] of Object.entries(TAB)) {
-      if (p === "workshop" || p === "right") { w.on(b, () => api.msg(BH_DOT_SAU)); continue; } // đợt 2: Tác phường / Phân quyền
-      w.on(b, () => { api.P.audio.ui("click"); if (p === "zhaomu" && !st.bh) return datTrang("otherzhaomu"); datTrang(p); });
-    }
-    w.on("BtnTongHelp", () => api.msg("Hỏi Người hướng dẫn bang hội ở Ba Lăng huyện / Biện Kinh để xem giúp đỡ bang hội."));
-    w.on("BtnRefresh", () => { api.P.audio.ui("click"); if (st.trang === "otherzhaomu") taiDs(true); else taiXem(true); });
-    w.on("BtnTongList", () => { api.P.audio.ui("click"); this.moDs(); });
-    w.on("BtnEnterMap", () => { if (api.khuVao) api.khuVao(); else api.msg(BH_DOT_SAU); }); // vào khu vực bang (đợt 4 — api.khuVao đã có ở main.js)
-    w.page("base");
-    w.cb.show = () => ve();
-    // ---------- danh sách thành viên dùng chung (base + funuse): cột Cấp · Tên · Chức · Danh hiệu (game.css .bh-tv) ----------
-    const tvSap = () => {
-      const tv = [...(st.bh ? st.bh.tv : [])];
-      const sap = [(a, b) => (BH_CV_THU[a.cv] ?? 9) - (BH_CV_THU[b.cv] ?? 9) || String(a.ten).localeCompare(String(b.ten)),
-        (a, b) => String(a.ten).localeCompare(String(b.ten)),
-        (a, b) => (b.cap | 0) - (a.cap | 0) || String(a.ten).localeCompare(String(b.ten)),
-        (a, b) => (b.on ? 1 : 0) - (a.on ? 1 : 0) || String(a.ten).localeCompare(String(b.ten))][st.sapTv | 0];
-      tv.sort(sap);
-      if (st.onlineFirst) tv.sort((a, b) => (b.on ? 1 : 0) - (a.on ? 1 : 0));
-      return tv;
-    };
-    const veTv = (box) => {
-      const tv = tvSap(), n = Math.max(1, Math.ceil(tv.length / BH_DONG));
-      st.trangTv = Math.min(st.trangTv, n - 1);
-      const ds = tv.slice(st.trangTv * BH_DONG, st.trangTv * BH_DONG + BH_DONG);
-      const tenToi = (api.hero() || {}).name;
-      box.innerHTML = ds.length ? ds.map((m) => `<div class="bh-tv" data-ten="${esc(m.ten)}" title="${esc(m.ten)}${m.dh ? ` — ${esc(m.dh)}` : ""}" style="${m.ten === st.chon ? "background:rgba(255,255,255,.18);" : ""}${m.on ? "" : "color:#9aa79f;"}"><span>${m.cap | 0}</span><span>${esc(m.ten)}${m.ten === tenToi ? " (ngươi)" : ""}</span><span>${esc(cvCua(m))}${m.dh ? ` · ${esc(m.dh)}` : ""}${m.on ? "" : " · ngoại tuyến"}</span></div>`).join("") : `<div class="bh-trong">Chưa có thành viên nào.</div>`;
-    };
-    const chonTv = (box) => { box.onclick = (e) => { const d = e.target.closest("[data-ten]"); if (!d) return; st.chon = d.dataset.ten; ve(); }; };
-    const vePhanTrang = (pg) => {
-      const tv = tvSap(), n = Math.max(1, Math.ceil(tv.length / BH_DONG));
-      w.set("TitlePage", `${st.trangTv + 1}/${n}`, pg);
-      w.disable("BtnPrevPage", st.trangTv <= 0, pg).disable("BtnNextPage", st.trangTv >= n - 1, pg);
-      w.check("BtnOnlinePriority", st.onlineFirst, pg);
-    };
-    const ganPhanTrang = (pg) => {
-      const box = w.node("MemberList", pg);
-      box.classList.add("jw-list", "bh-tvds"); box.style.overflowY = "auto";
-      chonTv(box);
-      w.on("BtnPrevPage", () => { if (st.trangTv > 0) { st.trangTv--; ve(); } }, pg);
-      w.on("BtnNextPage", () => { st.trangTv++; ve(); }, pg);
-      w.on("BtnJump", () => { const v = parseInt(nhapTrang[pg].value, 10); if (v >= 1) { st.trangTv = v - 1; ve(); } }, pg);
-      w.on("BtnOnlinePriority", () => { st.onlineFirst = !st.onlineFirst; ve(); }, pg);
-      w.on("BtnMemberSortMenu", (__, e) => {
-        const m = document.createElement("div"); m.className = "jx-menu bh-menu";
-        m.innerHTML = [["Chức vụ", 0], ["Tên", 1], ["Cấp", 2], ["Trên mạng trước", 3]].map(([t, i]) => `<div data-i="${i}">${t}${st.sapTv === i ? " ✓" : ""}</div>`).join("");
-        m.onclick = (ev) => { const d = ev.target.closest("[data-i]"); if (!d) return; st.sapTv = +d.dataset.i; m.remove(); ve(); };
-        popup(m, e.target.getBoundingClientRect(), "down");
-      }, pg);
-      if (pg === "funuse") w.on("BtnTongSortMenu", (__, e) => { const b = w.item("BtnMemberSortMenu", pg); if (b) b.fn("BtnMemberSortMenu", e); }, pg);
-    };
-    const nhapTrang = {};
-    for (const pg of ["base", "funuse"]) {
-      const nd = w.node("EditBoxDestPage", pg);
-      if (nd) { nhapTrang[pg] = oNhap(nd, 3); nhapTrang[pg].inputMode = "numeric"; nhapTrang[pg].onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter") { const v = parseInt(nhapTrang[pg].value, 10); if (v >= 1) { st.trangTv = v - 1; ve(); } } }; }
-      ganPhanTrang(pg);
-    }
-    // ---------- trang Cơ bản: tin tức bang + khảo nghiệm + thành viên ----------
-    // các mục đợt 2 (quỹ / kiến thiết / chiến bị / cống hiến dự trữ / liên minh) chưa có số liệu: ẩn cho khỏi hiện số rỗng
-    for (const k of ["TitleLeague", "TxtLeague", "TitleBuildLevel", "TxtBuildLevel", "TitleServiceFee", "TxtServiceFee", "TitleStandFund", "TxtStandFund", "TitleTongCapital", "TxtTongCapital", "TitleBuildFund", "TxtBuildFund", "TitleBattleFund", "TxtBattleFund", "TitleTotalOffer", "TxtTotalOffer", "TitleStoredBuildFund", "TxtStoredBuildFund", "TitleWeeklyOffer", "TxtWeeklyOffer"]) w.hideItem(k, true, "base");
-    w.set("TxtRank", "Cấp", "base").set("TxtTitle", "Tên", "base").set("TxtType", "Chức · Danh hiệu", "base");
-    { const lh = w.item("TxtHelp", "base"); if (lh) Object.assign(lh.lab.style, { whiteSpace: "normal", lineHeight: "15px" }); } // TxtHelp 250×45: khảo nghiệm xuống dòng, khỏi cắt 1 dòng
-    const ttBase = document.createElement("div");
-    ttBase.className = "bh-cc-xem";
-    Object.assign(ttBase.style, { position: "absolute", left: "2px", top: "78px", width: "250px", height: "148px", overflowY: "auto" });
-    w.pages.base.el.appendChild(ttBase);
-    const nutLap = nut(w.pages.base.el, 2, 232, 122, 20, "Lập bang hội", () => this.moTaoBang());
-    const nutDsBase = nut(w.pages.base.el, 130, 232, 122, 20, "Danh sách bang", () => this.moDs());
-    const khaoChu = (B) => {
-      if (!B) return st.cho ? `Vừa rời bang — chờ ${st.cho} giờ nữa mới lập / xin vào bang khác.` : "Chưa thuộc bang hội nào. Lập bang ở Người hướng dẫn bang hội (Ba Lăng / Biện Kinh): cấp 80+, Nhạc Vương Kiếm, 100 vạn lượng.";
-      if (!B.khao) return "Bang chính thức — đã qua thời kỳ khảo nghiệm.";
-      const con = Math.max(0, B.khao.het - Date.now()), ngay = Math.floor(con / 86400000), gio = Math.floor(con % 86400000 / 3600000);
-      return `Khảo nghiệm: còn ${ngay} ngày ${gio} giờ · đã có ${B.khao.du}/${B.khao.can} người (tính theo tài khoản, không tính bang chủ)${B.khao.du >= B.khao.can ? " — đủ người, chờ hết hạn." : " — chưa đủ thì bang giải tán, kiếm trả lại bang chủ."}`;
-    };
-    const veBase = () => {
-      const B = st.bh;
-      w.set("TxtTongName", B ? B.ten : "—", "base").set("TxtMaster", B ? B.chu : "—", "base")
-        .set("TxtCamp", B ? PHE[B.phe] || "" : "—", "base").set("TxtTongLevel", B ? String(B.cap | 0) : "—", "base")
-        .set("TxtMemberNum", B ? `${B.tv.length} người` : "—", "base").set("TxtPersonalOffer", B ? String(toi().cong | 0) : "—", "base")
-        .set("TxtHelp", khaoChu(B), "base");
-      ttBase.innerHTML = B ? (B.congCao ? richText(B.congCao, (api.hero() || {}).name || "") : "Chưa có công cáo.") + (B.dhChung && (B.dhChung.nam || B.dhChung.nu) ? `<br>Danh hiệu chung: nam “${esc(B.dhChung.nam || "")}” · nữ “${esc(B.dhChung.nu || "")}”` : "") + `<br>Chức của ngươi: ${esc(cvCua({ cv: cvToi(), an: !!toi().an, dh: toi().dh }))}${toi().dh ? ` · danh hiệu “${esc(toi().dh)}”` : ""}` : "Bang hội là nơi anh em cùng chí hướng tụ lại — lập bang rồi chiêu mộ, duyệt đơn, mời người ở các thẻ trên.";
-      nutLap.style.display = B ? "none" : ""; nutDsBase.style.display = B ? "none" : "";
-      veTv(w.node("MemberList", "base")); vePhanTrang("base");
-    };
-    // ---------- trang Chức năng: việc theo quyền, làm trên thành viên đang chọn ----------
-    for (const k of ["TitleTongUnion", "TxtTongUnion", "TitleBuildLevel", "TxtBuildLevel", "BtnUpgradeBuildLevel", "TitleTotalOffer", "TxtTotalOffer", "BtnAssignTongOffer", "TitleTongMoney", "TxtTongMoney", "BtnGetTongMoney", "BtnAssignTongMoney", "BtnTransformMoney", "TitleBuildFund", "TxtBuildFund", "BtnTransformBuildFund", "TitleBattleFund", "TxtBattleFund", "TitleStoredBuildFund", "TxtStoredBuildFund", "BtnSubPage1", "BtnSubPage2", "BtnSubPage3", "BtnSubPage4", "ImgSubPageMask", "BtnRecruit", "BtnChangeCamp", "BtnCreateTongMap", "BtnConfigureTongMap", "BtnTongStunt", "BtnTongChallenge", "BtnTongDetect", "BtnCreateUnion", "BtnApplyJionUnion", "BtnAcceptUnionReq", "BtnLeaveUnion", "BtnKickUnionTong", "BtnAppointMinister", "BtnFireMinister", "Btn_DispenseOffer", "TitleTongMoney2", "TxtTongMoney2", "TitleBuildFund2", "TxtBuildFund2", "BtnStoreBuildFund", "BtnStoreTongMoney", "BtnStorePersonalOffer"]) w.hideItem(k, true, "funuse");
-    w.set("TxtRank", "Cấp", "funuse").set("TxtTitle", "Tên", "funuse").set("TxtType", "Chức · Danh hiệu", "funuse");
-    const nutGiaiTan = nut(w.pages.funuse.el, 234, 355, 98, 20, "Giải tán bang", async () => {
-      if (!coChu()) return api.msg(BH_KHONG_QUYEN);
-      if (!(await this.hoi(`Thật sự giải tán bang hội <color=yellow>${bhTen(st.bh.ten)}<color>?<enter>Nhạc Vương Kiếm trả lại cho ngươi, tiền lập bang không trả.`))) return;
-      await goi("giaiTan");
-    });
-    const canChon = () => { if (!st.bh) { api.msg("Chưa thuộc bang hội nào cả."); return null; } if (!st.chon) { api.msg("Chọn thành viên ở danh sách bên phải trước đã."); return null; } return st.chon; };
-    w.on("BtnDemise", async () => { const ten = canChon(); if (!ten || !coChu()) return coChu() ? null : api.msg(BH_KHONG_QUYEN); if (ten === (api.hero() || {}).name) return api.msg("Chuyển vị cho chính mình làm gì."); if (await this.hoi(`Chuyển vị bang chủ cho <color=yellow>${bhTen(ten)}<color>? Ngươi xuống làm trưởng lão.`)) await goi("chuyenVi", { ten }); }, "funuse");
-    w.on("BtnKickOut", async () => { const ten = canChon(); if (!ten || !coDuoi()) return coDuoi() ? null : api.msg(BH_KHONG_QUYEN); if (await this.hoi(`Trục xuất <color=yellow>${bhTen(ten)}<color> khỏi bang hội?`)) await goi("duoi", { ten }); }, "funuse");
-    w.on("BtnDepose", () => { const ten = canChon(); if (!ten) return; if (!coBoNhiem()) return api.msg(BH_KHONG_QUYEN); this.moBoNhiem(ten); }, "funuse");
-    w.on("BtnForceToRetire", async () => { const ten = canChon(); if (!ten || !coChu()) return coChu() ? null : api.msg(BH_KHONG_QUYEN); if (await this.hoi(`Bắt <color=yellow>${bhTen(ten)}<color> ẩn sỹ (người khác chỉ thấy tên bang, không thấy chức / danh hiệu)?`)) await goi("epAn", { ten }); }, "funuse");
-    w.on("BtnChangeTitle", () => { const ten = canChon(); if (!ten) return; if (!coDanhHieu()) return api.msg(BH_KHONG_QUYEN); this.moDanhHieu(ten); }, "funuse");
-    w.on("BtnChangeMaleTitle", () => { if (!st.bh) return api.msg("Chưa thuộc bang hội nào cả."); if (!coChu()) return api.msg(BH_KHONG_QUYEN); this.moDhChung(); }, "funuse");
-    w.on("BtnChangeFemaleTitle", () => { if (!st.bh) return api.msg("Chưa thuộc bang hội nào cả."); if (!coChu()) return api.msg(BH_KHONG_QUYEN); this.moDhChung(); }, "funuse");
-    w.on("BtnLeaveTong", async () => { if (!st.bh) return api.msg("Chưa thuộc bang hội nào cả."); if (coChu()) return api.msg("Bang chủ phải chuyển vị trước rồi mới rời bang được."); if (await this.hoi(`Thật sự rời khỏi bang hội <color=yellow>${bhTen(st.bh.ten)}<color>? Rời rồi phải chờ ${((api.luat() || {}).bangHoi || {}).roiCho ?? 24} giờ mới lập / vào bang khác.`)) await goi("roi"); }, "funuse");
-    w.set("BtnHelp", "Giúp đỡ", "funuse");
-    w.on("BtnHelp", () => api.msg("Chọn thành viên ở danh sách bên phải rồi bấm nút việc làm. Chuyển vị / Giải tán / Đuổi cần mở khóa an toàn (mật khẩu cấp 2)."), "funuse");
-    const veFunuse = () => {
-      const B = st.bh;
-      w.set("TxtTongName", B ? B.ten : "—", "funuse").set("TxtPersonalOffer", B ? String(toi().cong | 0) : "—", "funuse");
-      w.disable("BtnDemise", !B || !coChu(), "funuse").disable("BtnKickOut", !B || !coDuoi(), "funuse")
-        .disable("BtnDepose", !B || !coBoNhiem(), "funuse").disable("BtnForceToRetire", !B || !coChu(), "funuse")
-        .disable("BtnChangeTitle", !B || !coDanhHieu(), "funuse").disable("BtnChangeMaleTitle", !B || !coChu(), "funuse")
-        .disable("BtnChangeFemaleTitle", !B || !coChu(), "funuse").disable("BtnLeaveTong", !B || coChu(), "funuse")
-        .disable("BtnRetire", !B, "funuse");
-      w.set("BtnRetire", toi().an ? "Hiện thân phận" : "Ẩn sỹ", "funuse");
-      nutGiaiTan.style.display = B && coChu() ? "" : "none";
-      veTv(w.node("MemberList", "funuse")); vePhanTrang("funuse");
-    };
-    w.on("BtnRetire", async () => { if (!st.bh) return api.msg("Chưa thuộc bang hội nào cả."); await goi(toi().an ? "huyAn" : "thoaiAn"); }, "funuse");
-    // ---------- trang Chiêu mộ (bang mình): tin chiêu mộ + đơn xin + mời người ----------
-    for (const k of ["QingXiangBtn", "HuoDongBtn1", "HuoDongBtn2", "HuoDongBtn3", "HuoDongBtn4", "AutoAcceptLevel", "RefuseLevel"]) w.hideItem(k, true, "zhaomu");
-    const taCm = oTa(w.node("Jiyu", "zhaomu"));
-    taCm.style.height = "150px"; // Jiyu ini cao 200 (y 200–400) đè nút Lưu ở y 360: thu lại tới y 350
-    const boxDon = w.node("ApplyerList", "zhaomu");
-    boxDon.classList.add("jw-list", "bh-don"); boxDon.style.overflowY = "auto";
-    boxDon.onclick = (e) => { const d = e.target.closest("[data-ten]"); if (!d) return; st.donChon = d.dataset.ten; ve(); };
-    const ghiChuCm = document.createElement("div");
-    ghiChuCm.className = "bh-note";
-    Object.assign(ghiChuCm.style, { position: "absolute", left: "8px", top: "78px", width: "262px", height: "28px", whiteSpace: "normal" });
-    ghiChuCm.textContent = "Khuynh hướng / hoạt động / mức cấp tự nhận: đợt sau mới mở.";
-    w.pages.zhaomu.el.appendChild(ghiChuCm);
-    const inpMoi = document.createElement("input");
-    inpMoi.className = "jw-num"; inpMoi.maxLength = 16; inpMoi.spellcheck = false; inpMoi.autocomplete = "off"; inpMoi.placeholder = "Tên người muốn mời";
-    Object.assign(inpMoi.style, { position: "absolute", left: "8px", top: "110px", width: "150px", height: "20px", color: "rgb(255,253,122)", border: "1px solid rgba(255,237,165,.45)", background: "rgba(0,0,0,.55)", padding: "0 4px", boxSizing: "border-box" });
-    inpMoi.onkeydown = (e) => e.stopPropagation();
-    w.pages.zhaomu.el.appendChild(inpMoi);
-    const nutMoi = nut(w.pages.zhaomu.el, 166, 110, 90, 20, "Mời vào bang", async () => {
-      const ten = inpMoi.value.trim();
-      if (!ten) return api.msg("Gõ tên người muốn mời vào ô bên cạnh.");
-      if (!coMoi()) return api.msg(BH_KHONG_QUYEN);
-      const j = await goi("moi", { ten });
-      if (j && !j.loi) inpMoi.value = "";
-    });
-    const nutMo = nut(w.pages.zhaomu.el, 8, 136, 150, 20, "Chiêu mộ: Đang mở", () => {
-      if (!st.bh || !coChu()) return api.msg(BH_KHONG_QUYEN);
-      st.cmMo = st.cmMo ? 0 : 1; ve();
-    });
-    const duyet = async (dong) => { if (!st.donChon) return; const j = await goi("duyet", { ten: st.donChon, dong }); if (j && !j.loi) st.donChon = null; ve(); };
-    w.on("AcceptApply", () => duyet(1), "zhaomu").on("RefuseApply", () => duyet(0), "zhaomu");
-    w.on("LastPage", () => { if (st.donTrang > 0) { st.donTrang--; ve(); } }, "zhaomu").on("NextPage", () => { st.donTrang++; ve(); }, "zhaomu");
-    w.on("Save", async () => {
-      if (!st.bh || !coChu()) return api.msg(BH_KHONG_QUYEN);
-      const cm = st.bh.chieuMo || {};
-      const j = await goi("chieuMo", { mo: st.cmMo, hd: cm.hd || "", tin: taCm.value, tuNhan: !!cm.tuNhan, tuChoi: !!cm.tuChoi });
-      if (j && !j.loi) st.cmSua = false;
-    }, "zhaomu");
-    taCm.addEventListener("input", () => { st.cmSua = true; });
-    const veZhaomu = () => {
-      const B = st.bh;
-      if (B && document.activeElement !== taCm && !st.cmSua) taCm.value = (B.chieuMo && B.chieuMo.tin) || "";
-      taCm.disabled = !B;
-      const xin = B ? B.xin : [], n = Math.max(1, Math.ceil(xin.length / 20));
-      st.donTrang = Math.min(st.donTrang, n - 1);
-      const ds = xin.slice(st.donTrang * 20, st.donTrang * 20 + 20);
-      boxDon.innerHTML = ds.length ? ds.map((x) => `<div class="bh-don-d" data-ten="${esc(x.ten)}" style="${x.ten === st.donChon ? "background:rgba(255,255,255,.18);" : ""}"><span>${esc(x.ten)}</span><b>${new Date(x.luc).toLocaleDateString("vi-VN")}</b></div>`).join("") : `<div class="bh-trong">${B ? "Chưa có đơn xin gia nhập nào." : "Chưa thuộc bang hội nào."}</div>`;
-      w.set("ApplyTitle", `Danh sách thành viên xin gia nhập bang hội (${xin.length})`, "zhaomu");
-      w.disable("AcceptApply", !B || !coDuyet() || !st.donChon, "zhaomu").disable("RefuseApply", !B || !coDuyet() || !st.donChon, "zhaomu")
-        .disable("Save", !B || !coChu(), "zhaomu");
-      nutMo.textContent = `Chiêu mộ: ${st.cmMo ? "Đang mở" : "Đang đóng"}`;
-      nutMoi.style.opacity = coMoi() ? "" : ".45"; inpMoi.disabled = !B || !coMoi();
-    };
-    // ---------- trang Chiêu mộ của bang khác: 4 thẻ ds bang, mỗi thẻ có nút Xin gia nhập ----------
-    const choDiv = document.createElement("div");
-    choDiv.className = "bh-cho";
-    Object.assign(choDiv.style, { position: "absolute", left: "8px", top: "366px", width: "110px", height: "14px", overflow: "hidden" });
-    w.pages.otherzhaomu.el.appendChild(choDiv);
-    const ozB = (i) => (st._ozPage || [])[i - 1];
-    for (let i = 1; i <= 4; i++) {
-      w.on("LookBtn" + i, () => { const b = ozB(i); if (b) this.bao(`Bang hội <color=yellow>${bhTen(b.ten)}<color><enter>Phe ${PHE[b.phe] || ""} · ${b.n} người · Bang chủ ${bhTen(b.chu)}${b.khao ? " · đang khảo nghiệm" : ""}${b.chieuMo ? `<enter>Tin chiêu mộ: ${bhTen(b.chieuMo)}` : "<enter>Chưa có tin chiêu mộ."}`); }, "otherzhaomu");
-      w.on("ApplyBtn" + i, async () => {
-        const b = ozB(i); if (!b) return;
-        if (st.bh) return api.msg("Đã ở bang hội rồi thì đừng xin vào bang khác.");
-        if (st.cho) return api.msg(`Vừa rời bang — chờ ${st.cho} giờ nữa mới xin vào bang khác.`);
-        if (st.xin.has(b.id)) {
-          if (await this.hoi(`Rút đơn xin gia nhập bang hội <color=yellow>${bhTen(b.ten)}<color>?`)) { const j = await goi("huyXin", { id: b.id }); if (j && !j.loi) st.xin.delete(b.id); ve(); }
-        } else {
-          const j = await goi("xin", { id: b.id });
-          if (j && !j.loi) { st.xin.add(b.id); ve(); }
-        }
-      }, "otherzhaomu");
-    }
-    w.on("LastPage", () => { if (st.oz > 0) { st.oz--; ve(); } }, "otherzhaomu").on("NextPage", () => { st.oz++; ve(); }, "otherzhaomu");
-    const veOz = () => {
-      const ds = st.ds || [], n = Math.max(1, Math.ceil(ds.length / 4));
-      st.oz = Math.min(st.oz, n - 1);
-      st._ozPage = ds.slice(st.oz * 4, st.oz * 4 + 4);
-      for (let i = 1; i <= 4; i++) {
-        const b = st._ozPage[i - 1];
-        for (const k of ["Name", "Info", "QingXiang", "HuoDong", "JiYu", "LookBtn", "ApplyBtn"]) w.hideItem(k + i, !b, "otherzhaomu");
-        if (!b) continue;
-        w.set("Name" + i, b.ten, "otherzhaomu");
-        w.set("Info" + i, `${PHE[b.phe] || ""} · ${b.n} người · Bang chủ: ${b.chu}${b.khao ? " · đang khảo nghiệm" : ""}`, "otherzhaomu");
-        w.set("QingXiang" + i, "—", "otherzhaomu").set("HuoDong" + i, "—", "otherzhaomu");
-        const jy = w.item("JiYu" + i, "otherzhaomu");
-        if (jy) { jy.lab.textContent = b.chieuMo || "(chưa có tin chiêu mộ)"; jy.el.classList.add("bh-oz-n"); }
-        w.set("ApplyBtn" + i, st.xin.has(b.id) ? "Rút đơn" : "Xin gia nhập bang hội", "otherzhaomu");
-      }
-      choDiv.textContent = st.cho ? `Chờ ${st.cho} giờ nữa.` : "";
-      choDiv.title = st.cho ? "Vừa rời bang — chờ đủ giờ mới xin / vào bang khác." : "";
-    };
-    // ---------- trang Ký lục: công cáo (xem / sửa) ----------
-    for (const k of ["BtnWeekDaily", "BtnTongAffair", "BtnTongHistory", "BtnLeaveWord"]) w.hideItem(k, true, "record");
-    const taCc = oTa(w.node("AnnounceEditor", "record"));
-    const boxCc = w.node("RecordList_List", "record");
-    boxCc.classList.add("jw-list", "bh-kl"); boxCc.style.overflowY = "auto";
-    const veRecord = () => {
-      const B = st.bh;
-      w.node("AnnounceEditor", "record").style.display = st.ccSua ? "" : "none";
-      boxCc.style.display = st.ccSua ? "none" : "";
-      boxCc.innerHTML = B ? `<div class="bh-cc-xem">${B.congCao ? richText(B.congCao, (api.hero() || {}).name || "") : "Chưa có công cáo."}</div>` : `<div class="bh-trong">Chưa thuộc bang hội nào.</div>`;
-      w.set("BtnEditAnnounce", st.ccSua ? "Lưu công cáo" : "Sửa công cáo", "record");
-      w.disable("BtnEditAnnounce", !B || !coCongCao(), "record");
-    };
-    w.on("BtnAnnounce", () => { st.ccSua = false; ve(); }, "record");
-    w.on("BtnEditAnnounce", async () => {
-      if (!st.bh || !coCongCao()) return api.msg(BH_KHONG_QUYEN);
-      if (!st.ccSua) { taCc.value = st.bh.congCao || ""; st.ccSua = true; ve(); taCc.focus(); return; }
-      const j = await goi("congCao", { m: taCc.value });
-      if (j && !j.loi) st.ccSua = false;
-      ve();
-    }, "record");
-    // ---------- vẽ lại theo thẻ đang mở ----------
-    const ve = () => {
-      if (!w.visible) return;
-      for (const [b, p] of Object.entries(TAB)) w.check(b, TAB[b] === st.trang);
-      if (st.trang === "zhaomu") veZhaomu();
-      else if (st.trang === "otherzhaomu") veOz();
-      else if (st.trang === "funuse") veFunuse();
-      else if (st.trang === "record") veRecord();
-      else veBase();
-    };
-    this._bhVe = ve;
-    w.cb.hide = () => { for (const el of [taCm, taCc, inpMoi, inpTao, inpBn, inpDh, inpNu]) if (el) el.blur(); for (const pg of ["base", "funuse"]) if (nhapTrang[pg]) nhapTrang[pg].blur(); };
-    // dữ liệu mới từ máy chủ (main.js bhNhan / bhMinhApply): bh === undefined = chỉ ds / cho mới; bh === null = không còn bang
-    this.bangFill = (bh, ds, cho) => {
-      if (bh !== undefined) {
-        const cu = st.bh;
-        st.bh = bh || null;
-        if (st.bh) { st.cmMo = st.bh.chieuMo && st.bh.chieuMo.mo ? 1 : 0; st.cmSua = false; BH_CONG = () => (st.bh && st.bh.toi ? st.bh.toi.cong | 0 : 0); }
-        else BH_CONG = () => 0;
-        if (!st.bh && cu && w.visible && ["base", "zhaomu", "funuse", "record"].includes(st.trang)) { st.trang = "otherzhaomu"; taiDs(true); }
-        if (st.bh === null) { st.chon = null; st.donChon = null; }
-      }
-      if (Array.isArray(ds)) { st.ds = ds; st.dsLuc = Date.now(); }
-      if (cho != null) st.cho = cho | 0;
-      ve();
-    };
-    // nhịp báo bang đổi (main.js bhMinhApply): khung đang mở thì tải lại
-    this.bangTai = () => { if (!w.visible) return; if (st.trang === "otherzhaomu") taiDs(true); else taiXem(true); };
-    // ---------- khung Lập bang hội (bhTao): tên + phe, mặc định phe theo camp của phái ----------
-    const wTao = this.W.get("bhTao");
-    const inpTao = oNhap(wTao.node("EditTongName"), 14);
-    const pheNut = { 1: "BtnOrder", 2: "BtnChaos", 3: "BtnNatural" };
-    const datPhe = (p) => { st.phe = p; for (const [k, b] of Object.entries(pheNut)) wTao.check(b, +k === p); };
-    for (const [k, b] of Object.entries(pheNut)) wTao.on(b, () => datPhe(+k));
-    wTao.on("BtnCancel", () => { st.taoCb = null; wTao.hide(); });
-    wTao.on("BtnDone", async () => {
-      const ten = bhTen(inpTao.value.trim());
-      if (ten.length < 2 || ten.length > 14) { wTao.set("ErrorBox", "Tên bang hội 2–14 chữ."); return; }
-      if (!st.phe) { wTao.set("ErrorBox", "Chọn phe cho bang hội: Chánh, Tà hay Trung lập."); return; }
-      wTao.set("ErrorBox", "");
-      const j = await goi("lap", { ten, phe: st.phe, ...(st.taoQt ? { qt: 1 } : {}) }, true);
-      if (!j || j.loi) { if (j && j.loi && !j.boQua) wTao.set("ErrorBox", j.loi); return; }
-      const cb = st.taoCb; st.taoCb = null; wTao.hide();
-      if (cb) cb(j);
-    });
-    this.moTaoBang = (xong, qt) => {
-      st.taoCb = typeof xong === "function" ? xong : null; st.taoQt = qt ? 1 : 0;
-      inpTao.value = "";
-      let phe = 0;
-      const h = api.hero();
-      if (h && h.fac != null) { const f = (api.P.factions || []).find((x) => x.id === h.fac); phe = f && f.camp === "C_JUSTICE" ? 1 : f && f.camp === "C_EVIL" ? 2 : f && f.camp === "C_BALANCE" ? 3 : 0; }
-      datPhe(phe); wTao.set("ErrorBox", "");
-      wTao.show(); inpTao.focus();
-    };
-    // ---------- khung Danh sách bang (bhDs): bấm 1 bang -> hỏi xin gia nhập ----------
-    const wDs = this.W.get("bhDs");
-    const boxDs = wDs.node("MemberList");
-    boxDs.classList.add("jw-list", "bh-dsb"); boxDs.style.overflowY = "auto";
-    wDs.set("BtnPrevPage", "Trước").set("BtnNextPage", "Kế");
-    const veDs = () => {
-      const ds = st.ds || [], n = Math.max(1, Math.ceil(ds.length / 23));
-      st.dsTrang = Math.min(st.dsTrang, n - 1);
-      const page = ds.slice(st.dsTrang * 23, st.dsTrang * 23 + 23);
-      boxDs.innerHTML = page.length ? page.map((b) => `<div class="bh-dsb-d" data-id="${b.id}" title="${esc(b.ten)} — bang chủ ${esc(b.chu)}">${esc(b.ten)} · ${PHE[b.phe] || ""} · ${b.n} người${b.khao ? " · khảo nghiệm" : ""}</div>`).join("") : `<div class="bh-trong">Chưa có bang hội nào.</div>`;
-      wDs.disable("BtnPrevPage", st.dsTrang <= 0).disable("BtnNextPage", st.dsTrang >= n - 1);
-    };
-    wDs.on("BtnPrevPage", () => { if (st.dsTrang > 0) { st.dsTrang--; veDs(); } });
-    wDs.on("BtnNextPage", () => { st.dsTrang++; veDs(); });
-    boxDs.onclick = async (e) => {
-      const d = e.target.closest("[data-id]"); if (!d) return;
-      const b = (st.ds || []).find((x) => String(x.id) === d.dataset.id); if (!b) return;
-      if (st.bh) return this.bao(`Bang hội <color=yellow>${bhTen(b.ten)}<color><enter>Phe ${PHE[b.phe] || ""} · ${b.n} người · Bang chủ ${bhTen(b.chu)}${b.chieuMo ? `<enter>Tin chiêu mộ: ${bhTen(b.chieuMo)}` : "<enter>Chưa có tin chiêu mộ."}`);
-      if (st.cho) return api.msg(`Vừa rời bang — chờ ${st.cho} giờ nữa mới xin vào bang khác.`);
-      if (await this.hoi(`Xin gia nhập bang hội <color=yellow>${bhTen(b.ten)}<color>?<enter>Bang chủ / trưởng lão duyệt thì mới vào được.`)) { const j = await goi("xin", { id: b.id }); if (j && !j.loi) st.xin.add(b.id); }
-    };
-    this.moDs = () => { wDs.show(); taiDs(true).then(() => veDs()); veDs(); };
-    // ---------- khung Bổ nhiệm (bhBoNhiem): tên + chức (chỉ bang chủ) ----------
-    const wBn = this.W.get("bhBoNhiem");
-    const inpBn = oNhap(wBn.node("PlayerName"), 16);
-    wBn.set("BtnDirector", "Trưởng lão").set("BtnManager", "Đội trưởng").set("BtnMember", "Đệ tử");
-    for (const k of ["List", "ListScroll", "ListScroll_Btn"]) wBn.hideItem(k, true);
-    const datBnCv = (cv) => { st.bnCv = cv; wBn.check("BtnDirector", cv === "lao").check("BtnManager", cv === "doi").check("BtnMember", cv === "de"); };
-    wBn.on("BtnDirector", () => datBnCv("lao")).on("BtnManager", () => datBnCv("doi")).on("BtnMember", () => datBnCv("de"));
-    wBn.on("BtnCancel", () => wBn.hide());
-    wBn.on("BtnConfirm", async () => {
-      const ten = inpBn.value.trim();
-      if (!ten) { wBn.set("ErrorBox", "Chưa nhập tên thành viên."); return; }
-      wBn.set("ErrorBox", "");
-      const j = await goi("boNhiem", { ten, cv: st.bnCv }, true);
-      if (!j || j.loi) { if (j && j.loi && !j.boQua) wBn.set("ErrorBox", j.loi); return; }
-      wBn.hide();
-    });
-    this.moBoNhiem = (ten) => {
-      inpBn.value = ten || "";
-      const m = st.bh && st.bh.tv.find((x) => x.ten === ten);
-      datBnCv(m && ["lao", "doi", "de"].includes(m.cv) ? m.cv : "de");
-      wBn.set("ErrorBox", ""); wBn.show(); inpBn.focus(); inpBn.select();
-    };
-    // ---------- khung Danh hiệu (bhDanhHieu): 1 người, hoặc danh hiệu chung nam / nữ ----------
-    const wDh = this.W.get("bhDanhHieu");
-    const inpDh = oNhap(wDh.node("EditTitle"), BH_DH_MAX);
-    const labDh = document.createElement("div");
-    Object.assign(labDh.style, { position: "absolute", left: "8px", top: "6px", width: "164px", height: "14px", overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis", color: "rgb(255,253,122)", font: '13px "VK Sans Serif 13", monospace' });
-    wDh.el.appendChild(labDh);
-    const labNam = document.createElement("div");
-    Object.assign(labNam.style, { position: "absolute", left: "8px", top: "35px", width: "20px", height: "14px", color: "rgb(255,253,122)", font: '13px "VK Sans Serif 13", monospace' });
-    labNam.textContent = "Nam:";
-    wDh.el.appendChild(labNam);
-    const labNu = document.createElement("div");
-    Object.assign(labNu.style, { position: "absolute", left: "8px", top: "56px", width: "20px", height: "14px", color: "rgb(255,253,122)", font: '13px "VK Sans Serif 13", monospace' });
-    labNu.textContent = "Nữ:";
-    wDh.el.appendChild(labNu);
-    const inpNu = document.createElement("input");
-    inpNu.className = "jw-num"; inpNu.maxLength = BH_DH_MAX; inpNu.spellcheck = false; inpNu.autocomplete = "off";
-    Object.assign(inpNu.style, { left: "32px", top: "56px", width: "117px", height: "14px" });
-    inpNu.onkeydown = (e) => e.stopPropagation();
-    wDh.el.appendChild(inpNu);
-    let dhChung = false;
-    const datDhMode = (chung) => {
-      wDh.el.style.height = (chung ? 112 : 84) + "px";
-      labNam.style.display = labNu.style.display = inpNu.style.display = chung ? "" : "none";
-      wDh.node("Confirm").style.top = (chung ? 88 : 62) + "px";
-      wDh.node("Cancel").style.top = (chung ? 88 : 62) + "px";
-    };
-    wDh.on("Cancel", () => wDh.hide());
-    wDh.on("Confirm", async () => {
-      if (dhChung) { const j = await goi("dhChung", { nam: inpDh.value.trim(), nu: inpNu.value.trim() }); if (j && !j.loi) wDh.hide(); }
-      else { const j = await goi("danhHieu", { ten: st.dhTen, dh: inpDh.value.trim() }); if (j && !j.loi) wDh.hide(); }
-    });
-    this.moDanhHieu = (ten) => {
-      dhChung = false; datDhMode(false); st.dhTen = ten;
-      labDh.textContent = `Danh hiệu cho: ${ten}`;
-      const m = st.bh && st.bh.tv.find((x) => x.ten === ten);
-      inpDh.value = (m && m.dh) || "";
-      wDh.show(); inpDh.focus(); inpDh.select();
-    };
-    this.moDhChung = () => {
-      dhChung = true; datDhMode(true);
-      labDh.textContent = "Danh hiệu chung của bang";
-      const dc = (st.bh && st.bh.dhChung) || {};
-      inpDh.value = dc.nam || ""; inpNu.value = dc.nu || "";
-      wDh.show(); inpDh.focus();
-    };
-    // cửa hàng Lễ phẩm (đợt 2 — Tổng quản Lễ phẩm phường): chưa mở
-    this.moLePham = () => api.msg(BH_DOT_SAU);
-  }
-  // ---------- Hảo hữu "LIÊN LẠC" (聊天主窗口.ini, lớp KUiChatCentre của client) ----------
   // ---------- Hảo hữu "LIÊN LẠC" (聊天主窗口.ini, lớp KUiChatCentre của client) ----------
   // Cửa sổ co giãn (ini ghi tọa độ lúc danh sách 0 dòng): phần trên 124×80 (tiêu đề, 4 thẻ — chữ lấy từ bảng chữ client); ROWS dòng
   // danh sách ListBgImg 120×14 từ y 66 (dòng 0: nút cuộn lên ScrollUp y 67, dòng 1: tên nhóm GroupBtn y 81); phần đuôi TailImg 124×76
@@ -1250,7 +671,7 @@ export class GameWindows {
     const w = this.W.get("chatroom");
     for (const k of ["PublicList_Scroll_Btn", "PrivateList_Scroll_Btn"]) w.hideItem(k, true);
     this._server(w, ["BtnCreateRoom", "BtnExitRoom", "BtnEnterRoom", "BtnRefresh"]);
-    w.set("TxtCurRoomTitle", "Chưa vào phòng nào cả.");
+    w.set("TxtCurRoomTitle", "Chưa vào phòng nào");
   }
 
   // ---------- Đồ dùng ----------
@@ -1266,7 +687,7 @@ export class GameWindows {
     for (const k of ["GoldCoin", "EnergyIcon"]) w.node(k).title = "Xu — tiền của Kỳ Trân Các (chưa có)";
     w.on("OpenStatus", () => { const s = this.W.get("status"); s.show(); s.it.BtnEquipPage.fn(); });
     // nút "Gửi tiền" của client: khi đang mở rương -> khung nhập số tiền gửi vào rương (G_STR_STORE_MONEY "Ngân lượng muốn gửi")
-    w.on("GetMoneyBtn", () => (this.W.get("store").visible ? this._moneyOpen("gui") : api.msg("Muốn gửi tiền thì mở Rương chứa đồ ở Ba Lăng (cạnh Tạp hóa, Dược điếm) rồi bấm Gửi tiền.")));
+    w.on("GetMoneyBtn", () => (this.W.get("store").visible ? this._moneyOpen("gui") : api.msg("Gửi tiền: mở Rương chứa đồ ở Ba Lăng (cạnh Tạp hóa, Dược điếm) rồi bấm Gửi tiền")));
     const box = w.node("ItemBox"); // nút Lời rao / Định giá / Rao bán: chợ trời (src/game/chotroi.js nutTui — gắn sau khi dựng các khung)
     box.classList.add("jw-box");
     box.dataset.tha = "tui";
@@ -1282,15 +703,7 @@ export class GameWindows {
       if (it && e.ctrlKey && !e.shiftKey && !e.altKey && api.khoe) { this._hideTip(); return api.khoe(it); } // Ctrl + bấm: khoe đồ lên kênh chat (anh 12/11 — main.js khoeDo)
       if (it && this.cho && this.cho.dinhGiaMo) { this._hideTip(); return this.cho.dinhGiaMon(it, e); } // chế độ Định giá (chợ trời): khung Rao bán
       if (it && this._sua()) { this._hideTip(); return api.doItem({ act: "sua", u: it.u }); }
-      // cửa hàng đang mở: chế độ Bán -> bán thẳng, không khung xác nhận; chế độ thường -> hỏi BÁN/HỦY, thay cầm món lên tay
-      // (đặc tả Huy 12:25 + mở rộng 12:27 ngày 05/12/2026, mặc định D1/D2)
-      if (it && this.W.get("shop").visible && (this.shopMode === "sell" || this.shopMode === "buy")) {
-        const kb = this._khongBan(it); if (kb) return api.msg(kb);
-        this._hideTip();
-        if (this.shopMode === "sell") return this._banNgay(it);
-        const x = ItemDB.item(it.k) || {};
-        return this.hoi(`Bán <color=yellow>${x.n || ""}<color>?`, "BÁN", "HỦY").then((ok) => ok && this._banNgay(it));
-      }
+      if (it && this.shopMode === "sell" && this.W.get("shop").visible) { const kb = this._khongBan(it); return kb ? api.msg(kb) : this._tradeOpen("sell", it); }
       if (it) this._handPick(it, "bag", null, e, [cx - it.x, cy - it.y]);
     };
     w.cb.hide = () => { this._hideTip(); this._handDrop(); if (this.cho && this.cho.dinhGiaMo) this.cho.batDinhGia(false); };
@@ -1331,7 +744,7 @@ export class GameWindows {
       const ruong = () => this._khoNhan() != null;
       const tach = (b.n | 0) > 1 ? " · Shift + chuột phải: tách" : ""; // chồng ≥ 2 (thuốc, phù, mật đồ…)
       const goiYDung = () => x.ktc ? this._ktcHint(b, x) : x.phu ? [`Còn ${b.n} tấm`, "Chuột phải: dùng — về thành, Xa phu đưa trở lại chỗ cũ" + tach] : pot ? this._potHint(x, b.n, "Chuột phải: uống · Bấm: cầm lên (đặt vào ô 1–9 thanh dưới)" + tach, b.tk) : b.het ? "Bấm: cầm lên · Chuột phải: mặc (ngựa Kỳ Trân Các không bán được)" : "Bấm: cầm lên · Chuột phải: mặc · Ctrl + chuột phải: bán";
-      el.onmousemove = (e) => { if (!this.hand) this._showTip(b, e, this.cho && this.cho.dinhGiaMo ? this.cho.goiY(b) : this.giaoMo ? "Bấm: cầm lên (đặt vào ô của khung Giao) · Chuột phải: đặt vào khung Giao" : this.khamMoi ? "Bấm: cầm lên (đặt vào ô của khung Khảm nạm) · Chuột phải: đặt vào khung Khảm nạm" : this._sua() ? this._suaHint(b) : this.W.get("shop").visible && (this.shopMode === "sell" || this.shopMode === "buy") ? this._khongBan(b) || (this.shopMode === "sell" ? "Bấm: bán" : "Bấm: bán / hủy") : [].concat(ruong() ? this._goiYKho(goiYDung) : goiYDung(), KHOE)); };
+      el.onmousemove = (e) => { if (!this.hand) this._showTip(b, e, this.cho && this.cho.dinhGiaMo ? this.cho.goiY(b) : this.giaoMo ? "Bấm: cầm lên (đặt vào ô của khung Giao) · Chuột phải: đặt vào khung Giao" : this.khamMoi ? "Bấm: cầm lên (đặt vào ô của khung Khảm nạm) · Chuột phải: đặt vào khung Khảm nạm" : this._sua() ? this._suaHint(b) : this.shopMode === "sell" && this.W.get("shop").visible ? this._khongBan(b) || "Bấm: bán" : [].concat(ruong() ? this._goiYKho(goiYDung) : goiYDung(), KHOE)); };
       el.onmouseleave = () => this._hideTip();
       // chuột phải: mặc (thuốc: uống); Shift + chuột phải trên chồng ≥ 2: tách (như client — anh 28/10); Ctrl (hoặc Shift trên món lẻ) + chuột
       // phải: bán — món từ 4 dòng hỏi lại cho chắc
@@ -1344,46 +757,19 @@ export class GameWindows {
         if (e.shiftKey && !e.ctrlKey && (b.n | 0) > 1) return this.tachMon(b);
         if (ruong() && !(e.ctrlKey || e.shiftKey || e.altKey)) return this.api.doItem({ act: "cat", u: b.u, r: this._khoNhan() }); // Alt: nút Dùng / Mặc trên điện thoại (_goiYKho)
         if (!(e.ctrlKey || e.shiftKey)) return x.ktc ? this.api.dungVat(b) : x.phu ? this.api.dungPhu(b) : pot ? this.api.drink(b) : this._khoaChan() ? null : this.api.doItem({ act: "mac", u: b.u });
-        return this._banDo(b); // Ctrl (hoặc Shift trên món lẻ) + chuột phải: bán — cùng đường _banDo (giá + luật NPC, hỏi lại món ≥ 4 dòng)
+        const kb = this._khongBan(b); if (kb) return this.api.msg(kb);
+        if (n < 4 || !((this.api.hero().auto || {}).baoVe)) return this.api.doItem({ act: "ban", u: b.u }); // Bảo vệ trang bị tắt (Trợ Thủ → Khác): bán luôn
+        this.hoi(`Bán <color=yellow>${x.n} (${n} dòng)<color>?`).then((ok) => ok && this.api.doItem({ act: "ban", u: b.u }));
       };
       box.appendChild(el);
     }
   }
 
-  // Mẫu A (Huy chốt 27/11/2026): hệ của món lấy từ món thực tế (trường s do máy chủ gieo — như ô xem món itemtip.js), dự phòng kho đồ.
-  // Không hệ (s = -1 / vắng) hoặc thuốc / phù / Kỳ Trân Các: -1 = giữ nguyên như cũ, không tô.
-  _heCua(inst, pack) {
-    const x = pack || {};
-    if (x.thuoc || x.phu || x.ktc) return -1;
-    if (inst && inst.s != null && inst.s >= 0 && inst.s < 5) return inst.s;
-    return x.s >= 0 && x.s < 5 ? x.s : -1;
-  }
-  // Tô ô theo mẫu A: lưới (chiVien = 0: viền + nền nhẹ) hoặc ô cố định / hàng danh sách (chiVien = 1: chỉ viền). Không hệ: gỡ sạch để ô dùng lại không dính màu cũ.
-  _toHe(el, inst, pack, chiVien) {
-    const s = this._heCua(inst, pack);
-    el.classList.remove("jw-he", "jw-he-v"); el.style.removeProperty("--he");
-    if (s < 0) return;
-    el.style.setProperty("--he", MAU_HE[s]);
-    el.classList.add(chiVien ? "jw-he-v" : "jw-he");
-  }
-  // Hệ ngũ hành của nhân vật: chỉ khi đã vào phái (fac != null) — chưa vào phái thì không hệ, không đoán.
-  // h.series nếu hợp lệ, thiếu thì tra h.fac -> factions[].series (skills.json). Không rõ: -1 (không nhãn).
-  _seriesCua(hero) {
-    if (!hero || hero.fac == null) return -1;
-    let s = hero.series;
-    s = (s == null || s === "") ? -1 : +s;
-    if (s >= 0 && s < 5) return s;
-    const f = (this.api.P.factions || []).find((x) => x.id === hero.fac);
-    s = f ? +f.series : -1;
-    return (s >= 0 && s < 5) ? s : -1;
-  }
-
   // 1 món của lưới (túi / rương): nền từng ô (trang bị: xanh mặc được / đỏ sậm không mặc được), icon, số bình (món xếp chồng)
-  _itemEl(h, b, x, B, held, plain) {
+  _itemEl(h, b, x, B, held) {
     const [cw, ch] = x.c || [1, 1], bg = canWear(h, b) ? "ok" : "no", pot = x.thuoc || x.phu || x.ktc; // món Kỳ Trân Các: số chồng (lễ bao: số viên còn)
     const el = document.createElement("div");
     el.className = "jw-it" + (b.u === held ? " held" : "");
-    if (!plain) this._toHe(el, b, x); // mẫu A — khung giao dịch 2 bên (plain) giữ nguyên như cũ
     Object.assign(el.style, { left: b.x * UNIT + "px", top: b.y * UNIT + "px", width: cw * UNIT + "px", height: ch * UNIT + "px" });
     let html = "";
     if (!pot) for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) html += `<i class="jw-cell ${bg}" style="left:${i * UNIT + B}px;top:${j * UNIT + B}px;width:${UNIT - 2 * B}px;height:${UNIT - 2 * B}px"></i>`;
@@ -1456,7 +842,7 @@ export class GameWindows {
     const H = this.hand, eq = this.api.hero().equip || {};
     if (H) {
       if (H.from === "equip") { if (H.slot === s) this._handDrop(); return; }
-      if (H.from === "kho") return this.api.msg("Lấy món ra túi trước rồi mới mặc được.");
+      if (H.from === "kho") return this.api.msg("Lấy món ra túi trước rồi mới mặc");
       if (this._khoaChan()) return; // rương đang khóa: không mặc / tháo
       return this.api.doItem({ act: "mac", u: H.it.u, slot: s }).then((ok) => { if (ok && this.hand === H) this._handDrop(); });
     }
@@ -1467,8 +853,8 @@ export class GameWindows {
   _sua() { return this.shopMode === "repair" && this.W.get("shop").visible; }
   _suaHint(it) {
     const mx = benMax(it.k);
-    if (!mx) return "Vật phẩm này không sửa được!";
-    if (benCua(it) >= mx) return "Vật phẩm này không cần sửa.";
+    if (!mx) return "Vật phẩm này không thể sửa!";
+    if (benCua(it) >= mx) return "Vật phẩm này không cần sửa!";
     return [`Giá sửa: ${fmtMoney(giaSua(it, this.api.luat().sua))}`, "Bấm: sửa"];
   }
 
@@ -1477,7 +863,7 @@ export class GameWindows {
   _ktcHint(b, x) {
     const D = x.dung, h = this.api.hero(), L = [];
     if (b.n > 1) L.push(`Có ${b.n} món`);
-    if (!D) L.push(x.goiY || "Chưa dùng được — game chưa có chức năng này."); // goiY: cách dùng của S1 (Tinh Hồng / Thủy Tinh — đảo Tẩy Tủy; Nhạc Vương Kiếm)
+    if (!D) L.push(x.goiY || "Chưa dùng được (game chưa có chức năng này)"); // goiY: cách dùng của S1 (Tinh Hồng / Thủy Tinh — đảo Tẩy Tủy; Nhạc Vương Kiếm)
     else if (D.loai === "leBao") L.push(`Trong bao còn ${b.con ?? D.so} viên`, "Chuột phải: rút thuốc");
     else if (D.loai === "kimTe") L.push(`Độ bền còn ${b.con ?? D.ben} / ${D.ben}${b.n > 1 ? " (viên đang dùng)" : ""}`, "Chuột phải: sửa đồ");
     else if (D.loai === "trangThai" && D.lamMoi) {
@@ -1513,15 +899,14 @@ export class GameWindows {
     else if (D.loai === "satThuGian") L.push(`Mở ra ${D.so} Sát Thủ Giản theo cấp nhân vật`, "Chuột phải: mở");
     else if (D.loai === "shxt") L.push(`+${D.so} mảnh bản đồ Sơn Hà Xã Tắc (đang có ${h.shxt | 0})`, "Chuột phải: dùng");
     else if (D.loai === "pldBac") L.push("Đưa thẳng tới bờ Bắc Phong Lăng Độ", "Dùng ở thành thị / thôn trấn hoặc bờ Nam, cần có môn phái", "Chuột phải: dùng");
-    else if (D.loai === "thanHanh") L.push("Chuột phải: chọn nơi đến — mọi thành / bãi luyện công", "Không tới được Điểm báo danh Tống Kim — đi bằng Xa phu"); // Thần Hành Phù (ms:30192): khác Thổ Địa Phù (về thành, không chọn đích) — soát 30/11
     else if (D.loai === "kinhNghiem") L.push(`+${fmt(D.kn || 0)} điểm kinh nghiệm`, "Chuột phải: dùng");
     else if (D.loai === "kyNang") L.push(`Mọi kỹ năng đã học +${D.cap} cấp trong ${D.ngay} ngày`, `Cộng dồn tối đa +3 (đang +${ccCong(h)}) — hạn trôi cả lúc rời mạng`,
       ...(D.capNv ? [`Cần cấp ${D.capNv}${(h.lvl | 0) < D.capNv ? " (chưa đủ)" : ""}`] : []), "Chuột phải: dùng");
-    else if (D.loai === "ngua" && D.vinhVien) L.push(`Nhận 1 ${String((ItemDB.item(D.ngua) || {}).n || "ngựa").trim()} — không hạn sử dụng`, "Ngựa không bán cho cửa hàng được đâu.", "Chuột phải: dùng");
+    else if (D.loai === "ngua" && D.vinhVien) L.push(`Nhận 1 ${String((ItemDB.item(D.ngua) || {}).n || "ngựa").trim()} — không hạn sử dụng`, "Ngựa không bán cho cửa hàng được", "Chuột phải: dùng");
     else if (D.loai === "trangThai" && (D.buff === "kichCong" || D.buff === "amDuong")) {
       const T = ItemDB.buffDef(D.buff) || {}, dong = [];
       for (const p of String(T.d || "").split(/,\s*/).filter(Boolean)) { if (dong.length && (dong[dong.length - 1] + ", " + p).length <= 44) dong[dong.length - 1] += ", " + p; else dong.push(p); }
-      L.push(...dong, `Trong ${Math.round((D.giay || 1800) / 60)} phút — chỉ trôi lúc đang chơi`, "Đang có hiệu quả mà dùng thêm thì vô hiệu. Đừng phí.", ...(this._heHoan(T).length ? ["Vật lý nội công: chỉ chiêu nội có vật lý"] : []), ...this._tkHoan(D), "Chuột phải: dùng");
+      L.push(...dong, `Trong ${Math.round((D.giay || 1800) / 60)} phút — chỉ trôi lúc đang chơi`, "Đang có hiệu quả thì dùng thêm vô hiệu", ...(this._heHoan(T).length ? ["Vật lý nội công: chỉ chiêu nội có vật lý"] : []), ...this._tkHoan(D), "Chuột phải: dùng");
     }
     else L.push(D.loai === "bch" ? `Chuột phải: dùng — ủy thác đang còn ${Math.floor((h.bch | 0) / 3600)} giờ ${Math.floor(((h.bch | 0) % 3600) / 60)} phút` : "Chuột phải: dùng");
     L.push("Bấm: cầm lên");
@@ -1541,12 +926,12 @@ export class GameWindows {
   _tkHoan(D) {
     if (!D || !laHoan(D.buff)) return [];
     const p = Math.max(1, Math.round((+(this.api.luat() || {}).tkHoan || 180) / 60));
-    return D.tk ? ["Trọng thương thì mất hiệu quả — dùng lại đi."] : [`Tống Kim: tối đa ${p} phút, trọng thương thì mất`];
+    return D.tk ? ["Trọng thương thì mất hiệu quả — phải dùng lại"] : [`Tống Kim: tối đa ${p} phút, trọng thương thì mất`];
   }
   // anh 16/11 — Báo Đáp Ân Sư: nguyên liệu (bdasNl) mang tới đâu, làm gì (DAC-TA mục 6 / client config.lua [4]–[9]) — chuột phải chỉ báo, không trừ món
   _bdasNl(x) {
     const ten = (k) => String((ItemDB.item(k) || {}).n || k).trim(), HB = { "ms:2574": "ms:2577", "ms:2575": "ms:2578", "ms:2576": "ms:2579" };
-    if (x.k === "ms:2572") return ["Mang tới Võ Sư (Ba Lăng huyện) mà mời võ sư dùng.", "— nhận kinh nghiệm và 3 hoặc 6 Tây Hồ Long Tĩnh Trà"];
+    if (x.k === "ms:2572") return ["Mang tới Võ Sư (Ba Lăng huyện): mời võ sư dùng", "— nhận kinh nghiệm và 3 hoặc 6 Tây Hồ Long Tĩnh Trà"];
     if (x.k === "ms:2573") return ["Mang tới Chưởng Đăng Cung Nữ (Ba Lăng huyện):", "1 trà + 1 Tơ Tằm / Sợi chỉ màu / Trung Dược", "đổi 1 Tơ Tằm / Ngũ Sắc / Trung Dược Hương Bao"];
     if (HB[x.k]) return ["Mang tới Chưởng Đăng Cung Nữ (Ba Lăng huyện):", `1 ${ten(x.k)} + 1 ${ten("ms:2573")}`, `đổi 1 ${ten(HB[x.k])}`];
     return ["Nguyên liệu sự kiện Báo Đáp Ân Sư"];
@@ -1576,7 +961,7 @@ export class GameWindows {
   _potHint(x, n, act, tk) {
     const p = (e, t) => `${e[0] * e[1]} ${t} / ${String(e[1] / 2).replace(".", ",")} giây`;
     return [...(n != null ? [`Còn ${n} bình`] : []), "Hồi " + [x.hp && p(x.hp, "sinh lực"), x.mp && p(x.mp, "nội lực")].filter(Boolean).join(" · "),
-      ...(tk ? ["Thuốc Tống Kim: chỉ dùng trong trận — rời trận / hết trận tự mất, không cất rương / giao dịch / bán được."] : []), ...(act ? [].concat(act) : [])];
+      ...(tk ? ["Thuốc Tống Kim: chỉ dùng trong trận — rời trận / hết trận tự mất, không cất rương / giao dịch / bán"] : []), ...(act ? [].concat(act) : [])];
   }
 
   // Cửa sổ mở cùng nhau (anh 26/10: "mở lên đồng nhất, tránh lệch lạc"): khung bên trái (cửa hàng, rương) đỉnh ngang đỉnh cửa sổ Đồ dùng
@@ -1601,7 +986,7 @@ export class GameWindows {
     // nữa / Mua -> về hàng của tiệm. Số nhỏ trên nút = số món còn mua lại được
     const nut = document.createElement("div"); nut.className = "jw-mualai";
     const ML = () => ({ phut: 5, heSo: 50, ...((api.luat && api.luat().muaLai) || {}) }); // số của máy chủ (cau-hinh.json muaLai — F10)
-    this._mlSo = ML; nut.onmouseenter = () => { nut.dataset.tip = `Mua lại đồ vừa bán (giữ ${ML().phut} phút, giá gấp ${ML().heSo} lần lúc bán). Muốn lấy lại thì trả giá đó.`; };
+    this._mlSo = ML; nut.onmouseenter = () => { nut.dataset.tip = `Mua lại đồ vừa bán (giữ ${ML().phut} phút, giá gấp ${ML().heSo} lần lúc bán)`; };
     nut.dataset.tip = "Mua lại đồ vừa bán";
     nut.innerHTML = "<i></i>"; this.nutMuaLai = nut;
     nut.onclick = (e) => { e.stopPropagation(); api.P.audio.ui("click"); mode(this.shopMode === "muaLai" ? "buy" : "muaLai"); };
@@ -1618,7 +1003,7 @@ export class GameWindows {
       if (bag) bag.style.cursor = m === "sell" ? api.P.hud.cursorCss(6) : m === "repair" ? api.P.hud.cursorCss(7) : "";
       if (eqp) eqp.el.style.cursor = m === "repair" ? api.P.hud.cursorCss(7) : "";
     };
-    const chiDoi = () => { if (this.shopTien !== "bh") return false; api.msg("Tổng quản Lễ phẩm phường chỉ đổi lễ phẩm bằng điểm cống hiến. Không có điểm thì đừng tới."); return true; }; // cửa hàng Lễ phẩm (Bang hội đợt 2): không bán / sửa
+    const chiDoi = () => { if (this.shopTien !== "bh") return false; api.msg("Tổng quản Lễ phẩm phường chỉ đổi lễ phẩm bằng điểm cống hiến"); return true; }; // cửa hàng Lễ phẩm (Bang hội đợt 2): không bán / sửa
     w.on("BuyBtn", () => mode("buy")).on("SellBtn", () => { if (!chiDoi()) mode(this.shopMode === "sell" ? "buy" : "sell"); });
     // Sửa: mở luôn trang Trang bị để bấm món đang mặc
     w.on("RepairBtn", () => {
@@ -1626,7 +1011,7 @@ export class GameWindows {
       if (this.shopMode === "repair") return mode("buy");
       mode("repair");
       const s = this.W.get("status"); s.show(); s.it.BtnEquipPage.fn(); this._giua(s, w);
-      api.msg("Sửa: bấm trang bị trong túi hoặc ô đang mặc (rê chuột xem giá sửa) — bấm Sửa lần nữa để thôi sửa.");
+      api.msg("Sửa: bấm trang bị trong túi hoặc ô đang mặc (rê chuột xem giá sửa) — bấm Sửa lần nữa để thôi");
     });
     // ◀ ▶: trang hàng (openShop chia trang khi lưới 6 × 10 đầy)
     const trang = (d) => {
@@ -1684,15 +1069,6 @@ export class GameWindows {
     this.refresh(true);
     return true;
   }
-  // mở khung Khảm nạm của Thợ rèn (main.js khamNamFn "KhamNam"): khung khảm + cửa sổ Đồ dùng để kéo món vào (như openStore, giữ vị trí ini của khung)
-  moKham() {
-    const w = this.W.get("kham"); if (!w) return false;
-    w.show();
-    this.W.get("items").show();
-    this.refresh(true);
-    this.api.P.audio.ui("click");
-    return true;
-  }
   // đổi Lễ phẩm (cửa hàng "bh"): việc bang hội lePham (máy chủ trừ cống hiến, giao món — phiếu); -> true nếu đổi được
   _bhMua(k, n) { return this.api.bh({ viec: "lePham", k, n }).then((j) => !!(j && !j.loi)); }
   // mua ở Shop đặc biệt (TIEN_DIEM.db): main.js khamGoi áp túi / Xu + câu báo; lỗi (thiếu Xu, đứng xa…) báo ô tin -> true nếu mua được
@@ -1720,11 +1096,10 @@ export class GameWindows {
     for (const { e: ml, x, eq, at, cw, ch } of this.mlPages[this.mlPage] || []) {
       const e = ml.it; // món (giữ nguyên trường của món — hạn sử dụng riêng của ngựa…); giá / hạn mua lại ở ml
       const el = document.createElement("div"); el.className = "jw-it";
-      if (eq) this._toHe(el, e, x); // mẫu A — chỉ trang bị; thuốc/phù giữ nguyên
       Object.assign(el.style, { left: at[0] * UNIT + "px", top: at[1] * UNIT + "px", width: cw * UNIT + "px", height: ch * UNIT + "px" });
       el.innerHTML = (x.ic ? `<img class="jw-icon" src="assets/web/icon/${esc(x.ic)}" alt="">` : "") + (!eq && (e.n | 0) > 1 ? `<b class="jw-n">${e.n}</b>` : "");
       const con = () => { const s = Math.max(0, Math.round((ml.het - Date.now() - (this.mlLech || 0)) / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
-      const hint = () => [`Mua lại: ${fmt(ml.gia)} lượng (gấp ${So.heSo} lần lúc bán)`, `Còn ${con()} nữa là chủ tiệm bán cho người khác đấy`, dt ? "Chuột phải: mua lại" : "Bấm: mua lại"];
+      const hint = () => [`Mua lại: ${fmt(ml.gia)} lượng (gấp ${So.heSo} lần lúc bán)`, `Còn ${con()} nữa chủ tiệm bán cho người khác`, dt ? "Chuột phải: mua lại" : "Bấm: mua lại"];
       el.onmousemove = (ev) => { if (!this.hand) { this.mlTip = true; this._showTip(e, ev, hint()); } };
       el.onmouseleave = () => { this.mlTip = false; this._hideTip(); };
       const mua = () => {
@@ -1745,7 +1120,6 @@ export class GameWindows {
       const tk = this.shopTk && x.thuoc, k = o.k, gia = o.gia ?? (tk ? TK_GIA_THUOC : x.gia);
       const el = document.createElement("div"), it = { k, gia, ...(eq ? { s: o.s, d: [] } : {}), ...(tk ? { tk: 1 } : {}), ...(o.lpCon != null ? { lpCon: o.lpCon } : {}) };
       el.className = "jw-it" + (o.mo ? " bh-lp-mo" : ""); // Lễ phẩm chưa đổi được (cấp Khu Lễ vật / hết lượt tuần): mờ
-      if (eq) this._toHe(el, it, x); // mẫu A — chỉ trang bị; thuốc: không tô nền (như client)
       Object.assign(el.style, { left: at[0] * UNIT + "px", top: at[1] * UNIT + "px", width: cw * UNIT + "px", height: ch * UNIT + "px" });
       el.innerHTML = x.ic ? `<img class="jw-icon" src="assets/web/icon/${esc(x.ic)}" alt="">` : ""; // thuốc: không tô nền (như client)
       // điện thoại (anh 30/10 lần 2 "mua 1 món đồ mà phải bấm 2 lần, khá là nhọc nhằn"): hàng nút dưới ô xem — "Mua" mua ngay 1 món (đồ chỉ
@@ -1757,8 +1131,8 @@ export class GameWindows {
       const TD = TIEN_DIEM[this.shopTien], pd = !!TD, hintPd = pd ? [`Giá: ${fmt(gia)} ${TD.ten} (đang có ${fmt(TD.co(this.api.hero()))})`, ...(o.goi ? [o.goi] : []), o.mo ? "" : dt ? "Chuột phải: mua 1 · Bấm: mua nhiều" : "Bấm: mua · Shift + chuột phải: mua ngay 1"].filter(Boolean) : null;
       el.onmousemove = (e) => { if (!this.hand) this._showTip(it, e, pd ? hintPd : x.thuoc ? this._potHint(x, null, hint, tk) : hint, null, pd ? null : gia); };
       el.onmouseleave = () => this._hideTip();
-      el.onclick = (e) => { e.stopPropagation(); if (this.hand) return; this._hideTip(); if (o.mo) return this.api.msg(o.goi || "Món này chưa đổi được."); this._tradeOpen(pd ? this.shopTien : "buy", it); };
-      el.oncontextmenu = (e) => { e.preventDefault(); if ((e.shiftKey || dt) && !this.hand) { this._hideTip(); if (o.mo) return this.api.msg(o.goi || "Món này chưa đổi được."); if (pd) return TD.bh ? this._bhMua(k, 1) : TD.db ? this._dbMua(k, 1) : this.api.doItem({ act: TD.act, k, n: 1 }); this.api.doItem({ act: "mua", k, n: 1 }).then((ok) => ok && this.api.bought(k)); } };
+      el.onclick = (e) => { e.stopPropagation(); if (this.hand) return; this._hideTip(); if (o.mo) return this.api.msg(o.goi || "Chưa đổi được món này"); this._tradeOpen(pd ? this.shopTien : "buy", it); };
+      el.oncontextmenu = (e) => { e.preventDefault(); if ((e.shiftKey || dt) && !this.hand) { this._hideTip(); if (o.mo) return this.api.msg(o.goi || "Chưa đổi được món này"); if (pd) return TD.bh ? this._bhMua(k, 1) : TD.db ? this._dbMua(k, 1) : this.api.doItem({ act: TD.act, k, n: 1 }); this.api.doItem({ act: "mua", k, n: 1 }).then((ok) => ok && this.api.bought(k)); } };
       box.appendChild(el);
     }
     // số trang trên nút ◀ ▶ (client: chữ của nút trống — game ghi "trang / tổng" khi có nhiều trang)
@@ -1768,8 +1142,8 @@ export class GameWindows {
   }
 
   // ---------- Khung mua bán (买卖确认.ini) ----------
-  // Mua: tên · số lượng (ô BuyNumber: gõ số, nút + / − bấm giữ để chạy, phím lên / xuống; thuốc: 1 – chỗ còn trống tới chongMax của loại
-  // đó (bình máu / mana 999); Thổ Địa Phù / Kỳ Trân Các / mua bằng điểm: ≤ luat().mua (60) mỗi lần) · tổng tiền (không đủ tiền: màu CantBuyColor) · Xác nhận / Hủy bỏ. Bán: tên · số lượng (thuốc: cả chồng,
+  // Mua: tên · số lượng (ô BuyNumber: gõ số, nút + / − bấm giữ để chạy, phím lên / xuống; 1 – luat().mua — anh chốt 25/10: tối đa 60
+  // bình mỗi lần, mọi loại) · tổng tiền (không đủ tiền: màu CantBuyColor) · Xác nhận / Hủy bỏ. Bán: tên · số lượng (thuốc: cả chồng,
   // chỉ xem) · số tiền nhận. Hình tiêu đề của client: BuyImg / SaleImg (RepairImg chưa dùng). Đặt giữa màn hình như hộp thoại client.
   _trade() {
     const w = this.W.get("trade"), api = this.api, sec = w.def.sec;
@@ -1778,8 +1152,8 @@ export class GameWindows {
     inp.className = "jw-num"; inp.maxLength = sec.BuyNumber.maxLen || 2; inp.inputMode = "numeric"; inp.spellcheck = false; inp.autocomplete = "off"; inp.name = "sl-mua";
     inp.style.color = `rgb(${sec.BuyNumber.color})`;
     w.node("BuyNumber").appendChild(inp);
-    // thuốc: mỗi lần mua tới chỗ còn trống tới chongMax của loại đó (chongRieng — bình máu / mana 999, 25/11/2026; chặn 60 cũ gỡ 26/11/2026) — máy chủ cũng chặn
-    // Thổ Địa Phù / Kỳ Trân Các / mua bằng điểm: ≤ luat().mua mỗi lần (không tính giới hạn thuốc); đồ trắng: 1 món mỗi lần
+    // mỗi lần mua ≤ luat().mua, và cả túi mang ≤ luat().mang bình thuốc mọi loại (anh 25/10) — máy chủ cũng chặn
+    // Thổ Địa Phù: ≤ luat().mua mỗi lần (không tính giới hạn thuốc); đồ trắng: 1 món mỗi lần
     // Kỳ Trân Các (mode ktc — anh 27/10 "sao lại tận 2 bước xác nhận"): cùng khung này, giá bằng Xu, mỗi lần ≤ luat().mua món
     // chợ trời (mode sap — src/game/chotroi.js): mua cả món / cả chồng trên sạp, giá gồm thuế (it.mua), ô số lượng chỉ để xem
     const con = () => {
@@ -1789,12 +1163,10 @@ export class GameWindows {
       if (this.trade && (this.trade.mode === "ktc" || TIEN_DIEM[this.trade.mode])) return L.mua;
       if (x && x.phu) return L.mua;
       if (x && !x.thuoc) return 1;
-      const co = (api.hero().bag || []).reduce((t, b) => t + (b.k === this.trade.it.k && (ItemDB.item(b.k) || {}).thuoc ? b.n || 0 : 0), 0);
-      const mx = (L.chongRieng && +L.chongRieng[this.trade.it.k]) || L.chong || 60;
-      return mx - co; // thuốc: mỗi lần mua tới chỗ còn trống tới chongMax của loại đó (bình máu/mana 999 — sửa 26/11/2026, trước chặn ở luat().mua = 60)
+      const co = (api.hero().bag || []).reduce((t, b) => t + ((ItemDB.item(b.k) || {}).thuoc ? b.n || 0 : 0), 0); return Math.min(L.mua, (L.mang || 60) - co);
     };
     const max = () => Math.max(1, con());
-    // "Mua tối đa" (anh 26/10): đủ tới giới hạn mang của loại thuốc này (≤ luat().mua mỗi lần), không quá số tiền đang có (Xu / điểm phúc duyên / điểm Tống Kim)
+    // "Mua tối đa" (anh 26/10): đủ tới giới hạn mang trên người (≤ luat().mua mỗi lần), không quá số tiền đang có (Xu / điểm phúc duyên / điểm Tống Kim)
     const tien = () => (this.trade && this.trade.mode === "ktc" ? api.hero().xu | 0 : this.trade && TIEN_DIEM[this.trade.mode] ? TIEN_DIEM[this.trade.mode].co(api.hero()) : api.hero().gold || 0);
     const toiDa = () => { const T = this.trade, x = T && ItemDB.item(T.it.k); return x ? Math.max(0, Math.min(con(), Math.floor(tien() / Math.max(1, T.it.gia ?? x.gia)))) : 0; };
     const btMax = document.createElement("button");
@@ -1814,24 +1186,24 @@ export class GameWindows {
       const p = price(), t = w.item("Price");
       w.set("Price", p);
       t.lab.style.color = `rgb(${this.trade && this.trade.mode !== "sell" && p > tien() ? sec.Price.cantBuyColor : sec.Price.color})`;
-      const n = toiDa(); btMax.disabled = n < 1; btMax.textContent = n > 0 ? `Mua tối đa (${n})` : con() > 0 ? (this.trade && this.trade.mode === "ktc" ? "Xu không đủ" : this.trade && TIEN_DIEM[this.trade.mode] ? TIEN_DIEM[this.trade.mode].thieu : "Tiền không đủ") : "Đã mang đủ thuốc rồi";
+      const n = toiDa(); btMax.disabled = n < 1; btMax.textContent = n > 0 ? `Mua tối đa (${n})` : con() > 0 ? (this.trade && this.trade.mode === "ktc" ? "Không đủ Xu" : this.trade && TIEN_DIEM[this.trade.mode] ? TIEN_DIEM[this.trade.mode].thieu : "Không đủ tiền") : "Đã mang đủ thuốc";
     };
     const step = (d) => { inp.value = String(Math.max(1, Math.min(max(), num() + d))); upd(); };
     inp.oninput = () => { inp.value = inp.value.replace(/\D/g, ""); if (num() > max() || +inp.value > max()) inp.value = String(max()); upd(); };
     const ok = () => {
       const T = this.trade; if (!T) return;
       if (T.mode === "sap") {
-        if (T.it.mua > tien()) return api.msg("Tiền chưa đủ.");
+        if (T.it.mua > tien()) return api.msg("Bạn chưa đủ tiền.");
         return this.cho.mua(T.it).then((r) => { if (r && this.trade === T) w.hide(); });
       }
       if (T.mode === "ktc") {
         const n = num(); if (!n) return;
-        if (T.it.gia * n > tien()) return api.msg(`Xu không đủ — cần ${T.it.gia * n} Xu, trên người có ${tien()} Xu`);
+        if (T.it.gia * n > tien()) return api.msg(`Không đủ Xu — cần ${T.it.gia * n} Xu, trên người có ${tien()} Xu`);
         return api.doItem({ act: "muaKtc", k: T.it.k, n }).then((r) => { if (r && this.trade === T) w.hide(); });
       }
       if (TIEN_DIEM[T.mode]) { // cửa hàng bán bằng điểm: phúc duyên (Thần bí Thương Nhân Liễu Ất) / Tống Kim (Quân Nhu quan)
         const n = num(), TD = TIEN_DIEM[T.mode]; if (!n) return;
-        if (T.it.gia * n > tien()) return api.msg(`${TD.ten} không đủ — cần ${fmt(T.it.gia * n)}, đang có ${fmt(tien())}`);
+        if (T.it.gia * n > tien()) return api.msg(`Không đủ ${TD.ten} — cần ${fmt(T.it.gia * n)}, đang có ${fmt(tien())}`);
         if (TD.bh) return this._bhMua(T.it.k, n).then((r) => { if (r && this.trade === T) w.hide(); });
         if (TD.db) return this._dbMua(T.it.k, n).then((r) => { if (r && this.trade === T) w.hide(); }); // Shop đặc biệt (anh 17/11 lần 2): /api/kham-nam muaDb // Lễ phẩm (Bang hội đợt 2): việc bang hội, không qua /api/do
         return api.doItem({ act: TD.act, k: T.it.k, n }).then((r) => { if (r && this.trade === T) w.hide(); });
@@ -1895,7 +1267,7 @@ export class GameWindows {
       const r = rCua(); if (r == null) return;
       const [cx, cy] = this._cellAt(box, e), H = this.hand;
       if (H) {
-        if (H.from === "equip") return api.msg("Tháo món này vào túi trước rồi mới cất được.");
+        if (H.from === "equip") return api.msg("Tháo món này vào túi trước rồi mới cất");
         const x = cx - H.grab[0], y = cy - H.grab[1];
         const req = H.from === "kho" ? (H.r === r ? { act: "datR", u: H.it.u, x, y, r } : { act: "chuyenR", u: H.it.u, x, y, tu: H.r, den: r }) : { act: "cat", u: H.it.u, x, y, r };
         return api.doItem(req).then((ok) => { if (ok && this.hand === H) this._handDrop(); });
@@ -1936,10 +1308,10 @@ export class GameWindows {
   }
   xep(kho) {
     const api = this.api;
-    if (this.hand) return api.msg("Đặt món đang cầm xuống rồi mới sắp xếp được.");
-    if (this._gd) return api.msg("Đang giao dịch, không sắp xếp được.");
-    if (this.giaoMo) return api.msg("Đang giao vật phẩm — đóng khung Giao vật phẩm rồi mới sắp xếp được.");
-    if (this.cho && this.cho.dinhGiaMo) return api.msg("Đang định giá bày bán — tắt Định giá rồi mới sắp xếp được.");
+    if (this.hand) return api.msg("Đặt món đang cầm xuống rồi mới sắp xếp được");
+    if (this._gd) return api.msg("Đang giao dịch, không thể sắp xếp");
+    if (this.giaoMo) return api.msg("Đang giao vật phẩm — đóng khung Giao vật phẩm rồi mới sắp xếp");
+    if (this.cho && this.cho.dinhGiaMo) return api.msg("Đang định giá bày bán — tắt Định giá rồi mới sắp xếp");
     return api.doItem({ act: "xep", kho });
   }
   // kho nhận món khi chuột phải món trong túi: khung Mở rộng rương đang mở -> rương mở rộng đang xem; rương chính đang mở -> rương chính;
@@ -1952,7 +1324,7 @@ export class GameWindows {
     return null;
   }
   // chưa mua chức năng mở rộng rương: câu client G_UI_BOX_WITHOUT (khung thông báo)
-  _chuaMoRong() { this.bao(this.W.strings.G_UI_BOX_WITHOUT || "Ngươi vẫn chưa mở chức năng bảo hộ và mở rộng rương. Tới huyện Ba Lăng gặp Thẩm Cửu (188, 198) mà mua."); }
+  _chuaMoRong() { this.bao(this.W.strings.G_UI_BOX_WITHOUT || "Bạn vẫn chưa mở chức năng bảo hộ và mở rộng rương. Xin hãy đến huyện Ba Lăng gặp Thẩm Cửu (188, 198) mua chức năng này."); }
 
   // ---------- Rương chứa đồ (储物箱.ini: lưới 6 × 10, dòng Tiền, Rút tiền / Đóng, Khóa / Mật mã / Mở rộng) ----------
   // Rương chính. Nút Mở rộng (anh 27/10: "nên làm như này, đẹp và linh hoạt hơn") mở khung "Mở rộng rương" của client cạnh rương — thẻ 1 / 2 / 3 =
@@ -1981,7 +1353,7 @@ export class GameWindows {
     const api = this.api, h = api.hero();
     if (h.khoa) return this.banPhim().then((mk) => mk && api.doItem({ act: "moKhoa", mk }));
     if (!h.ruongMo) return this._chuaMoRong();
-    if (!h.coMk) return this.bao("Chưa thiết lập mật mã rương — mở Rương chứa đồ, bấm nút <color=yellow>Mật mã<color> mà thiết lập (1 – 9 chữ số).");
+    if (!h.coMk) return this.bao("Chưa thiết lập mật mã rương — mở Rương chứa đồ, bấm nút <color=yellow>Mật mã<color> để thiết lập (1 – 9 chữ số).");
     api.doItem({ act: "khoa" });
   }
   openStore() { const w = this.W.get("store"); w.show(); this.W.get("items").show(); this._ngang(w); this.refresh(true); this.api.P.audio.ui("click"); }
@@ -2000,7 +1372,7 @@ export class GameWindows {
     const w = this.W.get("itemex"), api = this.api;
     const pg = (n) => {
       const h = api.hero(), gia = (api.luat().ruong || {}).moRong || [];
-      if (n > (h.ruongMo | 0)) return this.bao(`Rương mở rộng thứ <color=yellow>${n}<color> chưa mua — tới Thẩm Cửu (Ba Lăng 188, 198)${gia[h.ruongMo | 0] != null ? `, rương kế tiếp giá <color=yellow>${gia[h.ruongMo | 0]} Xu<color>` : ""}.`);
+      if (n > (h.ruongMo | 0)) return this.bao(`Rương mở rộng thứ <color=yellow>${n}<color> chưa mua — đến Thẩm Cửu (Ba Lăng 188, 198)${gia[h.ruongMo | 0] != null ? `, rương kế tiếp giá <color=yellow>${gia[h.ruongMo | 0]} Xu<color>` : ""}.`);
       if (this.hand && this.hand.from === "kho" && this.hand.r === this.exPage) this._handDrop();
       this.exPage = n; this._exSig = null;
       for (const i of [1, 2, 3]) w.check("BtnPage" + i, i === n);
@@ -2183,7 +1555,7 @@ export class GameWindows {
   }
   _moneyOpen(m) {
     const h = this.api.hero(), co = m === "gui" ? h.gold || 0 : h.tienRuong || 0;
-    if (co <= 0) return this.api.msg(m === "gui" ? "Không mang theo ngân lượng nào để gửi cả." : "Rương không có ngân lượng nào.");
+    if (co <= 0) return this.api.msg(m === "gui" ? "Không mang theo ngân lượng nào để gửi" : "Rương không có ngân lượng");
     this.moneyMode = m;
     this._moneyInp.value = String(co);
     const w = this.W.get("money"), M = w.def.sec.Main, S = this.W.get(m === "gui" ? "items" : "store"), b = S.def.sec.GetMoneyBtn, gap = 4;
@@ -2289,7 +1661,7 @@ export class GameWindows {
     box.onclick = (e) => {
       const [cx, cy] = this._cellAt(box, e), H = this.hand;
       if (H) {
-        if (H.from !== "bag" && H.from !== "giao") return this.api.msg("Chỉ đặt được món trong hành trang thôi.");
+        if (H.from !== "bag" && H.from !== "giao") return this.api.msg("Chỉ đặt được món trong hành trang");
         return this._giaoDat(H, cx - H.grab[0], cy - H.grab[1]);
       }
       const o = this._giaoTai(cx, cy); if (!o) return;
@@ -2343,7 +1715,7 @@ export class GameWindows {
       const x = i % I.hUnits, y = (i / I.hUnits) | 0, de = this._giaoCho(c, x, y);
       if (de && !de.length) { this._giaoDs.push({ u: b.u, x, y }); this._giaoVe(); this._bagSig = null; this.refresh(true); this.api.P.audio.ui("click"); return; }
     }
-    this.api.msg("Khung giao hết chỗ rồi.");
+    this.api.msg("Khung giao không còn chỗ");
   }
   // giaoDo({ tieuDe, loi }) -> Promise<[mã món] | null>; mở kèm cửa sổ Đồ dùng
   giaoDo(o) {
@@ -2380,10 +1752,10 @@ export class GameWindows {
       el.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); if (this.hand) return this._handDrop(); if (this._khamBan) return; this._khamBo(o); };
       el.onclick = (e) => {
         e.stopPropagation();
-        if (this._khamBan) return this.api.msg("Đang khảm nạm, chờ đấy…");
+        if (this._khamBan) return this.api.msg("Đang khảm nạm, xin chờ…");
         const H = this.hand;
         if (!H) return this._khamBo(o); // ô có món: trả về túi
-        if (H.from !== "bag") return this.api.msg("Chỉ đặt được món trong hành trang thôi.");
+        if (H.from !== "bag") return this.api.msg("Chỉ đặt được món trong hành trang");
         if (this._khamDat(H.it, o)) this._handDrop();
       };
       el.onmousemove = (e) => { if (this.hand) return; const b = this._khamMon(o); if (b) this._showTip(b, e, "Bấm / chuột phải: trả về hành trang"); }; // ô trống: chữ gợi ý data-tip (_khamVe — _tipChu)
@@ -2397,8 +1769,8 @@ export class GameWindows {
       if (this._khamBan) return;
       const K = this._khamS, L = (this.api.luat() || {}).khamNam || {}, h = this.api.hero();
       const mon = this._khamMon("mon"), da = K.da ? (h.bag || []).find((v) => v.u === K.da) : null;
-      if (!mon) return this.api.msg(S.G_TREMBLEITEM_1 || "Đặt lên vật phẩm muốn khảm Bảo Thạch đi.");
-      if (!da) return this.api.msg(S.G_TREMBLEITEM_0 || "Đặt lên ít nhất 1 viên Bảo Thạch đi.");
+      if (!mon) return this.api.msg(S.G_TREMBLEITEM_1 || "Xin đặt lên vật phẩm muốn khảm Bảo Thạch.");
+      if (!da) return this.api.msg(S.G_TREMBLEITEM_0 || "Xin đặt lên ít nhất 1 viên Bảo Thạch");
       const x = ItemDB.item(mon.k) || {}, tenMon = String(x.n || "").trim(), tenDa = String((ItemDB.item(da.k) || {}).n || "").trim(), cl = this._khamCap(mon.k);
       const hl = da.k === (L.hl || {}).k, phi = hl ? +(L.hl || {}).phi || 0 : (+L.phiCap || 0) * cl;
       const HE = ["Kim", "Mộc", "Thủy", "Hỏa", "Thổ"];
@@ -2449,10 +1821,10 @@ export class GameWindows {
   // món b (trong túi) đặt vào ô o? -> true đã đặt (false: báo lý do)
   _khamDat(b, o) {
     const L = (this.api.luat() || {}).khamNam || {}, D = L.da || {}, x = ItemDB.item(b.k) || {}, K = this._khamS;
-    if (this._khamBan) { this.api.msg("Đang khảm nạm, chờ đấy…"); return false; }
+    if (this._khamBan) { this.api.msg("Đang khảm nạm, xin chờ…"); return false; }
     if (o === "mon") {
       if (x.ktc || x.thuoc || x.phu || !(x.t >= 0 && x.t <= 9)) { this.api.msg("Ô giữa chỉ đặt trang bị (vũ khí, áo, mũ, đai, giày, hộ uyển, nhẫn, dây chuyền, ngọc bội)"); return false; }
-      if (b.het) { this.api.msg("Trang bị có hạn sử dụng thì không khảm được."); return false; }
+      if (b.het) { this.api.msg("Trang bị có hạn sử dụng không khảm được"); return false; }
       K.mon = b.u;
     } else {
       const hop = o === "cap" ? b.k === D.tu : o === "linh" ? b.k === D.luc : b.k === D.lam || b.k === (L.hl || {}).k;
@@ -2469,14 +1841,14 @@ export class GameWindows {
   }
   // chuột phải món trong túi khi khung đang mở: trang bị -> ô giữa; Tử -> Đẳng cấp; Lục -> Linh lực; Lam -> ô ngũ hành khác hệ món; Hoán Linh: phải kéo vào ô hệ muốn đổi
   _khamThem(b) {
-    if (this._khamBan) return this.api.msg("Đang khảm nạm, chờ đấy…");
+    if (this._khamBan) return this.api.msg("Đang khảm nạm, xin chờ…");
     const L = (this.api.luat() || {}).khamNam || {}, D = L.da || {}, x = ItemDB.item(b.k) || {};
-    if (b.k === (L.hl || {}).k) return this.api.msg("Kéo Hoán Linh Thạch vào ô ngũ hành muốn đổi sang đi.");
+    if (b.k === (L.hl || {}).k) return this.api.msg("Kéo Hoán Linh Thạch vào ô ngũ hành muốn đổi sang");
     if (b.k === D.tu) return this._khamDat(b, "cap");
     if (b.k === D.luc) return this._khamDat(b, "linh");
     if (b.k === D.lam) { const m = this._khamMon("mon"); return this._khamDat(b, m && (m.s | 0) === 0 ? 1 : 0); }
     if (!x.ktc && x.t >= 0 && x.t <= 9) return this._khamDat(b, "mon");
-    this.api.msg("Món này không dùng ở khung khảm nạm được.");
+    this.api.msg("Món này không dùng ở khung khảm nạm");
   }
   // vẽ icon các món đang đặt vào đúng ô (canh giữa ô, giữ cỡ icon)
   _khamVe() {
@@ -2485,13 +1857,11 @@ export class GameWindows {
       const el = w.node(ten); if (!el) continue;
       el.querySelectorAll("img.jw-icon, b.jw-n").forEach((e) => e.remove());
       const b = this._khamMon(o), x = b && ItemDB.item(b.k);
-      if (o === "mon") this._toHe(el, b, x, true); // mẫu A trên ô món khảm: chỉ viền hệ (ô đá khảm không tô — không phải trang bị)
       if (b) delete el.dataset.tip; else el.dataset.tip = this._khamGoiY(o);
       if (!x || !x.ic) continue;
       const im = document.createElement("img");
       im.className = "jw-icon"; im.src = `assets/web/icon/${esc(x.ic)}`; im.alt = "";
-      // Huy 14:01 ngày 28/11/2026: hình đồ bằng đúng 1 ô túi (28 điểm) — 100% của ô nhưng không quá 28 (ô khảm có thể to hơn ô túi)
-      Object.assign(im.style, { position: "absolute", left: "50%", top: "50%", transform: "translate(-50%,-50%)", maxWidth: "min(100%, 28px)", maxHeight: "min(100%, 28px)", pointerEvents: "none" });
+      Object.assign(im.style, { position: "absolute", left: "50%", top: "50%", transform: "translate(-50%,-50%)", maxWidth: "100%", maxHeight: "100%", pointerEvents: "none" });
       el.appendChild(im);
       // ô thủy tinh / Hoán Linh: số viên của chồng đang đặt, góc dưới phải như ô túi (anh 17/11 lần 2 "hiển thị số thủy tinh đang có trong ô khảm nạm")
       if (o !== "mon") { const n = document.createElement("b"); n.className = "jw-n"; n.textContent = String(Math.max(1, b.n | 0)); el.appendChild(n); }
@@ -2540,12 +1910,12 @@ export class GameWindows {
       tenHo.parentNode.appendChild(e); return e.firstChild;
     };
     this._gdNhan = { tenMinh: them("gdTenMinh", 196), ttHo: them("gdTtHo", 39, 150, 82), ttMinh: them("gdTtMinh", 196, 150, 82) };
-    const khoa = () => { const g = this._gd; if (g && g.p.khoa) { api.msg("Đã khóa giao dịch — bấm Đồng ý lần nữa để bỏ khóa rồi mới đổi món / tiền được."); return true; } return false; };
+    const khoa = () => { const g = this._gd; if (g && g.p.khoa) { api.msg("Đã khóa giao dịch — bấm Đồng ý lần nữa để bỏ khóa rồi mới đổi món / tiền"); return true; } return false; };
     // lưới mình: đang cầm món -> đặt vào ô; tay trống -> cầm món đã đặt lên (đặt ô khác / bấm túi = trả về túi)
     minh.onclick = (e) => {
       const g = this._gd, H = this.hand; if (!g || khoa()) return;
       const [cx, cy] = this._cellAt(minh, e);
-      if (H) { if (H.from !== "bag" && H.from !== "gd") return api.msg("Chỉ đặt được món trong hành trang thôi."); return this._gdDat(H, cx - H.grab[0], cy - H.grab[1]); }
+      if (H) { if (H.from !== "bag" && H.from !== "gd") return api.msg("Chỉ đặt được món trong hành trang"); return this._gdDat(H, cx - H.grab[0], cy - H.grab[1]); }
       const o = this._gdTai(cx, cy), b = o && (api.hero().bag || []).find((v) => v.u === o.u); if (!b) return;
       g.ds = g.ds.filter((v) => v !== o);
       this._handPick({ ...b, x: o.x, y: o.y }, "gd", null, e, [cx - o.x, cy - o.y]);
@@ -2668,7 +2038,7 @@ export class GameWindows {
   _gdDat(H, x, y) {
     const g = this._gd, de = this._gdCho(this._giaoCo(H.it.u), x, y);
     if (!de || de.length > 1) return;
-    if (H.it.het) return this.api.msg("Vật phẩm này không giao dịch được!"); // món có hạn dùng (ngựa Kỳ Trân Các)
+    if (H.it.het) return this.api.msg("Vật phẩm này không thể giao dịch!"); // món có hạn dùng (ngựa Kỳ Trân Các)
     if (H.it.kbh) return this.api.msg(KBH_DAT); // khóa bảo hiểm (anh 05/11)
     g.ds.push({ u: H.it.u, x, y });
     this._handDrop();
@@ -2682,15 +2052,15 @@ export class GameWindows {
   // chuột phải món trong túi mang theo: ô trống đầu tiên của lưới mình (trên xuống, trái sang)
   _gdThem(b) {
     const g = this._gd; if (!g || g.ds.some((o) => o.u === b.u)) return;
-    if (g.p.khoa) return this.api.msg("Đã khóa giao dịch — bấm Đồng ý lần nữa để bỏ khóa rồi mới đổi món / tiền được.");
-    if (b.het) return this.api.msg("Vật phẩm này không giao dịch được!");
+    if (g.p.khoa) return this.api.msg("Đã khóa giao dịch — bấm Đồng ý lần nữa để bỏ khóa rồi mới đổi món / tiền");
+    if (b.het) return this.api.msg("Vật phẩm này không thể giao dịch!");
     if (b.kbh) return this.api.msg(KBH_DAT); // khóa bảo hiểm (anh 05/11)
     const I = this.W.get("exchange").def.sec.SelfItemsBox, c = this._giaoCo(b.u);
     for (let i = 0; i < I.hUnits * I.vUnits; i++) {
       const x = i % I.hUnits, y = (i / I.hUnits) | 0, de = this._gdCho(c, x, y);
       if (de && !de.length) { g.ds.push({ u: b.u, x, y }); this._gdGui(); this._gdVe(true); this.api.P.audio.ui("click"); return; }
     }
-    this.api.msg("Khung giao dịch hết chỗ rồi.");
+    this.api.msg("Khung giao dịch không còn chỗ");
   }
   // vẽ khung giao dịch (đổi gì mới vẽ lại — luon: vẽ ngay)
   _gdVe(luon) {
@@ -2732,7 +2102,7 @@ export class GameWindows {
       box.querySelectorAll(".jw-it").forEach((e) => e.remove());
       for (const b of list) {
         const x = ItemDB.item(b.k); if (!x) continue;
-        const el = this._itemEl(h, b, x, B, tay, true); // khung giao dịch 2 bên: đã rà — giữ nguyên như cũ (khung thương lượng, màu trạng thái khóa/xác nhận riêng), không tô mẫu A
+        const el = this._itemEl(h, b, x, B, tay);
         el.onmousemove = (e) => { if (!this.hand) this._showTip(b, e, xem ? undefined : xem === false ? "Bấm: cầm lên · Chuột phải: trả về hành trang" : "Bấm: cầm lên (đặt vào ô giao dịch) · Chuột phải: đặt vào ô giao dịch"); };
         el.onmouseleave = () => this._hideTip();
         box.appendChild(el);
@@ -2741,7 +2111,7 @@ export class GameWindows {
           e.preventDefault(); e.stopPropagation(); this._hideTip();
           if (this.hand) return;
           if (xem !== false) return this._gdThem(b);
-          if (g.p.khoa) return this.api.msg("Đã khóa giao dịch — bấm Đồng ý lần nữa để bỏ khóa rồi mới đổi món / tiền được.");
+          if (g.p.khoa) return this.api.msg("Đã khóa giao dịch — bấm Đồng ý lần nữa để bỏ khóa rồi mới đổi món / tiền");
           g.ds = g.ds.filter((o) => o.u !== b.u); this._gdGui(); this._gdVe(true);
         };
       }
@@ -2791,7 +2161,7 @@ export class GameWindows {
   _khoaChan() {
     if (!this.api.hero().khoa) return false;
     this._hideTip();
-    this.bao((this.W.strings.G_STR_ITEM_LOCK_CANNOT_OPERATE || "Trang bị đã bị khóa mã rương, không thao tác được!") + "<enter>Mở khóa: Rương chứa đồ → nút <color=yellow>Mở khóa<color>, nhập mật mã.");
+    this.bao((this.W.strings.G_STR_ITEM_LOCK_CANNOT_OPERATE || "Trang bị đã bị khóa mã rương, không thể thao tác!") + "<enter>Mở khóa: Rương chứa đồ → nút <color=yellow>Mở khóa<color>, nhập mật mã.");
     return true;
   }
 
@@ -2814,8 +2184,8 @@ export class GameWindows {
     const ve = () => w.set("Number", "*".repeat(s.length));
     const xong = (v) => { const r = this._bpCb; this._bpCb = null; removeEventListener("keydown", this._bpKey, true); w.hide(); if (r) r(v); };
     const them = (d) => {
-      if (!s && d === "0") return this.api.msg(S.G_UI_NO_ZERO_HEAD || "Số đầu của mật mã không được là số 0.");
-      if (s.length >= 9) return this.api.msg(S.G_UI_PWD_LEN_OVERFLOW || "Mật mã đủ độ dài rồi.");
+      if (!s && d === "0") return this.api.msg(S.G_UI_NO_ZERO_HEAD || "Số đầu của mật mã không thể là số 0.");
+      if (s.length >= 9) return this.api.msg(S.G_UI_PWD_LEN_OVERFLOW || "Mật mã của Bạn đã đủ độ dài.");
       s += d; ve();
     };
     for (let i = 0; i <= 9; i++) w.on(String(i), () => { this.api.P.audio.ui("click"); them(String(i)); });
@@ -2823,7 +2193,7 @@ export class GameWindows {
     w.on("Clear", () => { this.api.P.audio.ui("click"); s = ""; ve(); });
     w.on("Confirm", () => {
       this.api.P.audio.ui("click");
-      if (!s) return this.api.msg(S.G_UI_PASSWORD_NO_ZERO || "Mật mã không được là số 0 hay để trống.");
+      if (!s) return this.api.msg(S.G_UI_PASSWORD_NO_ZERO || "Mật mã không thể là số 0 hoặc để trống.");
       xong(s);
     }).on("Cancel", () => xong(null));
     this._bpKey = (e) => {
@@ -2861,9 +2231,9 @@ export class GameWindows {
     }
     const ok = () => {
       const moi = o.NewPassword, lai = o.NewPassConfirm;
-      if (o.Password !== undefined && !o.Password && sec.Password) return this.api.msg("Bấm vào ô mật mã cũ mà nhập.");
-      if (!moi) return this.api.msg(S.G_UI_PASSWORD_NO_ZERO || "Mật mã không được là số 0 hay để trống.");
-      if (moi !== lai) return this.api.msg(S.G_UI_PASSWORD_NOT_MATCH || "Mật mã nhập vào không khớp.");
+      if (o.Password !== undefined && !o.Password && sec.Password) return this.api.msg("Bấm vào ô mật mã cũ để nhập");
+      if (!moi) return this.api.msg(S.G_UI_PASSWORD_NO_ZERO || "Mật mã không thể là số 0 hoặc để trống.");
+      if (moi !== lai) return this.api.msg(S.G_UI_PASSWORD_NOT_MATCH || "Mật mã điền nhập không phù hợp");
       this.api.doItem(sec.Password ? { act: "doiMk", mk: o.Password || "", moi } : { act: "datMk", moi }).then((r) => { if (r) w.hide(); });
     };
     w.on("Confirm", ok).on("Cancel", () => w.hide());
@@ -2977,13 +2347,13 @@ export class GameWindows {
     const oKn = (kn) => `<div class="bk-o" data-tip="${so(kn)} điểm kinh nghiệm">${exp ? `<img src="${W.base}${exp.file}" width="${exp.w}" height="${exp.h}" alt="" draggable="false">` : ""}</div>`;
     const phan = (tieu, kn, L) => `<div class="bk-tieu">${tieu}${kn ? ` <em>${so(kn)} kinh nghiệm</em>` : ""}</div>` + (kn || L.length ? `<div class="bk-luoi">${kn ? oKn(kn) : ""}${L.map(oMon).join("")}</div>` : "");
     msg.innerHTML = `<div class="bk-dau">${esc(r.ten)}</div>`
-      + (r.chiXem ? `<div class="bk-dong">Ngươi: đứng xem, không đánh · ${r.so || bang.length} người đánh</div>` : `<div class="bk-dong">Ngươi: <span style="color:${vang}">hạng ${r.hang}/${r.so || bang.length}</span> — ${pt(r.pct)}% sát thương</div>`)
+      + (r.chiXem ? `<div class="bk-dong">Bạn: đứng xem, không đánh · ${r.so || bang.length} người đánh</div>` : `<div class="bk-dong">Bạn: <span style="color:${vang}">hạng ${r.hang}/${r.so || bang.length}</span> — ${pt(r.pct)}% sát thương</div>`)
       // chưa đủ % (anh 11/11 "không vào top vẫn có exp"): vẫn có kinh nghiệm theo %, không có quà xếp hạng
-      + (r.chiXem ? `<div class="bk-tieu">Thưởng xếp hạng</div><div class="bk-dong bk-khong">Không đánh boss thì không có thưởng</div>`
-        : r.khongDu ? phan("Thưởng xếp hạng", r.kn, []) + `<div class="bk-dong bk-khong">Chưa đủ ${r.khongDu}% sát thương — không có quà xếp hạng đâu</div>` : phan("Thưởng xếp hạng", r.kn, nhan))
+      + (r.chiXem ? `<div class="bk-tieu">Thưởng xếp hạng</div><div class="bk-dong bk-khong">Không đánh boss — không có thưởng</div>`
+        : r.khongDu ? phan("Thưởng xếp hạng", r.kn, []) + `<div class="bk-dong bk-khong">Chưa đủ ${r.khongDu}% sát thương — không có quà xếp hạng</div>` : phan("Thưởng xếp hạng", r.kn, nhan))
       + (r.tg ? phan("Quà tham gia", 0, [{ k: "ms:1884", n: r.tg }]) : "") // anh 11/11: ai đánh boss cũng có Bảo rương đồ xanh (vào túi ở nhịp — hàng chờ)
       + (K ? phan("Thưởng kích sát", K.kn, K.mon || []) : "")
-      + (cho.length ? `<div class="bk-dong bk-day">Hành trang đầy — dọn chỗ đi mà nhận (giữ 30 phút):</div><div class="bk-luoi bk-cho">${cho.map(oMon).join("")}</div>` : "");
+      + (cho.length ? `<div class="bk-dong bk-day">Hành trang đầy — dọn chỗ để nhận (giữ 30 phút):</div><div class="bk-luoi bk-cho">${cho.map(oMon).join("")}</div>` : "");
     for (const x of this._bk.cuon) x.sync();
     idx.scrollTop = 0; msg.scrollTop = 0;
     Object.assign(w.el.style, { left: Math.round((1024 - (parseInt(w.el.style.width, 10) || sec.Main.w)) / 2) + "px", top: Math.round((768 - sec.Main.h) / 2) + "px" });
@@ -3025,7 +2395,7 @@ export class GameWindows {
     }).join("");
     const song = [0, 1].map((i) => ds.filter((x) => x.ben === i && x.song).length), minh = ds.find((x) => x.ten === o.ten);
     const top = ds.reduce((b, x) => (x.giet > (b ? b.giet : 0) ? x : b), null);
-    const ketMinh = !minh ? "Ngươi xem trận này" : `${esc(minh.ten)} · <span style="color:${MAU[minh.ben]}">${BEN[minh.ben]}</span> · hạ ${minh.giet} · `
+    const ketMinh = !minh ? "Bạn xem trận này" : `${esc(minh.ten)} · <span style="color:${MAU[minh.ben]}">${BEN[minh.ben]}</span> · hạ ${minh.giet} · `
       + (huy ? `<span class="ldk-xam">trận hủy</span>` : th < 0 ? `<span style="color:${vang}">Hòa</span>` : th === minh.ben ? `<span style="color:#7dff8a">Thắng</span>` : `<span style="color:#ff8a6a">Thua</span>`);
     msg.innerHTML = `<div class="bk-dau">${kq.tt ? "Tỉ thí · " : ""}Lôi đài ${o.so | 0} · ${o.che | 0} vs ${o.che | 0}</div>`
       + (huy ? `<div class="ldk-to ldk-xam">Trận hủy</div>` : th < 0 ? `<div class="ldk-to" style="color:${vang}">Hòa</div>` : `<div class="ldk-to" style="color:${MAU[th]}">${BEN[th]} thắng</div>`)
@@ -3033,7 +2403,7 @@ export class GameWindows {
       + (huy ? "" : `<div class="ldk-d">Còn trụ: <span style="color:${MAU[0]}">Giáp ${song[0]}</span> · <span style="color:${MAU[1]}">Ất ${song[1]}</span></div>`)
       // tỉ thí (anh 17/11): tổng sát thương mỗi bên — hết giờ bên nhiều hơn thắng
       + (kq.tt && Array.isArray(kq.st) && !huy ? `<div class="ldk-d">Sát thương: ${[0, 1].map((i) => `<span style="color:${MAU[i]}">${esc(tenDoi(i) || BEN[i])} ${Math.round(+kq.st[i] || 0).toLocaleString("vi-VN")}</span>`).join(" · ")}</div>` : "")
-      + `<div class="bk-tieu">Ngươi</div><div class="ldk-d">${ketMinh}</div>`
+      + `<div class="bk-tieu">Bạn</div><div class="ldk-d">${ketMinh}</div>`
       + (top ? `<div class="bk-tieu">Trận này</div><div class="ldk-d">Hạ nhiều nhất: <span style="color:${MAU[top.ben]}">${esc(top.ten)}</span> (${top.giet})</div>` : "")
       + `<div class="ldk-d ldk-dem"></div>`;
     // đếm lùi tới lúc tự về (loidai.js tick đưa về — ở đây chỉ chữ)
@@ -3079,7 +2449,7 @@ export class GameWindows {
     msg.innerHTML = `<div class="bk-dau">${esc(d.ten || "Truy Phong Đại Loạn Đấu")}${d.thu ? ` <small style="font:13px/18px var(--jx);color:#a8a290">(lượt thử)</small>` : ""}</div>`
       + `<div class="ldk-to" style="color:${th ? vang : "#e9e3cf"}">${th ? `Về đích hạng ${th.hang | 0}` : d.ket ? "Cuộc đua kết thúc" : "Đang đua"}</div>`
       + (th ? `<div class="ldk-d">Thời gian: ${gio(th.giay)}</div><div class="bk-tieu">Phần thưởng</div><div class="ldk-d">${esc(th.chu || "—")}</div>`
-        : `<div class="ldk-d">Ngươi chưa về đích${d.roi ? " (đã rời đường đua)" : ""}${d.ket ? " — lượt này không có thưởng" : ""}.</div>`)
+        : `<div class="ldk-d">Bạn chưa về đích${d.roi ? " (đã rời đường đua)" : ""}${d.ket ? " — lượt này không có thưởng" : ""}.</div>`)
       + `<div class="bk-tieu">${d.ket ? "Lượt đua" : "Hiện tại"}</div><div class="ldk-d">${d.ve | 0} / ${d.soVe | 0} người về đích · ${d.n | 0} người đua</div>`
       + (d.ket ? "" : `<div class="ldk-d ldk-xam">Bảng tổng kết hiện lại khi cuộc đua kết thúc.</div>`)
       + `<div class="ldk-d ldk-dem"></div>`;
@@ -3133,7 +2503,7 @@ export class GameWindows {
       t.el.onmouseleave = () => this._hideSkTip();
     }
     tab("fight");
-    w.cb.show = () => { this._fillSkills(api.hero(), true); if (api.hero().fac == null) api.msg("Võ công: chưa nhập môn phái — tới gặp đệ tử tiếp dẫn của phái cùng hệ ở Ba Lăng huyện (cấp 10)."); };
+    w.cb.show = () => { this._fillSkills(api.hero(), true); if (api.hero().fac == null) api.msg("Võ công: chưa nhập môn phái — gặp đệ tử tiếp dẫn của phái cùng hệ ở Ba Lăng huyện (cấp 10)"); };
     w.cb.hide = () => this._hideSkTip();
   }
   // chiêu đang hiện: mốc 10..70 của phái, mốc và y/c cấp ≤ cấp nhân vật (anh 01/11 — rules.js MOC), theo thứ tự mốc; rồi chiêu sách 90 / 120: chỉ chiêu đã học qua sách
@@ -3187,7 +2557,7 @@ export class GameWindows {
   }
   _addSkill(id) {
     const api = this.api, h = api.hero(), s = id != null && api.P.skillDb[id];
-    if (s && LUYEN.has(+id)) return api.msg(`${s.n.trim()}: kỹ năng luyện — lên cấp bằng độ luyện khi dùng đánh quái, khỏi cộng điểm`);
+    if (s && LUYEN.has(+id)) return api.msg(`${s.n.trim()}: kỹ năng luyện — lên cấp bằng độ luyện khi dùng đánh quái, không cộng điểm`);
     if (!s || (h.skPts | 0) <= 0) return;
     h.skills = h.skills || {};
     const lv = h.skills[id] | 0;
@@ -3263,7 +2633,7 @@ export class GameWindows {
   // điểm dọc) làm trình duyệt tô mờ -> mỗi dòng cao đúng B.line, chữ cao đúng cỡ font (khỏi lệch dọc); đo bề ngang từng dòng, lề trái =
   // (rộng ô − rộng dòng) / 2 làm tròn xuống (khỏi lệch ngang). Gọi lại mỗi khi đổi nội dung ô.
   _crisp(t, B) {
-    const b = t.querySelector(".b"), L = [...b.children].filter((d) => !d.hasAttribute("data-flo")); // ô hình nổi (itemtip.js data-flo): bỏ qua khi đo/canh dòng
+    const b = t.querySelector(".b"), L = [...b.children];
     t.style.display = "block"; // đo được bề ngang (ngay sau đó _placeFrame đặt chỗ)
     b.style.width = ""; b.style.textAlign = "left";
     for (const d of L) Object.assign(d.style, { display: "inline-block", verticalAlign: "top", height: B.line + "px", lineHeight: B.font + "px", marginLeft: "0" });
@@ -3285,53 +2655,6 @@ export class GameWindows {
     if (dt) { t.style.left = Math.round((innerWidth - Wd) / 2) + "px"; t.style.top = Math.round(Math.max(4, (innerHeight - Ht - HANH_CAO) / 2)) + "px"; return; }
     t.style.left = Math.round(Math.max(4, Math.min(innerWidth - Wd - 4, e.clientX + 16))) + "px";
     t.style.top = Math.round(Math.max(4, Math.min(innerHeight - Ht - 4, e.clientY + 12))) + "px";
-  }
-  // 17B (Huy 22:59 01/12/2026: "tạo code cho nó luôn tự định dạng bám theo nằm phía dưới") — mép trên hàng
-  // nút đáy của khung Nhân vật / Soi đồ đang mở, đo thật mỗi lần đặt ô xem (không số Y cứng): hàng Khóa / Đính /
-  // Tháo của trang Trang bị nếu đang hiện, không thì nút Đóng (Main, luôn hiện) của khung đó. Không có khung
-  // nào mở thì null (đặt ô xem như cũ). Chỉ đọc W.wins — không gọi W.get (nó tự tạo khung mới).
-  // 30A (Huy 01:43 02/12/2026, 3 ảnh: khung so sánh đè nút đáy dù đã có 17B) — 17B chỉ neo theo hàng Khóa của
-  // status/soido, bỏ sót 2 chỗ cũng là nút đáy: (1) nút Đồ dùng (Item, Main, y=369) của status nằm TRÊN hàng Khóa
-  // (đo thật 882×412: Item top 318,5, Khóa top 336,4 — khung bám theo Khóa vẫn đè nửa trên nút Item); (2) hàng nút
-  // đáy của khung Hành trang (MakeAdv/MarkPrice/MakeStall y=390 + GetMoney/OpenStatus/CloseBtn y=414) — cùng cao độ
-  // với hàng Khóa trong bố cục _xepCuaSo hiện tại nhưng không được đo, đổi bố cục là sai. Neo mới = mép trên CAO
-  // NHẤT trên màn hình (top nhỏ nhất) trong TẤT CẢ nút đáy đang hiện của status/soido/items; đáy khung = neo − khe
-  // nên không đè bất kỳ nút đáy nào. Chỉ lấy nút đáy theo danh sách tường minh — không lấy thẻ trang/ô đồ phía trên.
-  _neoTipDay() {
-    const W = this.W;
-    if (!W || !W.wins) return null;
-    let neo = null;
-    const hien = (el) => { if (!el) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
-    const xet = (it) => { if (it && hien(it.el)) { const t = it.el.getBoundingClientRect().top; if (neo == null || t < neo) neo = t; } };
-    for (const k of ["status", "soido"]) {
-      const w = W.wins[k];
-      if (!w || !w.visible || !w.el) continue;
-      const pg = w.pages && w.pages.equip;
-      if (pg && pg.it) xet(pg.it.BtnLock);
-      if (w.it) { xet(w.it.Item); xet(w.it.Close); }
-    }
-    const itw = W.wins.items;
-    if (itw && itw.visible && itw.el && itw.it) {
-      for (const k of ["MakeAdvBtn", "MarkPriceBtn", "MakeStallBtn", "GetMoneyBtn", "OpenStatus", "CloseBtn"]) xet(itw.it[k]);
-    }
-    return neo;
-  }
-  // 17B — đặt khung so sánh gộp trên điện thoại: mép dưới khung LUÔN bám sát hàng nút đáy (neo đo thật ở
-  // _neoTipDay), bất kể nội dung dài hay ngắn, bất kể cỡ màn hình. Cơ chế: co khung cho vừa khoảng trống từ
-  // mép trên màn hình tới neo (chừa khe dưới), rồi đặt đáy khung = neo − khe; nội dung ngắn thì khung tự
-  // xuống thấp, nội dung dài thì khung vươn lên trên (co nhỏ thêm nếu cần). Không có neo / chỗ quá hẹp thì
-  // như _placeFrame cũ.
-  _placeFrameNeo(t, e) {
-    const neo = document.body.classList.contains("dt") ? this._neoTipDay() : null;
-    if (neo == null) return this._placeFrame(t, e);
-    const KHE = 6, caoCho = neo - 4 - KHE; // khe giữa đáy khung và hàng nút (hằng số khe chung, không phải tọa độ của trường hợp nào)
-    if (caoCho < 120) return this._placeFrame(t, e);
-    Object.assign(t.style, { display: "block", transform: "none" });
-    const s = Math.min(1, (innerWidth - 8) / t.offsetWidth, caoCho / t.offsetHeight);
-    t.style.transform = s < 1 ? `scale(${s})` : "none";
-    const Wd = t.offsetWidth * s, Ht = t.offsetHeight * s;
-    t.style.left = Math.round((innerWidth - Wd) / 2) + "px";
-    t.style.top = Math.round(Math.max(4, neo - KHE - Ht)) + "px";
   }
 
   // ---------- Nhiệm vụ (新任务系统窗口.ini) ----------
@@ -3373,7 +2696,7 @@ export class GameWindows {
     const sig = JSON.stringify(ds) + "|" + this.nvChon;
     if (!ep && sig === this._nvSig) return;
     this._nvSig = sig;
-    const TRANG = { lam: ["Đang làm", "#5ee05e"], tra: ["Về trả", "#ffd84a"], nhan: ["Chưa nhận", "#c9bfa5"] };
+    const TRANG = { lam: ["Đang làm", "#5ee05e"], tra: ["Về trả", "#ffd84a"] };
     const doan = ([t, mau, k]) => `<span${k ? ` class="bam" data-k="${esc(k)}"` : ""}${mau ? ` style="color:rgb(${mau.join(",")})"` : ""}>${esc(t)}</span>`;
     // dòng "Hôm nay a/b" và "Tiến độ: a/b" của bảng góc trái -> thanh tiến độ (bỏ khỏi chữ)
     const dong = (m) => m.dong.filter((d) => !(d.length === 1 && /^Hôm nay \d+\/\d+/.test(d[0][0])) && !(m.td && /^Tiến độ: /.test(d[0][0]))).map((d) => `<div class="nvx-d">${d.map(doan).join("")}</div>`).join("");
@@ -3383,10 +2706,10 @@ export class GameWindows {
     const chip = (m) => { const [t, c] = TRANG[m.trang] || TRANG.lam; return `<em style="color:${c};border-color:${c}">${t}</em>`; };
     const thanh = (a, b, ten) => `<div class="nvx-th"><span>${ten}</span><i><u style="width:${Math.round(Math.min(1, b ? a / b : 0) * 100)}%"></u></i><b>${a}/${b}</b></div>`;
     const thanhs = (m) => (m.td ? thanh(m.td[0], m.td[1], "Tiến độ") : "") + (m.hom ? thanh(m.hom[0], m.hom[1], "Hôm nay") : "");
-    if (!ds.length) { box.innerHTML = `<div class="nvx-trong">Chưa nhận nhiệm vụ nào cả</div>`; return; }
+    if (!ds.length) { box.innerHTML = `<div class="nvx-trong">Chưa nhận nhiệm vụ nào</div>`; return; }
     // ô nhiệm vụ như client: 2 hàng × 7 ô của nền khung (mỗi nhiệm vụ 1 ô: hình + chấm trạng thái), bấm ô xem chi tiết ở khung dưới (ô hình lớn của nền +
     // tên, trạng thái, thanh tiến độ, các dòng); mặc định nhiệm vụ cần làm nhất (về trả trước đang làm)
-    const uu = { tra: 0, lam: 1, nhan: 2 }, chon = ds.find((m) => m.k === this.nvChon) || [...ds].sort((a, b) => uu[a.trang] - uu[b.trang])[0];
+    const uu = { tra: 0, lam: 1 }, chon = ds.find((m) => m.k === this.nvChon) || [...ds].sort((a, b) => uu[a.trang] - uu[b.trang])[0];
     const o = ds.slice(0, 14).map((m, i) => `<div class="nvx-o${m === chon ? " on" : ""}" data-o="${esc(m.k)}" style="left:${9 + (i % 7) * 54.5}px;top:${2 + Math.floor(i / 7) * 55}px" title="${esc(m.ten)}">${hinh(m.icon)}<s class="${m.trang}"></s></div>`).join("");
     box.innerHTML = o + `<div class="nvx-hinh lon">${hinh(chon.icon)}</div><div class="nvx-dau1"><div class="nvx-ten">${esc(chon.ten)}${phu(chon)}${chip(chon)}</div>${thanhs(chon)}</div><div class="nvx-ct">${dong(chon)}</div>`;
   }
@@ -3463,7 +2786,7 @@ export class GameWindows {
     w.on("BtnKeyboard", () => hinh("keyboardImage")).on("BtnWuxing", () => hinh("wuxingImage"));
     if (h) {
       h.el.classList.add("jw-hinh");
-      const n = document.createElement("div"); n.className = "jw-hinh-nhac"; n.textContent = "Bấm vào hình hoặc Esc để đóng."; h.el.appendChild(n);
+      const n = document.createElement("div"); n.className = "jw-hinh-nhac"; n.textContent = "Bấm vào hình hoặc Esc để đóng"; h.el.appendChild(n);
       h.el.addEventListener("click", () => h.hide());
     }
     w.cb.show = ve;
@@ -3482,7 +2805,7 @@ export class GameWindows {
   // nội dung bên phải MessageList — cong-cu/dung-khung-cua-hang.mjs ghép, xóa chữ vẽ sẵn của nền). Tin: assets/data/tin-cap-nhat.json (api.tin()),
   // mới nhất trên cùng; tin chưa xem (id > api.tinXem()) có chữ "Mới" đỏ; mở khung = đã xem hết (api.daXemTin() — chữ Mới còn tới lần mở sau)
   _tin() {
-    if (kyChuan() >>> 16 !== 0x14e4) voKy("cửa sổ"); // ấn ký mới (thương hiệu đổi 01/12/2026)
+    if (kyChuan() >>> 16 !== 0xdb5) voKy("cửa sổ"); // ấn ký bản gốc (an-ky.js)
     const w = this.W.get("tin"); if (!w) return;
     const api = this.api, { idx, msg } = this._dsMuc(w, "TitleList", "MessageList");
     const cuon = [ganCuon(this.W, w, "TitleList", "Title_Scroll"), ganCuon(this.W, w, "MessageList", "Content_Scroll")].filter(Boolean);
@@ -3496,7 +2819,7 @@ export class GameWindows {
     const ve = () => {
       const L = api.tin(), k = Math.min(this._tinChon, Math.max(0, L.length - 1)), t = L[k];
       idx.innerHTML = L.length ? L.map((x, i) => `<div data-i="${i}" class="gd-muc tin-muc${i === k ? " on" : ""}"><span class="tin-ngay">${esc(x.ngay)}</span><span class="tin-ten">${esc(x.ten)}</span>${x.id > this._tinXem ? '<b class="tin-moi">Mới</b>' : ""}</div>`).join("")
-        : `<div class="gd-p">Chưa có tin nào</div>`;
+        : `<div class="gd-p">Chưa có tin</div>`;
       msg.innerHTML = t ? `<div class="gd-ten">${esc(t.ten)}</div><div class="tin-ngay2">Ngày ${esc(t.ngay)}</div>${giupHtml(t.noi || [])}` : "";
       for (const x of cuon) x.sync();
     };
@@ -3574,26 +2897,7 @@ export class GameWindows {
   // nv: món của nhân vật khác (Soi đồ — soiDo): yêu cầu / dòng ẩn tính theo nhân vật đó thay vì nhân vật đang chơi
   // món không bán cho cửa hàng được (như may-chu/do.js act ban): món Kỳ Trân Các, ngựa có hạn, món khóa của bảng Kỳ Trân Các (thuốc Hồi Thiên rút từ
   // lễ bao mua bằng Xu — anh 12/11) -> câu báo; bán được -> null
-  _khongBan(b) { const x = ItemDB.item(b.k) || {}; return x.ktc || b.het || (b.kbh && x.tuKtc) ? "Vật phẩm của Kỳ Trân Các không bán cho cửa hàng được đâu." : null; }
-  // Bán món cho NPC (cùng đường bán ở cửa hàng: doItem act "ban" — giá + luật chặn theo máy chủ do.js giaBan; cả chồng: bán hết chồng như
-  // khung bán ở cửa hàng). Món đang mặc thì không bán — báo tháo ra trước (Huy 13:48, chốt 13:51 ngày 28/11/2026: thêm mục Bán đồ vào ô xem
-  // món Hành trang / Trang bị, giữ nguyên khoe đồ)
-  // Bán thẳng cho NPC (đặc tả Huy 12:25 + mở rộng 12:27 ngày 05/12/2026, mặc định D2/D3): không khung xác nhận, không hỏi lại món quý.
-  // Thuốc/phù xếp chồng: 1 lần bấm bán 1 bình — máy chủ act "ban" bán cả mục túi nên tách n-1 ra chồng mới trước (act "tach" có sẵn),
-  // rồi bán 1 bình còn lại ở mục cũ (giữ nguyên mã u). Túi đầy không tách được thì máy chủ báo, không bán.
-  _banNgay(b) {
-    const api = this.api, n = (b.n | 0);
-    if (n > 1) return api.doItem({ act: "tach", u: b.u, n: n - 1 }).then((ok) => ok && api.doItem({ act: "ban", u: b.u }));
-    return api.doItem({ act: "ban", u: b.u });
-  }
-  _banDo(b, dangMac) {
-    const api = this.api, x = ItemDB.item(b.k) || {};
-    if (dangMac) return api.msg("Món đang mặc trên người — tháo ra trước đã rồi hãy bán.");
-    const kb = this._khongBan(b); if (kb) return api.msg(kb);
-    const n = (b.d || []).length;
-    if (n < 4 || !((api.hero().auto || {}).baoVe)) return api.doItem({ act: "ban", u: b.u }); // Bảo vệ trang bị tắt (Trợ Thủ → Khác): bán luôn
-    this.hoi(`Bán <color=yellow>${x.n} (${n} dòng)<color>?`).then((ok) => ok && api.doItem({ act: "ban", u: b.u }));
-  }
+  _khongBan(b) { const x = ItemDB.item(b.k) || {}; return x.ktc || b.het || (b.kbh && x.tuKtc) ? "Vật phẩm của Kỳ Trân Các không bán cho cửa hàng được" : null; }
   _showTip(it, e, hint, slot, price, nv) {
     const P = this.api.P, T = P.skillTip; if (!T || !ItemDB.item(it.k)) return;
     this.tipHint = hint; // dòng gợi ý gốc: điện thoại dọc đọc ra nút việc làm (dienthoai.js hanhDong)
@@ -3601,15 +2905,6 @@ export class GameWindows {
     if (document.body.classList.contains("dt") || this.camUng) hint = boHanh(hint) || undefined; // camUng: máy tính bảng đè giữ (chamgiu.js — có hàng nút việc làm)
     const t = this.itTip = this.itTip || this._tipFrame(T, false), h = nv || this.api.hero();
     const kich = slot ? soKich(h, slot, it) : 0;
-    // MẢNH 6 (30/11/2026) — ĐẢO NGƯỢC lệnh Huy 29/11/2026 (tắt ô so sánh trên mobi vì đè khung chat, xem comment lệnh cũ bên dưới):
-    // trên mobi, xem món chưa mặc thì hiện KHUNG GỘP MỚI (2 cột ĐANG XEM / ĐANG MẶC) thay cho 2 ô rời kiểu PC. Chỉ khi: có class dt,
-    // không phải xem đồ trên người (slot), không phải Soi đồ / nhật ký (nv), công tắc soSanh đang bật. Đồ mặc lấy tường minh từ
-    // api.hero() (bản thân), KHÔNG lấy từ h — h có thể là người khác khi Soi đồ (cạm bẫy báo cáo §2.5). Không đủ điều kiện thì rơi
-    // xuống đường 1 ô cũ bên dưới; PC không đổi gì.
-    if (document.body.classList.contains("dt") && !slot && !nv && ((this.api.hero() || {}).auto || {}).soSanh !== 0) {
-      const khe = this._kheMac(this.api.hero() || {}, it);
-      if (khe) { const eq = ((this.api.hero() || {}).equip || {})[khe] || null; if (eq !== it && this._showTipSoSanh(t, T, it, eq, khe, h, e)) return; }
-    }
     // khóa có hạn: số giờ chờ mở khóa vào khóa đệm -> mỗi giờ vẽ lại (anh 11/11 — itemtip.js gioMoKhoa)
     const key = `${it.u || 0}|${it.k}|${it.n || 0}|${it.kbh || 0}:${gioMoKhoa(it)}|${JSON.stringify(it.d || [])}|${h.lvl}|${JSON.stringify(h.attr || {})}|${kich}|${hint || ""}|${price ?? ""}|${slot || ""}|${nv ? nv.ten + "/" + nv.o : ""}`;
     if (t.dataset.k !== key) { t.dataset.k = key; t.querySelector(".b").innerHTML = itemTipHtml(T, it, h, { factions: P.factions, hint, kich, price, slot }); this._crisp(t, T.box); }
@@ -3618,8 +2913,7 @@ export class GameWindows {
     // đang mặc cùng loại, tên thêm "(đã trang bị)"; nhẫn: nhẫn trên, không có thì nhẫn dưới) — ô thứ 2 bên trái con trỏ. Dòng ẩn của món
     // đang mặc theo kích thật (engine để 0 — xám hết — thì khó so)
     const ss = ((this.api.hero() || {}).auto || {}).soSanh !== 0; // Trợ Thủ → Khác → So sánh trang bị (lượt 88)
-    // Huy 29/11/2026 12:35 (2 ảnh khoanh đỏ): điện thoại đứng + ngang BỎ HẲN ô món đang mặc (so sánh) — chỉ hiện 1 ô xem món; máy tính giữ nguyên 2 ô.
-    const o = slot || !ss || document.body.classList.contains("dt") ? null : this._oSoSanh(h, it), eq = o && h.equip[o];
+    const o = slot || !ss ? null : this._oSoSanh(h, it), eq = o && h.equip[o];
     if (!eq || eq === it) { if (this.itTip2) { this.itTip2.style.display = "none"; this.itTip2.dataset.k = ""; } return; }
     const t2 = this.itTip2 = this.itTip2 || this._tipFrame(T, false), k2 = soKich(h, o, eq);
     const key2 = `${eq.u || 0}|${eq.k}|${eq.kbh || 0}:${gioMoKhoa(eq)}|${JSON.stringify(eq.d || [])}|${eq.ben ?? ""}|${h.lvl}|${JSON.stringify(h.attr || {})}|${k2}|${o}`;
@@ -3632,67 +2926,6 @@ export class GameWindows {
     if (!s) return null;
     if (s === "Ring1") return E.Ring1 ? "Ring1" : E.Ring2 ? "Ring2" : null;
     return E[s] ? s : null;
-  }
-  // MẢNH 6: khe sẽ so sánh của BẢN THÂN (kể cả khi khe đó đang trống — khác _oSoSanh trả null khi trống). Món không có khe -> null.
-  // Nhẫn: ưu tiên Ring1, không có thì Ring2, cả 2 trống thì Ring1 (để cột trống in tên "Nhẫn trên").
-  _kheMac(banThan, it) {
-    const x = ItemDB.item(it.k), s = x && SLOT_OF[x.t], E = (banThan && banThan.equip) || {};
-    if (!s) return null;
-    if (s === "Ring1") return E.Ring1 ? "Ring1" : E.Ring2 ? "Ring2" : "Ring1";
-    return s;
-  }
-  // MẢNH 6: khung so sánh gộp 2 cột cho mobi (1 khung duy nhất trong itTip, _placeFrame căn giữa như ô xem cũ nên không đè chat/nút).
-  // Trả true nếu đã vẽ xong (người gọi return luôn), false nếu vẽ không được (rơi xuống đường 1 ô cũ). Giai đoạn 1: đặt cạnh nhau +
-  // căn hàng theo khóa, KHÔNG tô sáng / chênh lệch.
-  _showTipSoSanh(t, T, it, eq, khe, h, e) {
-    const px = itemTipHtml(T, it, h, { factions: this.api.P.factions, kich: 0, soSanh: true, phan: true });
-    if (!px || typeof px !== "object") return false;
-    const kMac = eq ? soKich(h, khe, eq) : 0;
-    const pm = eq ? itemTipHtml(T, eq, h, { factions: this.api.P.factions, kich: kMac, slot: khe, dangMac: true, soSanh: true, phan: true }) : null;
-    if (eq && (!pm || typeof pm !== "object")) return false;
-    if (this.itTip2) { this.itTip2.style.display = "none"; this.itTip2.dataset.k = ""; } // không dùng ô rời thứ 2 trên mobi nữa
-    const doc = innerWidth < 560; // màn hẹp/dọc: 2 cột xếp chồng (báo cáo §4.5); màn ngang: cạnh nhau
-    const key = `ss6|${it.u || 0}|${it.k}|${it.kbh || 0}:${gioMoKhoa(it)}|${JSON.stringify(it.d || [])}|${it.ben ?? ""}|${eq ? `${eq.u || 0}|${eq.k}|${eq.kbh || 0}:${gioMoKhoa(eq)}|${JSON.stringify(eq.d || [])}|${eq.ben ?? ""}` : "trong"}|${h.lvl}|${JSON.stringify(h.attr || {})}|${kMac}|${khe}|${doc ? "doc" : "ngang"}`;
-    if (t.dataset.k !== key) { t.dataset.k = key; t.querySelector(".b").innerHTML = this._khungSoSanh(T, px, pm, it, eq, khe, doc); this._crisp2(t, T.box, doc); }
-    this._placeFrameNeo(t, e); // 17B: mép dưới khung bám sát hàng nút đáy (đo thật), không căn giữa như ô xem cũ
-    return true;
-  }
-  // MẢNH 6: HTML khung gộp. Trái ĐANG XEM (viền/nền Gold của tip.json), phải ĐANG MẶC (viền/nền Green); nhãn chữ + hậu tố
-  // "(đã trang bị)" ở cột mặc để phân biệt cả khi không phân biệt được màu. Ô hình 48×48, ảnh contain giữ tỉ lệ, 2 bên cùng cỡ/viền.
-  _khungSoSanh(T, px, pm, it, eq, khe, doc) {
-    const rgb = (n) => ((T.colors && T.colors[n]) || [255, 255, 255]).join(",");
-    const hinh = (mon, trong) => {
-      const x = mon && ItemDB.item(mon.k);
-      const img = x && x.ic ? `<img src="assets/web/icon/${esc(x.ic)}" alt="" style="max-width:100%;max-height:100%;object-fit:contain;display:block;image-rendering:pixelated">` : "";
-      return `<div data-full="1" style="width:48px;height:48px;margin:2px auto 4px;border:1px ${trong ? "dashed" : "solid"} #8fae96;background:rgba(0,0,0,.3);box-sizing:border-box;display:flex;align-items:center;justify-content:center;pointer-events:none">${img}</div>`;
-    };
-    // hợp khóa các hàng so sánh được: thứ tự hàng của món đang xem trước, khóa chỉ có ở món đang mặc thêm sau (báo cáo §4.4 giai đoạn 1)
-    const khoa = [...px.hang.map((r) => r.khoa)];
-    for (const r of (pm ? pm.hang : [])) if (!khoa.includes(r.khoa)) khoa.push(r.khoa);
-    const hangCua = (p) => { const m = new Map((p ? p.hang : []).map((r) => [r.khoa, r.html])); return khoa.map((k) => `<div>${m.get(k) ?? "&nbsp;"}</div>`).join(""); };
-    const cot = (nhan, mau, noiDung) => `<div style="box-sizing:border-box;border:2px solid rgb(${mau});background:rgba(${mau},.08);padding:4px 6px 2px;flex:0 0 auto"><div data-full="1" style="text-align:center;font-weight:bold;color:rgb(${mau});margin-bottom:2px">${nhan}</div>${noiDung}</div>`;
-    const cotXem = cot("ĐANG XEM", rgb("Gold"), hinh(it, false) + px.truoc + hangCua(px) + px.sau);
-    const cotMac = eq
-      ? cot("ĐANG MẶC", rgb("Green"), hinh(eq, false) + pm.truoc + hangCua(pm) + pm.sau)
-      : cot("ĐANG MẶC", rgb("Green"), hinh(null, true)
-        + `<div>Chưa mặc đồ ở ô này</div><div>(${esc(TEN_O[khe] || khe)})</div><div><span style="color:rgb(${rgb("Gold")})">Mặc món này vào là thêm mới.</span></div>`);
-    return `<div class="ss6-wrap" style="display:flex;gap:8px${doc ? ";flex-direction:column" : ""}">${cotXem}${cotMac}</div>`;
-  }
-  // MẢNH 6: biến thể của _crisp cho khung gộp 2 cột — đo từng cột riêng (dòng dài nhất của từng cột), mỗi cột canh giữa nội bộ
-  // như _crisp cũ; không dùng _crisp cũ cho cả khung (nó lấy dòng dài nhất chung và canh lệch). Màn dọc: 2 cột cùng rộng (rộng nhất).
-  _crisp2(t, B, doc) {
-    const b = t.querySelector(".b"), wrap = b.querySelector(".ss6-wrap");
-    if (!wrap) return this._crisp(t, B);
-    t.style.display = "block";
-    b.style.width = ""; b.style.textAlign = "left";
-    const cols = [...wrap.children];
-    const hangCuaCot = (col) => [...col.children].filter((d) => !d.hasAttribute("data-full"));
-    for (const col of cols) { col.style.width = ""; for (const d of hangCuaCot(col)) Object.assign(d.style, { display: "inline-block", verticalAlign: "top", height: B.line + "px", lineHeight: B.font + "px", marginLeft: "0" }); }
-    const rongHang = cols.map((col) => hangCuaCot(col).map((d) => d.offsetWidth));
-    const rongMax = Math.max(0, ...rongHang.flat());
-    const rongCot = doc ? cols.map(() => rongMax) : rongHang.map((ws) => Math.max(0, ...ws));
-    cols.forEach((col, i) => { col.style.width = rongCot[i] + "px"; hangCuaCot(col).forEach((d, j) => Object.assign(d.style, { display: "block", marginLeft: ((rongCot[i] - rongHang[i][j]) >> 1) + "px" })); });
-    b.style.width = (doc ? rongMax : rongCot.reduce((a, c) => a + c, 0) + 8 * (cols.length - 1)) + "px";
   }
   // ô so sánh BÊN TRÁI (anh 29/10: "đổi vị trí đồ đã trang bị qua bên trái"), cùng mép trên với ô xem món, mép phải cách con trỏ 16 điểm
   // như ô xem món bên phải con trỏ -> món đang trỏ lộ giữa 2 ô; ô xem món bị đẩy sang trái (sát mép phải màn hình) thì sát trái ô đó. Mép trái

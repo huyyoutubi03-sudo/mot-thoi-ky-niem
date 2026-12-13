@@ -28,7 +28,7 @@ const ASF_BORDER = [0, 0, 0]; // TẠM: viền mặc định đen (ảnh client:
 export class UiWins {
   static async load(base = BASE) {
     const r = await fetch(base + "win.json");
-    if (!r.ok) throw new Error("Đọc không nổi win.json");
+    if (!r.ok) throw new Error("Không đọc được win.json");
     return new UiWins(await r.json(), base);
   }
 
@@ -76,8 +76,6 @@ export class UiWindow {
       this.pages[p] = { el, it: this._items(pd, el, org) };
     }
     mgr.root.appendChild(this.el);
-    // Huy 23:17 01/12/2026: BỎ nút ✕ chung (tự thêm 30/11) — đóng khung bằng nút Đóng của ini ở đáy khung
-    // (Close/CloseBtn/BtnClose) hoặc phím Esc (closeTop). Không còn nút ✕ nào trên khung nữa.
     // kéo cửa sổ bằng nền (không phải nút / ô nhập); bấm vào là lên trên cùng
     this.el.addEventListener("mousedown", (e) => {
       this.front();
@@ -224,6 +222,6 @@ export class UiWindow {
     if (dx) this.el.style.left = this.el.offsetLeft + dx / s + "px";
     if (dy) this.el.style.top = this.el.offsetTop + dy / s + "px";
   }
-  hide() { if (this.visible) { this.el.style.display = "none"; if (this.cb.hide) this.cb.hide(); } this.sticky = false; return this; }
+  hide() { if (this.visible) { this.el.style.display = "none"; if (this.cb.hide) this.cb.hide(); } return this; }
   toggle(on = !this.visible) { return on ? this.show() : this.hide(); }
 }

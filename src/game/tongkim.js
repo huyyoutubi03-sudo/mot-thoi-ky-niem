@@ -36,7 +36,7 @@ import { kindOf, isHeal } from "./vocong.js";
 import { CHUC_TK, KHANG_5 } from "./tkbot.js";
 import { khangThat } from "./rules.js";
 
-const GUI_MS = 80, VT_MS = 100, DU_MS = 1000, SONG_MS = 2000, HOI_SINH = 5, XA = 1200, DUNG_MOI = 3, NHOM = 4;
+const GUI_MS = 80, VT_MS = 100, DU_MS = 1000, SONG_MS = 2000, HOI_SINH = 8, XA = 1200, DUNG_MOI = 3, NHOM = 4;
 const DON_MS = 30; // chủ trận báo bot vừa vung đòn cách nhau ≥ 30 ms (ngoài nhịp 100 ms — guiViTri don)
 const PHE = ["Tống", "Kim"], MAU = ["#ffa85e", "#ff92ff"], CHUC = ["Binh sĩ", "Hiệu úy", "Thống lĩnh", "Phó tướng", "Đại tướng"];
 const LS_MOC = [[2, "Song sát"], [3, "Tam sát"], [4, "Tứ sát"], [5, "Ngũ sát"], [8, "Đại sát tứ phương"], [12, "Thiên hạ vô địch"], [20, "Độc Cô Cầu Bại"]]; // mốc liên sát: [mạng, tên]
@@ -149,7 +149,7 @@ export const TongKim = {
   // Càn Khôn (hot), module Chiến báo (CB — tkchienbao.js), kết quả đã báo (kqKhoa), lúc tự về Biện Kinh (raLuc), bẫy (bayKhoa / bayTrong), World đã cho về
   // Biện Kinh (veW)
   D: null, _dP: null, _dLoi: 0, lech: 0, buffs: new Map(), hot: null, CB: null, _cbP: null, _cbLoi: 0, _cbCho: null, kqKhoa: null, raLuc: 0, daRa: false, raKhoa: 0, _raBao: 0,
-  bayKhoa: 0, bayTrong: false, veW: null, _vaoThu: 0,
+  bayKhoa: 0, bayTrong: false, veW: null,
 
   laTo() { return !!(this.mo && this.w && this.st && this.w.zone.id === this.mo.bai); },
   // trận thật (chiến trường TK_BAI — loai "tran") | bãi thử ("thu")
@@ -196,7 +196,7 @@ export const TongKim = {
   moPhong(m) {
     if (!m || !m.mo) {
       const co = !!this.st, w = this.w; this.mo = null; this.roi();
-      if (w && laZoneTk(w.zone)) return this.veBienKinh("Trận Tống Kim kết thúc rồi — về Biện Kinh đi, đừng đứng đây.");
+      if (w && laZoneTk(w.zone)) return this.veBienKinh("Trận Tống Kim đã kết thúc — mời về Biện Kinh.");
       if (co && this.api && this.api.taiLai) this.api.taiLai();
       return;
     }
@@ -204,10 +204,10 @@ export const TongKim = {
     this.mo = { bai, moi: m.moi ? 1 : 0, chung: m.chung ? 1 : 0, loai: m.loai === "tran" || bai === TK_BAI ? "tran" : "thu" };
     if (this.mo.loai === "tran") this.napDuLieu();
     // trận thật: máy chủ không nhận mình (chưa báo danh trận này / khác nhân vật / trận đã xong mà chưa từng vào — tkVao trả "tkMo" kèm khong)
-    if (m.khong && this.w && this.w.zone.id === bai) { this.roi(); return this.veBienKinh("Ngươi chưa báo danh trận Tống Kim này — về Biện Kinh đi (báo danh ở Mộ binh quan)."); }
+    if (m.khong && this.w && this.w.zone.id === bai) { this.roi(); return this.veBienKinh("Ngươi chưa báo danh trận Tống Kim này — mời về Biện Kinh (báo danh ở Mộ binh quan)"); }
     if (this.st && !this.duocVao(this.w)) { // phòng mở lại ở bãi khác / không cho mình
       this.roi();
-      if (this.w && laZoneTk(this.w.zone)) return this.veBienKinh("Trận Tống Kim kết thúc rồi — về Biện Kinh đi, đừng đứng đây.");
+      if (this.w && laZoneTk(this.w.zone)) return this.veBienKinh("Trận Tống Kim đã kết thúc — mời về Biện Kinh.");
       if (this.api.taiLai) this.api.taiLai();
       return;
     }
@@ -240,7 +240,7 @@ export const TongKim = {
       ttBot: (id, cg, cm, hl) => this.gui.st.push(hl > 0 ? [id, cg, cm, hl] : [id, cg, cm]),
       danhNguoi: (ten, d, ref, st) => Net.wsGui({ t: "tkn", ai: ten, v: so(d.v), crit: d.crit ? 1 : 0, ...(st ? { st } : d.cold > 0 ? { st: { cm: 27 } } : {}), src: ref || "" }),
       hoiNguoi: (ten, id, lv, bot) => Net.wsGui({ t: "tkHoiNg", b: "#" + bot, ai: ten, id, lv }) }; // chủ trận: bot hồi máu người cùng phe máy khác
-    this.st = st; this.p = null; this.vaoLuc0 = performance.now(); this.tinLuc = 0; this.rows = new Map(); this.cho = []; this.snap = new Map(); this._snapQ = null; this._snapDang = false; this.pheNguoi = new Map(); this.snKey = ""; this.hoiSinhLuc = 0; this.kk = [];
+    this.st = st; this.p = null; this.vaoLuc0 = performance.now(); this.tinLuc = 0; this.rows = new Map(); this.cho = []; this.snap = new Map(); this.pheNguoi = new Map(); this.snKey = ""; this.hoiSinhLuc = 0; this.kk = [];
     this.kqKhoa = null; this.raLuc = 0; this.daRa = false; this.raKhoa = 0; this.bayKhoa = 0; this.bayTrong = false; this.hot = null; this.buffs.clear(); this._cbCho = null; this.tinDa = 0;
     w.tk = st; w.tkBuffs = this.buffs; w.suKien = true; w.phanThan = [];
     w.mobs = w.mobs.filter((m) => m.tkb || m.tkn); // quái thường của bãi bỏ (bãi thử)
@@ -248,7 +248,7 @@ export const TongKim = {
     w.refreshStats(false); // trạng thái vật phẩm Tống Kim / chức trong trận có tác dụng từ giờ (World.bonus)
     if (tran) { this.napDuLieu(); this.napCB(); } // vào trận thật: máy chủ cho rời tổ đội (may-chu/tong-kim.js tkVao)
     this.xinVao();
-    this.api.msg(tran ? "Chiến trường Tống Kim — đang vào trận… đứng yên chờ." : "Bãi thử Tống Kim — đang vào trận… đứng yên chờ.", "#ffd54a");
+    this.api.msg(tran ? "Chiến trường Tống Kim — đang vào trận…" : "Bãi thử Tống Kim — đang vào trận…", "#ffd54a");
   },
   // "tkVao": gửi lúc vào bãi; kênh tức thời chưa mở / chưa có trạng thái thì tick gửi lại mỗi 2 giây
   xinVao() { this.vaoLuc = performance.now(); Net.wsGui({ t: "tkVao", o: this.api.o(), dt: this.api.dt() ? 1 : 0 }); },
@@ -287,17 +287,6 @@ export const TongKim = {
     const w = this.w, st = this.st;
     if (!p || !w || !st || !this.mo || w.zone.id !== p.bai) return;
     this.p = p; this.tinLuc = performance.now(); st.lan++;
-    // gộp hàng đủ điểm (10 trường, máy chủ gửi 1 lần/giây khi đông) vào hàng nhẹ (7 trường): bảng Chiến báo vẫn thấy đủ điểm, vị trí trường giữ nguyên
-    if (Array.isArray(p.ng)) {
-      const M = this._ngDiem || (this._ngDiem = new Map()), co = new Set();
-      p.ng = p.ng.map((r) => {
-        if (!Array.isArray(r)) return r;
-        co.add(r[0]);
-        if (r.length >= 10) { M.set(r[0], r); return r; }
-        return M.has(r[0]) ? M.get(r[0]) : r;
-      });
-      for (const k of [...M.keys()]) if (!co.has(k)) M.delete(k); // bỏ tên đã rời phòng
-    }
     if (+p.gio > 0) this.lech = +p.gio - Date.now(); // giờ máy chủ (đếm giờ khai chiến / còn lại / về Biện Kinh)
     const me = this.api.ten(), phe = p.phe | 0;
     if (p.loai) st.tran = p.loai === "tran";
@@ -307,11 +296,10 @@ export const TongKim = {
     // doanh 2 phe: bãi thử — tâm vòng an toàn (máy chủ gửi); trận thật — giữa đại doanh 2 phe (gói bản đồ — hướng tiến / lui của bot, Trợ Thủ)
     if (st.tran) { if (!st.D && this.D) st.D = this.D; st.trai = st.D ? st.D.phe.map((P) => P.dai.tam) : p.trai || null; if (st.trai && !(st.trai[0] && st.trai[1])) st.trai = null; }
     else { st.trai = p.trai; st.R = p.R || 220; }
-    if (phe !== st.phe || !st.daBao) { st.daBao = 1; st.phe = phe; st._dich = null; this.api.msg(`${st.tran ? "Chiến trường" : "Bãi thử"} Tống Kim: ngươi ở phe ${PHE[phe]}`, MAU[phe]); }
+    if (phe !== st.phe || !st.daBao) { st.daBao = 1; st.phe = phe; st._dich = null; this.api.msg(`${st.tran ? "Chiến trường" : "Bãi thử"} Tống Kim: bạn ở phe ${PHE[phe]}`, MAU[phe]); }
     const chu = p.chu === me;
     if (chu !== st.chu) this.doiChu(chu);
-    // HOIST-NO-CHANG5: chuỗi JSON của chucHs cũ chỉ tính 1 lần lúc gán (st._chucHsChuoi), không stringify lại mỗi lần capNhat; ngữ nghĩa giữ nguyên (so chuỗi như cũ, gán st.chucHs vô điều kiện).
-    if (Array.isArray(p.chucHs) && Array.isArray(p.chucHs[0])) { const moi = JSON.stringify(p.chucHs); const cu = st._chucHsChuoi !== undefined ? st._chucHsChuoi : JSON.stringify(st.chucHs || null); st.chucHs = p.chucHs; st._chucHsChuoi = moi; if (cu !== moi) w.refreshStats(false); } // [sinh lực %, kháng %] theo chức (cau-hinh chucMau / chucThu)
+    if (Array.isArray(p.chucHs) && Array.isArray(p.chucHs[0])) { const cu = JSON.stringify(st.chucHs || null); st.chucHs = p.chucHs; if (cu !== JSON.stringify(p.chucHs)) w.refreshStats(false); } // [sinh lực %, kháng %] theo chức (cau-hinh chucMau / chucThu)
     // tin trong trận (máy chủ D.tin — Nguyên soái ra / bị hạ, sắp hết giờ…): [[mã, câu, màu]] — chỉ câu mới; báo trước câu "Về Biện Kinh sau … giây" của
     // capNhatTran (anh 06/11 hạ Nguyên soái là kết thúc ngay: "Nguyên Soái … bị hạ" -> "Trận … kết thúc" -> "Về Biện Kinh sau 30 giây")
     for (const r of Array.isArray(p.tin) ? p.tin : []) if (Array.isArray(r) && +r[0] > (this.tinDa | 0)) { this.tinDa = +r[0]; this.api.msg(String(r[1] || ""), typeof r[2] === "string" ? r[2] : "#ffd54a"); }
@@ -319,7 +307,6 @@ export const TongKim = {
     if (p.mb) st.mauBot = p.mb; // nhân vật mẫu cho bot (anh 09/11 — tkbot.js tkTaoBot)
     if (p.b) this.datBot(p.b, p.vt);
     if (p.bi) this.datBinh(p.bi);
-    if (Array.isArray(p.vtN)) this.datVtN(p.vtN); // vị trí người trong trận cho "bóng ma" (H2) — máy chủ gửi 1 lần/giây kèm bản đủ điểm
     if (p.sn) this.datSnap(p.sn);
     if (p.hp) this.datMau(p.hp); else if (p.hd) this.datMau(p.hd); // hp: đủ (≤ 1 lần / giây), hd: chỉ dòng đổi từ lần trước (trận thật)
     this.datNguoi(p.ng || []);
@@ -340,7 +327,7 @@ export const TongKim = {
   // đổi pha: báo danh -> câu chờ khai chiến (khai chiến / kết thúc: tin trong trận của máy chủ); bỏ mục tiêu đang nhắm
   doiPha(cu, moi, p) {
     const w = this.w;
-    if (moi === "bd") this.api.msg(`Chiến trường Tống Kim: đang báo danh — khai chiến sau ${mmss((+p.kc || 0) - this.gioSv())}. Chưa khai chiến thì đừng hòng ra khỏi đại doanh.`, "#ffd54a");
+    if (moi === "bd") this.api.msg(`Chiến trường Tống Kim: đang báo danh — khai chiến sau ${mmss((+p.kc || 0) - this.gioSv())}. Chưa khai chiến thì chưa ra khỏi đại doanh được`, "#ffd54a");
     if (cu && w.player.target && (w.player.target.tkb || w.player.target.tkn)) w.player.target = null;
   },
   // hết trận: Chiến báo kết quả (tkchienbao.js ChienBao.ketQua — module chưa tải xong thì gọi khi xong) + giờ về Biện Kinh (máy chủ p.ra; raSau giây sau
@@ -349,7 +336,7 @@ export const TongKim = {
     const ket = p.ket || {}, now = this.gioSv();
     this.raLuc = +p.ra > 0 ? +p.ra : +ket.ra > 0 ? +ket.ra : (+p.ketLuc > 0 ? +p.ketLuc : now) + (+p.raSau > 0 ? +p.raSau : RA_SAU) * 1000;
     // thưởng đã ghi lúc máy chủ kết thúc trận (may-chu/tong-kim.js traoThuong), nhịp kế tiếp đưa vào túi — không phải chờ về Biện Kinh (soát đầu-cuối 06/11)
-    this.api.msg(`Về Biện Kinh sau ${Math.max(1, Math.round((this.raLuc - now) / 1000))} giây — thưởng cuối trận (người đủ điểm trận) đã gửi vào hành trang, coi mà nhận.`, "#ffd54a");
+    this.api.msg(`Về Biện Kinh sau ${Math.max(1, Math.round((this.raLuc - now) / 1000))} giây — thưởng cuối trận (người đủ điểm trận) đã gửi vào hành trang`, "#ffd54a");
     if (this.CB) this.goiCB("ketQua", ket, this.ctxCB()); else { this._cbCho = ket; this.napCB(); }
   },
   // đổi chủ trận: mình nhận -> não bot + quân chạy ở máy mình từ chỗ đang vẽ; mình thôi -> vẽ theo vị trí chủ mới báo
@@ -359,7 +346,7 @@ export const TongKim = {
     // máy không chạy não: vẽ đủ bùa (tkNaoMoi), động tác đánh theo tốc chiêu chính (tkTaoBot atkDur0 — não cũ có thể để lại độ dài đòn bùa / bị chậm)
     for (const e of st.bots.values()) { e.buf = []; e.path = null; e.ngoai = !chu; if (chu && e.alive) w.tkNaoMoi(e); else if (!chu) { e.bl = e.buaDs || null; if (e.atkDur0) e.atkDur = e.atkDur0; } }
     for (const e of st.binh.values()) { e.buf = []; e.path = null; e.goal = null; e.ngoai = !chu; e.B = null; e._tuyen = null; if (e.act === "attack" || e.act === "walk") w.setAct(e, "stand"); }
-    if (chu && (!st.tran || this.api.qt())) this.api.msg(`${st.tran ? "Chiến trường" : "Bãi thử"} Tống Kim: máy ngươi đang chạy não bot${st.tran ? " + quân" : ""} (chủ trận)`, "#9fd8ff");
+    if (chu && (!st.tran || this.api.qt())) this.api.msg(`${st.tran ? "Chiến trường" : "Bãi thử"} Tống Kim: máy bạn đang chạy não bot${st.tran ? " + quân" : ""} (chủ trận)`, "#9fd8ff");
   },
   // danh sách bot [id, tên, phe, phái, giới, cấp, hạt giống, máu tối đa] (+ vt [[id, x, y]]): thêm con mới vào hàng chờ dựng, bỏ con không còn
   datBot(rows, vt) {
@@ -395,42 +382,20 @@ export const TongKim = {
       L.forEach((e, i) => { e.doi = Math.floor(i / NHOM); const k = phe * 1000 + e.doi; if (!st.nhom.has(k)) st.nhom.set(k, []); st.nhom.get(k).push(e); });
     }
   },
-  // bản chụp nhân vật người trong trận (may-chu/phan-than.js chup): chỉ số để tính chiêu họ phát lại trúng mình + phòng thủ bản chọn mục tiêu.
-  // Tính tkChiSo theo lát, ngân sách 8ms/lát — vào trận 170 người mà tính 1 lúc trong nhịp WS thì treo màn hình (27/11/2026).
+  // bản chụp nhân vật người trong trận (may-chu/phan-than.js chup): chỉ số để tính chiêu họ phát lại trúng mình + phòng thủ bản chọn mục tiêu
   datSnap(sn) {
-    if (!this._snapQ) this._snapQ = new Map();
+    const w = this.w, P = w.P;
     for (const [ten, S] of Object.entries(sn || {})) {
       if (!S || ten === this.api.ten()) continue;
       const k = JSON.stringify(S).length + "|" + (S.lvl | 0); const cu = this.snap.get(ten); if (cu && cu.k === k) continue;
-      this._snapQ.set(ten, { S, k });
-    }
-    if (!this._snapDang) { this._snapDang = true; this._bomSnap(); }
-  },
-  _bomSnap() {
-    const q = this._snapQ;
-    if (!q || !q.size || q !== this._snapQ) { this._snapDang = false; return; }
-    const w = this.w, P = w.P, t0 = performance.now();
-    for (const [ten, job] of q) {
-      q.delete(ten);
-      const cu = this.snap.get(ten);
-      if (cu && cu.k === job.k) continue;
       try {
-        const S = job.S;
         const sex = S.sex === "f" ? "f" : "m", series = S.series | 0;
         const start = S.start && S.start.str != null ? S.start : (P.chr.start || []).find((s) => s.series === series && s.sex === (sex === "f" ? 1 : 0)) || { str: 0, dex: 0, vit: 0, eng: 0 };
         const H = { name: S.name || ten, lvl: S.lvl || 1, sex, series, fac: S.fac ?? null, start, attr: S.attr || {}, equip: S.equip || {}, skills: S.skills || {}, looks: { ...(S.looks || {}), horse: 0 }, oChieu: S.oChieu || {}, danh: S.danh || {} };
-        const A = w.tkChiSo(H); A.p.tkRef = ten; A.k = job.k;
+        const A = w.tkChiSo(H); A.p.tkRef = ten; A.k = k;
         this.snap.set(ten, A);
       } catch (err) { console.warn("Tống Kim — chỉ số", ten, err); }
-      if (performance.now() - t0 > 8) break;
     }
-    if (q.size && q === this._snapQ) {
-      // Lát kế: rAF (tab đang xem) + hẹn giờ dự phòng 120ms (tab ẩn / rAF không chạy) — chỉ lát mới nhất chạy (mã lần).
-      const id = (this._snapLan = (this._snapLan | 0) + 1);
-      const go = () => { if (id === this._snapLan) this._bomSnap(); };
-      if (typeof requestAnimationFrame === "function" && typeof document !== "undefined" && document.visibilityState === "visible") requestAnimationFrame(go);
-      setTimeout(go, 120);
-    } else this._snapDang = false;
   },
   // máu bot / quân [id, máu, máu tối đa, chết, lần hồi sinh]: chết -> ngã; lần hồi sinh đổi -> sống lại (chủ trận đặt chỗ: bot ở doanh / hậu doanh, lính
   // bậc 1 ở chỗ sinh — dòng "bi" mới nhất). Trận thật: "hp" đủ hoặc "hd" chỉ dòng đổi — cùng dạng
@@ -557,12 +522,7 @@ export const TongKim = {
     const st = this.st, w = this.w;
     for (const n of st.nguoi.values()) {
       const o = w.others.get(n.name);
-      if (!o) {
-        // Bóng ma 30/11/2026 (H2): hiện diện vắng nhưng máy chủ còn vị trí mới (vtN ≤ 3 giây) thì proxy bám theo vị trí đó — mục tiêu vẫn chọn/đánh được, thân vẽ qua bóng ma others (ghostOthers). Hết mới thì như cũ: coi như vắng.
-        const g = this.vtNguoi && this.vtNguoi.get(n.name);
-        if (g && Date.now() - g.at <= 3000) { n.x = g.x; n.y = g.y; if (g.hp >= 0) n.hp = g.hp; n.alive = (n.hp ?? 100) > 0; n.an = false; continue; }
-        n.alive = false; continue;
-      }
+      if (!o) { n.alive = false; continue; }
       // đang ẩn thân (Ngự Tuyết Ẩn — world.js AN_BL, anh 12/11 "vào tống kim k có tác dụng"): như JX1 — không ai chọn làm mục tiêu được (mình, Trợ Thủ, bot, đạn bám), nhưng
       // vẫn trúng chiêu diện / đạn bay qua (rà soát 12/11: trước coi như vắng — đánh không trúng được)
       n.x = o.x; n.y = o.y; n.dir = o.dir; n.hp = o.hp ?? 100; n.alive = n.hp > 0 && o.act !== "die"; n.an = !!o.an;
@@ -577,40 +537,6 @@ export const TongKim = {
         n.res = Object.fromEntries(KHANG_5.map((k) => [k, khangThat(n.resGoc[k], n.resCap[k])])); n.def = Math.max(0, +kd[10] || 0);
       }
     }
-  },
-  // Vị trí người trong trận từ máy chủ (phat — vtN, 1 lần/giây): [tên, x, y, giờ máy chủ, hp%] — cho "bóng ma" khi kênh hiện diện thưa/rớt. Giữ hướng cũ (vtN không mang hướng — updateOther tự hướng theo đường đi lúc di chuyển).
-  datVtN(vtN) {
-    if (!this.vtNguoi) this.vtNguoi = new Map();
-    const bay = Date.now();
-    for (const r of vtN) {
-      if (!Array.isArray(r) || typeof r[0] !== "string" || typeof r[1] !== "number" || typeof r[2] !== "number") continue;
-      const cu = this.vtNguoi.get(r[0]);
-      this.vtNguoi.set(r[0], { x: r[1], y: r[2], at: typeof r[3] === "number" ? r[3] : bay, hp: typeof r[4] === "number" ? r[4] : -1, dir: cu ? cu.dir : 2 });
-    }
-    if (this.vtNguoi.size > 400) for (const [ten, g] of this.vtNguoi) if (bay - g.at > 10000) this.vtNguoi.delete(ten); // dọn tên đã rời trận
-  },
-  // Bóng ma Tống Kim 30/11/2026 (H2): dựng bản ghi hiện diện cho người trong trận mà nhịp the-gioi.js không mang tới (mốc thưa/rớt) — setOthers vẽ thân qua nội suy mốc như người thật, hiệu ứng chiêu (chieu) cũng thấy lại vì goc có trong others. Khi hiện diện trở lại, cùng tên nên cùng entry others, không nhấp nháy. Chỉ dùng vị trí vtN còn mới (≤ 3 giây) + snapshot đã có; ngoại hình lấy từ bản chụp trận (A.H.looks), giới tính ưu tiên entry others cũ (đúng mã hóa đã chạy). Người tàng hình không bao giờ có vtN (máy chủ loại ở phat) nên không lộ. Bóng ma là dự phòng — mọi lỗi đều trả về danh sách gốc, không vỡ nhịp.
-  ghostOthers(ai) {
-    try {
-      const st = this.st, w = this.w;
-      if (!st || !st.nguoi || !this.vtNguoi || !this.vtNguoi.size) return ai;
-      const co = new Set((Array.isArray(ai) ? ai : []).map((s) => s && s.name));
-      const tenMinh = this.api && this.api.ten ? this.api.ten() : null;
-      const ra = Array.isArray(ai) ? ai.slice() : [];
-      const bay = Date.now();
-      for (const [ten, n] of st.nguoi) {
-        if (ten === tenMinh || co.has(ten)) continue;
-        const g = this.vtNguoi.get(ten);
-        if (!g || bay - g.at > 3000) continue;
-        const A = this.snap.get(ten);
-        if (!A || !A.H || !A.H.looks) continue;
-        const cu = w && w.others ? w.others.get(ten) : null;
-        if (cu && cu.an) continue; // đang ẩn thân (entry cũ còn cờ an): không dựng bóng ma — không lộ người ẩn
-        const hp = g.hp >= 0 ? g.hp : (cu ? (cu.hp ?? 100) : 100);
-        ra.push({ name: ten, sex: (cu && cu.sex) || A.H.sex || "m", lvl: A.H.lvl || 1, fac: A.H.fac ?? null, look: A.H.looks, hp, mp: 100, tr: [[g.at, g.x, g.y, g.dir | 0, hp <= 0 ? "die" : "stand", 0, 1, 0]] });
-      }
-      return ra;
-    } catch (e) { return ai; }
   },
   // bot + quân NPC phe kia + người phe kia -> World.mobs; bot + quân phe mình -> World.dongMinh
   xep() {
@@ -674,9 +600,8 @@ export const TongKim = {
       if (ldist(goc.x, goc.y, w.player.x, w.player.y) > XA) continue;
       const pt = [px - x + goc.x, py - y + goc.y], s = db[sk], k = w.P.vc && w.P.vc.sk(sk); if (!s || !k) continue;
       const kind = kindOf(s, db);
-      if (kind === "buff") { if (k.pre) w.vfxAt(k.pre, null, goc, 0); continue; } // 7-hieu-ung-chieu: hinh van cong cua bua loi cho MOI nguoi ra chieu, khong chi bot mau (ban cu: nguoi that dung bua thi may khac khong thay gi)
+      if (kind === "buff") { if (k.pre && goc.tkb) w.vfxAt(k.pre, null, goc, 0); continue; } // bot dùng bùa lợi (tkbot.js tkBua — anh 06/11): chỉ hình vận công
       if (kind !== "attack" && kind !== "curse") continue;
-      if (kind === "attack" || kind === "curse") { if (typeof src === "string" && src[0] !== "#" && w.ghiDanhMinh) w.ghiDanhMinh(src); if (w.anHieuUngNguoi() && tgt !== me) continue; } // chặng A (H2): ẩn hiệu ứng người khác, giữ chiêu nhắm vào mình + bùa lợi (nhánh trên); vẫn ghi kẻ đánh mình
       // người phe kia mang cờ pv (bản mới — anh 12/11): máy họ đã tự tính trúng mình và gửi "tkt" -> ở đây chỉ vẽ (máy chủ trận: mang tkA ao để bot thấy vùng chiêu mà né)
       if (phe !== st.phe && pv === 1 && src[0] !== "#") {
         if (w.P.vc.warm) w.P.vc.warm(sk);
@@ -717,8 +642,8 @@ export const TongKim = {
     if (!this.laTo() || !Array.isArray(k)) return;
     const [a, b, ph, d] = k, me = this.api.ten();
     this.kk = [...this.kk, [Date.now(), a, b, ph, d]].slice(-5);
-    if (a === me) this.api.msg(`Ngươi hạ ${b} +${d} điểm`, MAU[ph | 0]);
-    else if (b === me) this.api.msg(`Ngươi bị ${a} hạ`, "#ff8a80");
+    if (a === me) this.api.msg(`Bạn hạ ${b} +${d} điểm`, MAU[ph | 0]);
+    else if (b === me) this.api.msg(`Bạn bị ${a} hạ`, "#ff8a80");
   },
   // mình trọng thương trong trận (World.onTkChet): báo người / bot vừa đánh mình (≤ 15 giây). Anh 13/11 tối: không tự đứng dậy sau 8 giây nữa — bảng trọng thương
   // của trận (main.js tkChetBox) bấm "Về doanh trại" thì hồi sinh (hoiSinhNgay); 30 giây không bấm (bảng bị đóng…) thì tự hồi sinh — khỏi kẹt
@@ -730,7 +655,7 @@ export const TongKim = {
     Net.wsGui({ t: "tkChet", tu: d || "" });
     this.hoiSinhLuc = performance.now() + Math.max(30, hs * 3) * 1000; // dự phòng: không bấm bảng trọng thương
     if (st.tran) w.tkQuay = [w.player.x, w.player.y, w.time]; // Trợ Thủ: hồi sinh xong ra cổng hậu doanh rồi về chỗ vừa ngã (tkbot.js tkTuRa)
-    this.api.msg(`Ngươi bị trọng thương — bấm "Về doanh trại" để hồi sinh ở ${st.tran ? "hậu doanh" : "doanh trại"} phe ${PHE[st.phe]} — hiệu quả các loại hoàn đã mất, dùng lại đi, đừng quên.`, "#ff8a80");
+    this.api.msg(`Bạn bị trọng thương — bấm "Về doanh trại" để hồi sinh ở ${st.tran ? "hậu doanh" : "doanh trại"} phe ${PHE[st.phe]} — hiệu quả các loại hoàn đã mất, phải dùng lại`, "#ff8a80");
   },
   hoiSinh() {
     const w = this.w, p = w.player, c = this.diemDoanh(this.st.phe);
@@ -738,7 +663,7 @@ export const TongKim = {
     p.jump = null; p.dash = null; p.queueAt = p.queueSelf = null; // khinh công / lướt dở lúc chết (anh 16/11 "vẫn hồi sinh tại chỗ" — jumpTick kéo về đường nhảy cũ)
     w.teleport(c[0], c[1]); w.setAct(p, "stand"); this.hoiSinhLuc = 0; w.tkDon = null;
     // vừa hồi sinh: cổng ra hậu doanh khóa giayHoiSinh() giây (anh 13/11 tối "về đại doanh 8 giây sau được ra" — Trợ Thủ cũng phải chờ, không lao ngay ra chỗ vừa ngã)
-    if (this.st && this.st.tran) { const hs = this.giayHoiSinh(); this.raKhoa = performance.now() + hs * 1000; this.api.msg(`Đã về hậu doanh — ${hs} giây sau mới được ra trận, đừng vội.`, "#9fd8ff"); }
+    if (this.st && this.st.tran) { const hs = this.giayHoiSinh(); this.raKhoa = performance.now() + hs * 1000; this.api.msg(`Đã về hậu doanh — ${hs} giây sau mới ra trận được`, "#9fd8ff"); }
     this.bayKhoa = performance.now() + 800; this.bayTrong = true; // vừa đặt ở hậu doanh: bẫy chỉ bắt khi bước vào lại
   },
   // ---------- bẫy (trận thật — mình; bot dùng bẫy ở máy chủ trận: tkbot.js tkRaHau / tkVe) ----------
@@ -753,17 +678,17 @@ export const TongKim = {
     const P = D.phe[st.phe ? 1 : 0], R = D.bayR, bd = st.pha === "bd";
     // chưa khai chiến (anh 12/11 "chưa khai chiến nhưng có thể bay ra ngoài"): ra khỏi doanh trại bằng bất cứ đường nào (chạy ngựa / máy giật nhảy qua dải bẫy
     // cổng, chiêu lướt…) -> kéo về như giẫm bẫy cổng
-    if (bd && !this.trongDoanh(st.phe, p.x, p.y)) return this.dichChuyen(ganNhat(P.cong.lui, p.x, p.y) || chonNgau(P.dai.diem), "Chưa khai chiến — đừng hòng ra khỏi doanh trại.");
+    if (bd && !this.trongDoanh(st.phe, p.x, p.y)) return this.dichChuyen(ganNhat(P.cong.lui, p.x, p.y) || chonNgau(P.dai.diem), "Chưa khai chiến — chưa ra khỏi doanh trại được");
     const cong = bd && (bayCham(P.cong.bay, p.x, p.y, R) >= 0 || (x0 != null && !this.bayTrong && doanCham(P.cong.bay, x0, y0, p.x, p.y, R))), ra = bayCham(P.ra.bay, p.x, p.y, R) >= 0, ve = bayCham(P.ve.bay, p.x, p.y, R) >= 0;
     if (!cong && !ra && !ve) { this.bayTrong = false; return; }
     if (this.bayTrong) return;
-    if (cong) return this.dichChuyen(ganNhat(P.cong.lui, p.x, p.y) || chonNgau(P.dai.diem), "Chưa khai chiến — đừng hòng ra khỏi doanh trại.");
+    if (cong) return this.dichChuyen(ganNhat(P.cong.lui, p.x, p.y) || chonNgau(P.dai.diem), "Chưa khai chiến — chưa ra khỏi doanh trại được");
     if (ra) {
       const con = (this.raKhoa || 0) - now; // vừa hồi sinh: chưa ra được (hoiSinh)
-      if (con > 0) { if (now - (this._raBao || 0) > 1500) { this._raBao = now; this.api.msg(`Vừa hồi sinh — còn ${Math.ceil(con / 1000)} giây nữa mới được ra khỏi hậu doanh, chờ đi.`, "#ffd54f"); } this._bayX = null; return; }
+      if (con > 0) { if (now - (this._raBao || 0) > 1500) { this._raBao = now; this.api.msg(`Vừa hồi sinh — còn ${Math.ceil(con / 1000)} giây nữa mới ra khỏi hậu doanh được`, "#ffd54f"); } this._bayX = null; return; }
       return this.dichChuyen(chonNgau(P.ra.toi), "Rời hậu doanh — ra đại doanh");
     }
-    if (ve) return this.dichChuyen(chonNgau(P.ve.toi), "Về hậu doanh — khu an toàn, Quân y bán thuốc, mua đi rồi hãy ra.");
+    if (ve) return this.dichChuyen(chonNgau(P.ve.toi), "Về hậu doanh — khu an toàn, Quân y bán thuốc");
   },
   // đặt mình tới điểm c (lệch ≤ 30, ô đi được): bỏ đường / mục tiêu (World.teleport), không tải lại bãi
   dichChuyen(c, cau) {
@@ -783,7 +708,7 @@ export const TongKim = {
     const giay = Math.max(1, Math.min(600, +o.giay || 180));
     this.datBuff(o.k, giay);
     Net.wsGui({ t: "tkBuff", k: o.k, giay });
-    this.api.msg(`${BUFF_TEN[o.k] || "Buff"}: ngươi và người cùng phe đứng gần nhận hiệu quả trong ${Math.round(giay / 60)} phút`, "#9fd8ff");
+    this.api.msg(`${BUFF_TEN[o.k] || "Buff"}: bạn và người cùng phe đứng gần nhận hiệu quả trong ${Math.round(giay / 60)} phút`, "#9fd8ff");
   },
   // "tkBuff" { k, giay, tu } của người cùng phe (máy chủ chỉ chuyển trong phòng, cùng phe): mình đứng trong BUFF_R quanh người đó thì nhận
   nhanBuff(m) {
@@ -791,7 +716,7 @@ export const TongKim = {
     const w = this.w, p = w.player, o = m.tu && w.others.get(m.tu);
     if (!o || p.hp <= 0 || ldist(p.x, p.y, o.x, o.y) > BUFF_R) return;
     this.datBuff(m.k, Math.max(1, Math.min(600, +m.giay || 180)));
-    this.api.msg(`${m.tu} dùng ${BUFF_TEN[m.k] || "vật phẩm"} — ngươi nhận hiệu quả trong ${Math.round((+m.giay || 180) / 60)} phút`, "#9fd8ff");
+    this.api.msg(`${m.tu} dùng ${BUFF_TEN[m.k] || "vật phẩm"} — bạn nhận hiệu quả trong ${Math.round((+m.giay || 180) / 60)} phút`, "#9fd8ff");
   },
   datBuff(k, giay) { this.buffs.set(k, Date.now() + giay * 1000); if (this.w) this.w.refreshStats(false); },
   // Càn Khôn Tạo Hóa Đan (tkHoi { v, giay }): hồi v sinh lực + v nội lực mỗi nửa giây trong giay giây (dùng lại thì tính lại từ đầu)
@@ -814,13 +739,8 @@ export const TongKim = {
 
   // ---------- mỗi khung (main.js hud) ----------
   tick() {
-    const now0 = performance.now();
-    // Vào bãi mà chưa có trạng thái phòng (tkMo tới lúc bãi đang tải / ganWorld chạy trước khi có mo — soát 18: không gọi vao() thì
-    // watchdog 15 giây dưới đây đuổi oan người đã báo danh về Biện Kinh): thử vào lại, tối đa 2 giây/lần, tới khi có st. Máy chủ từ chối
-    // (khong) thì moPhong xử lý ngay như cũ; không có trạng thái thì luật 20 giây dưới đây vẫn đuổi như cũ.
-    if (this.w && laZoneTk(this.w.zone) && !this.st && this.duocVao(this.w) && now0 - (this._vaoThu || 0) > 2000) { this._vaoThu = now0; this.vao(this.w); }
     // đứng ở chiến trường mà chưa vào được phòng (chưa báo danh / không còn trận — máy chủ không trả trạng thái) KHONG_TT: về Biện Kinh
-    if (this.w && laZoneTk(this.w.zone) && !this.laTo() && now0 - (this.vaoLuc0 || 0) > KHONG_TT) this.veBienKinh("Ngươi không có tên trong trận Tống Kim đang diễn ra — về Biện Kinh đi (báo danh ở Mộ binh quan).");
+    if (this.w && laZoneTk(this.w.zone) && !this.laTo() && performance.now() - (this.vaoLuc0 || 0) > KHONG_TT) this.veBienKinh("Ngươi không có tên trong trận Tống Kim đang diễn ra — mời về Biện Kinh (báo danh ở Mộ binh quan)");
     if (!this.laTo()) { if (this.el && this.el.style.display !== "none") { this.el.style.display = "none"; this.veLienSat(0); } return; }
     const now = performance.now(), st = this.st, w = this.w;
     if (this.p && now - this.tinLuc > 5000) this.p = null; // 5 giây không có trạng thái (kênh đứt / bị rơi khỏi phòng): xin vào lại
@@ -837,7 +757,7 @@ export const TongKim = {
     if (st.tran) {
       this.bay(now);
       // xong trận: raSau giây sau tự về Biện Kinh
-      if (st.pha === "xong" && this.raLuc && !this.daRa && this.gioSv() >= this.raLuc) { this.daRa = true; this.veBienKinh("Trận Tống Kim kết thúc rồi — về Biện Kinh đi, đừng đứng đây."); }
+      if (st.pha === "xong" && this.raLuc && !this.daRa && this.gioSv() >= this.raLuc) { this.daRa = true; this.veBienKinh("Trận Tống Kim đã kết thúc — mời về Biện Kinh."); }
     }
     this.tickBuff(now);
     this.ve();
@@ -872,39 +792,17 @@ export const TongKim = {
   },
 
   // ---------- bảng điểm (như bảng Phong Hỏa — dưới bản đồ nhỏ) ----------
-  ve(force) {
+  ve() {
     const p = this.p; if (!p) return;
-    // Bảng điểm chỉ cần 4 lần/giây (đo live 13/12/2026 đông bot): ve() chạy mỗi khung
-    // dựng chuỗi + thay innerHTML liên tục vừa tốn DOM/layout vừa thay nút Rời trận
-    // giữa mousedown/mouseup làm click rơi mất (nút bấm không rời được).
-    const _nowVe = performance.now();
-    if (!force && this.el && _nowVe - (this._veLuc || 0) < 250) return;
-    this._veLuc = _nowVe;
     if (!this.el) {
       this.el = document.createElement("div"); this.el.id = "tktt"; document.body.appendChild(this.el);
-      this.elNoi = document.createElement("div"); this.el.appendChild(this.elNoi);
-      // Nút Rời trận là node CỐ ĐỊNH ngoài phần innerHTML bị thay (13/12/2026):
-      // không bao giờ bị dựng lại giữa lúc bấm. Bắt pointerdown (không chờ click)
-      // + chặn lan xuống cảnh game (bấm nút không thành bấm đất chạy).
-      this.elRoi = document.createElement("div"); this.elRoi.className = "roi";
-      this.elRoi.innerHTML = `<span data-roi="1">Rời trận</span>`; this.elRoi.style.display = "none";
-      this.el.appendChild(this.elRoi);
-      this.elRoi.addEventListener("pointerdown", (e) => {
-        e.preventDefault(); e.stopPropagation();
-        const t = performance.now(); if (t - (this._roiLuc || 0) < 600) return; this._roiLuc = t;
-        if (this.api && this.api.roiTran) this.api.roiTran();
-      });
-      this.el.onclick = (e) => {
-        // bấm khung gọn / tiêu đề (chỉ điện thoại): đổi gọn ↔ đầy đủ (Huy 22:56 27/11/2026)
-        if (e.target.closest("[data-ttgon]") && document.body.classList.contains("dt")) { this.ttGon = this.ttGon === false; this.ve(true); return; }
-      };
+      // nút Rời trận (anh 13/11 lượt 86 "thêm nút thoát tống kim giữa chừng"): hỏi lại bằng khung của game rồi về Biện Kinh (api.roiTran — main.js)
+      this.el.onclick = (e) => { if (e.target.closest("[data-roi]") && this.api && this.api.roiTran) this.api.roiTran(); };
     }
     const st = this.st, me = p.me || [0, 0, 0, 0], song = [0, 0], tong = [0, 0];
-    const dt = document.body.classList.contains("dt");
-    let gonTxt = ""; // chữ khung gọn điện thoại: giờ + soái sắp ra
     for (const e of st.bots.values()) { tong[e.tkPhe]++; if (e.alive) song[e.tkPhe]++; }
     const dong = (n, v, c = "") => `<div class="d"><span>${n}</span><i class="${c}">${v}</i></div>`;
-    const chu = p.chu ? (p.chu === this.api.ten() ? "máy ngươi" : p.chu) : "—";
+    const chu = p.chu ? (p.chu === this.api.ten() ? "máy bạn" : p.chu) : "—";
     const t = Date.now(), kk = this.kk.filter((k) => t - k[0] < 8000).slice(-3).map((k) => `<div class="k"><span class="${k[3] ? "kim" : "song"}">${esc(k[1])}</span> hạ ${esc(k[2])} +${k[4]}</div>`).join("");
     // trận thật: pha + giờ (khai chiến sau / còn lại / về Biện Kinh), Nguyên soái 2 phe (chưa ra — ra sau / còn % máu / đã bị hạ), không hiện máy chủ trận /
     // khung hình (quản trị vẫn thấy)
@@ -917,76 +815,23 @@ export const TongKim = {
       tran = st.pha === "bd" ? dong("Khai chiến sau", mmss((+p.kc || 0) - now))
         : st.pha === "xong" ? dong("Kết quả", th != null ? `${PHE[th]} thắng` : "—", th != null ? (th ? "kim" : "song") : "") + dong("Về Biện Kinh", mmss(this.raLuc - now))
           : dong("Còn lại", mmss((+p.het || 0) - now)) + dong("Nguyên soái", `<span class="song">${ns(0)}</span> · <span class="kim">${ns(1)}</span>`) + (th != null ? dong("Hạ soái trước", PHE[th], th ? "kim" : "song") : "");
-      // khung gọn: giờ còn lại + soái phe nào sắp ra (chỉ phe chưa ra)
-      const gioTxt = st.pha === "bd" ? `khai chiến sau ${mmss((+p.kc || 0) - now)}` : st.pha === "xong" ? "đã xong" : `còn ${mmss((+p.het || 0) - now)}`;
-      const soaiSap = [0, 1].map((ph) => ({ ph, s: ns(ph) })).filter((o) => o.s.startsWith("sau "));
-      gonTxt = gioTxt + (soaiSap.length ? ` · Soái ${soaiSap.map((o) => `${PHE[o.ph]} ${o.s.slice(4)}`).join(" · ")}` : "");
     }
     const qt = !st.tran || this.api.qt();
-    const ngang = dt && document.body.classList.contains("dt-ngang");
-    const gon = dt && st.tran && this.ttGon !== false; // điện thoại + trận thật: mặc định gọn, bấm thì mở đầy đủ
-    const diem1 = `<div class="g1"><span class="song">Tống ${(p.diem || [0, 0])[0]}</span><span class="kim">${(p.diem || [0, 0])[1]} Kim</span></div>`;
-    const h = gon ? (ngang ? `<div class="tt-gon tt-diem" data-ttgon="1">${diem1}</div>` // màn ngang: dải điểm 1 dòng dưới bản đồ nhỏ, bấm mở đầy đủ (Huy 00:07 28/11/2026)
-      : `<div class="tt-gon" data-ttgon="1">${diem1}<div class="g2">${esc(gonTxt)} ▾</div></div>`)
-      : `<div class="tt"${dt ? ' data-ttgon="1"' : ""}>${st.tran ? "Chiến trường Tống Kim" : "Tống Kim — bãi thử"}${dt ? " ▴" : ""}</div>`
+    const h = `<div class="tt">${st.tran ? "Chiến trường Tống Kim" : "Tống Kim — bãi thử"}</div>`
       + `<div class="d"><span class="song">Tống ${(p.diem || [0, 0])[0]}</span><span class="kim">${(p.diem || [0, 0])[1]} Kim</span></div>` + tran
       + dong("Phe bạn", `<b class="${st.phe ? "kim" : "song"}">${PHE[st.phe]}</b>`)
       + dong("Bạn", `${me[0]} điểm · ${CHUC[me[3] | 0] || ""}`) + dong("Hạ / chết", `${me[1]} / ${me[2]}`)
       + (tong[0] + tong[1] ? dong("Bot sống", `${song[0]}/${tong[0]} · ${song[1]}/${tong[1]}`) : "") + (qt ? dong("Chủ trận", chu) + dong("Khung hình", `${this.api.fps()} / giây`) : "")
-      + (this.cho.length ? dong("Đang dựng bot — chờ đấy.", String(this.cho.length)) : "") + kk;
-    if (this.el.dataset.sig !== h) { this.el.dataset.sig = h; this.elNoi.innerHTML = h; }
-    // nút cố định: chỉ hiện khi đang trong trận thật và bảng không gọn; hết trận tự về Biện Kinh
-    const hienRoi = !!(st.tran && st.pha !== "xong" && !gon);
-    if (this.elRoi.style.display !== (hienRoi ? "" : "none")) this.elRoi.style.display = hienRoi ? "" : "none";
-    this.el.classList.toggle("gon", !!gon);
+      + (this.cho.length ? dong("Đang dựng bot", String(this.cho.length)) : "") + kk
+      + (st.tran && st.pha !== "xong" ? `<div class="roi"><span data-roi="1">Rời trận</span></div>` : ""); // hết trận: tự về Biện Kinh sau raSau giây
+    if (this.el.dataset.sig !== h) { this.el.dataset.sig = h; this.el.innerHTML = h; }
     if (this.el.style.display === "none") this.el.style.display = "";
-    const tl = performance.now();
+    const tl = performance.now(), dt = document.body.classList.contains("dt");
     if (!dt && this.api.duoiMM && tl - this.mmLuc > 300) { this.mmLuc = tl; const y = Math.round(this.api.duoiMM()) + 6; if (y > 6 && this.mmY !== y) { this.mmY = y; this.el.style.top = y + "px"; } }
-    // điện thoại: khung gọn neo dưới khung máu/nội lực/exp (.jx-stbar); bảng đầy đủ neo dưới cột nút phải (Tự đánh/AUTO/Zalo/khóa/bản đồ nhỏ — khỏi bị nút đè mất tiêu đề, khỏi bị vòng chiêu đè)
-    // đo 300 ms/lần, dự phòng 182 khi chưa dựng xong
-    if (dt) {
-      if (tl - this.ttTopLuc > 300 || !this._ttTopGon || this._ttNgang !== ngang) {
-        this.ttTopLuc = tl; this._ttNgang = ngang;
-        const sb = document.querySelector(".jx-stbar"), r = sb && sb.getBoundingClientRect();
-        this._ttTopGon = r && r.height ? Math.round(r.bottom) + 4 : 182;
-        let cot = 0;
-        for (const s of [".dt-tudanh", ".dt-auto", ".dt-zalo", ".dt-kat", ".dt-mm", ".dt-nutt"]) { const e = document.querySelector("#dt " + s); if (!e) continue; const b = e.getBoundingClientRect(); if (b.height) cot = Math.max(cot, b.bottom); }
-        this._ttTopMo = Math.max(this._ttTopGon, cot ? Math.round(cot) + 4 : this._ttTopGon);
-        if (ngang) { // màn NGANG: bảng đầy đủ thu nhỏ, neo ngay dưới bản đồ nhỏ + tên bãi, sát trái cụm nút phải (Huy 23:56 27/11/2026 — không để giữa màn)
-          let duoi = 0, trai = 0, phaiCot = 0;
-          for (const s of [".dt-mm", ".dt-bd"]) { const e = document.querySelector("#dt " + s); if (!e) continue; const b = e.getBoundingClientRect(); if (b.height) duoi = Math.max(duoi, b.bottom); }
-          for (const s of [".dt-tudanh", ".dt-auto", ".dt-zalo", ".dt-kat"]) { const e = document.querySelector("#dt " + s); if (!e) continue; const b = e.getBoundingClientRect(); if (b.height && b.width) { trai = trai ? Math.min(trai, b.left) : b.left; phaiCot = Math.max(phaiCot, b.right); } }
-          this._ttTopMoNgang = duoi ? Math.round(duoi) + 4 : this._ttTopMo;
-          // mép phải: sát trái cụm nút phải, nhưng không đè ô chiêu trên của vòng chiêu (ô trên có thể lấn trái hơn cụm nút)
-          let traiO = 0;
-          for (const o of document.querySelectorAll("#jxhud .jx-bot > .dt-o")) { const b = o.getBoundingClientRect(); if (b.height && b.width && b.top < 320) traiO = traiO ? Math.min(traiO, b.left) : b.left; }
-          const mePhai = Math.min(trai || Infinity, traiO || Infinity);
-          this._ttRightNgang = mePhai !== Infinity ? Math.max(0, Math.round(window.innerWidth - mePhai) + 4) : 106;
-          // dải gọn sát mép phải (Huy 11:06 29/11/2026) CHỈ khi đủ chỗ thật: cụm nút phải đã dời khỏi mép (màn thấp, cao <= 420px) để còn khe đặt dải gọn,
-          // và không có ô chiêu nào chồm vào dải y của dải gọn + nút Chiến báo (cho chạm tối đa 2px) — màn cao cụm nút ôm mép thì dải gọn giữ neo cũ, khỏi đè nút Tự đánh/AUTO/Zalo
-          if (gon) { this._ttRongGon = Math.round(this.el.getBoundingClientRect().width) || this._ttRongGon || 118; this._ttCaoGon = Math.round(this.el.getBoundingClientRect().height) || this._ttCaoGon || 23; }
-          const rongGon = this._ttRongGon || 118;
-          let dinhO = Infinity;
-          for (const o of document.querySelectorAll("#jxhud .jx-bot > .dt-o")) { const b = o.getBoundingClientRect(); if (b.height && b.width && b.top < 320 && b.right > window.innerWidth - 6 - rongGon && b.left < window.innerWidth - 6) dinhO = Math.min(dinhO, b.top); }
-          const dinhDay = this._ttTopMoNgang + (this._ttCaoGon || 23) + 2 + 26;
-          this._ttGonSatPhai = !!(phaiCot > 0 && phaiCot + 4 <= window.innerWidth - 6 - rongGon && dinhO >= dinhDay - 2);
-        }
-      }
-      // màn ngang: cả dải điểm lẫn bảng đầy đủ đều neo dưới bản đồ nhỏ (dọc: gọn neo dưới khung trạng thái, đầy đủ neo dưới cột nút phải)
-      const top = ((gon && !ngang) ? this._ttTopGon : (ngang ? (this._ttTopMoNgang || this._ttTopMo) : this._ttTopMo)) + "px";
-      if (this.el.style.top !== top) this.el.style.top = top;
-      if (ngang) {
-        // dải gọn: sát mép phải màn hình như bản đồ nhỏ (Huy 11:06 29/11/2026) CHỈ khi đo được đủ chỗ (_ttGonSatPhai) — dải y của nó không có ô chiêu nào nên không đè gì;
-        // bảng đầy đủ giữ neo cũ (sát trái cụm nút / ô chiêu) cho khỏi đè vòng chiêu lúc mở rộng; ghi neo đầy đủ ra dataset để nút BXH (tkchienbao.js) bám theo
-        this.el.dataset.rfull = String(this._ttRightNgang || 0);
-        const rg = (gon && this._ttGonSatPhai ? 6 : this._ttRightNgang) + "px"; if (this.el.style.right !== rg) this.el.style.right = rg;
-      }
-      else if (this.el.style.right) this.el.style.right = "";
-    }
   },
   // tóm tắt cho công cụ thử
   tomTat() {
-    const p = this.p, st = this.st; if (!this.laTo() || !p) return this.mo ? `${this.mo.loai === "tran" ? "Trận thật" : "Phòng thử"} mở ở bãi ${this.mo.bai} — chưa vào, bấm vào đi.` : "Chưa mở";
+    const p = this.p, st = this.st; if (!this.laTo() || !p) return this.mo ? `${this.mo.loai === "tran" ? "Trận thật" : "Phòng thử"} mở ở bãi ${this.mo.bai} — chưa vào` : "Chưa mở";
     const song = [0, 0], binh = [0, 0]; for (const e of st.bots.values()) if (e.alive) song[e.tkPhe]++;
     for (const e of st.binh.values()) if (e.alive) binh[e.tkPhe]++;
     const tran = st.tran ? ` · trận thật, ${st.pha === "bd" ? "báo danh" : st.pha === "xong" ? "đã xong" : "đang đánh"} · quân sống ${binh[0]} / ${binh[1]}${this.D ? "" : " · CHƯA có tong-kim.json"}` : "";
