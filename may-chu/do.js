@@ -387,7 +387,6 @@ const PQ = () => require("./phu-quy.js"); // Phú Quý Cẩm Hạp (như trên)
 const VAI = () => require("./vuot-ai.js"); // Vượt Ải (như trên)
 const VDE = () => require("./viem-de.js"); // Viêm Đế Bảo Tàng — mở Viêm Đế Bí Bảo (anh 04/11)
 const DTA = () => require("./da-tau.js"); // Dã Tẩu — hệ ngựa nhiệm vụ đang đòi (mua ở Mã phu — anh 10/11)
-const CSH = () => require("./chuyen-sinh.js"); // Chuyển sinh — đếm giết quái / rơi hồn trong gietQuai (nạp lúc dùng, như Dã Tẩu)
 const HE_TEN = ["Kim", "Mộc", "Thủy", "Hỏa", "Thổ"];
 const MCH = () => require("./minh-chu.js"); // nhiệm vụ Võ Lâm Minh Chủ — đếm quái nhiệm vụ giết quái (như trên)
 const PTH = () => require("./phan-than.js"); // Phân Thân (anh 05/11): có phân thân đang theo thì ủy thác không đo tốc độ (như trên)
@@ -764,37 +763,25 @@ function mpSoChuan(mpSo) {
 }
 function mpChuan(h) {
   h.mpSo = mpSoChuan(h.mpSo);
+  h.mpSo.vg = []; h.vongSang = 0; // gỡ vòng sáng dưới chân (Huy lệnh 13/12/2026): xóa sở hữu + lựa chọn vòng
   h.ngoaiTrang = (h.mpSo.nt.includes(h.ngoaiTrang | 0) ? h.ngoaiTrang | 0 : 0);
-  h.vongSang = (h.mpSo.vg.includes(h.vongSang | 0) ? h.vongSang | 0 : 0);
   h.vkSang = (h.mpSo.vk.includes(h.vkSang | 0) ? h.vkSang | 0 : 0);
 }
 // Tặng 1 món mỹ phẩm đã có trong bảng (điểm móc cho P2/P3 gọi — không tự tặng ở đây). Trả về món hoặc null.
 function tangMyPham(h, loai, id) {
-  const by = loai === "nt" ? MP_NT_BY : loai === "vg" ? MP_VG_BY : loai === "vk" ? MP_VK_BY : null;
+  const by = loai === "nt" ? MP_NT_BY : loai === "vk" ? MP_VK_BY : null; // "vg" (vòng dưới chân) đã gỡ 13/12/2026
   if (!by || !by.has(id | 0)) return null;
-  const so = mpSoChuan(h.mpSo), ds = loai === "nt" ? so.nt : loai === "vg" ? so.vg : so.vk;
+  const so = mpSoChuan(h.mpSo), ds = loai === "nt" ? so.nt : so.vk;
   if (!ds.includes(id | 0)) ds.push(id | 0);
   h.mpSo = so;
   return by.get(id | 0);
 }
-// ĐIỂM MÓC P2 — may-chu/chuyen-sinh.js xacNhan() gọi hàm này KHI chuyển sinh xong (đã gắn, 27/11/2026).
-// Đề xuất mặc định (Q7 đã chốt 13:57 ngày 27/11/2026: vẽ thêm mẫu riêng — mẫu thử Q7 chưa duyệt nên
-// vòng 8–10 TẠM không tặng mỹ phẩm): lần 1 -> 1 bộ ngoại trang theo phái (id = fac + 1); lần 2 -> vòng sáng 1;
-// lần 3 -> vũ khí sáng 1; lần 4–7 -> nốt vòng/vũ khí sáng còn lại (2, 3); lần 8–10 -> null (chờ mẫu Q7 duyệt).
-function myPhamChuyenSinh(h, lan) {
-  if ((lan | 0) === 1) { const id = (h.fac == null ? 0 : h.fac | 0) + 1, d = tangMyPham(h, "nt", id); return d ? { loai: "nt", id, ten: d.ten } : null; }
-  if ((lan | 0) === 2) { const d = tangMyPham(h, "vg", 1); return d ? { loai: "vg", id: 1, ten: d.ten } : null; }
-  if ((lan | 0) === 3) { const d = tangMyPham(h, "vk", 1); return d ? { loai: "vk", id: 1, ten: d.ten } : null; }
-  const them = { 4: ["vg", 2], 5: ["vk", 2], 6: ["vg", 3], 7: ["vk", 3] }[(lan | 0)];
-  if (them) { const d = tangMyPham(h, them[0], them[1]); return d ? { loai: them[0], id: them[1], ten: d.ten } : null; }
-  return null;
-}
 // ĐIỂM MÓC P3 — may-chu/boss-tg.js nhanThuong() gọi hàm này khi nhận thưởng Boss Hoàng Kim lần đầu (đã gắn, 27/11/2026).
-// Tỉ lệ thấp mặc định 5%/lần, tặng ngẫu nhiên 1 vòng/vũ khí sáng chưa có; đã có đủ thì không tặng gì.
+// Tỉ lệ thấp mặc định 5%/lần, tặng ngẫu nhiên 1 vũ khí sáng chưa có; đã có đủ thì không tặng gì.
 function myPhamBossHK(h) {
   if (Math.random() >= 0.05) return null;
   const so = mpSoChuan(h.mpSo);
-  const chua = [...[1, 2, 3].filter((id) => !so.vg.includes(id)).map((id) => ["vg", id]), ...[1, 2, 3].filter((id) => !so.vk.includes(id)).map((id) => ["vk", id])];
+  const chua = [1, 2, 3].filter((id) => !so.vk.includes(id)).map((id) => ["vk", id]); // vòng dưới chân đã gỡ 13/12/2026
   if (!chua.length) return null;
   const [loai, id] = chua[Math.floor(Math.random() * chua.length)];
   const d = tangMyPham(h, loai, id);
@@ -859,7 +846,21 @@ function chuan(h) {
   if (!h) return false;
   const truoc = JSON.stringify([h.bag, h.equip, h.looks, h.uN, h.ruong, h.tienRuong, h.ruongPhu, h.books, h.sachV, h.tuiTM, h.chongV]);
   h.uN = h.uN | 0;
-  h.reborn = Math.max(0, Math.min(10, h.reborn | 0)); // chuyển sinh: tối đa 10 lần — Huy quyết Q3 13:49 27/11/2026 (thay 3 vòng cũ); nhân vật cũ không có trường thì 0, không vỡ
+  // Gỡ chuyển sinh + vòng dưới chân (Huy lệnh 12:56 13/12/2026): nhân vật đã chuyển sinh về cấp 200
+  // bình thường, trừ đúng 10 tiềm năng/lần chuyển sinh cũ (điểm từ nguồn khác như Tẩy Tủy Kinh giữ nguyên),
+  // xóa nhiệm vụ/kiểu vòng/lựa chọn vòng; đồ/tiền/Xu/phái/chiêu/bang hội giữ nguyên. Đang làm nhiệm vụ
+  // chuyển sinh mà chưa chuyển sinh lần nào thì chỉ xóa nhiệm vụ, không tự nâng cấp. Chạy idempotent.
+  const rbCu = Math.max(0, Math.min(10, h.reborn | 0));
+  let goCs = false;
+  if (rbCu > 0) {
+    h.lvl = MAX_LEVEL;
+    h.exp = Math.min(Math.max(0, h.exp | 0), need(MAX_LEVEL) - 1);
+    h.tiemNangThem = Math.max(0, (h.tiemNangThem | 0) - 10 * rbCu);
+    h.pts = null; h.skPts = null; // tính lại điểm theo cấp 200 (client fixPoints / máy chủ diemDaDung)
+    goCs = true;
+  }
+  if (h.reborn || h.cs || h.vongKieu || h.vongKieuRd || h.vongSang) goCs = true;
+  h.reborn = 0; delete h.cs; delete h.vongKieu; delete h.vongKieuRd; h.vongSang = 0;
   const seen = new Set(), t0 = Date.now(), moKhoa = []; // moKhoa: tên món khóa có hạn vừa hết giờ (KBH_TAM)
   // nguồn gốc món (anh 18/11 tối): nhân vật chuẩn hóa lần đầu sau bản này (chưa có ngV) -> trang bị chưa có mã là đồ cũ ("cu"); đã có ngV mà vẫn gặp món
   // chưa có mã -> món vào túi / rương không qua chỗ tạo món nào đã gắn nguồn: "?" + nhật ký (khongRo)
@@ -940,7 +941,7 @@ function chuan(h) {
   if ((h.chongV | 0) < 3) { for (const L of [h.bag, h.ruong, ...(h.ruongPhu || []), ...(h.tuiTM ? [h.tuiTM] : [])]) for (const k of new Set(L.map((o) => o.k))) if (chongRieng(k)) donChongL(L, k); h.chongV = 3; }
   if (moKhoa.length) h.kbhMoTin = [...(Array.isArray(h.kbhMoTin) ? h.kbhMoTin : []), ...moKhoa].slice(-20); // nhịp (api.js) báo + gửi túi mới rồi xóa
   const ngMoi = !h.ngV; h.ngV = 1; // nguồn gốc món: đã gắn "cu" cho đồ có từ trước
-  return ngMoi || JSON.stringify([h.bag, h.equip, h.looks, h.uN, h.ruong, h.tienRuong, h.ruongPhu, h.books, h.sachV, h.tuiTM, h.chongV]) !== truoc;
+  return goCs || ngMoi || JSON.stringify([h.bag, h.equip, h.looks, h.uN, h.ruong, h.tienRuong, h.ruongPhu, h.books, h.sachV, h.tuiTM, h.chongV]) !== truoc;
 }
 
 // ---------- vật trên đất (25/10, anh: nhân vật phải đi tới chỗ rơi nhặt mới có — tự đánh thì tự đi nhặt) ----------
@@ -1272,8 +1273,6 @@ function gietQuai(h, ds, ctx) {
     // anh 18/11 — nhiệm vụ ngày lễ (nguon-su-kien.js demGiet): quái mình tự hạ ở bãi luyện công — như Sợi chỉ màu
     if (!va && !sat && !thuyen && !ptGiet && !ctx.ph && !khongRoi) { try { const nt = NSK().demGiet(h, 1); if (nt) (kq.tin = kq.tin || []).push(nt); } catch (e) { console.error("Nguồn sự kiện — nhiệm vụ ngày lễ:", e.message); } }
     if (!va && !sat && !thuyen) { const mt = MCH().giet(h, ctx, Z, id); if (mt) (kq.tin = kq.tin || []).push(...mt); } // nhiệm vụ Võ Lâm Minh Chủ: hạ đúng quái ở đúng bãi (cả tổ đội)
-    // Chuyển sinh (may-chu/chuyen-sinh.js demGiet): đếm quái ngang cấp bước 1; bước 2 thì trùm/tinh anh rơi Linh Hồn Chiến 40% qua roiDacBiet sẵn có
-    if (!va && !sat && !thuyen && !ptGiet && !ctx.ph && !khongRoi) { try { const cg = CSH().demGiet(h, { boss, ta, L }); if (cg) { if (cg.tin) (kq.tin = kq.tin || []).push(cg.tin); if (cg.roiHon) roiDacBiet(1, CSH().BANG_HON, its); } } catch (e) { console.error("Chuyển sinh — đếm giết:", e.message); } }
     if (VK) {
       if (VK.bhDam) congBh(ctx, h, "vuotAi", null, { dot: VK.bhDam }); // bang hội đợt 2: hết 1 đám Vượt Ải (1 người) — 4 / 8 / 10 theo đám
       if (VK.kn) { h.exp += VK.kn; kq.kn += VK.kn; kq.len += lenCap(h); }
@@ -1525,12 +1524,11 @@ function diemCo(h) {
   }
   return c;
 }
-// yêu cầu mặc: cấp, trùng sinh, giới tính, sức mạnh / thân pháp — anh 04/11 bỏ yêu cầu ngũ hành (reqSeries) / môn phái (fac): "để người chơi có thể
+// yêu cầu mặc: cấp, giới tính, sức mạnh / thân pháp (trùng sinh đã gỡ 13/12/2026) — anh 04/11 bỏ yêu cầu ngũ hành (reqSeries) / môn phái (fac): "để người chơi có thể
 // mang đồ thoải mái hơn". GIỐNG src/game/itemdb.js canWear
 function yeuCau(h, it) {
   const g = GOC[it.k] || {};
   if ((h.lvl || 1) < capYeuCau(it)) return `Cần đẳng cấp ${capYeuCau(it)}`;
-  if (g.reborn && (h.reborn | 0) < g.reborn) return `Cần trùng sinh ${g.reborn} lần`;
   if (g.sex && g.sex !== h.sex) return g.sex === "f" ? "Chỉ nữ mặc được" : "Chỉ nam mặc được";
   const c = g.str || g.dex ? diemCo(h) : null;
   if (g.str && c.str < g.str) return `Cần sức mạnh ${g.str}`;
@@ -1722,18 +1720,18 @@ function lam(h, b, key, tk) { // tk: tài khoản (api.js /api/do) — việc đ
       h.diemTk = co - gia * n;
       return { msg: `Mua ${n} ${x.n.trim()}: tốn ${gia * n} điểm Tống Kim (còn ${h.diemTk})` };
     }
-    case "chonMP": { // mỹ phẩm P4: chọn món ĐÃ SỞ HỮU (loai nt | vg | vk, id) — chỉ đổi ngoại hình, 0 chỉ số; không đụng nhánh yeuCau/P2/P3
+    case "chonMP": { // mỹ phẩm P4: chọn món ĐÃ SỞ HỮU (loai nt | vk, id; vòng vg đã gỡ 13/12/2026) — chỉ đổi ngoại hình, 0 chỉ số; không đụng nhánh yeuCau/P2/P3
       const loai = String(b.loai || ""), id = b.id | 0;
-      const by = loai === "nt" ? MP_NT_BY : loai === "vg" ? MP_VG_BY : loai === "vk" ? MP_VK_BY : null;
+      const by = loai === "nt" ? MP_NT_BY : loai === "vk" ? MP_VK_BY : null; // "vg" (vòng dưới chân) đã gỡ 13/12/2026
       if (!by) loi("Loại mỹ phẩm không có. Chọn lại đi.");
       if (!by.has(id)) loi("Món mỹ phẩm này không có. Chọn lại đi.");
       if (!mpSoChuan(h.mpSo)[loai].includes(id)) loi("Ngươi chưa có món này. Kiếm được rồi hãy chọn.");
-      if (loai === "nt") h.ngoaiTrang = id; else if (loai === "vg") h.vongSang = id; else h.vkSang = id;
+      if (loai === "nt") h.ngoaiTrang = id; else h.vkSang = id;
       return { msg: `Đã chọn ${by.get(id).ten}. Chỉ đổi ngoại hình, không cộng chỉ số.` };
     }
-    case "boMP": { // mỹ phẩm P4: bỏ chọn (loai nt | vg | vk) — ngoại hình về như đồ đang mặc
+    case "boMP": { // mỹ phẩm P4: bỏ chọn (loai nt | vk) — ngoại hình về như đồ đang mặc
       const loai = String(b.loai || "");
-      if (loai === "nt") h.ngoaiTrang = 0; else if (loai === "vg") h.vongSang = 0; else if (loai === "vk") h.vkSang = 0; else loi("Loại mỹ phẩm không có. Chọn lại đi.");
+      if (loai === "nt") h.ngoaiTrang = 0; else if (loai === "vk") h.vkSang = 0; else loi("Loại mỹ phẩm không có. Chọn lại đi.");
       return { msg: "Đã bỏ mỹ phẩm. Ngoại hình về như đồ đang mặc." };
     }
     case "dung": return dungVat(h, it, b, key, !!(tk && tk.admin)); // quản trị: thử món sự kiện ngoài ngày (anh 16/11 — Báo Đáp Ân Sư)
@@ -1796,7 +1794,6 @@ function lam(h, b, key, tk) { // tk: tài khoản (api.js /api/do) — việc đ
     case "doiHK": { // đổi đồ Hoàng Kim ở NPC (P3 — THIET-KE.md §2.3; chưa có nút NPC, chỉ có act máy chủ — gắn nút NPC là việc tiếp theo, xem P3-KET-QUA.md): 1 món xanh đủ dòng tối đa + 10.000.000 lượng -> 1 món HK cùng vị trí, đúng phái
       const PHI_HK = 10000000;
       if (!it || laHK(it.k)) loi("Không có món đồ xanh nào như vậy trong túi. Tìm lại đi.");
-      if ((h.reborn | 0) < 1) loi("Đổi đồ Hoàng Kim cần trùng sinh 1 lần. Trùng sinh xong hãy quay lại.");
       if (h.fac == null) loi("Ngươi chưa bái nhập phái nào cả. Bái nhập phái rồi hãy đổi.");
       const xHK = BY.get(it.k), gHK = GOC[it.k];
       if (!xHK || !gHK || xHK.t == null || xHK.t < 0 || xHK.t > 9) loi("Món này không đổi được đồ Hoàng Kim. Tìm món khác đi.");
@@ -2399,8 +2396,7 @@ function dungVat(h, it, b, key, qt = false) {
       bot(); h.pd.diem = (h.pd.diem | 0) + D.diem;
       return { msg: `Ngươi nhận được ${D.diem} điểm phúc duyên (có ${h.pd.diem})` };
     }
-    case "choHoangKim": { // Hoàng Kim Bảo Hạp / Vé số Hoàng Kim (quà mốc Dã Tẩu 6000 / 7000 / 8000): mở ra 1 món HK ngẫu nhiên đúng phái người mở — cần trùng sinh 1 lần (P3, THIET-KE.md §2.3; Q5 chưa chốt: cả 2 hộp đều ra món đúng phái, không phân biệt An Bang / Định Quốc)
-      if ((h.reborn | 0) < 1) loi(`${x.n.trim()}: cần trùng sinh 1 lần mới mở được. Cứ giữ lại, trùng sinh xong hãy mở.`);
+    case "choHoangKim": { // Hoàng Kim Bảo Hạp / Vé số Hoàng Kim (quà mốc Dã Tẩu 6000 / 7000 / 8000): mở ra 1 món HK ngẫu nhiên đúng phái người mở (P3, THIET-KE.md §2.3; trùng sinh đã gỡ 13/12/2026; Q5 chưa chốt: cả 2 hộp đều ra món đúng phái, không phân biệt An Bang / Định Quốc)
       if (h.fac == null) loi("Ngươi chưa bái nhập phái nào cả. Bái nhập phái rồi hãy mở hộp này.");
       const dsHK = hkTheoPhai(h.fac);
       if (!dsHK.length) loi("Phái của ngươi chưa có đồ Hoàng Kim. Tìm lại đi.");
@@ -2641,5 +2637,5 @@ function taoQua(h, q) {
 }
 
 // NOI: phần dùng chung cho may-chu/da-tau.js (Dã Tẩu)
-const NOI = { oTrong: oTrongTui, laTB, campPhai: (fac) => (fac == null ? 0 : PHAI_CAMP.get(+fac) || 0), CFG, BY, ZONES, FARM, THANH, BAI_NAY, capVao, need, MAX_LEVEL, lenCap, loi, ngayVN, tien, themChong, coMon, mayMan, vaoTui, mang: MANG, soThuoc, soThuocK, chongMax, laThuoc, xepChong, donChong, TIEN_MAX, ROWS, gieoDong, CHIA_XA, KBH_VV, KBH_TAM, CAU_KBH, KHONG_KHOA, CAU_TK, MAPS, FULL, tangMyPham, myPhamChuyenSinh, myPhamBossHK }; // chợ trời (may-chu/cho-troi.js): thuốc mang tối đa, gộp chồng, tiền tối đa; ROWS: sạp Hệ thống của Dã Tẩu dựng món; MAPS / FULL: bảng bản đồ đã nạp (region, scale — may-chu/npc-gan.js đổi tọa độ NPC, anh 13/11)
-module.exports = { muaLaiGui, MUA_LAI, NOI, hePhai, kichHetNguHanh, tangMyPham, myPhamChuyenSinh, myPhamBossHK, mobStats: MS, quaiCap: (lv) => (QUAI_CAP ? QUAI_CAP(lv) : null), knBai, baiNay, chuan, hamChieu, laLuyen, sachPhai, thuocPhai, luyenDon, luyenCua, diemDaDung, dangNhapDem, thuongDN, dnCho, mauSat, gietQuai, roiMon, luyenKn, nhanChia, nhat, datBai, datChung, doiDo, banMon, coMon, tien, chet, lam, uong, hao, uyThacVe, uyThacDo, buffDem, buffCon, laHoan, CHIEU_SACH, thuUyThac, ghiDev, tenMon, giaBan, SLOT_OF, timMon, taoQua, monTin, tenBai, MAX_LEVEL, RXC, monRuongXanh, choRuongXanh, nhanRuongCho, BUA_MON, LUAT: { muaLai: { phut: MUA_LAI.phut, heSo: MUA_LAI.heSo }, sua: SUA, haoMon: +DB.haoMon || 0, vuKhi: VK, uyThac: { gioNgay: UT.gioNgay, tiLe: UT.tiLe, vangGiay: UT.vangGiay }, get dangNhap() { return { xu: DN.xu, phiTiep: DN.phiTiep }; }, ruongChuy: ((CFG.daTau || {}).ruong || {}).chuy ?? 6, ruongXanh: { soDong: RXC.soDong, oTrong: RXC.oTrong }, ruong: { moRong: RG.moRong }, tienTrang: { luongMotXu: TT.luongMotXu, luongBanXu: TT.luongBanXu, banXuNgay: TT.banXuNgay }, doiPhai: { cap: +((CFG.doiPhai || {}).cap) || 120, ngay: +((CFG.doiPhai || {}).ngay) || 7 }, kyNangPhai: CFG.kyNangPhai || null, choTroi: ((C) => { const t = C.thue ?? 20, b = Number.isFinite(+C.thueBan) ? +C.thueBan : t / 2; return { thue: t, thueBan: b, thueMua: Number.isFinite(+C.thueMua) ? +C.thueMua : t - b, cap: C.cap ?? 10 }; })(CFG.choTroi || {}), get thuongCap() { return ((CFG.thuongCap || {}).moc || []).map((m) => m.cap).filter((c) => c > 0).sort((a, b) => a - b); }, tanThu: CFG.tanThu || null, tangIchDoi: CFG.tangIchDoi || null, quaiChung: CFG.quaiChung ? { bai: (CFG.quaiChung.bai || []).map(Number), thuong: QC_THUONG, manh: CFG.quaiChung.manh || null } : null, satThu: { mau: (CFG.satThu && CFG.satThu.mau) || {}, dat: SAT_DAT }, chong: TC.chongToiDa, chongRieng: CHONG_RIENG, mua: TC.muaToiDa, mang: TC.mangToiDa || 60, banLai: TC.banLai, giaBan: CFG.giaBan, thieuCap: VB.thieuCap | 0, get luatDiChuyen() { const C = CFG.luatDiChuyen || {}; return { bat: C.bat ? 1 : 0, giaThanHanh: +C.giaThanHanh || 5, loaiTru: (C.loaiTru || []).map((x) => +x) }; }, noiCong: +((CFG.noiCong || {}).phanTram) || 0, quaiVoCong: { ...(CFG.quaiVoCong || {}), bat: CO.doc("VL_QUAI_VO_CONG") === "1" || !!(CFG.quaiVoCong || {}).bat }, voCong: (CFG.voCong && CFG.voCong.moPhai) || ["shaolin", "emei"], canBang: { trum: CAN_BANG.trum || null, soQuai: CAN_BANG.soQuai || null, tinhAnhMoi: QD.tinhAnhMoi, thuLinhMoi: QD.thuLinhMoi, ta: Object.fromEntries(Object.entries(RDB).map(([z, b]) => [z, { ten: b.ta.ten, mau: b.ta.mau, st: b.ta.st, ar: b.ta.ar, def: b.ta.def }])), bai: Object.fromEntries(Object.entries(CAN_BANG.bai || {}).map(([z, b]) => [z, { mau: b.mau, satThuong: b.satThuong, ...(b.chiSo ? { chiSo: b.chiSo } : {}), ...(b.soQuai ? { soQuai: b.soQuai } : {}), ...Object.fromEntries(["chinhXac", "neTranh", "capQuai", "mauThuLinh", "mauTinhAnh"].filter((k) => b[k] != null).map((k) => [k, b[k]])) }])) } } };
+const NOI = { oTrong: oTrongTui, laTB, campPhai: (fac) => (fac == null ? 0 : PHAI_CAMP.get(+fac) || 0), CFG, BY, ZONES, FARM, THANH, BAI_NAY, capVao, need, MAX_LEVEL, lenCap, loi, ngayVN, tien, themChong, coMon, mayMan, vaoTui, mang: MANG, soThuoc, soThuocK, chongMax, laThuoc, xepChong, donChong, TIEN_MAX, ROWS, gieoDong, CHIA_XA, KBH_VV, KBH_TAM, CAU_KBH, KHONG_KHOA, CAU_TK, MAPS, FULL, tangMyPham, myPhamBossHK }; // chợ trời (may-chu/cho-troi.js): thuốc mang tối đa, gộp chồng, tiền tối đa; ROWS: sạp Hệ thống của Dã Tẩu dựng món; MAPS / FULL: bảng bản đồ đã nạp (region, scale — may-chu/npc-gan.js đổi tọa độ NPC, anh 13/11)
+module.exports = { muaLaiGui, MUA_LAI, NOI, hePhai, kichHetNguHanh, tangMyPham, myPhamBossHK, mobStats: MS, quaiCap: (lv) => (QUAI_CAP ? QUAI_CAP(lv) : null), knBai, baiNay, chuan, hamChieu, laLuyen, sachPhai, thuocPhai, luyenDon, luyenCua, diemDaDung, dangNhapDem, thuongDN, dnCho, mauSat, gietQuai, roiMon, luyenKn, nhanChia, nhat, datBai, datChung, doiDo, banMon, coMon, tien, chet, lam, uong, hao, uyThacVe, uyThacDo, buffDem, buffCon, laHoan, CHIEU_SACH, thuUyThac, ghiDev, tenMon, giaBan, SLOT_OF, timMon, taoQua, monTin, tenBai, MAX_LEVEL, RXC, monRuongXanh, choRuongXanh, nhanRuongCho, BUA_MON, LUAT: { muaLai: { phut: MUA_LAI.phut, heSo: MUA_LAI.heSo }, sua: SUA, haoMon: +DB.haoMon || 0, vuKhi: VK, uyThac: { gioNgay: UT.gioNgay, tiLe: UT.tiLe, vangGiay: UT.vangGiay }, get dangNhap() { return { xu: DN.xu, phiTiep: DN.phiTiep }; }, ruongChuy: ((CFG.daTau || {}).ruong || {}).chuy ?? 6, ruongXanh: { soDong: RXC.soDong, oTrong: RXC.oTrong }, ruong: { moRong: RG.moRong }, tienTrang: { luongMotXu: TT.luongMotXu, luongBanXu: TT.luongBanXu, banXuNgay: TT.banXuNgay }, doiPhai: { cap: +((CFG.doiPhai || {}).cap) || 120, ngay: +((CFG.doiPhai || {}).ngay) || 7 }, kyNangPhai: CFG.kyNangPhai || null, choTroi: ((C) => { const t = C.thue ?? 20, b = Number.isFinite(+C.thueBan) ? +C.thueBan : t / 2; return { thue: t, thueBan: b, thueMua: Number.isFinite(+C.thueMua) ? +C.thueMua : t - b, cap: C.cap ?? 10 }; })(CFG.choTroi || {}), get thuongCap() { return ((CFG.thuongCap || {}).moc || []).map((m) => m.cap).filter((c) => c > 0).sort((a, b) => a - b); }, tanThu: CFG.tanThu || null, tangIchDoi: CFG.tangIchDoi || null, quaiChung: CFG.quaiChung ? { bai: (CFG.quaiChung.bai || []).map(Number), thuong: QC_THUONG, manh: CFG.quaiChung.manh || null } : null, satThu: { mau: (CFG.satThu && CFG.satThu.mau) || {}, dat: SAT_DAT }, chong: TC.chongToiDa, chongRieng: CHONG_RIENG, mua: TC.muaToiDa, mang: TC.mangToiDa || 60, banLai: TC.banLai, giaBan: CFG.giaBan, thieuCap: VB.thieuCap | 0, get luatDiChuyen() { const C = CFG.luatDiChuyen || {}; return { bat: C.bat ? 1 : 0, giaThanHanh: +C.giaThanHanh || 5, loaiTru: (C.loaiTru || []).map((x) => +x) }; }, noiCong: +((CFG.noiCong || {}).phanTram) || 0, quaiVoCong: { ...(CFG.quaiVoCong || {}), bat: CO.doc("VL_QUAI_VO_CONG") === "1" || !!(CFG.quaiVoCong || {}).bat }, voCong: (CFG.voCong && CFG.voCong.moPhai) || ["shaolin", "emei"], canBang: { trum: CAN_BANG.trum || null, soQuai: CAN_BANG.soQuai || null, tinhAnhMoi: QD.tinhAnhMoi, thuLinhMoi: QD.thuLinhMoi, ta: Object.fromEntries(Object.entries(RDB).map(([z, b]) => [z, { ten: b.ta.ten, mau: b.ta.mau, st: b.ta.st, ar: b.ta.ar, def: b.ta.def }])), bai: Object.fromEntries(Object.entries(CAN_BANG.bai || {}).map(([z, b]) => [z, { mau: b.mau, satThuong: b.satThuong, ...(b.chiSo ? { chiSo: b.chiSo } : {}), ...(b.soQuai ? { soQuai: b.soQuai } : {}), ...Object.fromEntries(["chinhXac", "neTranh", "capQuai", "mauThuLinh", "mauTinhAnh"].filter((k) => b[k] != null).map((k) => [k, b[k]])) }])) } } };

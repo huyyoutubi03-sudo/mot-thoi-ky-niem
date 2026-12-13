@@ -1516,7 +1516,7 @@ henGio(async () => {
     const dct = DoCongCu.layBaoCao(); // dò công cụ (anh 13/11): có dấu hiệu mới thì gửi kèm nhịp — máy chủ ghi cờ "Nghi dùng công cụ" cho F10, không tự xử
     const j = await Net.pulse(hero.slot | 0, { zone: zn, ...((zoneToi != null ? chungToi : w.chung) ? { c: 1 } : {}), lvl: hero.lvl, look: looksOf(hero), tr, auto: w.auto ? 1 : 0, ...(TH && TH.dangBat() ? { th: 1 } : {}), // tàng hình: chỉ test1/test2 gửi th = 1 (may-chu/the-gioi.js)
       hp: p.hp > 0 ? Math.max(1, Math.round((p.hp * 100) / p.hpMax)) : 0, mp: Math.round((p.mp * 100) / p.mpMax), vs: w.vongPhat(), /* hp: còn sống thì ≥ 1 % — dưới 0,5 % làm tròn 0 thì người khác coi như đã ngã, không đánh được tới khi hồi (soát lôi đài 15/11) */ bl: w.buaPhat(), bc: w.buaHaiPhat(), /* bùa hại đang dính (Tống Kim — anh 12/11) */ kd: w.tkKhangPhat(), /* kháng / né thật đang có (Tống Kim — lượt 86) */
-      ...(hero.ngoaiTrang ? { nt: hero.ngoaiTrang | 0 } : {}), ...(hero.vongSang ? { vg: hero.vongSang | 0 } : {}), ...(hero.vkSang ? { vk: hero.vkSang | 0 } : {}), // mỹ phẩm P4 (vg khác vs — vs là vòng sáng võ công)
+      ...(hero.ngoaiTrang ? { nt: hero.ngoaiTrang | 0 } : {}), ...(hero.vkSang ? { vk: hero.vkSang | 0 } : {}), // mỹ phẩm P4 (vòng dưới chân vg đã gỡ 13/12/2026; vs là vòng sáng võ công)
       ...(w.phanThan.length ? { pt: w.phanThan.map((a) => ({ i: a.id, tr: (ptTrail.get(a.id) || []).splice(0), vs: a.vs || [], bl: a.bl || [] })) } : {}) }, { ...extra, dv, chv, tc: Math.round(performance.now()), nd: 1, ...(dct ? { dct } : {}), ...(bst ? { bst } : {}), ...(nst ? { nst } : {}), ...(mcv ? { mcv } : {}), ...(vad ? { vad } : {}), ...(vdd ? { vdd } : {}), ...(qcd ? { qcd } : {}), ...(phd ? { phd } : {}) }); // tc: đồng hồ trang — máy chủ dò tăng tốc (may-chu/chong-hack.js)
     if (dct) DoCongCu.daGui(dct); // nhịp tới máy chủ rồi mới đánh dấu đã báo (soát 13/11)
     if (world === w) { w.setOthers(TongKim.laTo() && TongKim.ghostOthers ? TongKim.ghostOthers(j.ai) : j.ai); w.phe = j.cp ?? null; if (TH) { TH.xacNhan(j.th); TH.nhip(); } } // bóng ma Tống Kim 30/11/2026 (H2): trong trận, thêm bản ghi dự phòng cho người mà nhịp không mang tới — thân không vô hình; ngoài trận ghostOthers trả nguyên danh sách
@@ -2365,24 +2365,6 @@ function duaNguaFn(id) {
     return { close: true };
   }, loi);
 }
-// ---------- Thần Long đổi hiệu ứng vòng dưới chân (Huy lệnh 29/11/2026 — may-chu/vong-chan.js, npc-them.json script "s1:vong-chan", entry "VongChan"): khung Describe không chân dung (rồng không có ảnh _pst); mỗi lựa chọn là 1 việc của máy chủ ("VongChan:<viec>"). POST /api/vong-chan { o, viec } -> say { text, opts } | msg. Đổi miễn phí, không giới hạn lần, không yêu cầu chuyển sinh trước.
-function vongChanFn(id) {
-  if (!hero || !GW) return { close: true };
-  const viec = id.split(":").slice(1).join(":") || "mo";
-  const lai = [["Rời khỏi", null]];
-  const loi = (e) => (e && (e.ma === "het-phien" || e.boQua) ? { close: true } : { desc: 1, text: `Thần Long: ${String((e && e.message) || "Lát nữa quay lại.")}`, opts: lai });
-  return Net.vongChan(hero.slot | 0, { viec }).then((j) => {
-    if (!j) return { close: true };
-    applyServer(j);
-    if (j.vongKieu) hero.vongKieu = j.vongKieu; // đổi kiểu: vẽ ngay, không chờ nhịp nv
-    if (j.msg) P.hud.msg(j.msg);
-    if (GW) GW.refresh(true);
-    // Huy lệnh 23:07 30/11/2026: chọn hiệu ứng khác (doi:*) thì dòng chọn tự mất — đóng khung ngay, khỏi bấm thoát; hiệu ứng vẫn áp dụng như cũ (vongKieu + msg + refresh đã chạy ở trên). Chỉ lần mở đầu (mo) mới hiện lại menu.
-    if (viec !== "mo") return { close: true };
-    if (j.say) return { desc: 1, text: `Thần Long: ${String(j.say.text || "")}`, opts: (j.say.opts || []).map(([nhan, v]) => [nhan, v ? `VongChan:${v}` : null]) };
-    return { close: true };
-  }, loi);
-}
 // ---------- Báo Đáp Ân Sư (anh 16/11 — may-chu/bao-dap-an-su.js; sự kiện tháng 11 của client activitysys\config\22 "Đỗ Khang Tửu") ----------
 // Võ Sư Ba Lăng (script client 巴陵县武师.lua): thêm "Hoạt động báo đáp ân sư" trước "Không có gì!…" (themBaoDapAnSu) -> khung Describe có chân dung (passerby097 — hình của
 // chính Võ sư): lời client "Lại một năm sương phong mưa tuyết…" + Giới thiệu hoạt động / Mời võ sư dùng Đỗ Khang Tửu / Dâng tặng Ngũ Sắc Hương Bao / Rời khỏi.
@@ -2731,10 +2713,10 @@ function themLeQuan(D) {
     if (!/路人_礼官\.lua$/.test(k)) continue;
     const m = s.nodes && s.nodes.main; if (!m) continue;
     m.t = "desc";
-    m.text = [LE_QUAN + "Tới <color=yellow>Chiến Võ Lâm Xưa<color> rồi thì nghe cho kỹ.<enter>Ta lo việc ban thưởng của võ lâm: có <color=yellow>mã kích hoạt<color> thì đưa đây mà nhận quà; quên mật mã rương chứa đồ thì tìm ta mở pass rương; vật phẩm không cần nữa, kể cả vật phẩm <color=green>khóa bảo hiểm<color>, thì đưa ta hủy; muốn lột xác làm lại từ đầu thì tìm ta chuyển sinh — cấp 200, đã bái nhập môn phái mới được; có đồ xanh đủ dòng thì đưa ta đổi đồ Hoàng Kim — đã chuyển sinh mới đổi được. Ở đây không mất tiền, AI quản, ta nói sao thì nghe vậy — cãi thì khỏi chơi."];
-    // anh 05/11: thêm "Hủy vật phẩm" (huyVatPham) trước "Kết thúc đối thoại"; chuyển sinh (chuyen-sinh.js) trước "Hủy vật phẩm"; đổi đồ Hoàng Kim (doiVatPhamHK — Q5, Huy quyết 13:49 ngày 27/11/2026) sau "Chuyển sinh"
+    m.text = [LE_QUAN + "Tới <color=yellow>Chiến Võ Lâm Xưa<color> rồi thì nghe cho kỹ.<enter>Ta lo việc ban thưởng của võ lâm: có <color=yellow>mã kích hoạt<color> thì đưa đây mà nhận quà; quên mật mã rương chứa đồ thì tìm ta mở pass rương; vật phẩm không cần nữa, kể cả vật phẩm <color=green>khóa bảo hiểm<color>, thì đưa ta hủy; có đồ xanh đủ dòng thì đưa ta đổi đồ Hoàng Kim — cấp 99, đã bái nhập môn phái mới đổi được. Ở đây không mất tiền, AI quản, ta nói sao thì nghe vậy — cãi thì khỏi chơi."];
+    // anh 05/11: thêm "Hủy vật phẩm" (huyVatPham) trước "Kết thúc đối thoại"; đổi đồ Hoàng Kim (doiVatPhamHK — Q5, Huy quyết 13:49 ngày 27/11/2026) trước "Hủy vật phẩm"; chuyển sinh đã gỡ 13/12/2026
     m.opts = [["Đưa mã đây", "NhapMaKichHoat"], ...(m.opts || []).filter((x) => x[1] !== "NhapMaKichHoat" && x[1] !== "ChuyenSinh" && x[1] !== "DoiHK" && x[1] !== "HuyVatPham" && x[1] != null).map(([t, f]) => [t, t === "Mở Pass Rương" ? "MoPassRuong" : f]),
-      ["Chuyển sinh", "ChuyenSinh"], ["Đổi đồ Hoàng Kim", "DoiHK"], ["Hủy vật phẩm", "HuyVatPham"], ["Kết thúc đối thoại", null]]; // anh 12/11: tâm thư (Esc → Ủng hộ tác giả)
+      ["Đổi đồ Hoàng Kim", "DoiHK"], ["Hủy vật phẩm", "HuyVatPham"], ["Kết thúc đối thoại", null]]; // anh 12/11: tâm thư (Esc → Ủng hộ tác giả)
   }
 }
 // ---------- Báo Đáp Ân Sư: chèn lựa chọn vào khung Say của Võ sư (themBaoDapAnSu — như themLeQuan, chạy lúc dựng dữ liệu) ----------
@@ -2797,12 +2779,12 @@ function themThuyenPhu(D) {
 // lấy lại được; máy chủ may-chu/do.js act huy (nhật ký quản trị "huy"). Xong: câu client Msg2Player "Thao tác hủy vật phẩm thành công" + Talk
 // "Thao tác thành công, kiểm tra lại!"
 // Lễ quan → Đổi đồ Hoàng Kim (Q5 — Huy quyết 13:49 ngày 27/11/2026: nút gắn ở Lễ quan, món nền ở túi, phí 10.000.000
-// lượng, cần đã chuyển sinh ≥1 lần + nhân vật cấp 99 + cùng phái; món Hoàng Kim khóa vĩnh viễn).
+// lượng, cần nhân vật cấp 99 + cùng phái; món Hoàng Kim khóa vĩnh viễn; chuyển sinh đã gỡ 13/12/2026).
 // Mẫu huyVatPham: chọn 1 món trong khung giao đồ -> hỏi chắc -> Net.doItem({ act: "doiHK", u }) -> máy chủ
 // (may-chu/do.js) kiểm đủ điều kiện rồi đổi, món cũ biến mất.
 function doiVatPhamHK() {
   if (!hero || !GW) return;
-  GW.giaoDo({ tieuDe: "Đổi đồ Hoàng Kim", loi: "Chọn 1 món đồ xanh trong túi để đổi lấy đồ Hoàng Kim — món nền phải đủ dòng, cùng phái, ngươi phải cấp 99 và đã chuyển sinh rồi." }).then((ds) => {
+  GW.giaoDo({ tieuDe: "Đổi đồ Hoàng Kim", loi: "Chọn 1 món đồ xanh trong túi để đổi lấy đồ Hoàng Kim — món nền phải đủ dòng, cùng phái, ngươi phải cấp 99." }).then((ds) => {
     if (!ds || !ds.length || !hero) return;
     const o = (hero.bag || []).find((x) => x.u === ds[0]);
     if (!o) return;
@@ -3071,25 +3053,6 @@ function xuLyDaTau(j, w0 = world) {
   if ((j.giao || j.thuong) && GW && roi) P.hud.canh("Đã rời chỗ Dã Tẩu — nói chuyện lại với Dã Tẩu đi.");
   if (j.giao && GW && !roi) GW.giaoDo(j.giao).then((ds) => { if (ds && world === w0) daTau({ viec: "xong", u: ds }); });
   if (j.thuong && GW && !roi) GW.chonThuong(j.thuong).then((i) => { if (i != null && world === w0) daTau({ viec: "chon", i }); });
-  return j;
-}
-// ---------- Chuyển sinh (Lễ quan Ba Lăng — may-chu/chuyen-sinh.js; mẫu Dã Tẩu xuLyDaTau) ----------
-// Máy chủ trả: say { text, opts: [[nhãn, việc]] } | talk [câu] (xong quay lại "mo"); tin = câu báo; chuyenSinh = số lần sau khi lột xác
-function chuyenSinh(b) {
-  if (!hero) return;
-  Net.chuyenSinh(hero.slot | 0, b).then((j) => xuLyChuyenSinh(j)).catch((e) => { if (e.ma !== "het-phien") P.hud.msg(e.message); });
-}
-function xuLyChuyenSinh(j) {
-  applyServer(j);
-  for (const t of j.tin || []) P.hud.msg(t.replace(/<color=?\w*>/g, ""));
-  if (GW) GW.refresh(true);
-  if (j.chuyenSinh) { // vừa lột xác: điểm tiềm năng/kỹ năng cộng lại từ đầu (fixPoints) — attr cũ phải về 0 trước, không thì pts kẹt 0
-    hero.attr = { str: 0, dex: 0, vit: 0, eng: 0 }; hero.pts = null; hero.skPts = null;
-    if (j.vongKieu) hero.vongKieu = j.vongKieu; // kiểu vòng Tứ Linh vừa chọn (chuyen-sinh.js) — vẽ ngay, không chờ nhịp nv
-    fixPoints(hero); if (world) world.refreshStats(false); skillHud(); save();
-  }
-  if (j.say && NPCD) NPCD.choose("msgsel", "InfoText", richText(j.say.text, hero.name, "Lễ quan"), j.say.opts.map(([nhan, viec]) => [nhan, viec ? () => chuyenSinh({ viec }) : null]));
-  if (j.talk && NPCD) NPCD.talk(j.talk.map((t) => richText(t, hero.name, "Lễ quan")), 0, () => chuyenSinh({ viec: "mo" }));
   return j;
 }
 // ---------- "Đưa ta đến nơi làm nhiệm vụ Dã Tẩu" (anh 11/11 — chọn kiểu B: dòng dưới nhiệm vụ ở bảng nhiệm vụ góc trái / khung Nhiệm vụ điện thoại, + kiểu A:
@@ -4065,11 +4028,9 @@ function chucNangFn(id, npc) {
   const L = luat();
   if (id === "NhapMaKichHoat") { nhapMaKichHoat(); return { close: true }; } // Lễ quan Ba Lăng (anh 29/10)
   if (id === "HuyVatPham") { huyVatPham(); return { close: true }; } // Lễ quan: hủy vật phẩm (anh 05/11)
-  if (id === "ChuyenSinh") { chuyenSinh({ viec: "mo" }); return { close: true }; } // Lễ quan: chuyển sinh (may-chu/chuyen-sinh.js)
   if (id === "DoiHK") { doiVatPhamHK(); return { close: true }; } // Lễ quan: đổi đồ Hoàng Kim (may-chu/do.js act doiHK — Q5, Huy quyết 13:49 ngày 27/11/2026)
   if (/^LoiDai(:|$)/.test(id)) return loiDaiFn(id); // Công Bình Tử (npc-them.json s1:loi-dai)
   if (/^DuaNgua(:|$)/.test(id)) return duaNguaFn(id); // Truy Phong Sứ Giả (npc-them.json s1:dua-ngua)
-  if (/^VongChan(:|$)/.test(id)) return vongChanFn(id); // Thần Long (npc-them.json s1:vong-chan) — đổi hiệu ứng vòng dưới chân
   if (/^BauCua(:|$)/.test(id)) return bauCuaFn(id); // Chủ sòng bạc Biện Kinh
   if (id === "KhamNam" || id === "KhamNamHelp" || /^KhamNam:hoan/.test(id)) return khamNamFn(id); // Thợ rèn: khảm nạm / giúp đỡ / hoán hình-tính
   if (/^MoPassRuong(:|$)/.test(id)) return moPassRuong(id); // Lễ quan: xóa mật mã rương (anh 29/10 lần 3)

@@ -79,13 +79,12 @@ function tongHopDt(rows, now) {
 }
 
 // ---------- tổ đội dẫn xuất (không ghi tệp, không đổi bot) ----------
-// Nguồn duy nhất: bot đang chạy (cfg/idx/h.cs) + snapshot tomTatBot (bang thật/bang dự kiến,
+// Nguồn duy nhất: bot đang chạy (cfg/idx) + snapshot tomTatBot (bang thật/bang dự kiến,
 // zone gốc, phái/nhánh). Đọc đúng quy tắc chia đã có trong npc-choi.js; KHÔNG bịa nhóm mới.
 //   - bang: theo bangDuKien của snapshot (= bangCuaBot: idx < ceil(170/2) → Đại Tống, còn lại Đại Kim).
 //     Bang THẬT (bang-hoi.js) có thể khác nếu bot chưa vào được (bang chưa lập / đang chờ) — snapshot
 //     giữ cả hai trường bang (thật) và bangDuKien để đối chiếu; tổ đội lấy theo dự kiến (quy tắc chia).
-//   - btg: xếp hạng đúng duocDanhBtg — ưu tiên bot ở bước 3 chuyển sinh (h.cs.buoc===3), ít dấu
-//     (h.cs.dau) trước, hòa thì idx nhỏ trước; lấy 20 suất đầu. Thành viên XOAY theo phiên boss.
+//   - btg: xếp hạng đúng duocDanhBtg — idx nhỏ trước; lấy 20 suất đầu. Thành viên XOAY theo phiên boss.
 //   - va: bộ 3 theo floor(idx/3) — đội cuối chỉ còn 2 bot (idx 168, 169) nếu dàn lẻ.
 function tinhDoi() {
   const bots = NPC().layTatBot();
@@ -94,11 +93,8 @@ function tinhDoi() {
   const teams = [];
   teams.push(mk("toan-dan", "Cả dàn bot", "toan-dan", "Tất cả bot đang chạy — lệnh cả dàn (không có doi) vẫn như cũ", rows.map((r) => r.idx)));
   for (const h of HD_IDX) teams.push(mk(h.id, h.ten, "hd", h.moTa, rows.filter((r) => r.idx < h.nguong).map((r) => r.idx)));
-  const xepBtg = bots.map((b) => {
-    const D = b.h && b.h.cs;
-    return { idx: b.idx, uu: D && D.buoc === 3 ? 0 : 1, dau: (D && D.dau) | 0 };
-  }).sort((a, b) => (a.uu - b.uu) || (a.dau - b.dau) || (a.idx - b.idx)).slice(0, BTG_TOI_DA).map((x) => x.idx);
-  teams.push(mk("hd-btg", "Boss Hoàng Kim", "hd", "Xoay 20 suất/phiên theo duocDanhBtg (ưu tiên bước 3 chuyển sinh, ít dấu trước) — thành viên thay đổi theo phiên", xepBtg));
+  const xepBtg = bots.map((b) => b.idx).sort((a, c) => a - c).slice(0, BTG_TOI_DA);
+  teams.push(mk("hd-btg", "Boss Hoàng Kim", "hd", "Xoay 20 suất/phiên theo duocDanhBtg — thành viên thay đổi theo phiên", xepBtg));
   teams.push(mk("hd-sat", "Sát thủ", "hd", "Không giới hạn idx trong hdKiemTra; tối đa 8 boss/ngày, phí mở khóa 5 Xu", rows.map((r) => r.idx)));
   teams.push(mk("hd-tk", "Tống Kim", "hd", "Không giới hạn idx trong hdKiemTra; cần cấp 100 + phí 3.000 lượng, theo giờ", rows.map((r) => r.idx)));
   teams.push(mk("hd-mc", "Minh Chủ", "hd", "Không giới hạn idx trong hdKiemTra; cần cấp 120", rows.map((r) => r.idx)));

@@ -288,17 +288,15 @@ function nghiNhip(bot, tickN) {
 
 // ---------- mục tiêu dài hạn dưới lịch xoay (QĐ-8) ----------
 // Lịch xoay/sự kiện luôn thắng: mục tiêu chỉ ảnh hưởng thứ tự việc dài khi rảnh.
-// Tính từ cấp + bước chuyển sinh (h.cs.buoc) — không đọc thêm dữ liệu nào khác.
-const MUC_TIEU_HOP_LE = ["len-cap", "chuyen-sinh", "hoan-thanh-nhiem-vu", "kiem-tien"];
+// Tính từ cấp — không đọc thêm dữ liệu nào khác. Chuyển sinh đã gỡ 13/12/2026.
+const MUC_TIEU_HOP_LE = ["len-cap", "hoan-thanh-nhiem-vu", "kiem-tien"];
 function mucTieuDaiHan(bot) {
   const n = lay(bot); if (!n) return "len-cap";
   if (n.mucTieu) return n.mucTieu;
   const h = bot.h || {};
   const lvl = h.lvl | 0;
-  const buoc = h.cs && h.cs.buoc ? h.cs.buoc | 0 : 0;
   let m;
   if (lvl < 200) m = "len-cap";
-  else if (buoc < 3) m = "chuyen-sinh";
   else m = n.caTinh.xaHoi > 0.6 ? "hoan-thanh-nhiem-vu" : "kiem-tien";
   n.mucTieu = m;
   return m;

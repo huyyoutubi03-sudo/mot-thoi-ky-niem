@@ -25,7 +25,6 @@ const D = require("./du-lieu");
 const DO = require("./do");
 const NK = require("./nhat-ky");
 const NG = require("./nguon-mon"); // gắn nguồn gốc món (như do.js)
-const CS = () => require("./chuyen-sinh"); // hằng số chuyển sinh (TOI_DA/TIEM_NANG — nạp lúc dùng, như npc-choi.js)
 // Bảng đồ Hoàng Kim (cùng file do.js đọc: assets/data/do-hoang-kim.json) — chỉ lấy dòng cố định + hệ + cấp của món HK;
 // việc cấp món vẫn qua đúng đường nhận của do.js (hình dạng monHK + NG.gan + vaoTui), vì taoQua chặn đồ HK.
 const HK_CS = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, "..", "assets", "data", "do-hoang-kim.json"), "utf8")).items || {}; } catch { return {}; } })();
@@ -132,7 +131,7 @@ const tangDoHK = (h, eqt) => {
       const g = HK_CS[k];
       const sRoll = Math.floor(Math.random() * 5); // hệ gieo ngẫu nhiên 0–4 theo từng món, mỗi lần nhận
       const d = DO.NOI.gieoDong(g.pack.t, g.cl | 0 || 10, sRoll, (g.d || []).length);
-      const it = NG.gan({ k, s: sRoll, d, m: Math.max(1, g.lv | 0), kbh: DO.NOI.KBH_VV, u: ++h.uN }, "qua", "Mã MAXPING — đồ Hoàng Kim chuyển sinh 9", h.name);
+      const it = NG.gan({ k, s: sRoll, d, m: Math.max(1, g.lv | 0), kbh: DO.NOI.KBH_VV, u: ++h.uN }, "qua", "Mã MAXPING — đồ Hoàng Kim", h.name);
       if (!DO.NOI.vaoTui(h, it)) throw new Error("het-cho");
       da.push(it);
     }
@@ -141,26 +140,6 @@ const tangDoHK = (h, eqt) => {
     loi("Hành trang không đủ chỗ cho bộ đồ Hoàng Kim. Dọn bớt đi rồi hãy nhập lại.");
   }
   return da.map((it) => DO.tenMon(it).trim());
-};
-// Đặt trạng thái sẵn sàng chuyển sinh vòng 10 (chủ server 28/11/2026, lệnh 11:36): KHÔNG đặt thẳng
-// reborn=10 nữa — nhân vật lên tối đa 9 lần + đủ điều kiện vòng 10, rồi TỰ nộp phí + chọn kiểu vòng
-// ở Lễ quan như đường thường (chuyen-sinh.js xacNhan). Trạng thái đúng hình dạng bước 4 (buoc 4,
-// vong 10, quai/hon/dau đủ mục tiêu muc(10), đếm ngày ở trần); bước 4 chỉ kiểm đếm + phí, KHÔNG đòi
-// hồn trong túi nên không cần tặng hồn qk:1001. Chỉ nâng, không hạ; đã 10 thì giữ nguyên, không động
-// vào cs. Không đặt vongKieu mặc định (người chơi chọn lúc xác nhận; client vẽ mặc định Long khi
-// chưa có — world.js _veVongSen). Bù phí: chỉ lần đầu dùng mã này của nhân vật này (lanDau) mà chưa
-// đủ 200M thì bù đúng phần thiếu (không cộng dồn khi nhập lại — luật phí trong chuyen-sinh.js giữ
-// nguyên). Giữ cấp 200 (không về 90 như lột xác thường). Tiềm năng chỉ nâng tới mốc 9 vòng.
-const datChuyenSinh9 = (h, lanDau) => {
-  const cu = h.reborn | 0, { TOI_DA, TIEM_NANG, VONG } = CS();
-  if (cu >= TOI_DA) return { msg: `Giữ chuyển sinh ${TOI_DA} lần`, bu: 0 };
-  const M = VONG[TOI_DA - 1]; // muc(10): quái 19.600, hồn 196, dấu 14, phí 200M (trần)
-  h.reborn = Math.max(cu, TOI_DA - 1);
-  h.cs = { buoc: 4, vong: TOI_DA, quai: M.quai, quaiNgay: M.tranQuai, hon: M.hon, honNgay: M.tranHon, dau: M.dau, dauNgay: M.tranDau, ngay: DO.NOI.ngayVN(Date.now()) };
-  h.tiemNangThem = Math.max(h.tiemNangThem | 0, (TOI_DA - 1) * TIEM_NANG);
-  let bu = 0;
-  if (lanDau && (h.gold | 0) < M.phi) { bu = M.phi - (h.gold | 0); h.gold = (h.gold | 0) + bu; }
-  return { msg: cu < TOI_DA - 1 ? `Chuyển sinh lên ${TOI_DA - 1} lần, sẵn sàng vòng ${TOI_DA} — về Lễ quan nộp phí, chọn kiểu vòng` : `Sẵn sàng chuyển sinh vòng ${TOI_DA} — về Lễ quan nộp phí, chọn kiểu vòng`, bu };
 };
 // mã không phân biệt hoa / thường, bỏ khoảng trắng; chữ không dấu, số, - _ (4–32 ký tự)
 const chuanMa = (s) => { const k = String(s || "").replace(/\s+/g, "").toUpperCase(); return /^[A-Z0-9_-]{4,32}$/.test(k) ? k : null; };
@@ -195,7 +174,7 @@ function nhap(tk, h, ma0, he0) {
   if (tt === "day") loi("Mã này hết lượt rồi.");
   const daDung = m.dung.some((d) => d.tk === tk.ten && d.nv === h.name);
   if (daDung && !(m.qua && m.qua.tuDong)) loi("Nhân vật này dùng mã này rồi. Đừng nhập nữa."); // mã chung dùng lại không giới hạn (25/11/2026)
-  let qua = m.qua, chon = null; // chon: nhánh vũ khí đã chọn của mã chung (dùng lại ở khối cấp chuyển sinh 10 bên dưới)
+  let qua = m.qua, chon = null; // chon: nhánh vũ khí đã chọn của mã chung (dùng lại ở khối bộ đồ Hoàng Kim bên dưới)
   if (qua && qua.tuDong) { // mã chung: quà theo phái + giới tính; chưa chọn hệ thì chỉ trả lựa chọn, chưa tính là đã dùng
     if (h.fac == null) loi("Mã này chỉ dành cho người đã vào phái. Chưa bái nhập thì đi bái nhập trước đi, rồi hãy quay lại.");
     const nhanh = nhanhPhai(h.fac);
@@ -219,11 +198,8 @@ function nhap(tk, h, ma0, he0) {
   if (m.qua && m.qua.tuDong) { // mã chung: max hết kỹ năng của phái (26/11/2026) — sau khi lên cấp xong, chỉ nâng không hạ
     const r = maxKyNangPhai(h);
     if (r.tong > 0) ds.push(`Kỹ năng của phái lên tối đa (${r.tong} chiêu)`);
-    // mã chung MAXPING (28/11/2026, lệnh 11:36 + 11:37): thêm chuyển sinh 9 + sẵn sàng vòng 10 + bộ đồ Hoàng Kim (hệ/dòng gieo ngẫu nhiên) — chỉ nâng, nhập lại an toàn, không giới hạn
+    // mã chung MAXPING: bộ đồ Hoàng Kim (hệ/dòng gieo ngẫu nhiên) — chuyển sinh đã gỡ 13/12/2026, không cấp vòng/bù phí nữa
     const tenHK = tangDoHK(h, chon);
-    const r9 = datChuyenSinh9(h, !daDung);
-    ds.push(r9.msg);
-    if (r9.bu > 0) ds.push(`Bù ${nhom(r9.bu)} lượng để đủ phí chuyển sinh vòng ${CS().TOI_DA}`);
     if (tenHK.length) ds.push(`Bộ đồ Hoàng Kim (${tenHK.length} món, hệ và dòng ngẫu nhiên)`);
   }
   m.dung.push({ tk: tk.ten, nv: h.name, luc: t });
@@ -251,7 +227,7 @@ function kiemQua(b) {
 const nhom = (n) => String(Math.floor(n)).replace(/\B(?=(\d{3})+(?!\d))/g, "."); // 1234567 -> 1.234.567
 function tomTat(m, ma) {
   const q = m.qua || {}, ds = (q.mon || []).map((x) => `${x.n} ${DO.tenMon({ k: x.k }).trim()}${x.dong != null ? ` (${x.dong ? x.dong + " dòng" : "trắng"})` : ""}`);
-  if (q.tuDong) ds.unshift("Quà theo phái + giới tính, chuyển sinh 9 + sẵn sàng vòng 10 + bộ đồ Hoàng Kim (mã chung, hệ/dòng ngẫu nhiên)");
+  if (q.tuDong) ds.unshift("Quà theo phái + giới tính + bộ đồ Hoàng Kim (mã chung, hệ/dòng ngẫu nhiên)");
   const tien = ma === "MAXPING" && q.tuDong ? MAXPING_TIEN : q.tien, xu = ma === "MAXPING" && q.tuDong ? MAXPING_XU : q.xu; // hiện chuẩn trong code, không hiện số cũ đã lưu
   if (tien) ds.push(DO.NOI.tien(tien)); if (xu) ds.push(`${xu} Xu`); if (q.exp) ds.push(`${nhom(q.exp)} kinh nghiệm`);
   return ds.join(", ");

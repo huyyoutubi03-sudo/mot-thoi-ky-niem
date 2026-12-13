@@ -325,14 +325,6 @@
     "y": 102480,
     "kind": "talk",
     "bh": 1
-   },
-   {
-    "res": "thanlong",
-    "name": "Thần Long",
-    "x": 52272,
-    "y": 101652,
-    "script": "s1:vong-chan",
-    "kind": "talk"
    }
   ],
   "242": [
@@ -500,10 +492,6 @@
   },
   "s1:chuong-dang": {
    "entry": "ChuongDang",
-   "nodes": {}
-  },
-  "s1:vong-chan": {
-   "entry": "VongChan",
    "nodes": {}
   }
  }

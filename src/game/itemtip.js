@@ -149,7 +149,7 @@ export function itemTipHtml(T, it, hero, opt = {}) {
   const c = diemCo(hero);
   const ok = {
     requirelevel: (v) => (hero.lvl || 1) >= v, requirestr: (v) => c.str >= v, requiredex: (v) => c.dex >= v, requirevit: (v) => c.vit >= v, requireeng: (v) => c.eng >= v,
-    requiresex: (v) => (v ? "f" : "m") === hero.sex, require_translife: (v) => (hero.reborn | 0) >= v, // P3: đồ Hoàng Kim yêu cầu trùng sinh — trắng khi đủ, đỏ khi chưa (giống may-chu/do.js yeuCau)
+    requiresex: (v) => (v ? "f" : "m") === hero.sex, require_translife: () => true, // trùng sinh đã gỡ 13/12/2026: dòng yêu cầu cũ luôn đạt (giống may-chu/do.js yeuCau)
   };
   for (const [k, v] of g.req || []) if (k !== "requireseries" && k !== "requiremenpai") lineK(k, span(fill(k, v), !ok[k] || ok[k](v) ? "White" : "Red"));
   // dòng xanh: "kỹ năng hệ X" của vũ khí hiện thành sát thương nội công hệ tương ứng (như bản 2 — attr.json serDmg); khóa trùng nhau thì

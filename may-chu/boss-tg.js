@@ -239,7 +239,6 @@ function chet(b, keKich) {
     const p = TG().dangChoi(ten); // vắng / đang chơi nhân vật khác: kinh nghiệm + rương + Xu ghi thẳng (r.ghi — nhanThuong không cộng lần 2, vẫn hiện khung)
     if ((!p || p.name !== x.ten) && ghiVang(ten, x.ten, r, b.ten)) r.ghi = 1;
     day(ten, r);
-    try { require("./chuyen-sinh").ghiDau(ten, x.ten); } catch {} // chuyển sinh bước 3: mỗi người có sát thương trong bảng xếp hạng được 1 dấu/ngày (khi boss bị hạ)
     const mL = r.monGhi || r.mon, kL = r.kich ? r.kich.monGhi || r.kich.mon : []; // người vắng: đồ đã ghi vào h.quaCho (ghiVang — monGhi)
     NK().ghi("hiem", ten, x.ten, `Boss thế giới ${b.ten}: hạng ${hang}, ${r.pct}% sát thương, ${r.kn} kinh nghiệm${mL.length ? " + " + tenMonL(mL) : ""}${tg ? ` + ${tg} ${tenRx} (tham gia)` : ""}${xu ? " + 1 Xu (may mắn)" : ""}${r.kich ? ` · kích sát ${r.kich.kn} kinh nghiệm${kL.length ? " + " + tenMonL(kL) : ""}` : ""}${r.ghi ? ` (vắng lúc boss chết — đã ghi vào nhân vật${r.monGhi ? ", đồ vào hàng chờ quà" : ""})` : ""}${soLieu(x)}`);
   });

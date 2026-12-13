@@ -149,7 +149,7 @@ export function giaSua(it, L = { gia: 50, dong: 16 }) {
 export function canWear(hero, it) {
   if (isPotion(it)) return true;
   const g = ItemDB.base(it.k);
-  if ((hero.lvl || 1) < (g.lv || 1) || (g.reborn && (hero.reborn | 0) < g.reborn)) return false;
+  if ((hero.lvl || 1) < (g.lv || 1)) return false; // yêu cầu trùng sinh đã gỡ 13/12/2026
   if (g.sex && g.sex !== hero.sex) return false;
   if (g.str || g.dex) { const c = diemCo(hero); if ((g.str && c.str < g.str) || (g.dex && c.dex < g.dex)) return false; }
   return true;

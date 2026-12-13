@@ -76,7 +76,6 @@ const PD = () => require("./phuc-duyen");
 const TLAM = () => require("./tu-lam");
 const TD = () => require("./to-doi");
 const TT = () => require("./ti-thi"); // tỷ võ trong thành (mobi-3011 mảnh 7): bot thăm dò lời mời như Vượt Ải thăm dò TD().cua()
-const CS = () => require("./chuyen-sinh"); // chuyển sinh (Huy quyết Q6 13:49 ngày 27/11/2026): bot CÓ chuyển sinh — đi chuỗi nhiệm vụ như người chơi, trần ngày như nhau
 
 const CFG_PATH = CO.doc("VL_NPC_CHOI_CONFIG") || path.join(__dirname, "npc-choi-config.json");
 const CFG = JSON.parse(fs.readFileSync(CFG_PATH, "utf8"));
@@ -327,7 +326,6 @@ function cumVai(bot, now) { // {nhom, ca, vai} — tính lại mỗi nhịp, kh�
   if (!CUM.ban) return { nhom, ca, vai: "tat" }; // tắt cụm: mọi bot vào mọi việc như cũ
   return { nhom, ca, vai: CUM_VAI[(nhom + ca) % 3] };
 }
-function cumBuoc3(bot) { const D = bot.h && bot.h.cs; return !!(D && typeof D === "object" && D.buoc === 3); } // đang cần dấu Boss: vào Boss ở mọi cụm
 function cumHang(bot) { // thứ hạng theo idx trong cùng vai (0, 1, 2, ...) — để giới hạn số bot/cụm vào 1 hoạt động
   const vai = cumVai(bot).vai; let h = 0;
   for (const b of bots) if (b !== bot && b.idx < bot.idx && cumVai(b).vai === vai) h++;
@@ -654,15 +652,13 @@ function tenMayChu() {
 function tienTrinh(h) {
   let t = (h.exp || 0);
   for (let lv = 1; lv < (h.lvl | 0); lv++) t += N.need(lv);
-  // Chuyển sinh: mỗi vòng đã qua = đủ tổng exp 1→200 (EXP_MAXPING, đã kẹp Q2) + phần 1→90 bỏ qua
-  // khi về cấp 90 (Σneed 1..89 ≈ 234M, ~1% — chấp vào trần ngày, như bản 3 vòng cũ)
-  return t + (h.reborn | 0) * EXP_MAXPING;
+  return t; // chuyển sinh đã gỡ 13/12/2026: tiến trình chỉ theo cấp hiện tại
 }
 // Chạm trần ngày chưa? MIỄN TRỪ (Huy 03/12/2026): bot do mình quản lý không
 // chịu trần exp/ngày — luôn false. Vẫn cập nhật mốc botHam (dấu nhận diện bot
 // + đo lường); EXP_NGAY chỉ còn là số liệu tham khảo, không chặn gì nữa.
 // Hệ quả: nhánh "nghi"/nghiCho vì chạm trần không bao giờ vào nữa; bot cày
-// không giới hạn, lên cấp/chuyển sinh theo đúng luật chung như người chơi.
+// không giới hạn, lên cấp theo đúng luật chung như người chơi.
 function hetTran(bot) {
   const h = bot.h; if (!h) return false;
   const ngay = ngayVN();
@@ -1245,23 +1241,9 @@ function soThuoc(bot, k) { return (bot.h.bag || []).filter((o) => o.k === k).red
 
 function gietMot(bot, mob, lv) {
   const T = baiTrain(bot);
-  const truTuong = mob == null; // giết trừu tượng (không có mục tiêu thật): nhịp sinh tinh anh mới áp được
   mob = mob || pick(T.mobs); lv = lv || T.mobLv;
   const x = bot.x, y = bot.y;
-  // Chuyển sinh bước 2 (bot cần hồn): cứ 50 con trừu tượng thì 1 con tính là tinh anh (đúng nhịp
-  // QD.tinhAnhMoi của quai-chung.js:1362) để hồn Linh Hồn Chiến có đường rơi 40%. Cổng TA_GAP/taBai
-  // trong gietQuai tự chặn khi bãi không có tinh anh (con đó chỉ tính "bo"). Trước đây gietMot luôn
-  // r[3]=0 nên bot không bao giờ có hồn, kẹt vĩnh viễn ở bước 2. Chỉ khi còn thiếu hồn (đã nộp + túi < cần);
-  // giết có mục tiêu (vongDanh) giữ nguyên quái thường.
-  let loai = 0;
-  if (truTuong) {
-    const D = bot.h && bot.h.cs;
-    if (D && D.buoc === 2) {
-      const M = CS().muc(D.vong);
-      const trongTui = (bot.h.bag || []).reduce((t, it) => t + (it && it.k === CS().HON ? (it.n | 0) || 1 : 0), 0);
-      if (D.hon + trongTui < M.hon) { bot._taDem = (bot._taDem | 0) + 1; if (bot._taDem % 50 === 0) loai = 2; }
-    }
-  }
+  const loai = 0; // chuyển sinh đã gỡ 13/12/2026: không còn nhịp tinh anh để rơi Linh Hồn Chiến
   let kq;
   try { kq = DO.gietQuai(bot.h, [[bot.zone, mob, lv, loai, 0, x, y]], { ten: bot.cfg.acct, admin: false, key: bot.key }); }
   catch (e) { log(`giết quái lỗi (${bot.h.name}):`, e.message); return; }
@@ -1376,12 +1358,6 @@ function raoBan(bot) {
   } catch (e) { log(`rao bán lỗi (${bot.h.name}):`, e.message); }
 }
 
-// ---------- chuyển sinh của bot (Q6 — Huy quyết 13:49 ngày 27/11/2026) ----------
-// Bot cấp 200 + đã bái nhập phái thì tự đi chuỗi nhiệm vụ như người chơi, trần đếm/ngày như nhau
-// (chuyen-sinh.js ngayMoi). Bước 1 (giết quái ngang cấp) và bước 3 (dấu Boss) chạy tự động qua đúng
-// móc gietQuai (do.js) / ghiDau (boss-tg.js) sẵn có — ở đây chỉ lái nhận (buoc 0), nộp hồn (buoc 2)
-// và xác nhận (buoc 4). Đo lường (DO_MODE) thì không lái, giữ số đo grind thuần.
-// Xác nhận chỉ khi không trong hoạt động (hd) và không đang chết — khỏi lột xác giữa trận.
 // ---------- chat tám (phân cụm, Huy lệnh 16:41 29/11/2026) ----------
 // Bot CHỈ chủ động nói khi rảnh hết (mode "cho"/"nghi" — ngồi ở thành).
 // Trước đây bot chỉ trả lời khi được hỏi + rao sạp; đây là hành vi mới.
@@ -1395,7 +1371,7 @@ const CHAT_TAM = [
   "Boss ra thì gọi nhau một tiếng, đừng có ăn mảnh.",
   "Dã Tẩu hôm nay chạy muốn gãy chân, còn mấy vòng nữa.",
   "Sát thủ khó nhằn thật, boss trâu quá trời.",
-  "Chuyển sinh thêm vòng nữa là khỏe, ráng cày thôi.",
+  "Cấp 200 rồi, ráng kiếm đồ ngon mặc thôi.",
   "Tiền trang dạo này đông quá, chen không nổi.",
   "Ngựa chạy nhanh thật, cưỡi một vòng quanh thành đã ghê.",
   "Ai rảnh thì ra Ba Lăng ngồi chơi, đông vui lắm.",
@@ -1451,7 +1427,7 @@ const HT_CHU_DE = [
   { id: "tongkim", ten: "Tống Kim" },
   { id: "chieuthuc", ten: "chiêu thức và sách võ công" },
   { id: "ngua", ten: "ngựa và đường đi" },
-  { id: "chuyensinh", ten: "chuyển sinh" },
+  { id: "cap200", ten: "cấp 200 và đồ ngon" },
   { id: "do", ten: "đồ rớt và sửa đồ" },
   { id: "tientrang", ten: "tiền trang và buôn bán" },
   { id: "monphai", ten: "chuyện môn phái" },
@@ -1546,30 +1522,9 @@ function troChuyenTick(bot) {
   htGoi(ht, true);
 }
 
-// Sau lột xác: về thành (mode "ve") + xóa bãi train để capNhatBai chọn lại bãi theo cấp 90.
-function hdChuyenSinh(bot) {
-  try {
-    const h = bot.h; if (!h || DO_MODE) return;
-    if ((h.lvl | 0) < 200 || h.fac == null || (h.reborn | 0) >= 10) return;
-    const D = h.cs && typeof h.cs === "object" ? h.cs : null;
-    if (!D || !D.buoc) { if (!_gnChoKhoa(bot, "cs-nhan", 700, 2300)) return; try { CS().lam(h, { viec: "nhan" }, bot.key); } catch {} return; } // chưa nhận / vừa xong vòng: nhận vòng mới (lỗi thường: đội đang đánh boss — nhịp sau thử lại, không ghi log)
-    if (D.buoc === 2) { if (!_gnChoKhoa(bot, "cs-nop", 700, 2300)) return; try { CS().lam(h, { viec: "nop" }, bot.key); } catch {} return; } // có hồn trong túi thì nộp (hết trần ngày / hết hồn thì thôi)
-    if (D.buoc >= 4 && bot.mode !== "hd" && bot.mode !== "chet") {
-      if (!CS().botMienPhi(bot.key, D.vong) && (h.gold | 0) < CS().muc(D.vong).phi) return; // chưa đủ phí: chờ kiếm tiền, không gọi xacNhan để khỏi spam log loi() mỗi nhịp (vòng 10 miễn phí cho bot — Huy chốt 15:44 28/11/2026)
-      if (!_gnChoKhoa(bot, "cs-xacNhan", 700, 2300)) return;
-      const kq = CS().lam(h, { viec: "xacNhan" }, bot.key);
-      if (kq && kq.chuyenSinh) {
-        boMucTieu(bot); bot.baiTrain = null; bot.mode = "ve";
-        log(`chuyển sinh lần ${kq.chuyenSinh} — về cấp 90, về thành (${h.name})`);
-      }
-    }
-  } catch (e) { log(`chuyển sinh lỗi (${bot.h && bot.h.name}):`, e.message); }
-}
-
 // Dàn cảnh test (F10 — dan-canh-test.js, Huy lệnh 08:14 29/11/2026): hook lười, rẻ khi không
 // dàn cảnh (1 cờ trong module). Nạp lười để tránh require vòng (dan-canh-test.js require
-// ngược file này). Đặt ở đầu tickBot để chặn MỌI đường (cả hdTick qua mode "hd" và
-// hdChuyenSinh chạy mỗi nhịp trước điều phối mode).
+// ngược file này). Đặt ở đầu tickBot để chặn MỌI đường (cả hdTick qua mode "hd").
 let _dcMod = null, _dcThu = false;
 function dcTieu(bot) {
   if (!_dcThu) { _dcThu = true; try { _dcMod = require("./dan-canh-test"); } catch { _dcMod = null; } }
@@ -1597,7 +1552,6 @@ function tickBot(bot) {
     if (bot.mode !== "tap" && bot.tap) delete bot.tap; // trạng thái tập trung chỉ sống trong mode "tap" (chết / vào hoạt động / dàn cảnh đều xóa)
     try { ONL().dem(bot.h, bot.key, false); } catch {} // online tích lũy theo nhịp thật (≤90 giây mới tính)
     lamMoiTab(bot); // lên cấp thì bảng chiêu theo kịp (chiêu/tiềm năng mới chỉ áp ở thành — như người chơi cộng điểm)
-    hdChuyenSinh(bot); // Q6: bot cấp 200 thì đi chuỗi chuyển sinh (nhận/nộp/xác nhận); bước 1 + 3 chạy qua đúng gietQuai/ghiDau sẵn có
     if (bot.mode === "hd") { hdTick(bot); return; }
     if (bot.mode === "tap") { tapTick(bot); return; } // tập trung trước hoạt động (Huy lệnh 12:12 29/11/2026)
     // Rally phiên thử (Huy lệnh 18:35–18:36 29/11/2026): bot train/bày sạp/nghỉ tự qua
@@ -3665,11 +3619,9 @@ function hdPhTick(bot) {
   _gnApSatVaDanh(bot, muc.x, muc.y, "ph:" + muc.uid, (dmg) => { try { PH().danh(bot.cfg.acct, PH().BAI, { s: ++bot.hdSeq, d: [[muc.uid, dmg]] }); } catch {} });
 }
 
-// ----- Boss Hoàng Kim: xoay 20 suất/phiên cho bot CẦN dấu chuyển sinh -----
-// Trần 20 bot/phiên giữ nguyên như cũ (bot.idx < 20) — chỉ đổi NGƯỜI được chọn: ưu tiên bot đang ở
-// bước 3 (cần dấu Boss), ít dấu nhất trước; còn suất thì bot khác. Xếp hạng tính lại khi đổi phiên
-// hoặc mỗi 60 giây (dấu chỉ đổi khi boss chết nên hạng ổn định trong phiên). Không tăng quân đánh
-// boss, không đụng cân bằng boss — chỉ chia đều suất cho dàn bot cùng làm nhiệm vụ vòng 10.
+// ----- Boss Hoàng Kim: xoay 20 suất/phiên -----
+// Trần 20 bot/phiên giữ nguyên; xếp hạng tính lại khi đổi phiên hoặc mỗi 60 giây, hòa thì idx nhỏ
+// trước (xoay tua thì theo vòng xoay ngày). Chuyển sinh/dấu Boss đã gỡ 13/12/2026.
 const BTG_TOI_DA = 20;
 let btgChon = { u: null, at: 0, ds: [] };
 function duocDanhBtg(bot) {
@@ -3677,22 +3629,16 @@ function duocDanhBtg(bot) {
   try { const tt = BTG().trangThai(bot.cfg.acct); u = tt ? String(tt.u) : null; } catch {}
   const t = Date.now();
   if (btgChon.u !== u || t - btgChon.at > 60000) {
-    // Phân cụm (Huy lệnh 16:41 29/11/2026): suất Boss chỉ xét trong pool được
-    // vào Boss — cụm sanboss + bot đang ở bước 3 chuyển sinh (cần dấu, mọi cụm).
-    // Không lọc thì top-20 theo idx toàn là cụm khác, cổng cụm chặn ngược lại
-    // thành ra không bot nào vào Boss. Cụm TẮT thì pool = tất cả như cũ.
+    // Phân cụm (Huy lệnh 16:41 29/11/2026): suất Boss chỉ xét trong pool được vào Boss (cụm sanboss).
+    // Cụm TẮT hoặc xoay tua thì pool = cả dàn như cũ.
     const ung = [...bots].filter((b) => {
-      if (XOAY.bat) return true; // xoay tua: pool = cả dàn, xếp hạng theo nhu cầu + xoay theo ngày (THIET-KE.md §4.4)
+      if (XOAY.bat) return true; // xoay tua: pool = cả dàn, xếp theo vòng xoay ngày (THIET-KE.md §4.4)
       if (!CUM.ban) return true;
-      const D = b.h && b.h.cs;
-      if (D && typeof D === "object" && D.buoc === 3) return true;
       return cumVai(b).vai === "sanboss";
     });
     const ns = xoayNgaySo();
-    const xep = ung.map((b) => {
-      const D = b.h && b.h.cs;
-      return { b, uu: D && D.buoc === 3 ? 0 : 1, dau: (D && D.dau) | 0, idx: b.idx, xoay: (b.idx + ns * XOAY.buocXoay) % Math.max(1, bots.length) };
-    }).sort((a, c) => (a.uu - c.uu) || (a.dau - c.dau) || ((XOAY.bat ? a.xoay - c.xoay : a.idx - c.idx)));
+    const xep = ung.map((b) => ({ b, idx: b.idx, xoay: (b.idx + ns * XOAY.buocXoay) % Math.max(1, bots.length) }))
+      .sort((a, c) => (XOAY.bat ? a.xoay - c.xoay : a.idx - c.idx));
     btgChon = { u, at: t, ds: xep.slice(0, BTG_TOI_DA).map((x) => x.b) };
   }
   return btgChon.ds.includes(bot);
@@ -4551,7 +4497,7 @@ function thuDuDieuKien(bot, tr) { // cổng tham gia như hdKiemTra, chỉ đọ
   try {
     if (tr.id === "tk") return tkDuocVao(bot); // party ngoài: khỏi rally (thuVao đóng sạp trước khi hdTkVao chặn)
     if (tr.id === "ph") return (XOAY.bat ? xoaySuatPH(bot) : bot.idx < 40); // MIỄN TRỪ: bỏ cổng cấp/phí Phong Hỏa
-    if (tr.id === "btg") { if (XOAY.bat) return duocDanhBtg(bot); const vai = cumVai(bot).vai; return (vai === "sanboss" || vai === "tat" || cumBuoc3(bot)) && duocDanhBtg(bot); }
+    if (tr.id === "btg") { if (XOAY.bat) return duocDanhBtg(bot); const vai = cumVai(bot).vai; return (vai === "sanboss" || vai === "tat") && duocDanhBtg(bot); }
     if (tr.id === "sn") return XOAY.bat ? xoaySuatSN(bot, null) : cumVaoSan(bot, 30);
     if (tr.id === "rtb") return XOAY.bat ? xoaySuatRTB(bot) : cumVaoSan(bot, 10);
   } catch { return false; }
@@ -4644,11 +4590,10 @@ function hdKiemTra(bot) {
     } else {
     // Phân cụm (Huy lệnh 16:41 29/11/2026): chỉ đổi việc NỀN lúc rảnh.
     // Hoạt động lớn theo giờ (Phong Hỏa/Tống Kim/Phong Lăng Độ) + tập trung
-    // tapVao: mọi cụm đều tham gia như cũ, cụm không đè. Bot đang ở bước 3
-    // chuyển sinh được vào Boss ở mọi cụm (cần dấu) — luật ưu tiên B3 cũ giữ.
+    // tapVao: mọi cụm đều tham gia như cũ, cụm không đè.
     // Lệnh ngoài F10 (khối lenhNgoai ở trên) vẫn thắng cụm — người điều khiển ra lệnh tay.
     const cum = cumVai(bot), vai = cum.vai;
-    const vaoBoss = vai === "sanboss" || vai === "tat" || cumBuoc3(bot);
+    const vaoBoss = vai === "sanboss" || vai === "tat";
     const vaoQuest = vai === "nhiemvu" || vai === "tat";
     // Giới hạn theo idx đã đủ (30 Nhím / 10 Rương / 40 Phong Hỏa); Boss xoay 20 suất/phiên
     // (duocDanhBtg) — không bọc thêm theo tổng số bot, khỏi làm đợt kiểm ít bot mất hoạt động giờ.
@@ -4713,7 +4658,7 @@ function hdCoUuTien(bot) { // rẻ, không tác dụng phụ: có hoạt động
     // không vào được Boss/Nhím/Rương vì khác cụm. Phong Hỏa/Tống Kim/Phong Lăng Độ
     // là hoạt động chung nên mọi cụm đều nhường như cũ.
     const vai = cumVai(bot).vai;
-    const vaoBoss = vai === "sanboss" || vai === "tat" || cumBuoc3(bot);
+    const vaoBoss = vai === "sanboss" || vai === "tat";
     if (vaoBoss && duocDanhBtg(bot) && BTG().dangCo()) {
       const tt = BTG().trangThai(bot.cfg.acct);
       if (tt && !tt.ket && bot.hdNgay.btg !== String(tt.u) && bot.hdNhuong !== "btg" + tt.u) return "btg" + tt.u;
@@ -5094,17 +5039,6 @@ function batDau() {
   if (!bots.length) throw new Error("Không tạo được bot nào: " + loi.join(" | "));
   if (loi.length) log(`cảnh báo: ${loi.length} bot không chạy:`, loi.join(" | "));
   for (const b of created) if (b.h && b.h.name) tenBot.add(b.h.name);
-  // Vòng dưới chân bot chuyển sinh 10 (Huy lệnh 29/11/2026): bot ×10 chưa có dấu vongKieuRd thì gán ngẫu nhiên
-  // chia đều cả dàn (tronVong — mỗi kiểu ~1/10), lưu bền — bot đã có kiểu/dấu thì giữ nguyên, không random lại.
-  // Chạy 1 lần lúc boot, sau khi tạo bot; bot lên ×10 sau này được gán ngay lúc chuyển sinh (chuyen-sinh.js xacNhan).
-  try {
-    const CS = require("./chuyen-sinh");
-    const can = bots.filter((b) => b.h && (b.h.reborn | 0) >= 10 && !b.h.vongKieuRd);
-    const chia = CS.tronVong(can.length);
-    let gan = 0;
-    can.forEach((b, i) => { b.h.vongKieu = chia[i]; b.h.vongKieuRd = 1; try { luu(b); gan++; } catch (e) { log(`vòng chuyển sinh: lưu lỗi (${b.h.name}):`, e.message); } });
-    if (can.length) log(`vòng chuyển sinh: gán ngẫu nhiên ${gan}/${can.length} bot ×10 chưa có kiểu (bot đã có kiểu giữ nguyên)`);
-  } catch (e) { log("vòng chuyển sinh backfill lỗi:", e.message); }
   // Bang hội: cho cả dàn bot vào 2 bang (idempotent — đã là thành viên thì giữ nguyên);
   // thử lại mỗi 60 giây cho bot nào chưa vào được (bang chưa lập, đang chờ rời bang...).
   for (const b of bots) vaoBang(b);

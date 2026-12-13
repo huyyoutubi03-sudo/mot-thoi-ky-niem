@@ -96,8 +96,6 @@ function kiemTra() {
     const rb = h.reborn | 0, oTrong = DO.NOI.oTrong(h);
     const co = { cfgBot, acc, h, rb, lvl: h.lvl | 0, gold: h.gold | 0, xu: h.xu | 0, oTrong, can: CHO_CAN(cfgBot) };
     if (dung.has(`${cfgBot.acct}|${h.name}`)) { boQua.push({ ...co, lyDo: "đã có lượt dùng MAXPING trong ma-qua.json" }); continue; }
-    if (rb >= 10) { boQua.push({ ...co, lyDo: `đã chuyển sinh ${rb} — không cần mã` }); continue; }
-    if (rb >= 9 && !gomDa9) { boQua.push({ ...co, lyDo: "đã chuyển sinh 9 — bỏ qua (dùng --gom-da-9 để nhập thêm)" }); continue; }
     if (h.fac == null) { boQua.push({ ...co, lyDo: "chưa vào phái (fac null) — mã chung từ chối" }); continue; }
     if (oTrong < co.can) { boQua.push({ ...co, lyDo: `túi chỉ còn ${oTrong} chỗ, cần ${co.can} — dọn túi rồi chạy lại` }); continue; }
     lam.push(co);
@@ -158,7 +156,7 @@ function nhapMot(co) {
   const sau = D.docTk(cfgBot.acct), hSau = sau && sau.nv && sau.nv[0];
   if (!hSau) throw new Error("đọc lại thất bại sau khi ghi");
   const hkSau = (hSau.bag || []).filter((it) => it && HK[it.k]).length;
-  const ok = (hSau.reborn | 0) === 9 && hSau.cs && hSau.cs.buoc === 4 && hSau.cs.vong === 10;
+  const ok = hkSau > 0 && !hSau.cs && (hSau.reborn | 0) === 0; // chuyển sinh đã gỡ 13/12/2026: chỉ kiểm bộ Hoàng Kim vào túi
   return { ten: h.name, ds: r.ds, truoc, sau: { rb: hSau.reborn | 0, lvl: hSau.lvl | 0, gold: hSau.gold | 0, xu: hSau.xu | 0, tui: (hSau.bag || []).length, hk: hkSau, tiemNangThem: hSau.tiemNangThem | 0, cs: hSau.cs }, ok };
 }
 
@@ -172,7 +170,7 @@ if (lenh === "sao-luu") {
   for (const f of co) { fs.copyFileSync(f.file, path.join(dir, f.acct + ".json")); ghi.push({ acct: f.acct, bytes: f.bytes, md5: f.md5 }); }
   let maQua = null;
   if (fs.existsSync(MA_FILE)) { fs.copyFileSync(MA_FILE, path.join(dir, "ma-qua.json")); maQua = { bytes: fs.statSync(MA_FILE).size, md5: md5(MA_FILE) }; }
-  fs.writeFileSync(path.join(dir, "manifest.json"), JSON.stringify({ ngay: new Date().toISOString(), root: ROOT, mucTieu: "MAXPING -> chuyen sinh 9", files: ghi, maQua }, null, 1) + "\n");
+  fs.writeFileSync(path.join(dir, "manifest.json"), JSON.stringify({ ngay: new Date().toISOString(), root: ROOT, mucTieu: "MAXPING -> bo Hoang Kim (chuyen sinh da go 13/12/2026)", files: ghi, maQua }, null, 1) + "\n");
   console.log("sao lưu riêng file bot + ma-qua.json ->", dir);
   const sl = D.saoLuu();
   console.log("sao lưu toàn bộ (D.saoLuu):", sl ? JSON.stringify(sl) : "(không trả về)");
@@ -217,8 +215,8 @@ if (lenh === "sao-luu") {
   for (const co of lam) {
     try {
       const kq = nhapMot(co);
-      if (!kq.ok) { ketQua.loi.push(`${kq.ten}: KIỂM SAU GHI THẤT BẠI (reborn ${kq.sau.rb}, buoc ${kq.sau.cs && kq.sau.cs.buoc}) — DỪNG, khôi phục từ sao lưu ngay`); break; }
-      ketQua.nhap.push(`${kq.ten}: ${kq.truoc.rb} → 9, cấp ${kq.truoc.lvl} → ${kq.sau.lvl}, +${(kq.sau.gold - kq.truoc.gold).toLocaleString("en-US")} lượng, +${kq.sau.xu - kq.truoc.xu} Xu, túi ${kq.truoc.tui} → ${kq.sau.tui} món (HK ${kq.sau.hk}), tiềm năng thêm ${kq.sau.tiemNangThem}`);
+      if (!kq.ok) { ketQua.loi.push(`${kq.ten}: KIỂM SAU GHI THẤT BẠI (HK ${kq.sau.hk}) — DỪNG, khôi phục từ sao lưu ngay`); break; }
+      ketQua.nhap.push(`${kq.ten}: cấp ${kq.truoc.lvl} → ${kq.sau.lvl}, +${(kq.sau.gold - kq.truoc.gold).toLocaleString("en-US")} lượng, +${kq.sau.xu - kq.truoc.xu} Xu, túi ${kq.truoc.tui} → ${kq.sau.tui} món (HK ${kq.sau.hk}), tiềm năng thêm ${kq.sau.tiemNangThem}`);
       ketQua.tong.tien += kq.sau.gold - kq.truoc.gold; ketQua.tong.xu += kq.sau.xu - kq.truoc.xu;
       ketQua.tong.mon += 13; ketQua.tong.hk += kq.sau.hk; ketQua.tong.sach += 30;
     } catch (e) {

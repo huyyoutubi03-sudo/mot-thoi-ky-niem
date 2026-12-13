@@ -1,5 +1,5 @@
 // Mỹ phẩm P4 (26/11/2026, THIET-KE.md §2.4/§3 P4): chỉ đổi ngoại hình, 0 chỉ số.
-// Dữ liệu: assets/data/ngoai-trang.json (10 bộ, 1/phái) + assets/data/vong-sang.json (3 vòng + 3 vũ khí sáng),
+// Dữ liệu: assets/data/ngoai-trang.json (10 bộ, 1/phái) + assets/data/vong-sang.json (3 vũ khí sáng; vòng dưới chân đã gỡ 13/12/2026),
 // id kiểu dáng / fx đều lấy từ kho client có sẵn, không art mới đợt 1.
 // Tải lười (load()): world.js + windows.js gọi, không chặn boot; trước khi tải xong mọi def() trả null
 // -> ngoại hình giữ như đồ đang mặc (không rơi về mặc định Thiếu Lâm, không vẽ gì thêm).
@@ -7,26 +7,24 @@
 import { looksOf } from "./itemdb.js";
 
 const json = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(u + " " + r.status); return r.json(); });
-let _p = null, _nt = [], _vg = [], _vk = [];
+let _p = null, _nt = [], _vk = [];
 
 export const MyPham = {
   load() {
     return (_p = _p || Promise.all([json("assets/data/ngoai-trang.json").catch(() => ({ bo: [] })), json("assets/data/vong-sang.json").catch(() => ({ vong: [], vuKhi: [] }))])
-      .then(([a, b]) => { _nt = Array.isArray(a.bo) ? a.bo : []; _vg = Array.isArray(b.vong) ? b.vong : []; _vk = Array.isArray(b.vuKhi) ? b.vuKhi : []; return true; })
+      .then(([a, b]) => { _nt = Array.isArray(a.bo) ? a.bo : []; _vk = Array.isArray(b.vuKhi) ? b.vuKhi : []; return true; })
       .catch(() => false));
   },
   get daTai() { return _p != null; },
   boNt() { return _nt; },
-  vong() { return _vg; },
   vuKhi() { return _vk; },
   defNt(id) { return _nt.find((x) => (x.id | 0) === (id | 0)) || null; },
-  defVg(id) { return _vg.find((x) => (x.id | 0) === (id | 0)) || null; },
   defVk(id) { return _vk.find((x) => (x.id | 0) === (id | 0)) || null; },
-  // sở hữu đã chuẩn hóa của nhân vật: h.mpSo = { nt: [id], vg: [id], vk: [id] } (máy chủ may-chu/do.js giữ)
+  // sở hữu đã chuẩn hóa của nhân vật: h.mpSo = { nt: [id], vk: [id] } (máy chủ may-chu/do.js giữ; vg đã gỡ)
   soHuu(hero) {
     const s = (hero && hero.mpSo) || {};
     const loc = (L, defs) => (Array.isArray(L) ? L : []).map((v) => v | 0).filter((v, i, a) => v > 0 && a.indexOf(v) === i && defs.some((d) => (d.id | 0) === v));
-    return { nt: loc(s.nt, _nt), vg: loc(s.vg, _vg), vk: loc(s.vk, _vk) };
+    return { nt: loc(s.nt, _nt), vk: loc(s.vk, _vk) };
   },
 };
 
