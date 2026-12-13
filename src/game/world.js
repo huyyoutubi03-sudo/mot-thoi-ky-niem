@@ -270,6 +270,48 @@ function jxText(ctx, s, x, y, color, px = 13) {
   veChu(ctx, s, x, y, color);
   return ctx.measureText(s).width;
 }
+// nhãn 2 dòng gộp một ô bảng chữ (mượt như video: tên/máu nhẹ — 1 quad thay 2, vẫn hiện đủ tên + cấp + môn phái).
+// y = đường chân dòng trên (tên), dòng dưới cách 14. Trả true nếu đã vẽ từ ô gộp.
+function nhanHaiDong(ctx, x, y, s1, c1, s2, c2) {
+  const font = chuFont(13);
+  const T = typeof document !== "undefined" && document.fonts && ctx.getTransform ? ctx.getTransform() : null, k = T ? T.a : 0;
+  if (!(k > 0 && T.d === k && !T.b && !T.c)) return false;
+  const B = bangChu(), khoa = `2d|${c1}|${c2}|${k}|${s1}|${s2}`;
+  let n = B.m.get(khoa);
+  if (!n) {
+    if (!document.fonts.check(font, s1 + s2)) {
+      if (!NAP.has(font + s1 + s2)) { if (NAP.size > 500) NAP.clear(); NAP.add(font + s1 + s2); document.fonts.load(font, s1 + s2).then(() => { if (ctx.__gl) BANG = null; }).catch(() => {}); }
+      if (!ctx.__gl) return false;
+    }
+    const N = NHAP, g = N.g;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.font = font; g.textAlign = "center"; g.textBaseline = "alphabetic";
+    const tw = Math.max(g.measureText(s1).width, g.measureText(s2).width);
+    const m = g.measureText(s1);
+    const fa = Number.isFinite(m.fontBoundingBoxAscent) ? m.fontBoundingBoxAscent : 13;
+    const fd = Number.isFinite(m.fontBoundingBoxDescent) ? m.fontBoundingBoxDescent : 4;
+    const pd = DEM + Math.ceil(k), ox = pd + Math.ceil((tw / 2) * k), oy = pd + Math.ceil(fa * k);
+    const w = ox * 2, h = oy + Math.ceil(14 * k) + Math.ceil(fd * k) + pd;
+    if (!(w > 0 && h > 0) || w > BANG_W || h > 256) return false;
+    N.c.width = w; N.c.height = h;
+    g.font = font; g.textAlign = "center"; g.textBaseline = "alphabetic";
+    g.setTransform(k, 0, 0, k, ox, oy); veChu(g, s1, 0, 0, c1); veChu(g, s2, 0, 14, c2);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    let BB = B;
+    if (BB.x + w > BANG_W) { BB.x = 0; BB.y += BB.h + 1; BB.h = 0; }
+    if (BB.y + h > BANG_H) { BANG = null; BB = bangChu(); }
+    BB.g.clearRect(BB.x, BB.y, w, h);
+    BB.g.drawImage(N.c, 0, 0, w, h, BB.x, BB.y, w, h);
+    const v = BB.c.__glVung;
+    BB.c.__glVung = v ? [Math.min(v[0], BB.x), Math.min(v[1], BB.y), Math.max(v[2], BB.x + w), Math.max(v[3], BB.y + h)] : [BB.x, BB.y, BB.x + w, BB.y + h];
+    BB.c.__glBan = true;
+    n = { c: BB.c, sx: BB.x, sy: BB.y, w, h, ox, oy, tw };
+    BB.m.set(khoa, n); BB.x += w + 1; BB.h = Math.max(BB.h, h);
+  }
+  const dx = Math.round(k * x + T.e) - n.ox, dy = Math.round(k * y + T.f) - n.oy;
+  ctx.drawImage(n.c, n.sx, n.sy, n.w, n.h, (dx - T.e) / k, (dy - T.f) / k, n.w / k, n.h / k);
+  return true;
+}
+const PHAI_TEN = new Map(); // cache tên môn phái theo fac|facKey (trước find + dựng chuỗi mỗi người mỗi khung)
 // bảng hiệu bày bán của client (摆摊广告条.ini — win.json bienhieu: mảnh trái 18 + giữa kéo dài + phải 18, cao 20, chữ vàng TextColor) — nạp 1 lần
 let BH = null;
 function bhAnh(P) {
@@ -1688,9 +1730,14 @@ export class World {
     // thân người / quái xen với vật của lớp che (bản đồ dựng nguyên từ client): vật xếp theo chân vật; trước mỗi vật vẽ những ai đứng
     // sau nó (vật che lên họ), còn lại vẽ sau cùng. Tên + thanh máu vẽ sau hết để nhà / cây không che mất (như client).
     // hình trạng thái của võ công (bùa, vòng sáng, bùa hại): dưới chân + khung "sau lưng" của hình trên thân vẽ trước thân, còn lại sau thân
-    const vc = !!this.P.vc, body = (e) => {
-      if (vc && (e.kind === "hero" || e.kind === "mob" || e.kind === "other")) this.vcDrawStates(ctx, e, true); // other: vòng sáng người khác đang bật (e.vs)
-      if (e.kind === "hero" || e.kind === "other" || (e.tkb && !e.tkq)) this.drawHeroBody(ctx, e); else if (e.kind === "npc") this.drawNpcBody(ctx, e); else this.drawMobBody(ctx, e); // bot Tống Kim: vẽ như người; quân NPC (tkq): như quái
+    const vc = !!this.P.vc;
+    // đông + WebGL: tách lượt như video (vòng chân mọi người một lượt đất, fx vũ khí gom một lượt lighter sau thân)
+    // thay vì xen blend từng người cắt lô. Ít người/Canvas2D giữ thứ tự gốc từng người.
+    const tach = !!ctx.__gl && vc && list.length >= 40, fxSau = tach ? [] : null;
+    if (tach) for (const e of list) if (e.kind === "hero" || e.kind === "mob" || e.kind === "other") this.vcDrawStates(ctx, e, true, "chan");
+    const body = (e) => {
+      if (vc && (e.kind === "hero" || e.kind === "mob" || e.kind === "other")) this.vcDrawStates(ctx, e, true, tach ? "khongChan" : undefined); // other: vòng sáng người khác đang bật (e.vs)
+      if (e.kind === "hero" || e.kind === "other" || (e.tkb && !e.tkq)) this.drawHeroBody(ctx, e, fxSau); else if (e.kind === "npc") this.drawNpcBody(ctx, e); else this.drawMobBody(ctx, e); // bot Tống Kim: vẽ như người; quân NPC (tkq): như quái
       if (vc && (e.kind === "hero" || e.kind === "mob" || e.kind === "other")) this.vcDrawStates(ctx, e, false);
     };
     const objs = !AN.vat && map.objectsIn ? map.objectsIn(cam, vw, vh) : [];
@@ -1702,6 +1749,7 @@ export class World {
       }
       for (const e of list) if (left.has(e)) body(e);
     } else for (const e of list) body(e);
+    if (fxSau && fxSau.length) this.P.jx.veFxSau(ctx, fxSau); // fx vũ khí/ngựa gom một lượt lighter
     if (vc && !AN.fx) this.vcDraw(ctx); // đạn võ công đang bay + hình vận công / trúng / tan
     if (!this.hero.auto || this.hero.auto.hien.tenVat) for (const d of drops) if (d.top != null) this.label(ctx, d.x, d.top - 4, d.name, d.color);
     if (!AN.ten) for (const e of list) e.kind === "hero" || e.kind === "other" || (e.tkb && !e.tkq) ? this.drawHeroLabel(ctx, e) : e.kind === "npc" ? this.drawNpcLabel(ctx, e) : this.drawMobLabel(ctx, e);
@@ -1739,7 +1787,7 @@ export class World {
   }
 
   // p = nhân vật mình (kind "hero") hoặc người chơi khác (kind "other": giới / thế đánh do máy chủ báo)
-  drawHeroBody(ctx, p) {
+  drawHeroBody(ctx, p, fxSau) {
     const jx = this.P.jx, other = p.kind === "other" || !!p.tkb, sex = other ? p.sex : this.hero.sex; // bot Tống Kim (tkb): vẽ như người khác
     const fight = other ? p.fight : !!p.target;
     const A = { stand: fight ? "FightStand" : "NormalStand1", run: fight ? "FightRun" : "NormalRun", attack: p.attack || "Attack1", hurt: "Wound", die: "Die", sit: "SitDown", jump: "Jump" }[p.act];
@@ -1768,7 +1816,7 @@ export class World {
     // nhuộm bằng bản tô màu giữ sẵn (loc — spr.js anhLoc), không đặt ctx.filter mỗi khung (anh 06/11: "bị làm chậm mà chạy thì fps tụt không phanh")
     const nTT = other && !p.tkb ? this.nguoiTT(p) : null; // người khác vừa bị mình đánh trúng độc / chậm / choáng (anh 17/11 — nguoiTT)
     const tint = nTT ? nTT.tint : (!other || p.tkb) && this.quaiVC && this.tkNhuom(p) ? this.mobTint(p) : ""; // bot Tống Kim: nhuộm choáng / chậm / độc như quái (giới hạn — tkNhuom)
-    let r = jx.draw(ctx, p.look, { act: A, dir: p.dir, t: sw ? p.t % p.swing : p.t, duration: sw ? p.swing : dur, x: p.x, y: p.y - kcZ, alpha: hid ? HIDE_ALPHA : 1, ...(tint ? { loc: tint } : {}) });
+    let r = jx.draw(ctx, p.look, { act: A, dir: p.dir, t: sw ? p.t % p.swing : p.t, duration: sw ? p.swing : dur, x: p.x, y: p.y - kcZ, alpha: hid ? HIDE_ALPHA : 1, ...(tint ? { loc: tint } : {}), ...(fxSau ? { fxSau } : {}) });
     if (!r && kcN) r = jx.draw(ctx, p.look, { act: fight ? "FightRun" : "NormalRun", dir: p.dir, t: p.t, duration: DUR.run, x: p.x, y: p.y - kcZ, alpha: hid ? HIDE_ALPHA : 1, shadow: false }); // hình nhảy đang tải: tạm hình chạy, không biến mất
     p.top = p.y - kcZ + (r ? Math.max(-150, r.top) : -90);
   }
@@ -1789,12 +1837,22 @@ export class World {
     const H = other ? p.H : this.hero;
     const fac = other ? (p.fac ?? (H && H.fac)) : this.hero.fac;
     const facKey = other ? (p.facKey ?? (H && H.facKey)) : this.hero.facKey;
-    const phaiObj = (this.P.factions || []).find((f) => (fac != null && f.id === +fac) || (facKey && f.key === facKey));
-    const phai = (phaiObj && phaiObj.n) || "Vô Môn Phái";
+    const khoaPhai = fac + "|" + facKey;
+    let phai = PHAI_TEN.get(khoaPhai);
+    if (phai === undefined) {
+      const phaiObj = (this.P.factions || []).find((f) => (fac != null && f.id === +fac) || (facKey && f.key === facKey));
+      phai = (phaiObj && phaiObj.n) || "Vô Môn Phái";
+      if (PHAI_TEN.size > 200) PHAI_TEN.clear();
+      PHAI_TEN.set(khoaPhai, phai);
+    }
     const cap = Math.max(1, (other ? (p.lvl ?? (H && H.lvl)) : this.hero.lvl) | 0 || 1);
     const ten = String((other ? (p.name || (H && H.name)) : this.hero.name) || "Nhân vật");
-    this.label(ctx, p.x, ny - 14, other ? ten + ((this.nguoiTT(p) || {}).chu || "") : ten + (this.tk && this.tk.xem ? " (Người xem)" : p.hideUntil > this.time ? " (Ẩn thân)" : ""), mauTen);
-    this.label(ctx, p.x, ny, `Cấp ${cap} · ${phai}`, "#ffe680");
+    const tenVe = other ? ten + ((this.nguoiTT(p) || {}).chu || "") : ten + (this.tk && this.tk.xem ? " (Người xem)" : p.hideUntil > this.time ? " (Ẩn thân)" : "");
+    // tên + cấp/phái gộp 1 ô atlas (1 quad); không gộp được (font/canvas lạ) thì vẽ 2 dòng như cũ
+    if (!nhanHaiDong(ctx, p.x, ny - 14, tenVe, mauTen, `Cấp ${cap} · ${phai}`, "#ffe680")) {
+      this.label(ctx, p.x, ny - 14, tenVe, mauTen);
+      this.label(ctx, p.x, ny, `Cấp ${cap} · ${phai}`, "#ffe680");
+    }
     // dòng bang (anh 14/11 — Bang hội đợt 1; vị trí như engine KNpc::PaintInfo :8897): ngay trên tên một dòng, viền đen. Kiểu chữ: mẫu 4 anh chọn 14/11 "Chức · Tên bang"
     // (veDongBang). Người khác: chuỗi máy chủ dựng "Tên bang(Chức)" + mã chức (setOthers e.bh / e.bhc); mình: main.js bhVeLai (World.bhMinh { nhan, cv }). Trong Tống
     // Kim không vẽ (bot không có bang — không để lộ ai là bot). Có dòng bang thì danh hiệu Tống Kim / bảng hiệu sạp / cờ đội dời lên 1 dòng (dB)

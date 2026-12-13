@@ -201,6 +201,8 @@ export class JxChar {
     const missing = [];
     // fx = null (bộ phận thường) | { color } (hiệu ứng: nhuộm màu nếu có rồi vẽ cộng sáng)
     const blit = (fi, own, fx) => {
+      // hoãn fx cộng sáng gom một lượt khi đông (world.js fxSau): fx xen giữa thân cắt lô WebGL từng người
+      if (fx && opt.fxSau) { opt.fxSau.push({ fi, own, fx, dir, k, n, tOwn, x: opt.x, y: opt.y, sc, alpha: opt.alpha, loc: opt.loc }); return true; }
       const F = this.file(fi), S = this._sheets.get(fi);
       if (!S) { pending = true; this._sheet(fi); return false; }
       const r = S.rects[this.partFrame(F, dir, k, n, tOwn, own)];
@@ -231,5 +233,23 @@ export class JxChar {
     ctx.imageSmoothingEnabled = ps;
     if (pending) this.ensure(look, opt.act);
     return drewMain ? { act: name, ai, frame: k, n, g, top, missing } : null;
+  }
+  // vẽ các mảnh fx đã hoãn (opt.fxSau của draw) trong một lượt blend lighter duy nhất
+  veFxSau(ctx, ds) {
+    const pa = ctx.globalAlpha, ps = ctx.imageSmoothingEnabled;
+    for (const m of ds) {
+      const F = this.file(m.fi), S = this._sheets.get(m.fi);
+      if (!S) { this._sheet(m.fi); continue; }
+      const r = S.rects[this.partFrame(F, m.dir, m.k, m.n, m.tOwn, m.own)];
+      if (!r || !r.w || !r.h) continue;
+      const ax = F.length > 4 ? F[4] : this.meta.anchor[0], ay = F.length > 4 ? F[5] : this.meta.anchor[1];
+      const src = m.fx.color != null ? this._tinted(m.fi, S, m.fx.color) : S.canvas;
+      ctx.globalAlpha = m.alpha == null ? 1 : m.alpha;
+      ctx.imageSmoothingEnabled = m.sc !== 1;
+      ctx.save(); ctx.globalCompositeOperation = "lighter";
+      ctx.drawImage(src, r.x, r.y, r.w, r.h, Math.round(m.x + (r.ox - ax) * m.sc), Math.round(m.y + (r.oy - ay) * m.sc), r.w * m.sc, r.h * m.sc);
+      ctx.restore();
+    }
+    ctx.globalAlpha = pa; ctx.imageSmoothingEnabled = ps;
   }
 }

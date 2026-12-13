@@ -2,24 +2,18 @@
 // Shim giả lập ctx Canvas2D cho đường vẽ cảnh: gom quad theo lô tối đa 8 texture,
 // GIỮ NGUYÊN thứ tự painter (vật che người, tên trên hết), không sắp xếp lại.
 // Không sửa lối chơi/hình gốc; không có WebGL hoặc mất ngữ cảnh -> trả null để main.js lui Canvas2D.
-const MAX_TEX = 8, MAX_QUAD = 4096, TEX_TRAN = 512; // trần texture LRU
+const MAX_QUAD = 4096, TEX_TRAN = 512; // trần texture LRU; MAX_TEX động theo GPU (WebGL2 tới 16, WebGL1 8)
+const ATLAS_CO = 2048, ATLAS_PAD = 2, ATLAS_TRANG_TRAN = 6, ATLAS_KHUNG_TRAN = 256; // atlas đóng gói khung sprite nhỏ
 const VS = `attribute vec2 p; attribute vec2 uv; attribute vec4 mau; attribute float tex;
 varying vec2 vUv; varying vec4 vMau; varying float vTex;
 uniform vec2 uRes;
 void main(){ vUv=uv; vMau=mau; vTex=tex;
   gl_Position=vec4(p.x/uRes.x*2.0-1.0, 1.0-p.y/uRes.y*2.0, 0.0, 1.0); }`;
-const FS = `precision mediump float;
+const taoFS = (maxTex) => `precision mediump float;
 varying vec2 vUv; varying vec4 vMau; varying float vTex;
-uniform sampler2D uTex[${MAX_TEX}];
+uniform sampler2D uTex[${maxTex}];
 vec4 lay(float i, vec2 uv){
-  if(i<0.5) return texture2D(uTex[0],uv);
-  if(i<1.5) return texture2D(uTex[1],uv);
-  if(i<2.5) return texture2D(uTex[2],uv);
-  if(i<3.5) return texture2D(uTex[3],uv);
-  if(i<4.5) return texture2D(uTex[4],uv);
-  if(i<5.5) return texture2D(uTex[5],uv);
-  if(i<6.5) return texture2D(uTex[6],uv);
-  return texture2D(uTex[7],uv);
+${Array.from({ length: maxTex }, (_, i) => i < maxTex - 1 ? `  if(i<${i}.5) return texture2D(uTex[${i}],uv);` : `  return texture2D(uTex[${i}],uv);`).join("\n")}
 }
 void main(){ gl_FragColor = lay(vTex, vUv) * vMau; }`;
 
@@ -48,12 +42,14 @@ export function taoVeGL(cv2d) {
     cv.style.cssText = "position:fixed;inset:0;width:100%;height:100%;display:block;pointer-events:none;";
     cv2d.after(cv);
   } catch { return null; }
-  const gl = cv.getContext("webgl2", { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true })
-    || cv.getContext("webgl", { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true });
+  let gl = cv.getContext("webgl2", { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true });
+  const laGL2 = !!gl;
+  if (!gl) gl = cv.getContext("webgl", { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true });
   if (!gl) { cv.remove(); return null; }
+  const MAX_TEX = Math.max(4, Math.min(laGL2 ? 16 : 8, gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS) || 8));
 
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : null; };
-  const vs = sh(gl.VERTEX_SHADER, VS), fs = sh(gl.FRAGMENT_SHADER, FS);
+  const vs = sh(gl.VERTEX_SHADER, VS), fs = sh(gl.FRAGMENT_SHADER, taoFS(MAX_TEX));
   if (!vs || !fs) { cv.remove(); return null; }
   const prog = gl.createProgram(); gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog);
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { cv.remove(); return null; }
@@ -70,12 +66,12 @@ export function taoVeGL(cv2d) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
-  const stats = { quad: 0, flush: 0, drawCall: 0, upload: 0, texDung: 0, khung: 0 };
+  const stats = { quad: 0, flush: 0, drawCall: 0, upload: 0, texDung: 0, khung: 0, atlasQuad: 0, trangAtlas: 0, maxTex: MAX_TEX };
   const texCache = new Map(); // nguồn -> {tex,w,h,ban} LRU theo thứ tự chèn
   const banCho = new Set(); // canvas động đã đổi (bảng chữ) — nạp lại 1 lần trước lượt flush dùng nó, không nạp mỗi nhãn
-  let mat = false, blendDat = null, attribDat = false;
+  let mat = false, blendDat = null, attribDat = false, texCuoi = null, bufCap = false;
   cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); mat = true; cv.style.display = "none"; });
-  cv.addEventListener("webglcontextrestored", () => { mat = false; texCache.clear(); banCho.clear(); blendDat = null; attribDat = false; cv.style.display = "block"; });
+  cv.addEventListener("webglcontextrestored", () => { mat = false; texCache.clear(); banCho.clear(); blendDat = null; attribDat = false; texCuoi = null; bufCap = false; for (const ds of Object.values(atlasTrang)) for (const tr of ds) { tr.tex = null; tr.ban = [0, 0, ATLAS_CO, ATLAS_CO]; } cv.style.display = "block"; });
 
   const banCv = typeof document !== "undefined" ? document.createElement("canvas") : null;
   const banCtx = banCv ? banCv.getContext("2d") : null;
@@ -113,8 +109,10 @@ export function taoVeGL(cv2d) {
     if (t && (t.w !== w || t.h !== h)) { gl.deleteTexture(t.tex); texCache.delete(nguon); banCho.delete(nguon); t = null; }
     if (!t) {
       if (texCache.size >= TEX_TRAN) {
-        const k = texCache.keys().next().value;
-        gl.deleteTexture(texCache.get(k).tex); texCache.delete(k); banCho.delete(k);
+        // ghim texture đang nằm trong lô chưa flush: xóa nhầm là quad trong lô vẽ đen
+        for (const k of texCache.keys()) if (!loTex.includes(texCache.get(k).tex)) {
+          gl.deleteTexture(texCache.get(k).tex); texCache.delete(k); banCho.delete(k); break;
+        }
       }
       const tex = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -127,7 +125,8 @@ export function taoVeGL(cv2d) {
       nguon.__glBan = false; nguon.__glVung = null; banCho.delete(nguon);
     } else {
       // LRU thật: nguồn đang dùng (nhất là bảng chữ) không bị đẩy ra bởi sprite ngựa/hiệu ứng mới.
-      texCache.delete(nguon); texCache.set(nguon, t);
+      // Cùng nguồn vẽ liên tiếp thì khỏi chạm Map (đường nóng đông bot).
+      if (texCuoi !== nguon) { texCache.delete(nguon); texCache.set(nguon, t); texCuoi = nguon; }
       if (nguon.__glBan) banCho.add(nguon);
       if (t.smooth === min) return t; // đường nhanh: 0 lệnh GL mỗi drawImage; vùng bẩn nạp ở flush
     }
@@ -137,6 +136,79 @@ export function taoVeGL(cv2d) {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, loc2);
     t.smooth = min;
     return t;
+  }
+
+  // Atlas đóng gói khung sprite nhỏ (video Tống Kim mượt nhờ hiệu ứng/thân lặp lại cùng nguồn):
+  // khung <=256px từ sheet lớn được chép vào trang 2048 dùng chung -> cả đám bot chỉ còn vài texture.
+  // Loại trừ canvas động (bảng chữ __glBan/__glVung) và chính trang atlas. Pad + kéo dài mép chống bleed màu.
+  const atlasTrang = { smooth: [], nearest: [] };
+  const atlasMap = new WeakMap(); // nguồn -> Map("sx,sy,sw,sh,smooth" -> ô)
+  function trangMoi(smooth) {
+    const c = document.createElement("canvas"); c.width = ATLAS_CO; c.height = ATLAS_CO; c.__glTrang = true;
+    const tr = { __trang: true, c, g: c.getContext("2d"), tex: null, x: ATLAS_PAD, y: ATLAS_PAD, ke: 0, ban: null, smooth };
+    atlasTrang[smooth ? "smooth" : "nearest"].push(tr); stats.trangAtlas++;
+    return tr;
+  }
+  function dongGoi(nguon, sx, sy, sw, sh, smooth) {
+    if (sw > ATLAS_KHUNG_TRAN || sh > ATLAS_KHUNG_TRAN || nguon.__glBan || nguon.__glVung || nguon.__glTrang) return null;
+    let m = atlasMap.get(nguon);
+    if (!m) { m = new Map(); atlasMap.set(nguon, m); }
+    const khoa = sx + "," + sy + "," + sw + "," + sh + "," + (smooth ? 1 : 0);
+    const co = m.get(khoa); if (co) return co;
+    const w = sw + ATLAS_PAD * 2, h = sh + ATLAS_PAD * 2;
+    let tr = null, px = 0, py = 0;
+    for (const t of atlasTrang[smooth ? "smooth" : "nearest"]) {
+      let x = t.x, y = t.y, ke = t.ke;
+      if (x + w > ATLAS_CO - ATLAS_PAD) { x = ATLAS_PAD; y += ke + ATLAS_PAD; ke = 0; }
+      if (y + h <= ATLAS_CO - ATLAS_PAD) { tr = t; px = x; py = y; t.x = x + w + ATLAS_PAD; t.ke = Math.max(ke, h); t.y = y; break; }
+    }
+    if (!tr) {
+      if (atlasTrang[smooth ? "smooth" : "nearest"].length >= ATLAS_TRANG_TRAN) return null;
+      tr = trangMoi(smooth); px = tr.x; py = tr.y; tr.x += w + ATLAS_PAD; tr.ke = h;
+    }
+    const g = tr.g, dx = px + ATLAS_PAD, dy = py + ATLAS_PAD;
+    try {
+      g.drawImage(nguon, sx, sy, sw, sh, dx, dy, sw, sh);
+      // kéo dài mép 1px quanh khung: lọc tuyến tính không hút màu khung kề
+      g.drawImage(nguon, sx, sy, 1, sh, dx - 1, dy, 1, sh);
+      g.drawImage(nguon, sx + sw - 1, sy, 1, sh, dx + sw, dy, 1, sh);
+      g.drawImage(nguon, sx, sy, sw, 1, dx, dy - 1, sw, 1);
+      g.drawImage(nguon, sx, sy + sh - 1, sw, 1, dx, dy + sh, sw, 1);
+    } catch { return null; }
+    const v = tr.ban;
+    tr.ban = v ? [Math.min(v[0], px), Math.min(v[1], py), Math.max(v[2], px + w), Math.max(v[3], py + h)] : [px, py, px + w, py + h];
+    const o = { tr, x: dx, y: dy, w: sw, h: sh };
+    m.set(khoa, o);
+    return o;
+  }
+  function napTrang(tr) {
+    if (!tr.tex) {
+      tr.tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tr.tex);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, tr.c);
+      const loc2 = tr.smooth ? gl.LINEAR : gl.NEAREST;
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, loc2);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, loc2);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      stats.upload++; tr.ban = null;
+      return tr.tex;
+    }
+    if (tr.ban && banCv && banCtx) {
+      const [x, y, x2, y2] = tr.ban;
+      gl.bindTexture(gl.TEXTURE_2D, tr.tex);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+      try {
+        banCv.width = x2 - x; banCv.height = y2 - y;
+        banCtx.clearRect(0, 0, banCv.width, banCv.height);
+        banCtx.drawImage(tr.c, x, y, banCv.width, banCv.height, 0, 0, banCv.width, banCv.height);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, banCv);
+        stats.upload++;
+      } catch {}
+      tr.ban = null;
+    }
+    return tr.tex;
   }
 
   // trạng thái ctx giả lập
@@ -163,12 +235,13 @@ export function taoVeGL(cv2d) {
     }
     for (let i = 0; i < loTex.length; i++) {
       gl.activeTexture(gl.TEXTURE0 + i);
-      gl.bindTexture(gl.TEXTURE_2D, loTex[i]);
+      gl.bindTexture(gl.TEXTURE_2D, loTex[i].__trang ? napTrang(loTex[i]) : loTex[i]);
       gl.uniform1i(uTexLoc[i], i);
     }
     gl.uniform2f(loc.res, cv.width, cv.height);
     gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-    gl.bufferData(gl.ARRAY_BUFFER, verts.subarray(0, vN), gl.DYNAMIC_DRAW);
+    if (!bufCap) { gl.bufferData(gl.ARRAY_BUFFER, verts.byteLength, gl.DYNAMIC_DRAW); bufCap = true; }
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, verts.subarray(0, vN));
     if (!attribDat) {
       const stride = 9 * 4;
       gl.enableVertexAttribArray(loc.p); gl.vertexAttribPointer(loc.p, 2, gl.FLOAT, false, stride, 0);
@@ -181,8 +254,8 @@ export function taoVeGL(cv2d) {
     stats.flush++; stats.drawCall++; stats.texDung = Math.max(stats.texDung, loTex.length);
     vN = 0; loTex = []; loSlot.clear(); loBlend = null;
   }
-  function quad(texObj, goc, uv, mau) {
-    // goc: 4 điểm [x,y] theo thứ tự TL,TR,BR,BL (đã biến đổi); uv tương ứng
+  function quad(texObj, x0, y0, x1, y1, x2, y2, x3, y3, u0, v0, u1, v1, mau) {
+    // 4 góc TL,TR,BR,BL (đã biến đổi); uv chữ nhật u0,v0 -> u1,v1. Viết thẳng đỉnh, không cấp phát mảng/quad.
     if (mat) return;
     const blend = S.blend === "lighter" ? "lighter" : "source-over";
     if (loBlend && loBlend !== blend) flush();
@@ -192,14 +265,26 @@ export function taoVeGL(cv2d) {
       if (loTex.length >= MAX_TEX || vN >= MAX_QUAD * 54) { flush(); loBlend = blend; }
       ti = loTex.length; loTex.push(texObj); loSlot.set(texObj, ti);
     }
-    const a = S.alpha, m = [mau[0] * a, mau[1] * a, mau[2] * a, mau[3] * a];
-    for (const i of [0, 1, 2, 0, 2, 3]) { verts[vN++] = goc[i][0]; verts[vN++] = goc[i][1]; verts[vN++] = uv[i][0]; verts[vN++] = uv[i][1]; verts[vN++] = m[0]; verts[vN++] = m[1]; verts[vN++] = m[2]; verts[vN++] = m[3]; verts[vN++] = ti; }
+    const a = S.alpha, r = mau[0] * a, g = mau[1] * a, b = mau[2] * a, al = mau[3] * a;
+    verts[vN++] = x0; verts[vN++] = y0; verts[vN++] = u0; verts[vN++] = v0; verts[vN++] = r; verts[vN++] = g; verts[vN++] = b; verts[vN++] = al; verts[vN++] = ti;
+    verts[vN++] = x1; verts[vN++] = y1; verts[vN++] = u1; verts[vN++] = v0; verts[vN++] = r; verts[vN++] = g; verts[vN++] = b; verts[vN++] = al; verts[vN++] = ti;
+    verts[vN++] = x2; verts[vN++] = y2; verts[vN++] = u1; verts[vN++] = v1; verts[vN++] = r; verts[vN++] = g; verts[vN++] = b; verts[vN++] = al; verts[vN++] = ti;
+    verts[vN++] = x0; verts[vN++] = y0; verts[vN++] = u0; verts[vN++] = v0; verts[vN++] = r; verts[vN++] = g; verts[vN++] = b; verts[vN++] = al; verts[vN++] = ti;
+    verts[vN++] = x2; verts[vN++] = y2; verts[vN++] = u1; verts[vN++] = v1; verts[vN++] = r; verts[vN++] = g; verts[vN++] = b; verts[vN++] = al; verts[vN++] = ti;
+    verts[vN++] = x3; verts[vN++] = y3; verts[vN++] = u0; verts[vN++] = v1; verts[vN++] = r; verts[vN++] = g; verts[vN++] = b; verts[vN++] = al; verts[vN++] = ti;
     stats.quad++;
     if (vN >= MAX_QUAD * 54) flush();
   }
-  const quadChuNhat = (texObj, x, y, w, h, u0, v0, u1, v1, mau) =>
-    quad(texObj, [nhan(S.m, x, y), nhan(S.m, x + w, y), nhan(S.m, x + w, y + h), nhan(S.m, x, y + h)],
-      [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], mau);
+  const TRANG_MAU = [1, 1, 1, 1];
+  function quadChuNhat(texObj, x, y, w, h, u0, v0, u1, v1, mau) {
+    const m = S.m;
+    quad(texObj,
+      m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f,
+      m.a * (x + w) + m.c * y + m.e, m.b * (x + w) + m.d * y + m.f,
+      m.a * (x + w) + m.c * (y + h) + m.e, m.b * (x + w) + m.d * (y + h) + m.f,
+      m.a * x + m.c * (y + h) + m.e, m.b * x + m.d * (y + h) + m.f,
+      u0, v0, u1, v1, mau);
+  }
 
   const ctx = {
     canvas: cv, __gl: true, stats,
@@ -221,19 +306,25 @@ export function taoVeGL(cv2d) {
     translate(x, y) { S.m = hop(S.m, { a: 1, b: 0, c: 0, d: 1, e: x, f: y }); },
     scale(x, y) { S.m = hop(S.m, { a: x, b: 0, c: 0, d: y, e: 0, f: 0 }); },
     rotate(r) { const c = Math.cos(r), s = Math.sin(r); S.m = hop(S.m, { a: c, b: s, c: -s, d: c, e: 0, f: 0 }); },
-    drawImage(nguon, ...a) {
+    drawImage(nguon, a, b, c, d, e, f, g, h) {
       if (!nguon || mat) return;
       const iw = nguon.naturalWidth || nguon.width || 0, ih = nguon.naturalHeight || nguon.height || 0;
       if (!iw || !ih) return;
       let sx = 0, sy = 0, sw = iw, sh = ih, dx, dy, dw, dh;
-      if (a.length === 2) { [dx, dy] = a; dw = iw; dh = ih; }
-      else if (a.length === 4) { [dx, dy, dw, dh] = a; }
-      else if (a.length === 8) { [sx, sy, sw, sh, dx, dy, dw, dh] = a; }
-      else return;
+      if (c === undefined) { dx = a; dy = b; dw = iw; dh = ih; }
+      else if (e === undefined) { dx = a; dy = b; dw = c; dh = d; }
+      else { sx = a; sy = b; sw = c; sh = d; dx = e; dy = f; dw = g; dh = h; }
       if (!(dw && dh && sw && sh)) return;
+      // khung sprite nhỏ -> atlas trang dùng chung (đám đông chỉ còn vài texture, hết flush vì trần texture)
+      const o = dongGoi(nguon, sx, sy, sw, sh, S.smooth);
+      if (o) {
+        stats.atlasQuad++;
+        quadChuNhat(o.tr, dx, dy, dw, dh, o.x / ATLAS_CO, o.y / ATLAS_CO, (o.x + o.w) / ATLAS_CO, (o.y + o.h) / ATLAS_CO, TRANG_MAU);
+        return;
+      }
       const t = textureCua(nguon, S.smooth);
       if (!t) return;
-      quadChuNhat(t.tex, dx, dy, dw, dh, sx / iw, sy / ih, (sx + sw) / iw, (sy + sh) / ih, [1, 1, 1, 1]);
+      quadChuNhat(t.tex, dx, dy, dw, dh, sx / iw, sy / ih, (sx + sw) / iw, (sy + sh) / ih, TRANG_MAU);
     },
     fillRect(x, y, w, h) { quadChuNhat(trang, x, y, w, h, 0, 0, 1, 1, mauParse(S.fill)); },
     clearRect(x, y, w, h) { const a0 = S.alpha; S.alpha = 1; quadChuNhat(trang, x, y, w, h, 0, 0, 1, 1, [0.043, 0.051, 0.055, 1]); S.alpha = a0; },
@@ -253,7 +344,7 @@ export function taoVeGL(cv2d) {
         if (d.length < 3) continue;
         for (let i = 1; i + 1 < d.length; i++) {
           // tam giác qua quad suy biến: dùng trực tiếp verts qua quad() với điểm lặp
-          quad(trang, [d[0], d[i], d[i + 1], d[i + 1]], [[0, 0], [0, 0], [0, 0], [0, 0]], mau);
+          quad(trang, d[0][0], d[0][1], d[i][0], d[i][1], d[i + 1][0], d[i + 1][1], d[i + 1][0], d[i + 1][1], 0, 0, 0, 0, mau);
         }
       }
     },
@@ -263,7 +354,7 @@ export function taoVeGL(cv2d) {
         const [x0, y0] = d[i], [x1, y1] = d[i + 1];
         const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1, nx = -dy / L * w, ny = dx / L * w;
         const S0m = S.m; S.m = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
-        quad(trang, [[x0 + nx, y0 + ny], [x1 + nx, y1 + ny], [x1 - nx, y1 - ny], [x0 - nx, y0 - ny]], [[0, 0], [0, 0], [0, 0], [0, 0]], mau);
+        quad(trang, x0 + nx, y0 + ny, x1 + nx, y1 + ny, x1 - nx, y1 - ny, x0 - nx, y0 - ny, 0, 0, 0, 0, mau);
         S.m = S0m;
       }
     },
@@ -279,4 +370,4 @@ export function taoVeGL(cv2d) {
   };
   return ctx;
 }
-export const _kiem = { mauParse, nhan, hop, MAX_TEX, TEX_TRAN };
+export const _kiem = { mauParse, nhan, hop, TEX_TRAN, ATLAS_CO, ATLAS_KHUNG_TRAN };

@@ -1515,12 +1515,17 @@ export function installVoCong(World) {
     //  - độ cao: Head cao thêm 70 ("khoảng cách mặc định tới tên" — biểu tượng bùa nằm TRÊN tên; cưỡi ngựa +28, ngồi −20), Body cưỡi ngựa
     //    +38, Foot sát đất (bản đầu vẽ mọi loại ở độ cao 0 -> biểu tượng trấn phái đè lên người dưới tên — anh 26/10).
     // back = true: lượt vẽ trước thân, false: sau thân
-    vcDrawStates(ctx, e, back) {
+    vcDrawStates(ctx, e, back, loc) {
       // Tống Kim: hình bùa / vòng sáng của bot, quân ở xa mình (> TK_BUA_XA) không vẽ (cùng lý do TK_FX — 40 bot mỗi con 2–4 hình trạng thái)
       if (this.tk && e.tkb && ldist(e.x, e.y, this.player.x, this.player.y) > TK_BUA_XA) return;
       const VC = this.P.vc, hero = e.kind === "hero", ride = hero && this.riding();
-      for (const id of this.vcStateList(e)) {
+      // danh sách trạng thái tính 1 lần/người/khung (trước gọi 2 lần: lượt sau lưng + lượt trước thân)
+      const ds = e._vcDsT === this.time && e._vcDs ? e._vcDs : (e._vcDsT = this.time, e._vcDs = this.vcStateList(e));
+      for (const id of ds) {
         const st = VC.st(id); if (!st || !st.spr) continue;
+        // tách lượt khi đông (world.js): "chan" chỉ vòng dưới chân gom một lượt đất; "khongChan" phần còn lại theo thân
+        if (loc === "chan" && st.part !== "Foot") continue;
+        if (loc === "khongChan" && st.part === "Foot") continue;
         const n = Math.max(1, st.n || VC.frames(st.spr) || 1), f = Math.floor((this.time + (e.uid || 0) * 0.37) / TICK) % n;
         const behind = st.part === "Foot" || (st.part === "Body" && st.behind && f >= st.behind[0] && f < st.behind[1]);
         if (behind !== back) continue;
