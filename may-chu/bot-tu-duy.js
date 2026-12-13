@@ -33,17 +33,37 @@ function hoSo(ten) {
     baiQuen: null, mucTieu: ["lên cấp", "kiếm tiền", "săn đồ", "kết bạn", "vào bang"][Math.floor(r() * 5)] };
 }
 
-// --- nơi chốn gốc (maplist.json): thành + bãi theo cấp ---
+// --- nơi chốn THẬT của client: chỉ zone có trong map.json/full, tọa độ đúng hệ bản đồ web ---
+// Bản trước lấy mọi City/Field của maplist.json: phần lớn zone không tồn tại trong client và
+// tọa độ 600–1800 nằm góc tây-bắc của thành lớn, nên người chơi ở Ba Lăng chỉ thấy NPC đứng yên.
 let NOI = null;
 function noi() {
   if (NOI) return NOI;
-  const maps = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "assets/data/maplist.json"), "utf8")).maps;
+  const doc = (p) => JSON.parse(fs.readFileSync(path.join(__dirname, "..", p), "utf8"));
+  const map = doc("assets/web/map/map.json"), full = doc("assets/web/map/full/index.json");
+  const zones = [...map.zones, ...full.zones.filter((z) => !map.zones.some((x) => x.id === z.id))];
+  const npcMaps = doc("assets/data/mapnpcs.json").maps || {};
   const thanh = [], bai = [];
-  for (const [id, m] of Object.entries(maps)) {
-    if (m.type === "City" || m.type === "Country") thanh.push({ zone: +id, ten: m.name });
-    if ((m.type === "Field" || m.type === "Cave") && m.autoLevel) bai.push({ zone: +id, ten: m.name, cap: m.autoLevel[0] });
+  for (const z of zones) {
+    if (z.id === 53 || z.id === 37) { // chỉ Ba Lăng/Biện Kinh; khu bang/điểm báo danh không phải thành sinh hoạt
+      const m = full.maps[z.map] || map.maps[z.map], reg = m && m.client && m.client.region;
+      const talk = (npcMaps[z.id] && npcMaps[z.id].talk || []).filter((n) => reg && !/Bao cát|Cọc gỗ|Mộc nhân|Thuyền phu/.test(n.name));
+      const neo = talk.map((n) => [(n.x - reg[0] * 512) * .75, ((n.y - reg[1] * 1024) / 2) * .75]);
+      thanh.push({ zone: z.id, ten: z.n, neo: neo.length ? neo : [[1344, 1344]], banKinh: [560, 300] });
+    } else if ((z.kind === "chính" || z.kind === "phụ") && z.lo != null) {
+      bai.push({ zone: z.id, ten: z.n, cap: z.lo, neo: [[1344, 1344]], banKinh: [620, 620] });
+    }
   }
-  return (NOI = { thanh, bai: bai.sort((a, b) => a.cap - b.cap) });
+  return (NOI = { thanh: thanh.sort((a, b) => b.zone - a.zone), bai: bai.sort((a, b) => a.cap - b.cap) });
+}
+const huongDi = (dx, dy) => (Math.round(Math.atan2(-dx, dy * 2) / (Math.PI / 4)) % 8 + 8) % 8;
+function diemNeo(bot, dich) {
+  const a = dich.neo[Math.floor(bot.rnd() * dich.neo.length)];
+  return [a[0] + (bot.rnd() - .5) * 180, a[1] + (bot.rnd() - .5) * 100];
+}
+function chonDiemDi(bot) {
+  const [rx, ry] = bot.dich.banKinh;
+  bot.diemDi = [bot.neo[0] + (bot.rnd() - .5) * 2 * rx, bot.neo[1] + (bot.rnd() - .5) * 2 * ry];
 }
 
 // --- chấm điểm tiện ích: cổng cứng trước, tính cách quyết định, cam kết chống nhảy việc ---
@@ -107,8 +127,9 @@ function dungDan(so) {
     const h = tk.nv.find(Boolean), hs = hoSo(h.name), m = nho[h.name];
     if (m && m.traitTroi) for (const [k, v] of Object.entries(m.traitTroi)) hs.trait[k] = Math.max(0, Math.min(1, hs.trait[k] + v));
     const r = rng(bam(h.name) ^ 0x9e3779b9);
-    ds.push({ tk, h, hoSo: hs, rnd: r, cap: h.lvl || 1, hp: 100, viec: null, zone: 1, x: 800 + r() * 800, y: 800 + r() * 800,
-      dich: null, doiViecLuc: 0, chatLuc: Date.now() + r() * 600000, atk: 0 });
+    ds.push({ tk, h, hoSo: hs, rnd: r, cap: h.lvl || 1, hp: 100, viec: null, zone: 53, x: 7137, y: 3886,
+      dich: null, neo: [7137, 3886], diemDi: null, dir: 0, toc: 105 + r() * 30, dungDen: 0, danhDen: 0,
+      tickCuoi: 0, doiViecLuc: 0, chatLuc: Date.now() + r() * 600000, atk: 0 });
   }
   return { ds, nho };
 }
@@ -122,30 +143,54 @@ const CAU = {
   xaGiao: ["Ai tổ đội luyện công không?", "Chào anh em, hôm nay đông vui nhỉ."],
   sanBoss: ["Nghe nói boss sắp ra, đi canh thôi.", "Săn boss kiếm đồ xịn nào."],
 };
-function tickBot(bot, nho, gio) {
-  const now = Date.now();
+function tickBot(bot, nho, gio, now = Date.now()) {
+  let doiZone = false;
   if (now >= bot.doiViecLuc) {
     const moi = chonViec(bot, gio, bot.rnd);
     if (moi !== bot.viec) { bot.viec = moi; nhoSuKien(nho, bot.h.name, moi, bot.hoSo.arch); }
     bot.doiViecLuc = now + (3 + bot.rnd() * 7) * 60000;
-    const { thanh, bai } = noi();
+    const { thanh, bai } = noi(), cu = bot.dich;
     if (["veThanh", "nghiNgoi", "diCho", "xaGiao"].includes(bot.viec)) bot.dich = thanh[Math.floor(bot.rnd() * thanh.length)];
     else if (bot.viec === "khamPha") bot.dich = bai[Math.floor(bot.rnd() * bai.length)] || thanh[0];
     else { const hop = bai.filter((b) => Math.abs(b.cap - bot.cap) <= 15); bot.dich = hop[Math.floor(bot.rnd() * hop.length)] || bai[bai.length - 1] || thanh[0]; }
     if (bot.viec === "luyenCong" && !bot.hoSo.baiQuen) bot.hoSo.baiQuen = bot.dich.zone;
-    bot.zone = bot.dich.zone; bot.x = 600 + bot.rnd() * 1200; bot.y = 600 + bot.rnd() * 1200;
+    doiZone = !cu || cu.zone !== bot.dich.zone;
+    if (doiZone) {
+      bot.zone = bot.dich.zone; bot.neo = diemNeo(bot, bot.dich);
+      [bot.x, bot.y] = bot.neo; bot.diemDi = null; bot.dungDen = 0; bot.danhDen = 0;
+    }
   }
-  // di chuyển lang thang quanh điểm đích; luyện/săn thì có động tác đánh
-  bot.x += (bot.rnd() - .5) * 90; bot.y += (bot.rnd() - .5) * 90;
-  bot.x = Math.max(100, Math.min(3000, bot.x)); bot.y = Math.max(100, Math.min(3000, bot.y));
-  const danh = ["luyenCong", "sanBoss"].includes(bot.viec);
-  if (danh) { bot.atk++; bot.hp = Math.max(35, bot.hp - bot.rnd() * 4); } else bot.hp = Math.min(100, bot.hp + 3);
-  const act = bot.viec === "nghiNgoi" ? "sit" : danh ? "attack" : "run";
+  // Quỹ đạo liên tục theo thời gian thật: mỗi nhịp gửi nhiều mốc 150 ms để client nội suy chạy đều.
+  // Bản trước chỉ gửi 1 mốc/1,5 giây rồi nhảy ngẫu nhiên ±45: client chạy xong lại đứng chờ mốc kế.
+  const batDau = doiZone || !bot.tickCuoi ? now - 1500 : Math.max(bot.tickCuoi, now - 3000);
+  const tr = [], danh = ["luyenCong", "sanBoss"].includes(bot.viec);
+  for (let t = batDau + 150; t <= now; t += 150) {
+    let act = "run";
+    if (bot.viec === "nghiNgoi") act = "sit";
+    else if (t < bot.danhDen) act = "attack";
+    else if (t < bot.dungDen) act = "stand";
+    else {
+      if (!bot.diemDi) chonDiemDi(bot);
+      const dx = bot.diemDi[0] - bot.x, dy = bot.diemDi[1] - bot.y, d = Math.hypot(dx, dy * 2);
+      if (d < 24) {
+        bot.diemDi = null;
+        if (danh) { bot.danhDen = t + 900 + bot.rnd() * 900; bot.atk++; act = "attack"; }
+        else { bot.dungDen = t + 500 + bot.rnd() * 1800; act = "stand"; }
+      } else {
+        const buoc = Math.min(d, bot.toc * .15);
+        bot.x += dx / d * buoc; bot.y += dy * 2 / d * buoc / 2; bot.dir = huongDi(dx, dy);
+      }
+    }
+    tr.push([t, Math.round(bot.x * 10) / 10, Math.round(bot.y * 10) / 10, bot.dir, act, bot.atk, 1, danh ? 1 : 0]);
+  }
+  if (!tr.length) tr.push([now, bot.x, bot.y, bot.dir, bot.viec === "nghiNgoi" ? "sit" : "stand", bot.atk, 1, 0]);
+  bot.tickCuoi = now;
+  if (danh) bot.hp = Math.max(35, bot.hp - bot.rnd() * 4); else bot.hp = Math.min(100, bot.hp + 3);
   try {
     TG.nhip(bot.tk, { o: bot.tk.nv.indexOf(bot.h), tin: null,
-      s: { zone: bot.zone, lvl: bot.cap, look: bot.h.looks || {}, hp: Math.round(bot.hp), mp: 100,
-        tr: [[now, Math.round(bot.x), Math.round(bot.y), Math.floor(bot.rnd() * 8), act, bot.atk, 1, 0]] } });
+      s: { zone: bot.zone, lvl: bot.cap, look: bot.h.looks || {}, hp: Math.round(bot.hp), mp: 100, tr } });
   } catch (e) { /* một bot lỗi không làm sập dàn */ }
+  bot._trCuoi = tr;
   if (now >= bot.chatLuc && bot.hoSo.trait.xaGiao > .35) {
     bot.chatLuc = now + (5 + bot.rnd() * 15) * 60000;
     const cau = CAU[bot.viec] || CAU.xaGiao;
@@ -170,4 +215,4 @@ function batDau() {
 function dung() { if (hen) clearInterval(hen); hen = null; bots = []; }
 
 module.exports = { batDau, dung, hoSo, chamDiem, chonViec, nhoSuKien, TRAIT, ARCH, VIEC,
-  _test: { dungDan, tickBot, docNho, ghiNho } };
+  _test: { dungDan, tickBot, docNho, ghiNho, noi, huongDi } };

@@ -597,7 +597,7 @@ export class World {
       if (s.pt) { e.chu = s.chu; e.so = s.so | 0; } // người thuê + thứ tự phân thân (chiêu của phân thân — main.js "chieu")
       const key = s.sex + JSON.stringify(s.look);
       if (e.lookKey !== key) { e.lookKey = key; e.sex = s.sex; e.look = this.P.jx.look({ sex: s.sex, ...s.look }); }
-      e.lvl = s.lvl; e.co = !!s.co; e.gd = s.gd | 0; e.cp = s.cp ?? this.campPhai(s.fac); // cp: phe đang theo (máy chủ — màu tên, vòng sáng) // co: đội trưởng của đội đang mở, gd: 1 mở giao dịch / 2 đang giao dịch -> cờ trên đầu
+      e.lvl = s.lvl; e.fac = s.fac ?? null; e.series = s.series; e.co = !!s.co; e.gd = s.gd | 0; e.cp = s.cp ?? this.campPhai(s.fac); // cp: phe đang theo (máy chủ — màu tên, vòng sáng) // co: đội trưởng của đội đang mở, gd: 1 mở giao dịch / 2 đang giao dịch -> cờ trên đầu
       e.cc = s.cc | 0; // vầng trăng Nhất Kỷ / Càn khôn đang có (anh 16/11 — bit 1 Hồng Nguyệt, 2 Lam Nguyệt: vocong.js TRANG_CC; máy chủ the-gioi.js ccDau)
       e.hp = s.hp ?? 100; e.mp = s.mp ?? 100; e.vs = s.vs || null; e.qt = !!s.qt; // % sinh lực / nội lực (bảng đội ngũ), vòng sáng hỗ trợ đang bật (vongDoi)
       e.bh = typeof s.bh === "string" && s.bh ? s.bh : null; // dòng bang trên đầu "Tên bang(Chức)" (anh 14/11 — máy chủ dựng 1 lần ở nhịp người đó; Tống Kim / phân thân không có)
@@ -1768,23 +1768,28 @@ export class World {
     // ẩn thân: tên ghi "(Ẩn thân)" như client (KNpc::PaintInfo nối "(隐)" sau tên)
     // màu tên theo phe đang theo (PHE_MAU — người khác: cp máy chủ gửi; mình: pheMinh)
     const mauTen = (other ? p.qt : this.laQt) ? QT_MAU : PHE_MAU[other ? p.cp | 0 : this.pheMinh()] || "#ffffff";
-    if (S.showName !== false) this.label(ctx, p.x, ny, other ? p.name + ((this.nguoiTT(p) || {}).chu || "") : this.hero.name + (this.tk && this.tk.xem ? " (Người xem)" : p.hideUntil > this.time ? " (Ẩn thân)" : ""), mauTen); // lôi đài: "(Người xem)" (loidai.js st.xem)
+    // Huy lệnh 18:40 ngày 13/12/2026: luôn hiện tên + cấp + môn phái trên đầu nhân vật/người/bot.
+    const fac = other ? (p.fac ?? (p.H && p.H.fac)) : this.hero.fac;
+    const phai = fac == null ? "Vô Môn Phái" : ((this.P.factions || []).find((f) => f.id === +fac) || {}).n || "Vô Môn Phái";
+    const cap = other ? (p.lvl | 0 || 1) : (this.hero.lvl | 0 || 1);
+    this.label(ctx, p.x, ny - 14, other ? p.name + ((this.nguoiTT(p) || {}).chu || "") : this.hero.name + (this.tk && this.tk.xem ? " (Người xem)" : p.hideUntil > this.time ? " (Ẩn thân)" : ""), mauTen);
+    this.label(ctx, p.x, ny, `Cấp ${cap} · ${phai}`, "#ffe680");
     // dòng bang (anh 14/11 — Bang hội đợt 1; vị trí như engine KNpc::PaintInfo :8897): ngay trên tên một dòng, viền đen. Kiểu chữ: mẫu 4 anh chọn 14/11 "Chức · Tên bang"
     // (veDongBang). Người khác: chuỗi máy chủ dựng "Tên bang(Chức)" + mã chức (setOthers e.bh / e.bhc); mình: main.js bhVeLai (World.bhMinh { nhan, cv }). Trong Tống
     // Kim không vẽ (bot không có bang — không để lộ ai là bot). Có dòng bang thì danh hiệu Tống Kim / bảng hiệu sạp / cờ đội dời lên 1 dòng (dB)
-    const bh = this.tk || S.showName === false ? null : other ? (p.kind === "other" ? p.bh : null) : this.bhMinh && this.bhMinh.nhan;
-    if (bh) this.veDongBang(ctx, p.x, ny - 14, bh, mauTen, other ? p.bhc : this.bhMinh && this.bhMinh.cv);
+    const bh = this.tk ? null : other ? (p.kind === "other" ? p.bh : null) : this.bhMinh && this.bhMinh.nhan;
+    if (bh) this.veDongBang(ctx, p.x, ny - 28, bh, mauTen, other ? p.bhc : this.bhMinh && this.bhMinh.cv);
     const dB = bh ? 14 : 0;
-    if (this.tk && S.showName !== false) { const dh = this.tkDanhHieu(p, other); if (dh) this.label(ctx, p.x, ny - 14 - dB, dh, "rgb(236,73,242)"); } // danh hiệu Tống Kim (màu client playertitle.txt — anh 09/11)
+    if (this.tk) { const dh = this.tkDanhHieu(p, other); if (dh) this.label(ctx, p.x, ny - 28 - dB, dh, "rgb(236,73,242)"); } // danh hiệu Tống Kim (màu client playertitle.txt — anh 09/11)
     // chợ trời: đang ngồi đúng chỗ sạp của mình -> bảng hiệu lời rao trên tên (main.js sapTick — World.bangHieu: tên -> lời rao)
     const qc = this.bangHieu && !(other && S.anSap) && this.bangHieu.get(other ? p.name : this.hero.name); // anSap: ẩn bảng hiệu người khác (Trợ Thủ → Khác — anh 11/11)
-    if (qc) this.veBangHieu(ctx, p.x, ny - 14 - dB, qc);
+    if (qc) this.veBangHieu(ctx, p.x, ny - 28 - dB, qc);
     if (life) this.lifeBar(ctx, p.x, ny, !other ? p.hp / p.hpMax : p.tkb ? p.hp / Math.max(1, p.hpMax) : (p.hp ?? 100) / 100, other && this.tkDichVe(p));
     // cờ đội trưởng: mình — main.js doiApply đặt coDoi; người khác — máy chủ gửi co (setOthers). Cờ giao dịch: mình — main.js gdApply đặt gdCo,
     // người khác — gd (1 mở giao dịch / 2 đang giao dịch). Đỉnh khối tên ≈ chân chữ − 12
     const gd = other ? p.gd : this.gdCo, C = gd === 2 ? coAnh("menustate03") : gd === 1 ? coAnh("menustate02") : (other ? p.co : this.coDoi) && coAnh("menustate01");
     if (C) {
-      const M = C.m, k = SCALE, f = Math.floor((this.time * 1000) / M.ms) % M.n, ay = ny - 12 - dB - 40 * k;
+      const M = C.m, k = SCALE, f = Math.floor((this.time * 1000) / M.ms) % M.n, ay = ny - 26 - dB - 40 * k;
       ctx.drawImage(C.img, f * M.w, 0, M.w, M.h, Math.round(p.x - M.cx * k), Math.round(ay - M.cy * k), M.w * k, M.h * k);
     }
   }
