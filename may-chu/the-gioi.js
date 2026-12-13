@@ -126,12 +126,16 @@ function conLai(t) { for (const [k, b] of ben) if (t - b.at > BEN_MS) ben.delete
 function ghiHienDien(tk, b) {
   const t = Date.now(), oNv = nguyen(b.o, 0, tk.nv.length - 1), h = tk.nv[oNv];
   const s = h && sach(b.s);
+  let moi = [];
   // Lôi Đài (soát 16/11): vùng sân không có bản quái chung — bỏ c (báo c = 1 thì người khác c 0 không thấy mình trong ai: vô hình mà vẫn đánh người được)
   if (s && s.chung && LD().laSan(s.zone)) delete s.chung;
   if (s) {
     // nối mốc mới vào mốc cũ (cùng bản đồ + CÙNG NHÂN VẬT — 2 thẻ cùng tài khoản không trộn mốc 2 nhân vật, soát 13/11; người đó tải lại trang thì đồng hồ chạy
     // lại từ 0 -> bỏ mốc cũ)
-    const cu = ben.get(tk.ten), cung = cu && cu.zone === s.zone && cu.name === h.name, tr = noiMoc(cung ? cu.tr : [], s.tr);
+    const cu = ben.get(tk.ten), cung = cu && cu.zone === s.zone && cu.name === h.name;
+    const mocCuoiCu = cung && cu.tr.length ? cu.tr[cu.tr.length - 1][0] : -Infinity;
+    moi = cung ? s.tr.filter((m) => m[0] > mocCuoiCu) : [];
+    const tr = noiMoc(cung ? cu.tr : [], s.tr);
     // Phân Thân không vào chiến trường Tống Kim (anh chốt — THIET-KE-TONG-KIM.md §3): bãi kind "tongkim" thì không nhận phân thân đi theo; Lôi Đài (anh 15/11) cũng không
     const kz = (DOJS().NOI.ZONES.get(s.zone) || {}).kind, pt = s.pt && kz !== "tongkim" && kz !== "lôi đài" && kz !== "đua ngựa" ? ptCua(h, s.pt, cung ? cu.pt || [] : []) : []; // đua ngựa (anh 16/11): đường đua 863 không có phân thân
     // bang hội (anh 14/11): nhãn "Tên bang(Chức)" + phe bang dựng 1 lần ở nhịp của chính người này (bang-hoi.js nhan — tra O(1)); lỗi bang không làm hỏng nhịp
@@ -143,9 +147,23 @@ function ghiHienDien(tk, b) {
       if (z) VT_NV.set(kv, { zone: s.zone, x: z[1], y: z[2], at: t, n: ((cv && cv.n) | 0) + 1 }); }
   } else ben.delete(tk.ten);
   conLai(t);
-  return { h, oNv, toi: ben.get(tk.ten) };
+  return { h, oNv, toi: ben.get(tk.ten), moi };
 }
-function datBot(tk, b) { return !!ghiHienDien(tk, b).toi; }
+// Bot máy chủ cũng phát mốc qua kênh tức thời như người chơi (ws.js gom "vtb" mỗi 50 ms).
+// Trước đây bot chỉ nằm trong ben rồi người xem nhận qua nhịp hỏi 450 ms: mốc tới theo cụm,
+// đồng hồ nội suy client chậm lại gần mốc cuối rồi tăng tốc đuổi theo -> bot chạy khựng/giật
+// dù quỹ đạo đều. Đổi bãi/nhân vật không phát mốc tức thời (nhịp hỏi tạo/xóa người đúng bãi).
+function datBot(tk, b) {
+  const r = ghiHienDien(tk, b);
+  if (!r.toi) return false;
+  r.toi.tr = r.toi.tr.slice(-6); // mốc bot cách 150 ms: 6 mốc = 0,9 giây, đủ cho nhịp hỏi dự phòng
+  if (r.moi.length) {
+    const W_ = require("./ws"), kn = { ten: tk.ten, zone: r.toi.zone, chung: r.toi.chung ? 1 : 0 };
+    W_.gomVt(kn, r.toi.name, r.moi);
+    if (W_.coCu()) W_.guiBai(r.toi.zone, { t: "vt", ten: r.toi.name, tr: r.moi }, kn, true, (nh) => !nh.vtb);
+  }
+  return true;
+}
 function nhip(tk, b) {
   const { h, oNv, toi } = ghiHienDien(tk, b);
   // co: đội trưởng của đội đang mở -> cờ trên đầu (to-doi.js coMo — engine menu state 队伍开放状态)

@@ -218,8 +218,16 @@ function bangChu() {
   return BANG;
 }
 // chữ mới -> ô trong bảng { c, sx, sy, w, h, ox, oy (điểm neo trong ô, điểm ảnh màn), tw (bề ngang chữ) } | null (vẽ thẳng); k = tỉ lệ canvas đích
-function oChu(B, khoa, s, font, color, px, al, bl, k) {
-  if (!document.fonts.check(font, s)) { if (!NAP.has(font + s)) { if (NAP.size > 500) NAP.clear(); NAP.add(font + s); document.fonts.load(font, s).catch(() => {}); } return null; }
+// ep (WebGL): fillText của shim không vẽ được nên vẫn xếp chữ vào bảng bằng font dự phòng, font thật nạp xong thì bỏ bảng dựng lại;
+// không ép thì nhãn tên/cấp của người/bot mới xuất hiện sẽ mất hẳn trong lúc chờ font.
+function oChu(B, khoa, s, font, color, px, al, bl, k, ep = false) {
+  if (!document.fonts.check(font, s)) {
+    if (!NAP.has(font + s)) {
+      if (NAP.size > 500) NAP.clear(); NAP.add(font + s);
+      document.fonts.load(font, s).then(() => { if (ep) BANG = null; }).catch(() => {});
+    }
+    if (!ep) return null;
+  }
   const N = NHAP, g = N.g;
   g.setTransform(1, 0, 0, 1, 0, 0); g.font = font; g.textAlign = al; g.textBaseline = bl;
   const m = g.measureText(s), tw = m.width;
@@ -236,6 +244,11 @@ function oChu(B, khoa, s, font, color, px, al, bl, k) {
   if (B.y + h > BANG_H) { BANG = null; B = bangChu(); } // đầy: bảng mới
   B.g.clearRect(B.x, B.y, w, h);
   B.g.drawImage(N.c, 0, 0, w, h, B.x, B.y, w, h);
+  // Bảng chữ là canvas động: đánh dấu vùng vừa đổi để ve-gl nạp lại texture trước lượt vẽ chứa ô này.
+  // Thiếu dấu này thì WebGL giữ ảnh bảng ở lần nạp đầu; mọi tên/cấp thêm sau đều lấy trúng vùng trống.
+  const v = B.c.__glVung;
+  B.c.__glVung = v ? [Math.min(v[0], B.x), Math.min(v[1], B.y), Math.max(v[2], B.x + w), Math.max(v[3], B.y + h)] : [B.x, B.y, B.x + w, B.y + h];
+  B.c.__glBan = true;
   const n = { c: B.c, sx: B.x, sy: B.y, w, h, ox, oy, tw }; B.m.set(khoa, n);
   B.x += w + 1; B.h = Math.max(B.h, h);
   return n;
@@ -246,7 +259,7 @@ function jxText(ctx, s, x, y, color, px = 13) {
   x = Math.round(x); y = Math.round(y);
   const T = typeof document !== "undefined" && document.fonts && ctx.getTransform ? ctx.getTransform() : null, k = T ? T.a : 0;
   if (k > 0 && T.d === k && !T.b && !T.c) { // canvas chỉ dời + phóng đều (cảnh game)
-    const B = bangChu(), khoa = `${px}|${color}|${al}|${bl}|${k}|${s}`, n = B.m.get(khoa) || oChu(B, khoa, s, font, color, px, al, bl, k);
+    const B = bangChu(), khoa = `${px}|${color}|${al}|${bl}|${k}|${s}`, n = B.m.get(khoa) || oChu(B, khoa, s, font, color, px, al, bl, k, !!ctx.__gl);
     if (n) { // dán ô: điểm neo rơi đúng điểm ảnh màn, 1 điểm ảnh ô = 1 điểm ảnh màn
       const dx = Math.round(k * x + T.e) - n.ox, dy = Math.round(k * y + T.f) - n.oy;
       ctx.drawImage(n.c, n.sx, n.sy, n.w, n.h, (dx - T.e) / k, (dy - T.f) / k, n.w / k, n.h / k);
@@ -1764,15 +1777,23 @@ export class World {
     // (máy chủ chưa báo sinh lực)
     // Tống Kim: thanh máu cả người khác (hp % — nhịp) và bot (máu chung)
     const other = p.kind === "other" || !!p.tkb, life = this.P.settings.showLife && (!other || (!!this.tk && (p.tkb ? p.alive : true)));
-    const top = p.top ?? p.y - 90, S = this.P.settings, ny = top - (life ? NAME_UP : 8);
+    // Mọi trạng thái (đi bộ/cưỡi ngựa/ngồi/đánh/chết/nhảy): đỉnh hình có thể thiếu hoặc lệch khi sprite chưa nạp/đổi ngựa,
+    // kẹp nhãn vào dải trên đầu để không mất nhãn hoặc bay khỏi nhân vật.
+    const top0 = Number.isFinite(p.top) ? p.top : p.y - 90;
+    const top = Math.max(p.y - 175, Math.min(p.y - 55, top0)), S = this.P.settings, ny = top - (life ? NAME_UP : 8);
     // ẩn thân: tên ghi "(Ẩn thân)" như client (KNpc::PaintInfo nối "(隐)" sau tên)
     // màu tên theo phe đang theo (PHE_MAU — người khác: cp máy chủ gửi; mình: pheMinh)
     const mauTen = (other ? p.qt : this.laQt) ? QT_MAU : PHE_MAU[other ? p.cp | 0 : this.pheMinh()] || "#ffffff";
     // Huy lệnh 18:40 ngày 13/12/2026: luôn hiện tên + cấp + môn phái trên đầu nhân vật/người/bot.
-    const fac = other ? (p.fac ?? (p.H && p.H.fac)) : this.hero.fac;
-    const phai = fac == null ? "Vô Môn Phái" : ((this.P.factions || []).find((f) => f.id === +fac) || {}).n || "Vô Môn Phái";
-    const cap = other ? (p.lvl | 0 || 1) : (this.hero.lvl | 0 || 1);
-    this.label(ctx, p.x, ny - 14, other ? p.name + ((this.nguoiTT(p) || {}).chu || "") : this.hero.name + (this.tk && this.tk.xem ? " (Người xem)" : p.hideUntil > this.time ? " (Ẩn thân)" : ""), mauTen);
+    // Dự phòng đủ nguồn: người/bot có thể chỉ có H (phân thân/bot Tống Kim) hoặc facKey; nhân vật mình lấy hero.
+    const H = other ? p.H : this.hero;
+    const fac = other ? (p.fac ?? (H && H.fac)) : this.hero.fac;
+    const facKey = other ? (p.facKey ?? (H && H.facKey)) : this.hero.facKey;
+    const phaiObj = (this.P.factions || []).find((f) => (fac != null && f.id === +fac) || (facKey && f.key === facKey));
+    const phai = (phaiObj && phaiObj.n) || "Vô Môn Phái";
+    const cap = Math.max(1, (other ? (p.lvl ?? (H && H.lvl)) : this.hero.lvl) | 0 || 1);
+    const ten = String((other ? (p.name || (H && H.name)) : this.hero.name) || "Nhân vật");
+    this.label(ctx, p.x, ny - 14, other ? ten + ((this.nguoiTT(p) || {}).chu || "") : ten + (this.tk && this.tk.xem ? " (Người xem)" : p.hideUntil > this.time ? " (Ẩn thân)" : ""), mauTen);
     this.label(ctx, p.x, ny, `Cấp ${cap} · ${phai}`, "#ffe680");
     // dòng bang (anh 14/11 — Bang hội đợt 1; vị trí như engine KNpc::PaintInfo :8897): ngay trên tên một dòng, viền đen. Kiểu chữ: mẫu 4 anh chọn 14/11 "Chức · Tên bang"
     // (veDongBang). Người khác: chuỗi máy chủ dựng "Tên bang(Chức)" + mã chức (setOthers e.bh / e.bhc); mình: main.js bhVeLai (World.bhMinh { nhan, cv }). Trong Tống

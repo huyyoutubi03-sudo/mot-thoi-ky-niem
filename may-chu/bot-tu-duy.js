@@ -63,7 +63,14 @@ function diemNeo(bot, dich) {
 }
 function chonDiemDi(bot) {
   const [rx, ry] = bot.dich.banKinh;
-  bot.diemDi = [bot.neo[0] + (bot.rnd() - .5) * 2 * rx, bot.neo[1] + (bot.rnd() - .5) * 2 * ry];
+  // Điểm đến quá gần làm bot chạy vài giây rồi dừng/đổi hướng liên tục. Ưu tiên quãng đủ dài
+  // trong cùng vùng neo; thử hữu hạn để vùng nhỏ vẫn luôn có điểm đến.
+  let diem = null;
+  for (let i = 0; i < 8; i++) {
+    diem = [bot.neo[0] + (bot.rnd() - .5) * 2 * rx, bot.neo[1] + (bot.rnd() - .5) * 2 * ry];
+    if (Math.hypot(diem[0] - bot.x, (diem[1] - bot.y) * 2) >= 300) break;
+  }
+  bot.diemDi = diem;
 }
 
 // --- chấm điểm tiện ích: cổng cứng trước, tính cách quyết định, cam kết chống nhảy việc ---
@@ -160,32 +167,37 @@ function tickBot(bot, nho, gio, now = Date.now()) {
       [bot.x, bot.y] = bot.neo; bot.diemDi = null; bot.dungDen = 0; bot.danhDen = 0;
     }
   }
-  // Quỹ đạo liên tục theo thời gian thật, mốc cách 150 ms. Bot phải cập nhật hiện diện mỗi
-  // 450 ms như nhịp người chơi: bản 1,5 giây gửi toàn mốc quá khứ, client vẽ trễ ~0,4 giây
-  // nên chạy hết mốc rồi đứng chờ ~1,1 giây (Huy báo vẫn đứng yên 19:00 ngày 13/12/2026).
-  const batDau = doiZone || !bot.tickCuoi ? now - 450 : Math.max(bot.tickCuoi, now - 900);
+  // Quỹ đạo theo thời gian thật, mỗi bot phát hiện diện mỗi 150 ms qua kênh tức thời
+  // (the-gioi.datBot -> ws "vtb"). Bản trước chỉ ghi vào ben, người xem nhận theo cụm ở nhịp
+  // hỏi 450 ms nên đồng hồ nội suy client liên tục chậm lại gần mốc cuối rồi đuổi theo.
+  // Đoạn cuối luôn kết thúc đúng now và bước đi tỉ lệ dt thật: timer lệch vài chục ms không
+  // sinh mốc "stand" giả hay bước nhảy tốc độ như lưới mốc cố định trước đây.
+  const batDau = doiZone || !bot.tickCuoi ? now - 150 : Math.max(bot.tickCuoi, now - 450);
   const tr = [], danh = ["luyenCong", "sanBoss"].includes(bot.viec);
-  for (let t = batDau + 150; t <= now; t += 150) {
+  let mocTruoc = batDau;
+  for (let t = Math.min(now, mocTruoc + 150); ; t = Math.min(now, t + 150)) {
+    const dt = Math.max(0, (t - mocTruoc) / 1000);
     let act = "run";
     if (bot.viec === "nghiNgoi") act = "sit";
-    else if (t < bot.danhDen) act = "attack";
-    else if (t < bot.dungDen) act = "stand";
+    else if (mocTruoc < bot.danhDen) act = "attack";
+    else if (mocTruoc < bot.dungDen) act = "stand";
     else {
       if (!bot.diemDi) chonDiemDi(bot);
       const dx = bot.diemDi[0] - bot.x, dy = bot.diemDi[1] - bot.y, d = Math.hypot(dx, dy * 2);
       if (d < 24) {
         bot.diemDi = null;
         if (danh) { bot.danhDen = t + 900 + bot.rnd() * 900; bot.atk++; act = "attack"; }
-        else { bot.dungDen = t + 500 + bot.rnd() * 1800; act = "stand"; }
+        else { bot.dungDen = t + 300 + bot.rnd() * 800; act = "stand"; }
       } else {
-        const buoc = Math.min(d, bot.toc * .15);
+        const buoc = Math.min(d, bot.toc * dt);
         bot.x += dx / d * buoc; bot.y += dy * 2 / d * buoc / 2; bot.dir = huongDi(dx, dy);
       }
     }
     tr.push([t, Math.round(bot.x * 10) / 10, Math.round(bot.y * 10) / 10, bot.dir, act, bot.atk, 1, danh ? 1 : 0]);
+    mocTruoc = t;
+    if (t >= now) break;
   }
-  if (!tr.length) tr.push([now, bot.x, bot.y, bot.dir, bot.viec === "nghiNgoi" ? "sit" : "stand", bot.atk, 1, 0]);
-  const dtTick = Math.min(3, Math.max(.15, (now - (bot.tickCuoi || now - 450)) / 1000));
+  const dtTick = Math.min(3, Math.max(.05, (now - (bot.tickCuoi || now - 150)) / 1000));
   bot.tickCuoi = now;
   if (danh) bot.hp = Math.max(35, bot.hp - bot.rnd() * 4 * dtTick / 1.5); else bot.hp = Math.min(100, bot.hp + 3 * dtTick / 1.5);
   try {
@@ -207,10 +219,10 @@ function batDau() {
   let ghiLuc = 0;
   hen = setInterval(() => {
     const gio = new Date(Date.now() + 7 * 3600e3).getUTCHours();
-    const latNay = bots.filter((_, i) => i % 3 === lat); lat = (lat + 1) % 3; // chia 3 lát/150 ms: mỗi bot hiện diện 450 ms, tối đa ~44/130 mỗi lượt
+    const latNay = bots.filter((_, i) => i % 3 === lat); lat = (lat + 1) % 3; // chia 3 lát/50 ms: mỗi bot hiện diện 150 ms, tối đa ~44/130 mỗi lượt
     for (const b of latNay) tickBot(b, nho, gio);
     if (Date.now() - ghiLuc > 60000) { ghiLuc = Date.now(); ghiNho(nho); }
-  }, 150);
+  }, 50);
   if (hen.unref) hen.unref();
   return bots;
 }

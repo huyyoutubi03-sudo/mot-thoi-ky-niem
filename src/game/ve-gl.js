@@ -72,17 +72,50 @@ export function taoVeGL(cv2d) {
 
   const stats = { quad: 0, flush: 0, drawCall: 0, upload: 0, texDung: 0, khung: 0 };
   const texCache = new Map(); // nguồn -> {tex,w,h,ban} LRU theo thứ tự chèn
+  const banCho = new Set(); // canvas động đã đổi (bảng chữ) — nạp lại 1 lần trước lượt flush dùng nó, không nạp mỗi nhãn
   let mat = false, blendDat = null, attribDat = false;
   cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); mat = true; cv.style.display = "none"; });
-  cv.addEventListener("webglcontextrestored", () => { mat = false; texCache.clear(); blendDat = null; attribDat = false; cv.style.display = "block"; });
+  cv.addEventListener("webglcontextrestored", () => { mat = false; texCache.clear(); banCho.clear(); blendDat = null; attribDat = false; cv.style.display = "block"; });
 
+  const banCv = typeof document !== "undefined" ? document.createElement("canvas") : null;
+  const banCtx = banCv ? banCv.getContext("2d") : null;
+  // Nạp vùng canvas động vừa đổi vào texture đã có. Chỉ gọi ở flush: mọi quad nhãn đã xếp trong lô
+  // sẽ lấy đúng ô chữ mới, và nhiều nhãn mới trong cùng lô chỉ tốn một lần nạp vùng bẩn.
+  function napBan(nguon, t) {
+    if (!nguon.__glBan) return;
+    gl.bindTexture(gl.TEXTURE_2D, t.tex);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    const v = nguon.__glVung;
+    let xong = false;
+    if (v && banCv && banCtx) {
+      const x = Math.max(0, Math.min(t.w, v[0] | 0)), y = Math.max(0, Math.min(t.h, v[1] | 0));
+      const x2 = Math.max(x, Math.min(t.w, v[2] | 0)), y2 = Math.max(y, Math.min(t.h, v[3] | 0));
+      if (x2 > x && y2 > y && (x2 - x < t.w || y2 - y < t.h)) {
+        try {
+          banCv.width = x2 - x; banCv.height = y2 - y;
+          banCtx.clearRect(0, 0, banCv.width, banCv.height);
+          banCtx.drawImage(nguon, x, y, banCv.width, banCv.height, 0, 0, banCv.width, banCv.height);
+          gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, banCv);
+          xong = true;
+        } catch { xong = false; }
+      }
+    }
+    if (!xong) {
+      try { gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, nguon); xong = true; } catch { xong = false; }
+    }
+    if (xong) stats.upload++;
+    nguon.__glBan = false; nguon.__glVung = null;
+  }
   function textureCua(nguon, min) {
     let t = texCache.get(nguon);
     const w = nguon.naturalWidth || nguon.width || 0, h = nguon.naturalHeight || nguon.height || 0;
     if (!w || !h) return null;
-    if (t && (t.w !== w || t.h !== h)) { gl.deleteTexture(t.tex); texCache.delete(nguon); t = null; }
+    if (t && (t.w !== w || t.h !== h)) { gl.deleteTexture(t.tex); texCache.delete(nguon); banCho.delete(nguon); t = null; }
     if (!t) {
-      if (texCache.size >= TEX_TRAN) { const k = texCache.keys().next().value; gl.deleteTexture(texCache.get(k).tex); texCache.delete(k); }
+      if (texCache.size >= TEX_TRAN) {
+        const k = texCache.keys().next().value;
+        gl.deleteTexture(texCache.get(k).tex); texCache.delete(k); banCho.delete(k);
+      }
       const tex = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
@@ -91,9 +124,13 @@ export function taoVeGL(cv2d) {
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       t = { tex, w, h, ban: true }; texCache.set(nguon, t); stats.upload++;
-    } else if (t.smooth !== min && !nguon.__glBan) { /* đổi lọc: đặt lại ở dưới */ } else if (!nguon.__glBan) return t; // đường nhanh: 0 lệnh GL mỗi drawImage
-    // canvas động (bảng chữ): nội dung đổi tại chỗ -> nạp lại khi kích thước giữ nguyên nhưng bị đánh dấu bẩn ngoài
-    if (nguon.__glBan) { gl.bindTexture(gl.TEXTURE_2D, t.tex); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); try { gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, nguon); stats.upload++; } catch {} nguon.__glBan = false; }
+      nguon.__glBan = false; nguon.__glVung = null; banCho.delete(nguon);
+    } else {
+      // LRU thật: nguồn đang dùng (nhất là bảng chữ) không bị đẩy ra bởi sprite ngựa/hiệu ứng mới.
+      texCache.delete(nguon); texCache.set(nguon, t);
+      if (nguon.__glBan) banCho.add(nguon);
+      if (t.smooth === min) return t; // đường nhanh: 0 lệnh GL mỗi drawImage; vùng bẩn nạp ở flush
+    }
     gl.bindTexture(gl.TEXTURE_2D, t.tex);
     const loc2 = min ? gl.LINEAR : gl.NEAREST;
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, loc2);
@@ -112,6 +149,12 @@ export function taoVeGL(cv2d) {
 
   function flush() {
     if (!vN) return;
+    // Canvas động đổi sau khi quad đã xếp: nạp vùng bẩn ngay trước khi vẽ lô này.
+    if (banCho.size) for (const nguon of [...banCho]) {
+      const t = texCache.get(nguon);
+      if (!t) { banCho.delete(nguon); continue; }
+      if (loTex.includes(t.tex)) { napBan(nguon, t); banCho.delete(nguon); }
+    }
     if (blendDat !== loBlend) {
       gl.enable(gl.BLEND);
       if (loBlend === "lighter") gl.blendFunc(gl.ONE, gl.ONE);
@@ -227,7 +270,7 @@ export function taoVeGL(cv2d) {
     createLinearGradient() { const g = { stops: [], addColorStop(o, c) { g.stops.push([o, c]); } }; return g; },
     createRadialGradient() { const g = { stops: [], addColorStop(o, c) { g.stops.push([o, c]); } }; return g; },
     measureText(s) { if (nhap) { nhap.font = S.font; return nhap.measureText(s); } return { width: String(s).length * 7 }; },
-    fillText() {}, strokeText() {}, // chữ cảnh đi qua atlas chữ (drawImage); đường vẽ thẳng chỉ khi font chưa nạp — bản thử bỏ qua, ghi trong báo cáo
+    fillText() {}, strokeText() {}, // chữ cảnh đi qua atlas chữ (drawImage); world.js ép xếp atlas cả khi font chưa nạp để nhãn không mất
     isContextLost() { return mat; },
     // gọi cuối khung từ main.js
     ketKhung() { flush(); stats.khung++; },
