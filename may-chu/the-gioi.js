@@ -39,17 +39,10 @@ const BL_MAX = 8; // bùa lợi đang có (của mình + đồng đội dùng l�
 // lệnh bí mật chỉ máy chủ bản gốc có (anh 11/11 — chống bản nhái, README lượt 73): KHÔNG nằm trong mã trình duyệt, KHÔNG ghi tin cập nhật. Gõ đúng
 // chuỗi này vào ô chat -> chỉ người gõ thấy dòng xác nhận bản gốc, không phát cho ai. Server nhái gõ mà cũng hiện = họ đang có mã máy chủ của anh
 const GOC_LENH = "#goc-hbee67", GOC_BAT = Date.now();
-const gocCau = () => { const d = new Date(GOC_BAT + 7 * 3600e3).toISOString(); return `Chien Vo Lam Xua · Chiến Võ Lâm Xưa · máy chủ bật ${d.slice(11, 16)} ${d.slice(8, 10)}/${d.slice(5, 7)}`; };
+const gocCau = () => { const d = new Date(GOC_BAT + 7 * 3600e3).toISOString(); return `Chiến Võ Lâm Xưa · chế độ gốc ban đầu · máy chủ bật ${d.slice(11, 16)} ${d.slice(8, 10)}/${d.slice(5, 7)}`; };
 const PT_MAX = 8; // phân thân đang theo gửi cho người cùng bãi: người chơi tối đa phanThan.toiDa (2 — phan-than.js chặn lúc gọi), quản trị không giới hạn (anh 18/11) — gửi tối đa 8
 
 const ben = new Map(); // tên tài khoản -> người đang trong game
-let AI_CACHE = null; // { khoa: "zone|chung", luc, ds: [[k, recs]] } — bản ghi ai của cả bãi (phe/cờ/bang/phân thân đã tính sẵn), dùng chung cho mọi nhịp trong 120 ms: bãi ~200 người thì không còn tra phe/bang theo cặp người xem × người khác
-const AI_TTL = 120;
-let CON_LUC = 0; // lần cuối dọn người rời khỏi ben
-const AN = new Set(); // tài khoản đang tàng hình (chỉ "test1"/"test2" — Huy lệnh 01:54 27/11/2026, mở thêm test2 16:57 27/11/2026): nhịp mang s.th = 1 thì vào, th = 0 / hết nhịp / roi() thì ra;
-// người trong AN không vào danh sách ai của người khác (kể cả phân thân), không phát vị trí qua kênh vt/vtb, không nhận "chieu" (may-chu/ws.js),
-// tin chat gửi lúc đang ẩn không lộ tên với người nhận (an — Huy chốt 06:59 27/11/2026)
-const an = (tk) => !!(tk && AN.has(typeof tk === "string" ? tk : tk.ten)); // có đang tàng hình không (may-chu/ws.js lọc "chieu" dùng — nhận cả chuỗi tên tài khoản lẫn object; trước đây chỉ nhận object nên lọc "chieu" không chạy)
 // chỗ đứng gần nhất theo NHÂN VẬT (từ nhịp — biết đúng ô nhân vật b.o): tài khoản + "\u0001" + tên -> { zone, x, y, at }. may-chu/npc-gan.js (đứng gần NPC) dùng
 // khi bản ben không phải nhân vật đó (2 thẻ cùng tài khoản: ben lật qua lại giữa 2 nhân vật) hoặc lỡ nhịp quá 6 giây (soát 13/11). Dọn mục quá VT_NV_GIU
 const VT_NV = new Map(), VT_NV_GIU = 60 * 1000;
@@ -98,7 +91,7 @@ function sach(s) {
   // phân thân đang theo (anh 05/11): mã + mốc + vòng sáng / bùa — nhip kiểm mã với h.pt.ra
   const pt = (Array.isArray(s.pt) ? s.pt : []).slice(0, PT_MAX).filter((c) => c && typeof c.i === "string" && Array.isArray(c.tr))
     .map((c) => ({ i: c.i.slice(0, 80), tr: c.tr.slice(-MOC_GUI).filter(Array.isArray).map(moc).sort((a, b) => a[0] - b[0]), vs: vsSach(c.vs), bl: blSach(c.bl) }));
-  return tr.length ? { zone: nguyen(s.zone, 0, 1e6, -1), ...(s.c ? { chung: 1 } : {}), ...(s.npc ? { npc: 1 } : {}), lvl: nguyen(s.lvl, 1, 200, 1), look, tr, hp: nguyen(s.hp, 0, 100, 100), mp: nguyen(s.mp, 0, 100, 100), ...(vs.length ? { vs } : {}), ...(bc.length ? { bc } : {}), ...(kd ? { kd } : {}), ...(bl.length ? { bl } : {}), ...(pt.length ? { pt } : {}) } : null;
+  return tr.length ? { zone: nguyen(s.zone, 0, 1e6, -1), ...(s.c ? { chung: 1 } : {}), lvl: nguyen(s.lvl, 1, 200, 1), look, tr, hp: nguyen(s.hp, 0, 100, 100), mp: nguyen(s.mp, 0, 100, 100), ...(vs.length ? { vs } : {}), ...(bc.length ? { bc } : {}), ...(kd ? { kd } : {}), ...(bl.length ? { bl } : {}), ...(pt.length ? { pt } : {}) } : null;
 }
 
 // phe đang theo (anh 31/10 "tên nhân vật đúng màu chính tà trung lập theo client … vào pt thì đổi sang màu của chủ pt"): trong đội -> phe theo
@@ -126,27 +119,11 @@ function ccDau(h, t) {
   return m;
 }
 
-function conLai(t) { for (const [k, b] of ben) if (t - b.at > BEN_MS) { ben.delete(k); AN.delete(k); } }
-// Dựng 1 lần cho cả bãi (ảnh chụp, không sửa sau khi dựng): phe/cờ/bang/phân thân của mỗi người chỉ tính 1 lần, mọi nhịp trong AI_TTL dùng chung. Người xem + cùng phòng ải lọc ở nhịp riêng.
-function aiBaiChung(zone, chung, t) {
-  const khoa = zone + "|" + (chung ? 1 : 0);
-  if (AI_CACHE && AI_CACHE.khoa === khoa && t - AI_CACHE.luc <= AI_TTL) return AI_CACHE.ds;
-  const ds = [];
-  for (const [k, x] of ben) {
-    if (AN.has(k) || x.zone !== zone || (!(!!x.chung === !!chung) && !x.npc)) continue;
-    const { at, zone: _z, lead, chung: _c, pt, oNv: _o, bh, bhp: _bp, bid: _bi, bhc, ...r } = x, g = GD().co(k), tkp = TKM().pheCua(k, x.zone), cp = pheNay(k, x, tkp);
-    ds.push([k, [{ ...r, cp, ...(bh && tkp == null ? { bh, ...(bhc ? { bhc } : {}) } : {}), ...(TD().coMo(k) ? { co: 1 } : {}), ...(g ? { gd: g } : {}) },
-      ...(pt || []).map(({ i, ...c }) => ({ ...c, cp, hp: 100, mp: 100, pt: 1, chu: x.name }))]]);
-  }
-  AI_CACHE = { khoa, luc: t, ds };
-  return ds;
-}
+function conLai(t) { for (const [k, b] of ben) if (t - b.at > BEN_MS) ben.delete(k); }
 
 function nhip(tk, b) {
   const t = Date.now(), oNv = nguyen(b.o, 0, tk.nv.length - 1), h = tk.nv[oNv];
   const s = h && sach(b.s);
-  // tàng hình (chỉ test1/test2): cờ theo nhịp mới nhất của chính acc đó; acc khác gửi th cũng không nhận
-  if (tk.ten === "test1" || tk.ten === "test2") { if (b.s && b.s.th) AN.add(tk.ten); else AN.delete(tk.ten); }
   // Lôi Đài (soát 16/11): vùng sân không có bản quái chung — bỏ c (báo c = 1 thì người khác c 0 không thấy mình trong ai: vô hình mà vẫn đánh người được)
   if (s && s.chung && LD().laSan(s.zone)) delete s.chung;
   if (s) {
@@ -158,92 +135,74 @@ function nhip(tk, b) {
     // bang hội (anh 14/11): nhãn "Tên bang(Chức)" + phe bang dựng 1 lần ở nhịp của chính người này (bang-hoi.js nhan — tra O(1)); lỗi bang không làm hỏng nhịp
     let bx = null; try { bx = BH().nhan(tk.ten, oNv, h); } catch (e) { console.error("Nhãn bang hội:", e.message); }
     const cc = ccDau(h, t); // vầng trăng Nhất Kỷ / Càn khôn (anh 16/11)
-    const _heSang = DO().hePhai(h); // lớp sáng màu hệ phái; CHỈ SÁNG khi kích hết hệ theo bảng ngũ hành (kichHetNguHanh)
-    ben.set(tk.ten, { ...s, tr, pt, name: h.name, sex: h.sex === "f" ? "f" : "m", series: h.series, sg: _heSang != null && DO().kichHetNguHanh(h) ? 1 : 0, sgHe: _heSang, fac: h.fac, lvl: h.lvl || s.lvl, lead: h.leadLv || 1, at: t, oNv, ...(tk.admin ? { qt: 1 } : {}), ...(cc ? { cc } : {}), ...(bx ? { bh: bx.bh, bhp: bx.bhp, bid: bx.id, bhc: bx.cv } : {}) }); // qt: tài khoản quản trị (tên vàng kim — world.js QT_MAU; vòng cam QT_VONG đã bỏ hẳn); bid: mã bang — khu vực bang chỉ thấy người cùng bang (khu-bang.js cungBan)
+    ben.set(tk.ten, { ...s, tr, pt, name: h.name, sex: h.sex === "f" ? "f" : "m", series: h.series, fac: h.fac, lvl: h.lvl || s.lvl, lead: h.leadLv || 1, at: t, oNv, ...(tk.admin ? { qt: 1 } : {}), ...(cc ? { cc } : {}), ...(bx ? { bh: bx.bh, bhp: bx.bhp, bid: bx.id, bhc: bx.cv } : {}) }); // qt: tài khoản quản trị (tên vàng kim + vòng sáng — world.js QT_MAU / QT_VONG); bid: mã bang — khu vực bang chỉ thấy người cùng bang (khu-bang.js cungBan)
     // chỗ đứng theo nhân vật (viTriNv): mốc MỚI NHẤT của chính nhịp này; n tăng mỗi nhịp — npc-gan.js đếm nhịp sau lời gọi để xác nhận cờ đỏ (soát 13/11)
     { const kv = tk.ten + "\u0001" + h.name, cv = VT_NV.get(kv), z = s.tr[s.tr.length - 1] || (cung ? tr[tr.length - 1] : null);
       if (z) VT_NV.set(kv, { zone: s.zone, x: z[1], y: z[2], at: t, n: ((cv && cv.n) | 0) + 1 }); }
-  } else { ben.delete(tk.ten); AN.delete(tk.ten); } // rời game (s = null): thôi tàng hình
-  if (t - CON_LUC > 1000) { CON_LUC = t; conLai(t); } // dọn người rời: 1 lần/giây là đủ (BEN_MS 6 giây) — trước đây mỗi nhịp của mỗi người đều quét cả bãi
+  } else ben.delete(tk.ten);
+  conLai(t);
   const toi = ben.get(tk.ten);
   // co: đội trưởng của đội đang mở -> cờ trên đầu (to-doi.js coMo — engine menu state 队伍开放状态)
   // + phân thân đang theo của họ (pt: 1 — cùng phe người thuê, không qt / cờ)
   // bh: nhãn bang của người đó (đã dựng ở nhịp của họ) — người đang trong Tống Kim không gửi (bot không có bang, anh chốt C4); bhp (phe bang) chỉ để tính cp, không gửi
-  // P4 (26/11/2026, Huy chốt): bot NPC (x.npc) hiện ở cả bản riêng lẫn bản quái chung — người chơi thật vẫn chỉ thấy cùng bản.
-  const ai = toi ? aiBaiChung(toi.zone, toi.chung, t).filter(([k]) => k !== tk.ten && VAI().cungCho(k, tk.ten, toi.zone)).flatMap(([, recs]) => recs) : [];
+  const ai = toi ? [...ben].filter(([k, x]) => k !== tk.ten && x.zone === toi.zone && !x.chung === !toi.chung && VAI().cungCho(k, tk.ten, x.zone)).flatMap(([k, x]) => {
+    const { at, zone, lead, chung, pt, oNv: _o, bh, bhp: _bp, bid: _bi, bhc, ...r } = x, g = GD().co(k), tkp = TKM().pheCua(k, x.zone), cp = pheNay(k, x, tkp);
+    // bhc: mã chức của người đó (màu chức vụ ở dòng bang — mẫu 4, anh 14/11)
+    return [{ ...r, cp, ...(bh && tkp == null ? { bh, ...(bhc ? { bhc } : {}) } : {}), ...(TD().coMo(k) ? { co: 1 } : {}), ...(g ? { gd: g } : {}) }, ...(pt || []).map(({ i, ...c }) => ({ ...c, cp, hp: 100, mp: 100, pt: 1, chu: x.name }))];
+  }) : [];
   // tin chat: mới hơn mã đã nhận (lần đầu, hoặc máy chủ vừa bật lại nên mã đã nhận > mã mới nhất: TIN_DAU tin gần nhất); không gửi
   // lại tin của chính mình; phụ cận / thành thị chỉ cùng bản đồ; kênh Bang hội chỉ cùng bang (mã bang của nhân vật đang chơi — tra O(1))
   const doi = TD().idCua(tk.ten);
   let bang = null; try { bang = h ? BH().idCua(tk.ten, oNv, h.name) : null; } catch (e) { console.error("Kênh bang hội:", e.message); }
   const thay = (m) => m.tk !== tk.ten && (!m.chi || m.chi === tk.ten) && ((m.ch === "CH_SYSTEM" && (!m.zs || (!!toi && m.zs.includes(toi.zone)))) || KENH[m.ch] === "all" || KENH[m.ch] === "mat" || (KENH[m.ch] === "doi" ? !!doi && m.doi === doi : KENH[m.ch] === "bang" ? bang != null && m.bang === bang : !!toi && m.zone === toi.zone && (m.kb == null || m.kb === bang))); // kb: tin phụ cận / thành thị gửi ở khu vực bang — chỉ cùng bang (đợt 4)
   const moi = b.tin == null || b.tin > tinId ? tin.filter(thay).slice(-TIN_DAU) : tin.filter((m) => m.id > b.tin && thay(m));
-  // tàng hình: tin gửi lúc đang ẩn (an ghi lúc gửi trong chat()) thì người nhận thấy tên "Admin", không lộ tên thật (Huy chốt 08:07 27/11/2026)
-  return { ai, cp: toi ? pheNay(tk.ten, toi) : 0, th: AN.has(tk.ten) ? 1 : 0, tin: moi.map(({ id, ch, name, text, qt, it, its, toas, an }) => ({ id, ch, name: an ? "Admin" : name, text, ...(qt ? { qt } : {}), ...(it ? { it } : {}), ...(its ? { its } : {}), ...(toas ? { toas } : {}) })), tinId };
+  return { ai, cp: toi ? pheNay(tk.ten, toi) : 0, tin: moi.map(({ id, ch, name, text, qt, it }) => ({ id, ch, name, text, ...(qt ? { qt } : {}), ...(it ? { it } : {}) })), tinId };
 }
 
-function chat(tk, b, noiBo = false) { // noiBo: đường nội bộ trong máy chủ (bot rao bán, AI trả lời…) mới được đính toas/its sẵn — tin từ trình duyệt gửi toas/its lên đều bị bỏ, không tin
+function chat(tk, b) {
   const oNv = nguyen(b.o, 0, tk.nv.length - 1), h = tk.nv[oNv];
-  if (!h) throw Object.assign(new Error("Chưa vào game. Vào game rồi hãy nói."), { code: 400 });
-  if (!KENH[b.ch]) throw Object.assign(new Error("Kênh này chưa có. Đừng gửi vào đây."), { code: 400 });
+  if (!h) throw Object.assign(new Error("Chưa vào game"), { code: 400 });
+  if (!KENH[b.ch]) throw Object.assign(new Error("Kênh này chưa có trên máy chủ"), { code: 400 });
   const doi = KENH[b.ch] === "doi" ? TD().idCua(tk.ten) : null;
-  if (KENH[b.ch] === "doi" && !doi) throw Object.assign(new Error("Chưa có đội thì đừng nói ở kênh đội. Lập nhóm / vào nhóm rồi hãy nói."), { code: 400 });
+  if (KENH[b.ch] === "doi" && !doi) throw Object.assign(new Error("Bạn chưa có đội ngũ — lập nhóm / vào nhóm rồi mới nói được ở Tần số đội ngũ"), { code: 400 });
   // kênh Bang hội (anh 14/11): chỉ thành viên — tin mang mã bang, chỉ người cùng bang nhận (nhip thay)
   const bang = KENH[b.ch] === "bang" ? BH().idCua(tk.ten, oNv, h.name) : null;
-  if (KENH[b.ch] === "bang" && bang == null) throw Object.assign(new Error("Chưa vào bang thì đừng nói ở kênh bang. Vào bang rồi hãy nói."), { code: 400 });
+  if (KENH[b.ch] === "bang" && bang == null) throw Object.assign(new Error("Bạn chưa gia nhập bang hội — vào bang rồi mới nói được ở kênh Bang hội"), { code: 400 });
   let text = String(b.t || "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, TIN_MAX);
-  // khoe đồ (anh 12/11 "thêm chức năng post đồ trên kênh thế giới"; link chat 28/11/2026: tối đa 2 món): b.u = mã món ở hành trang /
-  // trang bị -> lấy đúng món nhân vật đang có (không tin trình duyệt: không khoe được đồ không có), tin mang bản sao món (it — người xem rê /
-  // chạm chữ <tên đồ> để xem ô món). b.us = [mã món…] -> its (theo thứ tự <…> trong chữ). Chữ chưa có <tên đồ> (tên đồ của máy chủ)
-  // thì đổi chữ <…> đầu tiên / thêm vào cuối
-  let its = Array.isArray(b.us) ? b.us.slice(0, 2).map((u) => monKhoe(h, u)) : (noiBo && Array.isArray(b.its) ? b.its.slice(0, 2).map((w) => { const { x, y, ...r } = w || {}; return JSON.parse(JSON.stringify(r)); }) : null);
-  if (its && !its.length) its = null; // us: [] -> không đính gì (khỏi lưu its: [] vào tin)
-  const it = its ? null : (b.u != null ? monKhoe(h, b.u) : null);
-  const dsKhoe = it ? [it] : its;
-  if (dsKhoe) {
-    // thay <…> theo đúng thứ tự vị trí trong chữ (món 2 không ghi đè tên món 1 vừa chèn); thừa món thì thêm vào cuối
-    const reKhoe = /<[^<>]{1,80}>/g;
-    let ii = 0, out = "", last = 0;
-    for (const mt of text.matchAll(reKhoe)) {
-      out += text.slice(last, mt.index);
-      if (ii < dsKhoe.length) out += `<${String(DO().tenMon(dsKhoe[ii++])).replace(/\s+/g, " ").trim()}>`;
-      else out += mt[0];
-      last = mt.index + mt[0].length;
-    }
-    out += text.slice(last);
-    text = out;
-    while (ii < dsKhoe.length) {
-      const the = `<${String(DO().tenMon(dsKhoe[ii++])).replace(/\s+/g, " ").trim()}>`;
-      if (!text.includes(the)) text = `${text.slice(0, Math.max(0, TIN_MAX - the.length - 1))} ${the}`.trim();
-    }
+  // khoe đồ (anh 12/11 "thêm chức năng post đồ trên kênh thế giới"): b.u = mã món ở hành trang / trang bị -> lấy đúng món nhân vật đang có (không
+  // tin trình duyệt: không khoe được đồ không có), tin mang bản sao món (it — người xem rê / chạm chữ <tên đồ> để xem ô món). Chữ chưa có
+  // <tên đồ> (tên đồ của máy chủ) thì đổi chữ <…> đầu tiên / thêm vào cuối
+  const it = b.u != null ? monKhoe(h, b.u) : null;
+  if (it) {
+    const the = `<${String(DO().tenMon(it)).replace(/\s+/g, " ").trim()}>`;
+    if (!text.includes(the)) text = /<[^<>]*>/.test(text) ? text.replace(/<[^<>]*>/, the) : `${text.slice(0, Math.max(0, TIN_MAX - the.length - 1))} ${the}`.trim();
   }
-  // tọa độ đính kèm (link chat 28/11/2026): chỉ đường nội bộ mới được đính — { z, x, y } tọa độ LOGIC, tối đa 8; trình duyệt tự hiện link (X/Y)
-  const toas = noiBo && Array.isArray(b.toas) ? b.toas.slice(0, 8).map((o) => ({ z: +o.z, x: Math.round(+o.x), y: Math.round(+o.y) })).filter((o) => Number.isFinite(o.z) && Number.isFinite(o.x) && Number.isFinite(o.y)) : null;
-  if (!text) throw Object.assign(new Error("Tin trống rỗng. Gõ chữ vào rồi hãy gửi."), { code: 400 });
+  if (!text) throw Object.assign(new Error("Tin trống"), { code: 400 });
   // nhắn tin mật (anh 13/11 "thêm tính năng nhắn tin mật với người chơi"): tới đúng 1 người đang chơi — b.toi = tên nhân vật (Ctrl + bấm tên ở khung chat /
   // menu người chơi "Nhắn tin mật"); chỉ máy người đó nhận (chi), người gửi tự hiện tin ở máy mình
   let chi = null, toi = null;
   if (KENH[b.ch] === "mat") {
     toi = String(b.toi || "").replace(/[\u0000-\u001f\u007f<>]/g, "").trim().slice(0, 40);
-    if (!toi) throw Object.assign(new Error("Chưa chọn người nhận. Ctrl + bấm tên người đó ở khung chat rồi hãy gửi."), { code: 400 });
-    if (toi === h.name) throw Object.assign(new Error("Tự nhắn cho mình làm gì. Chọn người khác đi."), { code: 400 });
+    if (!toi) throw Object.assign(new Error("Chưa chọn người nhận — Ctrl + bấm tên người đó ở khung chat"), { code: 400 });
+    if (toi === h.name) throw Object.assign(new Error("Không nhắn tin mật cho chính mình được"), { code: 400 });
     chi = timTen(toi);
-    if (!chi || chi === tk.ten) throw Object.assign(new Error(`${toi} đang không ở đây. Đừng gửi nữa.`), { code: 400 });
+    if (!chi || chi === tk.ten) throw Object.assign(new Error(`${toi} hiện không trực tuyến`), { code: 400 });
   }
   const t = Date.now();
-  if (t - (guiCuoi.get(tk.ten) || 0) < TIN_CACH) throw Object.assign(new Error("Gửi chậm lại. Đừng spam."), { code: 429 });
+  if (t - (guiCuoi.get(tk.ten) || 0) < TIN_CACH) throw Object.assign(new Error("Gửi quá nhanh"), { code: 429 });
   guiCuoi.set(tk.ten, t);
   if (text.toLowerCase() === GOC_LENH) { thongBaoTk(gocCau(), tk.ten); return { id: tinId }; } // lệnh bí mật bản gốc: chỉ người gõ thấy
   const b0 = ben.get(tk.ten);
   // khu vực bang (bang hội đợt 4): ở bãi bang (mỗi bang 1 bản) tin phụ cận / thành thị mang mã bang của người gửi (kb; không bang: -1) — chỉ người cùng bang thấy (nhip thay)
   const kb = KENH[b.ch] === "zone" && b0 && (DOJS().NOI.ZONES.get(b0.zone) || {}).bang ? (BH().idCua(tk.ten, oNv, h.name) ?? -1) : null;
-  tin.push({ id: ++tinId, ch: b.ch, name: h.name, text, zone: b0 ? b0.zone : -1, tk: tk.ten, ...(AN.has(tk.ten) ? { an: 1 } : {}), ...(doi ? { doi } : {}), ...(bang != null ? { bang } : {}), ...(kb != null ? { kb } : {}), ...(it ? { it } : {}), ...(its ? { its } : {}), ...(toas && toas.length ? { toas } : {}), ...(chi ? { chi, toi } : {}) }); // an: gửi lúc đang tàng hình — nhip() giấu tên với người nhận, người gửi vẫn tự thấy tên mình (echo local)
+  tin.push({ id: ++tinId, ch: b.ch, name: h.name, text, zone: b0 ? b0.zone : -1, tk: tk.ten, ...(doi ? { doi } : {}), ...(bang != null ? { bang } : {}), ...(kb != null ? { kb } : {}), ...(it ? { it } : {}), ...(chi ? { chi, toi } : {}) });
   if (tin.length > TIN_GIU) tin.shift();
-  return { id: tinId, ...(toi ? { toi } : {}), ...(it ? { it, text } : {}), ...(its ? { its, text } : {}), ...(toas && toas.length ? { toas } : {}) };
+  return { id: tinId, ...(toi ? { toi } : {}), ...(it ? { it, text } : {}) };
 }
 // món khoe (chat b.u): món mã u ở hành trang / trang bị của nhân vật -> bản sao bỏ chỗ trong túi; không có -> lỗi (vừa bán / cất / giao dịch)
 function monKhoe(h, u) {
   const m = (h.bag || []).find((x) => x && x.u === (u | 0)) || Object.values(h.equip || {}).find((x) => x && x.u === (u | 0));
-  if (!m) throw Object.assign(new Error("Không thấy món này trong hành trang / trang bị. Bán, cất hay giao dịch mất rồi à?"), { code: 400 });
+  if (!m) throw Object.assign(new Error("Không thấy món này trong hành trang / trang bị (vừa bán, cất hay giao dịch?)"), { code: 400 });
   const { x, y, ...r } = m;
   return JSON.parse(JSON.stringify(r));
 }
@@ -273,7 +232,6 @@ require("./ws").nhan("vt", (kn, m) => {
   }
   if (!moi.length) return;
   cu.tr = cu.tr.slice(-MOC_GIU);
-  if (AN.has(kn.ten)) return; // tàng hình: vị trí mới vẫn giữ cho máy chủ (dangChoi / npc-gan) nhưng không phát cho người khác
   // trang mới (kn.vtb): gom theo bãi, mỗi 50 ms 1 tin "vtb" (ws.js gomVt — anh 13/11 tối, độ mượt bước 1); trang cũ chưa F5: từng mốc như trước (chỉ khi còn trang cũ)
   // true: bỏ được khi hàng chờ người nhận dài (ws.js ghi — anh 11/11)
   const W_ = require("./ws");
@@ -284,7 +242,7 @@ function timTen(name) { const t = Date.now(); for (const [k, b] of ben) if (b.na
 // bảng quản trị (may-chu/quan-tri.js): mọi người đang trong game [{ tk, …dangChoi }]; roi = bỏ khỏi bản đồ ngay (bị đá / khóa — người khác
 // thôi thấy, không chờ BEN_MS)
 function dsDangChoi() { const t = Date.now(); return [...ben].filter(([, b]) => t - b.at <= BEN_MS).map(([k]) => ({ tk: k, ...dangChoi(k) })); }
-function roi(tk) { ben.delete(tk); AN.delete(tk); }
+function roi(tk) { ben.delete(tk); }
 
 // tin hệ thống tới cả máy chủ (vd nhặt được đồ 5–6 dòng — may-chu/do.js); qt = thông báo của quản trị (trình duyệt hiện thêm dòng chữ giữa
 // trên màn hình — src/game/quantri.js loaThongBao)
@@ -292,11 +250,8 @@ function roi(tk) { ben.delete(tk); AN.delete(tk); }
 const TIN_HT_MAX = 1500; // soát 13/11: thẻ màu làm tin dài thêm ~20 ký tự mỗi tên / phần thưởng (bắt nhím nhiều người may mắn)
 // cắt tin quá dài không để sót nửa thẻ "<color=cy" (trình duyệt sẽ in ra nguyên chữ)
 const catTin = (t) => { t = String(t); return t.length <= TIN_HT_MAX ? t : t.slice(0, TIN_HT_MAX).replace(/<[^<>]*$/, ""); };
-// tọa độ đính kèm tin hệ thống (link chat 28/11/2026): [{ z, x, y }] logic, tối đa 8 — chỉ đường nội bộ trong máy chủ truyền vào
-const locToas = (a) => Array.isArray(a) ? a.slice(0, 8).map((o) => ({ z: +o.z, x: Math.round(+o.x), y: Math.round(+o.y) })).filter((o) => Number.isFinite(o.z) && Number.isFinite(o.x) && Number.isFinite(o.y)) : null;
-function thongBao(text, qt = false, toas = null) {
-  const T = locToas(toas);
-  tin.push({ id: ++tinId, ch: "CH_SYSTEM", name: "", text: catTin(text), zone: -1, tk: null, ...(qt ? { qt: 1 } : {}), ...(T && T.length ? { toas: T } : {}) });
+function thongBao(text, qt = false) {
+  tin.push({ id: ++tinId, ch: "CH_SYSTEM", name: "", text: catTin(text), zone: -1, tk: null, ...(qt ? { qt: 1 } : {}) });
   if (tin.length > TIN_GIU) tin.shift();
 }
 // tin hệ thống chỉ người đang ở các bãi zs thấy (Msg2SubWorld của client — vd Bầu Cua ở các bãi có Chủ sòng bạc, may-chu/bau-cua.js)
@@ -307,16 +262,14 @@ function thongBaoBai(text, zs) {
 }
 
 // tin hệ thống chỉ 1 tài khoản thấy (chi — vd may-chu/quai-chung.js: trang chưa tải lại có bản đồ bãi cũ, anh 11/11); qt: hiện cả dòng loa thông báo
-function thongBaoTk(text, ten, qt = false, toas = null) {
-  const T = locToas(toas);
-  tin.push({ id: ++tinId, ch: "CH_SYSTEM", name: "", text: catTin(text), zone: -1, tk: null, chi: String(ten), ...(qt ? { qt: 1 } : {}), ...(T && T.length ? { toas: T } : {}) });
+function thongBaoTk(text, ten, qt = false) {
+  tin.push({ id: ++tinId, ch: "CH_SYSTEM", name: "", text: catTin(text), zone: -1, tk: null, chi: String(ten), ...(qt ? { qt: 1 } : {}) });
   if (tin.length > TIN_GIU) tin.shift();
 }
 // tin hệ thống của 1 đội (anh 18/11 — sat-thu.js nhanDoi: đội trưởng nhận nhiệm vụ sát thủ cho cả đội): kênh Đội ngũ CH_TEAM, name rỗng, chỉ thành viên đội id nhận (nhip thay)
-function thongBaoDoi(text, id, toas = null) {
+function thongBaoDoi(text, id) {
   if (id == null) return;
-  const T = locToas(toas);
-  tin.push({ id: ++tinId, ch: "CH_TEAM", name: "", text: catTin(text), zone: -1, tk: null, doi: id, ...(T && T.length ? { toas: T } : {}) });
+  tin.push({ id: ++tinId, ch: "CH_TEAM", name: "", text: catTin(text), zone: -1, tk: null, doi: id });
   if (tin.length > TIN_GIU) tin.shift();
 }
 // tin hệ thống của 1 bang (anh 14/11 — may-chu/bang-hoi.js: vào / rời, bổ nhiệm, khảo nghiệm…): kênh Bang hội CH_TONG, name rỗng, chỉ thành viên bang id nhận (nhip thay)
@@ -332,4 +285,4 @@ setInterval(() => { const t = Date.now(); for (const [k, v] of VT_NV) if (t - v.
 // mã bang của nhân vật đang chơi ở tài khoản tk (dựng ở nhịp của chính người đó — BH.nhan) | null — khu vực bang (khu-bang.js cungBan), O(1)
 function bangCua(tk) { const b = ben.get(tk); return b && b.bid != null ? b.bid : null; }
 
-module.exports = { nhip, chat, thongBao, thongBaoBai, thongBaoTk, thongBaoBang, thongBaoDoi, dangChoi, viTriNv, timTen, dsDangChoi, roi, bangCua, an };
+module.exports = { nhip, chat, thongBao, thongBaoBai, thongBaoTk, thongBaoBang, thongBaoDoi, dangChoi, viTriNv, timTen, dsDangChoi, roi, bangCua };

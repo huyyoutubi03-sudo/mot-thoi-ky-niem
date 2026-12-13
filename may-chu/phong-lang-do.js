@@ -14,7 +14,6 @@
 // (cong-cu/dung-phong-lang-do.mjs).
 // h.pld (máy chủ giữ): trên thuyền { chuyen (lúc mở báo danh, ms), ben 1–3, giet, dl (đầu lĩnh đã hạ), luc } · bờ Bắc { bac: 1, ben, luc }
 "use strict";
-const CO = require("./co-tinh-nang"); // PA-5: 1 nguon co VL_*
 const fs = require("fs");
 const path = require("path");
 const DO = require("./do.js");
@@ -23,21 +22,17 @@ const BHO = () => require("./bang-hoi.js"); // bang hội đợt 2: cống hiế
 
 const N = DO.NOI, loi = N.loi;
 const PL = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, "..", "assets/data/phong-lang-do.json"), "utf8")); } catch { return null; } })();
-const CF = { gio: [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22], baoTruoc: 5, baoDanh: 10, dauLinh: [25, 30, 35], capBo: 39, toiDa: 100, thuyTac: 30, dotThuyTac: [10], songToiDa: 45,
+const CF = { gio: [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22], baoDanh: 10, dauLinh: [25, 30, 35], capBo: 39, toiDa: 100, thuyTac: 30, dotThuyTac: [10], songToiDa: 45,
   bacKinhNghiem: 1.2, thuongDauLinh: 150000, veNamGia: 200, lenhBai: "qk:489", matDo: "ms:196", matDoCan: 200, ...(N.CFG.phongLangDo || {}) };
 const NAM = PL ? PL.nam : 336, BAC = PL ? PL.bac : 3360, THUYEN = PL ? PL.thuyenBai : [337, 338, 339];
 const TEN = ["Thuyền phu Giáp", "Thuyền phu Ất", "Thuyền phu Bính"];
 const H = 3600e3, VN = 7 * H;
 // CHỈ ĐỂ THỬ: VL_PLD_LECH = số phút dời đồng hồ của lịch thuyền (máy chủ thử chạy tới giờ báo danh / giờ cập bờ không cần chờ giờ chẵn)
-const LECH = (+CO.doc("VL_PLD_LECH") || 0) * 60000, bayGio = () => Date.now() + LECH;
-let EP = null; // chuyến ép chạy (Bật ngay — lich-hd.js): { chuyen, het } — chỉ bộ nhớ, máy chủ chạy lại là mất
+const LECH = (+process.env.VL_PLD_LECH || 0) * 60000, bayGio = () => Date.now() + LECH;
 
 // ---------- lịch ----------
 // chuyến gần nhất: giờ chẵn (giờ Việt Nam) trong CF.gio đã qua -> { chuyen (ms), t (phút từ lúc mở báo danh) }
 function lich(now = bayGio()) {
-  // chuyến ép (Bật ngay) được ưu tiên trước cả kiểm tra CF.bat / CF.thu — quản trị đã ép chạy thì thuyền chạy bất kể lịch thường
-  if (EP && now >= EP.het) EP = null;
-  if (EP && now >= EP.chuyen && now < EP.het) return { chuyen: EP.chuyen, t: (now - EP.chuyen) / 60000, ep: 1 };
   const v = now + VN, ngay = v - (v % (24 * H)), gioNay = Math.floor((v - ngay) / H);
   const g = [...CF.gio].reverse().find((x) => x <= gioNay);
   const chuyen = g != null ? ngay + g * H - VN : ngay - 24 * H + Math.max(...CF.gio) * H - VN;
@@ -88,21 +83,21 @@ const lichTin = (h) => { const L = lich(), c = h && h.pld && h.pld.chuyen ? h.pl
 
 function nam(h, ben) { // south_boatman_main
   const ten = TEN[ben - 1], { t, nghi } = lich();
-  if (nghi) return say(`${ten}: Hôm nay bến thuyền nghỉ. Xem Hướng dẫn hoạt động mà biết ngày thuyền chạy.`, []);
+  if (nghi) return say(`${ten}: Hôm nay bến thuyền tạm nghỉ, đại hiệp hãy xem Hướng dẫn hoạt động để biết ngày thuyền chạy.`, []);
   if (t < CF.baoDanh) {
     const con = CF.baoDanh - Math.floor(t);
-    return say(`${ten}: Còn ${con} phút nữa thuyền mới chạy.`, [["Lên thuyền", "len", ben], ["Lát nữa sẽ quay lại", null]]);
+    return say(`${ten}: Lên thuyền thích thật đó! Còn ${con} là thuyền bắt đầu chạy rồi.`, [["Lên thuyền", "len", ben], ["Lát nữa sẽ quay lại", null]]);
   }
-  if (t < CF.capBo) return say(`${ten}: Thuyền xuất phát rồi. Ngồi đợi chuyến sau.`, []);
-  return say(`${ten}: Chưa tới giờ. Đợi thêm một lát, hoặc đi bến khác thử xem.`, []);
+  if (t < CF.capBo) return say(`${ten}: Thật không may, thuyền đã xuất phát rồi, ngồi đợi chuyến sau vậy nhé.`, []);
+  return say(`${ten}: Thời gian đợt thuyền này vẫn chưa đến, hãy đợi thêm tí nữa hoặc đi bến khác thử xem.`, []);
 }
-const day = (ben) => say(ben === 1 ? "Tới trễ rồi! Thuyền đầy rồi. Chờ chuyến sau đi!" : "Tới trễ rồi! Thuyền đầy rồi. Chờ chuyến sau đi!", []);
+const day = (ben) => say(ben === 1 ? "Ngươi đến trễ rồi! Thuyền đã đầy rồi, hãy chờ chuyến sau đi!" : "Ngươi đã đến trễ! Thuyền đã đầy rồi, hãy chờ chuyến sau đi!", []);
 function len(h, ben) { // fld_wanttakeboat
-  if (h.fac == null) return { talk: ["Chưa vào môn phái thì không lên thuyền được."] };
+  if (h.fac == null) return { talk: ["Đại hiệp chưa gia nhập môn phái không thể lên thuyền"] };
   const { chuyen } = lich();
   if (soNguoi(chuyen, ben) >= CF.toiDa) return day(ben);
-  return say(`Muốn sang bờ Bắc Phong Lăng Độ thì đưa ta Phong Lăng Độ lệnh bài, hoặc ${"<color=red>" + CF.matDoCan + "<color>"} cuốn Mật đồ thần bí. Đủ thì lên thuyền!`,
-    [["Ta có lệnh bài Phong Lăng Độ", "lenhBai", ben], [`Ta đã thu thập đủ ${CF.matDoCan} cuốn Mật đồ thần bí`, "matDo", ben], ["Để ta nghĩ lại đã.", null]]);
+  return say(` Muốn đón thuyền đến bờ Bắc Phong Lăng Độ phải có Phong Lăng Độ lệnh bài hoặc ngươi đưa ta ${"<color=red>" + CF.matDoCan + "<color>"} cuốn Mật đồ thần bí, ta sẽ cho ngươi lên thuyền!`,
+    [["Ta có lệnh bài Phong Lăng Độ", "lenhBai", ben], [`Ta đã thu thập đủ ${CF.matDoCan} cuốn Mật đồ thần bí`, "matDo", ben], ["Để ta suy nghĩ lại!", null]]);
 }
 // fld_TakeBoat: còn giờ báo danh, còn chỗ -> ghi lên thuyền; trả null nếu không lên được (người gọi báo câu client)
 function lenThuyen(h, ben) {
@@ -113,30 +108,30 @@ function lenThuyen(h, ben) {
   for (const kk of [...trongThuyen.keys()]) if (+kk.split("|")[0] < chuyen) trongThuyen.delete(kk); // chuyến cũ
   trongThuyen.get(k).add(h.name);
   h.pld = { chuyen, ben, giet: 0, dl: 0, luc: Date.now() };
-  return { tin: [`Còn ${con} phút nữa thuyền rời bến, đi bờ Bắc Phong Lăng Độ.`], di: { z: THUYEN[ben - 1], at: diemThuyen() }, lich: lichTin(h) };
+  return { tin: [`còn ${con} phút thuyền rời bến, đến bờ Bắc Phong Lăng Độ`], di: { z: THUYEN[ben - 1], at: diemThuyen() }, lich: lichTin(h) };
 }
-const thuLai = (viec, ben) => [["Đặt nhầm rồi. Để ta thử lại.", viec, ben], ["Để ta kiểm tra lại.", null]];
-const tre = () => say("Thuyền đi rồi. Lần sau quay lại sớm hơn!", []);
+const thuLai = (viec, ben) => [["à! Thì ra đặt nhầm để ta thử lại.", viec, ben], ["Để ta kiểm tra xem sao", null]];
+const tre = () => say("Thời gian không đợi ai cả! Thuyền đã đi rồi, lần sau ngươi hãy quay lại!", []);
 function lenhBai(h, ben, u) { // use_lingpai + exchange_lingpai
   const tenVe = (N.BY.get(CF.lenhBai) || {}).n || "Lệnh bài Phong Lăng Độ";
-  if (!Array.isArray(u)) return { giao: { tieuDe: `Giao diện giao phí ${tenVe}`, loi: `Đặt 1 cái ${tenVe} vào ô trống bên dưới. Đặt thứ khác vào thì ta không nhận đâu.`, viec: "lenhBai", ben } };
+  if (!Array.isArray(u)) return { giao: { tieuDe: `Giao diện giao phí ${tenVe}`, loi: `Dùng 1 cái ${tenVe} đặt vào ô trống phía dưới. Nếu ngươi lấy những thứ rác rưởi khác đặt vào, ta sẽ không thèm nhận`, viec: "lenhBai", ben } };
   const ds = u.map((x) => h.bag.find((o) => o.u === (x | 0))).filter(Boolean);
   if (!ds.length) return say("Hừ! Không có lệnh bài mà muốn ngồi thuyền?", []);
   if (ds.length > 1) return say("Không phải ta bảo ngươi đừng đặt lung tung hay sao?", []);
   const it = ds[0];
-  if ((it.n || 1) > 1) return say("Thuyền Phu Bờ Nam: Ta chỉ cần một cái Lệnh Bài. Thứ khác ta không cần.", []); // chồng > 1 (kiểm trước loại món như client)
-  if (it.k !== CF.lenhBai) return say("Thuyền Phu Bờ Nam: Ta chỉ cần một cái Lệnh Bài. Thứ khác ta không cần.", thuLai("lenhBai", ben));
+  if ((it.n || 1) > 1) return say("Thuyền Phu Bờ Nam:  Ta chỉ cần một cái Lệnh Bài, những thứ khác ta không cần", []); // chồng > 1 (kiểm trước loại món như client)
+  if (it.k !== CF.lenhBai) return say("Thuyền Phu Bờ Nam:  Ta chỉ cần một cái Lệnh Bài, những thứ khác ta không cần", thuLai("lenhBai", ben));
   const r = lenThuyen(h, ben); if (!r) return tre(); if (r.say) return r;
   h.bag.splice(h.bag.indexOf(it), 1);
   return r;
 }
 function matDo(h, ben, u) { // use_juanzhou + exchange_juanzhou
-  if (!Array.isArray(u)) return { giao: { tieuDe: "Giao Mật đồ thần bí ", loi: `Đặt ${CF.matDoCan} cuốn Mật đồ thần bí vào ô bên dưới. Ít hơn hoặc nhiều hơn ${CF.matDoCan} cuốn thì ta không nhận.`, viec: "matDo", ben } };
+  if (!Array.isArray(u)) return { giao: { tieuDe: "Giao Mật đồ thần bí ", loi: `Đặt ${CF.matDoCan} cuốn Mật đồ thần bí vào ô phía dưới, bạn phải chú ý, nếu Mật đồ thần bí trong ô ít hơn hoặc nhiều hơn ${CF.matDoCan} cuốn ta sẽ không nhận.`, viec: "matDo", ben } };
   const ds = [...new Set(u.map((x) => x | 0))].map((x) => h.bag.find((o) => o.u === x)).filter(Boolean);
-  if (ds.some((o) => o.k !== CF.matDo)) return say("Mật đồ thần bí không đúng. Kiểm tra lại đi!", thuLai("matDo", ben));
+  if (ds.some((o) => o.k !== CF.matDo)) return say("Mật đồ thần bí hình như không đúng! Hãy kiểm tra lại xem.", thuLai("matDo", ben));
   const n = ds.reduce((a, o) => a + (o.n || 1), 0);
-  if (n > CF.matDoCan) return say(`Ta chỉ cần ${CF.matDoCan} cuốn Mật đồ thần bí. Thừa thì đem về!`, thuLai("matDo", ben));
-  if (n < CF.matDoCan) return say("Mật đồ thần bí chưa đủ. Thử lại đi!", thuLai("matDo", ben));
+  if (n > CF.matDoCan) return say(`Ta chỉ cần ${CF.matDoCan} cuốn Mật đồ thần bí, còn lại ngươi đem về đi!`, thuLai("matDo", ben));
+  if (n < CF.matDoCan) return say("Mật đồ thần bí chưa đủ! Hãy thử lại xem!", thuLai("matDo", ben));
   const r = lenThuyen(h, ben); if (!r) return tre(); if (r.say) return r;
   for (const o of ds) h.bag.splice(h.bag.indexOf(o), 1);
   return r;
@@ -158,17 +153,17 @@ function capBo(h, chet, tk, o) {
       if (L.length) {
         const chu = L.map((x) => `${x.n} ${String(DO.tenMon({ k: x.k })).trim()}`).join(", ");
         try { DO.taoQua(h, { mon: L }); tinNsk.push(`Qua được bờ kia: nhận ${chu}.`); }
-        catch { h.quaCho = [...(Array.isArray(h.quaCho) ? h.quaCho : []), { mon: L, luc: Date.now() }]; tinNsk.push(`Qua được bờ kia: nhận ${chu}. Hành trang đầy — dọn túi là tự nhận.`); }
+        catch { h.quaCho = [...(Array.isArray(h.quaCho) ? h.quaCho : []), { mon: L, luc: Date.now() }]; tinNsk.push(`Qua được bờ kia: nhận ${chu} — hành trang không đủ chỗ, dọn túi là tự nhận.`); }
       }
     } catch (e) { console.error("Nguồn sự kiện — thuyền:", e && e.message); }
   }
-  return { tin: [chet ? "Ngươi chết trong lúc đi thuyền." : "Đã đến bờ Bắc Phong Lăng Độ.", ...tinNsk], di: { z: BAC, at: PL ? PL.doBo[ben - 1] : null, ...(chet ? { hoiSinh: 1 } : {}) } };
+  return { tin: [chet ? "Bạn không may tử vong trong lúc đi thuyền." : "đã đến bờ Bắc Phong Lăng Độ.", ...tinNsk], di: { z: BAC, at: PL ? PL.doBo[ben - 1] : null, ...(chet ? { hoiSinh: 1 } : {}) } };
 }
 function bac(h, ben) { // north_boatman_main
-  return say(`${TEN[ben - 1]}: Muốn ngồi thuyền về bờ Nam Phong Lăng Độ? Đưa ta ${CF.veNamGia} lạng bạc.`, [["Được thôi! Đi nào!", "veNam", ben], ["Chưa đi vội.", null]]);
+  return say(`${TEN[ben - 1]}: Ngươi muốn ngồi thuyền đến bờ nam Phong Lăng Độ? Đưa ta ${CF.veNamGia} lạng bạc là được.`, [["Được thôi! Đi nào!", "veNam", ben], ["Tạm thời chưa đi!", null]]);
 }
 function veNam(h, ben) { // tosouth
-  if ((h.gold || 0) < CF.veNamGia) return { talk: [`${TEN[ben - 1]}: Không có tiền mà đòi ngồi thuyền à?`] };
+  if ((h.gold || 0) < CF.veNamGia) return { talk: [`${TEN[ben - 1]}: Không có tiền sao ngồi thuyền được nhỉ?`] };
   h.gold -= CF.veNamGia; delete h.pld;
   return { di: { z: NAM, at: PL ? PL.veNam[ben - 1] : null } };
 }
@@ -178,15 +173,15 @@ function veNam(h, ben) { // tosouth
 // Đặt h.pld.bac (không có thì nhanGiet bờ Bắc không nhận, nhip bỏ trạng thái); bến cập bờ ngẫu nhiên; không cộng cống hiến bang (chỉ chuyến thuyền thật).
 // Không đi được thì lỗi (do.js chưa trừ món) -> { tin, di: { z: BAC, at } }
 function truyenTong(h, z) {
-  if (h.fac == null) loi("Chưa vào môn phái thì không đến bờ Bắc Phong Lăng Độ được.");
-  if (h.pld && h.pld.chuyen) loi("Ngươi đang ở trên thuyền Phong Lăng Độ.");
-  if (h.pld && h.pld.bac) loi("Ngươi đang ở bờ Bắc Phong Lăng Độ rồi.");
+  if (h.fac == null) loi("Đại hiệp chưa gia nhập môn phái không thể đến bờ Bắc Phong Lăng Độ");
+  if (h.pld && h.pld.chuyen) loi("Đại hiệp đang ở trên thuyền Phong Lăng Độ");
+  if (h.pld && h.pld.bac) loi("Đại hiệp đang ở bờ Bắc Phong Lăng Độ rồi");
   const Z = bai(z);
-  if (!Z || !(N.THANH.has(Z.kind) || Z.id === NAM)) loi("Chỉ dùng được ở thành thị, thôn trấn hoặc bờ Nam Phong Lăng Độ.");
-  if (lich().nghi) loi("Hôm nay bến Phong Lăng Độ nghỉ. Không truyền tống sang bờ Bắc được.");
+  if (!Z || !(N.THANH.has(Z.kind) || Z.id === NAM)) loi("Chỉ sử dụng được ở thành thị, thôn trấn hoặc bờ Nam Phong Lăng Độ");
+  if (lich().nghi) loi("Hôm nay bến Phong Lăng Độ tạm nghỉ, không thể truyền tống sang bờ Bắc");
   const ben = 1 + Math.floor(Math.random() * 3);
   h.pld = { bac: 1, ben, luc: Date.now() };
-  return { tin: ["Đã đến bờ Bắc Phong Lăng Độ."], di: { z: BAC, at: PL ? PL.doBo[ben - 1] : null } };
+  return { tin: ["đã đến bờ Bắc Phong Lăng Độ."], di: { z: BAC, at: PL ? PL.doBo[ben - 1] : null } };
 }
 
 // b.viec: "mo" (+ b.bo "nam" | "bac", b.ben) | "len" | "lenhBai" / "matDo" (+ b.u) | "cap" | "chet" | "veNam" | "lich". tk / o: tài khoản + ô (cống hiến bang hội khi cập bờ)
@@ -201,7 +196,7 @@ function lam(h, b, tk, o) {
     case "chet": return capBo(h, true);
     case "veNam": return veNam(h, ben);
     case "lich": return { lich: lichTin(h) };
-    default: loi("Không có việc này. Đừng bấm nữa.");
+    default: loi("Việc không rõ");
   }
 }
 // trạng thái gửi kèm nhân vật (hero.pld của trình duyệt — cùng dạng máy chủ giữ): trên thuyền { chuyen, ben, giet, dl } | bờ Bắc { bac, ben } | null
@@ -229,45 +224,10 @@ function dev(h, b) {
       if (lb) N.themChong(h, lb, 1); if (md) N.themChong(h, md, CF.matDoCan);
       r = { tin: [`Phong Lăng Độ (thử): +1 ${lb ? lb.n : CF.lenhBai}, +${CF.matDoCan} ${md ? md.n : CF.matDo}`] }; break;
     }
-    default: loi("Không có việc này. Đừng bấm nữa.");
+    default: loi("Việc không rõ");
   }
   const L = lich();
   return { ...r, lich: lichTin(h), dev: { chung: { gio: new Date(L.chuyen + VN).toISOString().slice(11, 16), t: L.t }, pld: h.pld || null } };
 }
 
-// Bật ngay (F10 Lịch hoạt động — lich-hd.js): mở 1 chuyến ép chạy THẬT ngay, dài CF.capBo phút — các hàm khác đọc lich() / h.pld.chuyen
-// nên tự đúng (báo danh, lên thuyền, Thủy tặc, cập bờ). Chuyến ép đang chạy thì chặn — chờ xong đã.
-function batNgay(qt, b) {
-  if (EP && Date.now() < EP.het) loi("Đang có chuyến Phong Lăng Độ ép chạy. Chờ chuyến này xong đã.");
-  const t = Date.now();
-  EP = { chuyen: t, het: t + CF.capBo * 60000 };
-  return { chuyen: EP.chuyen, het: EP.het };
-}
-
-// Báo trước (Huy lệnh 12:12 29/11/2026 — như các hoạt động có lịch khác): chuyến tới mở báo
-// danh trong CF.baoTruoc phút nữa thì báo 1 lần. Vòng lặp riêng vì module này trước đây không
-// có timer lịch (chỉ tính lúc có người hỏi). Nạp TG lười để khỏi vòng require.
-const daBaoTruoc = new Set();
-setInterval(() => {
-  try {
-    const bt = Math.max(0, +CF.baoTruoc || 0);
-    if (!bt || CF.bat === false) return;
-    const now = bayGio();
-    let den = null;
-    for (let d = 0; d <= 1 && !den; d++) {
-      const v = now + VN + d * 24 * H, ngay = v - (v % (24 * H));
-      for (const g of [...CF.gio].sort((a, b) => a - b)) {
-        const t = ngay + g * H - VN;
-        if (t > now) { den = t; break; }
-      }
-    }
-    if (!den || !GV.thuOk(CF, den)) return;
-    const con = (den - now) / 60000;
-    if (con <= bt && con > 0 && !daBaoTruoc.has(den)) {
-      daBaoTruoc.add(den);
-      try { require("./the-gioi.js").thongBao(`${bt} phút nữa thuyền Phong Lăng Độ mở báo danh ở bến bờ Nam — chuẩn bị lên thuyền!`); } catch {}
-    }
-  } catch (e) { console.error("Phong Lăng Độ báo trước:", e.message); }
-}, 10000).unref();
-
-module.exports = { lam, dev, nhanGiet, heSoKn, camPhu, nhip, tomTat, lich, truyenTong, CF, BAC, NAM, THUYEN, batNgay }; // truyenTong: anh 16/11 — Báo Đáp Ân Sư
+module.exports = { lam, dev, nhanGiet, heSoKn, camPhu, nhip, tomTat, lich, truyenTong, CF, BAC, NAM, THUYEN }; // truyenTong: anh 16/11 — Báo Đáp Ân Sư

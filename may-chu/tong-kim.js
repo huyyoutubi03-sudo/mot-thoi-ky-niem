@@ -1,17 +1,13 @@
 // Tống Kim (anh 05/11 — THIET-KE-TONG-KIM.md). 1 phòng trong bộ nhớ (D), 2 phe: 0 Tống, 1 Kim. Hai loại phòng (D.loai):
-//   "thu"  — bãi thử (đợt 1: quản trị mở ở bãi đang đứng để xem bot đã giống
-//            người chưa): quản trị mở ở bãi đang đứng (công cụ Thử Tống Kim —
-//            /api/tong-kim-qt "mo"); không lịch, không thưởng, không quân; dàn
-//            bot thật vào đánh như trận (botVaoThu); đang có trận theo lịch thì
-//            không mở được. Phiên thử (moThu — F10 Lịch hoạt động) là trận
-//            "tran" thu: báo danh 1 phút, đánh 5 phút, dàn bot thật, thưởng
-//            như trận thật (Huy lệnh 14:06 03/12/2026 — bỏ bot giả hẳn).
+//   "thu"  — bãi thử (đợt 1: "bot + PK ở bãi thử chỉ quản trị thấy", anh xem bot đã giống người chưa rồi mới dựng trận): quản trị mở ở bãi đang đứng
+//            (công cụ Thử Tống Kim — /api/tong-kim-qt "mo"); không lịch, không thưởng; không theo CF.bat (F10 bật / tắt chỉ cho trận theo lịch); đang có
+//            trận theo lịch thì không mở được
 //   "tran" — trận theo lịch (đợt 2 — anh 06/11): mỗi ngày CF.gio (giờ Việt Nam; GM đổi ở F10 → Lịch hoạt động — lich-hd.js), chiến trường 380
 //            Xung phong — anh 06/11 chọn (bai của assets/data/tong-kim.json — cong-cu: hậu doanh, bẫy, đại doanh, tiền tuyến, chỗ Nguyên Soái; đọc lúc mở trận). Đến giờ thì bãi thử đang mở
 //            (nếu có) đóng. Báo danh CF.baoDanh phút ở Mộ binh quan Biện Kinh (lam): cấp ≥ cap, phí phi lượng 1 lần mỗi trận mỗi nhân vật (D.dk —
 //            "tài khoản|ô"; mỗi tài khoản 1 nhân vật mỗi trận), 2 phe lệch tối đa 1 người thật (bằng nhau chọn tự do, lệch thì người vào sau vào phe ít —
 //            anh chốt), vào muộn tới phút vaoMuon của trận; vào lại (rớt mạng / rời trận) giữ phe, điểm, chức, không thu phí; vào trận thì rời tổ đội.
-//            Đánh CF.danh phút: khai chiến thì quân NPC 6 bậc của client (Tống 631–636, Kim 637–642 — máu / sát thương
+//            Đánh CF.danh phút: khai chiến thì bot (soBot mỗi phe — hậu doanh) + quân NPC 6 bậc của client (Tống 631–636, Kim 637–642 — máu / sát thương
 //            như quân Phong Hỏa: quái thường bãi chính cùng cấp × binh.mauHs / stHs): binh.so Tống binh / Kim binh mỗi phe ngoài tiền tuyến (chết binh.hoi
 //            giây sau ra lại), Hiệu úy … Đại tướng binh.dot con mỗi phe ra dần từ phút dotTu tới dotDen (không ra lại), Nguyên Soái phút soai1 phe ít điểm
 //            (bằng điểm: cả 2), phút soai2 phe kia (không ra lại; máu = máu boss thế giới — anh 06/11). Phe hạ Nguyên Soái địch trước thắng — trận kết thúc
@@ -23,16 +19,14 @@
 //   - người thật vào phòng: trình duyệt nhận "tkMo" thì gửi "tkVao"; tên + bản chụp nhân vật (phan-than.js chup) lấy từ tệp máy chủ. Bãi thử chia phe
 //     (anh chốt: người thật 2 phe lệch tối đa 1): lần đầu vào — 2 phe đang bằng người thì Tống, không thì phe ít hơn; vào lại giữ phe cũ; quản trị tự
 //     đổi phe mình được (thử). Trận: phe theo báo danh; chưa báo danh trận này thì "tkMo" kèm khong (trình duyệt đưa về Biện Kinh)
-//   - dàn bot thật (130 acc npc-choi.js) vào trận như người chơi: báo danh
-//     qua Mộ binh quan (lam) rồi vào phòng qua botVao (trận) / botVaoThu
-//     (bãi thử); não chạy phía máy chủ (npc-choi.js hdTkTick), máu người
-//     do máy chủ giữ (D.nguoi hp). Không còn bot giả do trận tự sinh
-//     (Huy lệnh 14:06 03/12/2026 — bỏ hẳn, kể cả phiên thử / bãi thử).
-//   - máu quân giữ ở máy chủ như boss thế giới: ai phe kia cũng đánh được (sát thương tối đa stGiay / stBot / stBinh mỗi giây, dồn 3 giây), đòn
-//     kết liễu được điểm; quân bị hạ thì hoiSinh giây sau ra trận lại.
-//     Máu / sát thương / chính xác / né tránh của quân: máy chủ tính (chiSoBinh)
-//   - 1 máy "chủ trận" (người trong phòng: máy tính tab hiện > tab hiện > bất kỳ — như chủ bãi quái chung) chạy não quân NPC: báo vị trí, chiêu,
-//     sát thương quân đánh nhau, sinh lực tối đa quân
+//   - mỗi phe soBot bot: máy chủ cấp danh tính — phái (10 phái chia đều, phe nào cũng đủ), giới (Thiếu Lâm nam, Nga My / Thúy Yên nữ), cấp (cấp cao
+//     nhất máy chủ ± lechCap), hạt giống, tên (kho anh gửi assets/data/ten-bot.json — không đánh dấu là bot, bỏ tên trùng nhân vật thật); mọi trình
+//     duyệt dựng cùng 1 thân bot từ [phái, giới, cấp, hạt giống]
+//   - máu bot / quân giữ ở máy chủ như boss thế giới: ai phe kia cũng đánh được (sát thương tối đa stGiay / stBot / stBinh mỗi giây, dồn 3 giây), đòn
+//     kết liễu được điểm; bot bị hạ thì hoiSinh giây sau ra trận lại. Máu tối đa bot: trình duyệt dựng thân bot rồi báo (tkMau), máy chủ nhân chức
+//     (chucMau); máu / sát thương / chính xác / né tránh của quân: máy chủ tính (chiSoBinh)
+//   - 1 máy "chủ trận" (người trong phòng: máy tính tab hiện > tab hiện > bất kỳ — như chủ bãi quái chung) chạy não mọi bot + quân: báo vị trí, chiêu,
+//     sát thương bot / quân đánh bot / quân, hồi máu bot (thuốc, Nga My), sinh lực tối đa bot
 //   - máu NGƯỜI THẬT do máy người bị đánh tự trừ (máy chủ chỉ chuyển chiêu "tkc" + đòn thường trúng "tkn") — máy chủ không giữ máu người chơi
 //   - điểm như client (battlehead.lua): hạ người / bot = pk × RANK_PKBONUS[chức kẻ hạ][chức bị hạ]; liên trảm (TAB_SERIESKILL) cứ lienTram[0] mạng
 //     thêm lienTram[1] điểm; hạ quân bậc b được diemBinh[b] (Nguyên Soái 1000); chức theo mốc chuc (Binh sĩ, Hiệu úy, Thống lĩnh, Phó tướng, Đại tướng
@@ -50,7 +44,6 @@
 // HTTP: /api/tong-kim { o, viec, x? } (lam — Mộ binh quan / Quân Nhu quan) · /api/tong-kim-qt (quanTri — quản trị: bãi thử + moTran / ketTran / huyTran)
 // Người trong phòng = kênh tức thời ở bãi phòng, đã tkVao phòng này, có tin tk* trong SONG_MS. pheCua(tk, zone?) -> phe trận (the-gioi.js pheNay).
 "use strict";
-const CO = require("./co-tinh-nang"); // PA-5: 1 nguon co VL_*
 const fs = require("fs");
 const path = require("path");
 const DO = require("./do.js");
@@ -71,23 +64,6 @@ const BHO = () => require("./bang-hoi.js"); // bang hội đợt 2: cống hiế
 const BD = () => require("./bao-dap-an-su");
 // anh 18/11 — nguồn sự kiện (nguon-su-kien.js tongKim — sườn dùng lại): ở trong trận ≥ phut phút -> n; vào từ đầu (trễ ≤ tre phút) + còn trong trận lúc kết thúc -> n + du.
 // Giây trong trận: m.tg (vong — mỗi 100 ms, chỉ lúc đang khai chiến và người đó đang ở trong trận), m.dau = lúc đầu tiên có mặt sau khai chiến (D.bdLuc)
-// Nhận diện bot nhà (MIỄN TRỪ — Huy 03/12/2026): tài khoản có trong danh sách
-// bot npc-choi-config.json (định dạng {bots:[{acct,...}]}). Cùng mẫu với
-// chuyen-sinh.js tapBotAcct()/laBot(); đọc lười + cache, file thiếu thì coi
-// như không có bot nào (an toàn: cổng giữ nguyên).
-let _botAcct = null, _botAcctLuc = 0;
-function laBot(tk) {
-  try {
-    const f = path.join(__dirname, CO.doc("VL_NPC_CHOI_CONFIG") || "npc-choi-config.json");
-    const now = Date.now();
-    if (!_botAcct || now - _botAcctLuc > 60000) {
-      const cfg = JSON.parse(fs.readFileSync(f, "utf8"));
-      _botAcct = new Set((cfg.bots || cfg || []).map((x) => String((x && x.acct) || x.ten || x).split("|")[0]));
-      _botAcctLuc = now;
-    }
-    return _botAcct.has(String(tk || "").split("|")[0]);
-  } catch { return false; }
-}
 function nskTk(giay, du) {
   try { return (require("./nguon-su-kien.js").tongKim(giay, du) || []).filter((r) => Array.isArray(r) && N.BY.has(String(r[0])) && (r[1] | 0) > 0).map(([k, n]) => ({ k: String(k), n: n | 0 })); }
   catch (e) { if (!e || e.code !== "MODULE_NOT_FOUND") console.error("Nguồn sự kiện — Tống Kim:", e && e.message); return []; }
@@ -100,7 +76,7 @@ function bdMon(nguon, x) {
 const N = DO.NOI, MS = DO.mobStats;
 const CFT = N.CFG.tongKim || {};
 // bãi thử (đợt 1) + trận theo lịch (đợt 2 — dac-ta-dot2 §0; số của S1 ở cau-hinh.json tongKim, giải thích _tongKim)
-const CF = { bat: true, tri: 3, lechCap: 10, hoiSinh: 5, hoanGiay: 180, stGiay: 600000, stBot: 300000, stBinh: 2000000, hoiGiay: 0.35, R: 220, pk: 75,
+const CF = { bat: true, soBot: 20, soBotMax: 60, tri: 3, lechCap: 10, hoiSinh: 8, hoanGiay: 180, stGiay: 600000, stBot: 300000, stBinh: 2000000, hoiGiay: 0.35, R: 220, pk: 75,
   lienTram: [3, 150], chuc: [1000, 3000, 6000, 10000], heSoSt: 0.4, giaThuoc: 0.5, giaThuocCo: 1, vaoTuDo: true, mauSoai: 20000000,
   gio: ["10:50", "12:50", "16:50", "22:00"], baoTruoc: 5, baoDanh: 5, danh: 30, soai1: 15, soai2: 20, vaoMuon: 15, cap: 100, phi: 3000, giuKq: 120, raSau: 30,
   diemBinh: [5, 30, 150, 250, 500, 1000], chucMau: [0, 20, 30, 40, 50], chucThu: [0, 0, 5, 10, 15],
@@ -135,8 +111,6 @@ const TIN_GIU = 12;             // tin trong trận (D.tin — như Phong Hỏa)
 const BIEN_KINH = 37, BAO_DANH = 325; // Biện Kinh: về sau trận; Điểm báo danh Tống Kim 325: Mộ binh quan, Quân Nhu quan, Xa phu mỗi phe như client (anh 09/11 — Xa phu các thành đưa tới)
 const DANH_GOC = Math.max(1, +CF.danh || 30); // phút đánh của cau-hinh.json — mốc đợt quân (binh.dotTu – dotDen) viết cho trận này; GM đổi ở F10 thì co / giãn theo
 const PHAI = ["shaolin", "tianwang", "tangmen", "wudu", "emei", "cuiyan", "gaibang", "tianren", "wudang", "kunlun"];
-// khóa chữ -> id số (thứ tự PHAI chính là id phái — như mauBotThem dùng PHAI[h.fac | 0]); chỉ dùng ở chỗ gửi cho client (dongB), bên trong máy chủ fac vẫn là khóa chữ
-const FAC_ID = Object.fromEntries(PHAI.map((k, i) => [k, i]));
 const GIOI = { shaolin: "m", emei: "f", cuiyan: "f" }; // phái chỉ 1 giới (client)
 // nhân vật mẫu cho bot (anh 09/11 chọn "Nhân vật mẫu" — F10 nút Làm mẫu bot): mỗi phái tối đa MAU_TOI_DA mẫu; bot phái đó bốc 1 mẫu, mặc đồ + kỹ năng + điểm + chiêu dùng như nhân vật lúc bấm
 // (phái chưa có mẫu: bot tự sinh như cũ — do-toc-do.js heroBot). Lưu du-lieu/mau-bot.json; áp dụng từ trận sau (D.mauBot chụp lúc mở trận; tkbot.js tkTaoBot)
@@ -176,10 +150,6 @@ const GIAY_VAT = { hoan: 180, doi: 180, hoi: 3 };
 const laBuffTk = (k) => /^tk[A-Z]/.test(k); // trạng thái chiến trường (h.buff tk…)
 
 let D = null;      // phòng đang mở
-// NPC bot không có kênh tức thời: hiện diện trong phòng qua BOT (móc hoạt động bot 26/11 — bot không làm chủ trận,
-// máu người của bot do máy chủ giữ trong mục D.nguoi: hp/hpMax; trình duyệt người thật vẫn tự trừ máu như cũ)
-const BOT = new Map(); // tk -> 1
-const BOT_KN = { gui() {}, tkDt: 0 }; // đầu nối giả cho trong(): chỉ để đếm hiện diện, không gửi tin
 let moCuoi = 0;    // mã lần mở (D.mo) không trùng lần trước — kết nối còn kn.tkVao của phòng cũ không tính là trong phòng mới
 let TD_THU = null; // dữ liệu chiến trường đặt sẵn (bài thử — _thu.datTd)
 const daGoi = new Set(); // "ngày b|giờ" đã báo / đã mở theo lịch
@@ -189,6 +159,8 @@ const loi = (t) => N.loi(t);
 const so = (v, a, b, d = a) => (Number.isFinite(+v) ? Math.max(a, Math.min(b, +v)) : d);
 const nguyen = (v, a, b, d = a) => Math.round(so(v, a, b, d));
 const chon = (a) => a[Math.floor(Math.random() * a.length)];
+const tron = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const khoa = (s) => D2.khoaTen(s);
 const idCua = (x) => (typeof x === "number" ? x : typeof x === "string" && x.length < 12 ? +x : NaN); // mã bot / quân trong dòng tin
 const laBinh = (x) => !!x && x.bac != null; // quân NPC (bot / người không có bac)
 // "#mã" -> bot | quân | null
@@ -218,22 +190,21 @@ function trong(t = Date.now()) {
     const m = D.nguoi.get(kn.ten);
     if (m && (D.loai !== "tran" || m.o === kn.o)) M.set(kn.ten, kn);
   });
-  if (D) for (const tk of BOT.keys()) if (D.nguoi.has(tk)) M.set(tk, BOT_KN); // bot trong phòng (không kênh tức thời)
   return M;
 }
 // chủ trận (mỗi 100 ms — như quai-chung.js chonChu): máy tính tab hiện > tab hiện > bất kỳ; giữ chủ cũ nếu còn trong phòng và thuộc hạng tốt nhất
 // đang có, không thì người vào phòng sớm nhất của hạng đó
 function chonChu(on) {
   const hang = (tk) => (D.nguoi.get(tk).an ? 2 : on.get(tk).tkDt ? 1 : 0);
-  const ds = [...D.nguoi.keys()].filter((tk) => on.has(tk) && !BOT.has(tk)), tot = Math.min(3, ...ds.map(hang));
-  const moi = on.has(D.chu) && hang(D.chu) === tot && Date.now() - (D.chuTk || 0) <= 2000 ? D.chu : ds.find((tk) => hang(tk) === tot) || null;
+  const ds = [...D.nguoi.keys()].filter((tk) => on.has(tk)), tot = Math.min(3, ...ds.map(hang));
+  const moi = on.has(D.chu) && hang(D.chu) === tot ? D.chu : ds.find((tk) => hang(tk) === tot) || null;
   if (moi !== D.chu) { D.chu = moi; D.doi = true; }
 }
 const tenChu = () => (D.chu && D.nguoi.has(D.chu) ? D.nguoi.get(D.chu).ten : "");
 
 // ---------- trạng thái gửi trình duyệt ----------
 const hpCua = (b) => [b.id, Math.max(0, Math.ceil(b.mau)), b.mauMax, b.chet ? 1 : 0, b.hoi, b.chuc | 0]; // chuc: danh hiệu trên đầu bot (anh 09/11)
-const dongB = (b) => [b.id, b.ten, b.phe, typeof b.fac === "string" ? (FAC_ID[b.fac] ?? -1) : b.fac, b.sex, b.lv, b.seed, b.mauMax, b.mb ?? -1]; // phái gửi dạng id SỐ (client khớp P.factions[].id — gửi khóa chữ thì nhãn hiện "Vô Môn Phái"); b.fac trong máy chủ giữ nguyên khóa chữ
+const dongB = (b) => [b.id, b.ten, b.phe, b.fac, b.sex, b.lv, b.seed, b.mauMax, b.mb ?? -1];
 // quân: [mã, phe, bậc 0–5, mẫu, cấp, máu tối đa, sát thương thấp, cao, chính xác, né tránh, x, y (chỗ ra)]
 const dongBi = (e) => [e.id, e.phe, e.bac, e.tpl, e.lv, e.mauMax, e.dmg[0], e.dmg[1], e.ar, e.def, e.x, e.y];
 // dòng bảng điểm (top 10 trong trận, bảng kết quả — người + bot): [tên, phe, điểm, giết (người / bot), chết, chức, liên trảm cao nhất, giết NPC]
@@ -248,43 +219,21 @@ const doiHp = (e) => { e.hv = ++D.hv; D.doi = true; };
 function phat(on, t = Date.now()) {
   D.guiLuc = t; D.doi = false;
   const tran = D.loai === "tran", kk = D.kk.slice(-KK_GUI), chu = tenChu();
-  // ng: đủ điểm 1 lần/giây (bảng Chiến báo), các lần khác chỉ nhẹ (tên/phe/chức/trong phòng — datNguoi chỉ dùng 4 trường này); chỉ dựng bản đủ khi tới lượt, không dựng cả hai
-  const dayDiem = t - (D.ngDLuc || 0) >= 1000;
-  if (dayDiem) D.ngDLuc = t;
-  const ng = dayDiem ? [...D.nguoi.values()].map((m) => [m.ten, m.phe, m.diem, m.giet, m.chet, m.chuc, on.has(m.tk) ? 1 : 0, m.binh | 0, m.lienMax | 0, m.lt | 0])
-    : [...D.nguoi.values()].map((m) => [m.ten, m.phe, 0, 0, 0, m.chuc, on.has(m.tk) ? 1 : 0]);
-  // Bóng ma Tống Kim 30/11/2026 (H2): vị trí mới nhất của từng người trong trận (nhịp the-gioi.js, còn mới ≤ 6 giây) — client dựng "bóng ma" khi kênh hiện diện thưa/rớt, phe kia không vô hình. Chỉ gửi kèm bản đủ điểm (1 lần/giây — đủ cho nội suy bóng ma). Người tàng hình KHÔNG BAO GIỜ có mặt (TG.an) — không lộ vị trí người ẩn. hp: người chơi không có m.hp ở máy chủ (chỉ bot mẫu có, tuyệt đối) nên luôn -1 — client giữ % cũ; nhánh hp<=0 bên client chỉ phòng khi sau này máy chủ gửi %.
-  let vtN = null;
-  if (dayDiem) {
-    try {
-      const tg = TG();
-      vtN = [...D.nguoi.values()].map((m) => { if (tg.an(m.tk)) return null; const v = tg.viTriNv(m.tk, m.ten); return v ? [m.ten, Math.round(v.x), Math.round(v.y), v.at, typeof m.hp === "number" ? Math.max(0, Math.round(m.hp)) : -1] : null; }).filter(Boolean);
-    } catch (e) { vtN = null; } // vị trí dự phòng — không bao giờ được làm vỡ trạng thái trận
-  }
+  const ng = [...D.nguoi.values()].map((m) => [m.ten, m.phe, m.diem, m.giet, m.chet, m.chuc, on.has(m.tk) ? 1 : 0, m.binh | 0, m.lienMax | 0, m.lt | 0]);
   const top = xepDiem().slice(0, 10).map(dongDiem);
   const tt = { loai: D.loai, pha: phaCua(t), kc: D.kc || 0, het: D.het || 0, soaiLuc: D.soaiLuc ? D.soaiLuc.slice() : null,
     soaiMoc: tran ? [D.kc + D.s1, D.kc + D.s2] : null, thang: D.thang == null ? null : D.thang, bsv: D.bsv };
-  const dsHpArr = [...D.bot.values(), ...D.binh.values()]; // dựng 1 lần cho cả lần gửi, không dựng lại mỗi người (nhánh hd)
-  const snVer = D.snVer || (D.snVer = new Map());
+  const dsHp = () => [...D.bot.values(), ...D.binh.values()];
   let b = null, vt = null, sn = null, bi = null, hp = null;
   for (const [tk, kn] of on) {
     const m = D.nguoi.get(tk); if (!m) continue;
     const p = { bai: D.bai, trai: D.trai, R: D.R, tri: D.tri, hs: D.hs, hsinh: +CF.hoiSinh || 8, sv: D.sv, chu, phe: m.phe,
-      me: [m.diem, m.giet, m.chet, m.chuc, m.binh | 0, m.lienMax | 0, m.lt | 0], diem: D.diem, ng, top, ...tt, ...(vtN && vtN.length ? { vtN } : {}) };
+      me: [m.diem, m.giet, m.chet, m.chuc, m.binh | 0, m.lienMax | 0, m.lt | 0], diem: D.diem, ng, top, ...tt };
     if (m.daSv !== D.sv) { p.b = b || (b = [...D.bot.values()].map(dongB)); p.vt = vt || (vt = [...D.vt].map(([id, v]) => [id, v[0], v[1]])); p.chucHs = [CF.chucMau, CF.chucThu]; if (D.mauBot.length) p.mb = D.mauBot; m.daSv = D.sv; }
     if (m.daBsv !== D.bsv) { p.bi = bi || (bi = [...D.binh.values()].map(dongBi)); m.daBsv = D.bsv; }
-    if (m.daSn !== D.snSv) {
-      // mới vào (daSn < 0): gửi đủ bộ; đã có rồi: chỉ mục đổi từ lần gửi trước của người đó (delta theo tên — client gộp theo tên, không cần đủ bộ)
-      if (m.daSn == null || m.daSn < 0) p.sn = sn || (sn = Object.fromEntries([...D.nguoi.values()].filter((x) => x.snap).map((x) => [x.ten, x.snap])));
-      else {
-        const d = {};
-        for (const [ten2, ver] of snVer) if (ver > m.daSn) { const x = D.tenNg.get(ten2); if (x && x.snap) d[ten2] = x.snap; }
-        if (Object.keys(d).length) p.sn = d;
-      }
-      m.daSn = D.snSv;
-    }
-    if (!tran || m.daHv == null || t - (m.hpLuc || 0) >= NHAC_MS) { p.hp = hp || (hp = dsHpArr.map(hpCua)); m.hpLuc = t; }
-    else p.hd = dsHpArr.filter((e) => (e.hv | 0) > m.daHv).map(hpCua);
+    if (m.daSn !== D.snSv) { p.sn = sn || (sn = Object.fromEntries([...D.nguoi.values()].filter((x) => x.snap).map((x) => [x.ten, x.snap]))); m.daSn = D.snSv; }
+    if (!tran || m.daHv == null || t - (m.hpLuc || 0) >= NHAC_MS) { p.hp = hp || (hp = dsHp().map(hpCua)); m.hpLuc = t; }
+    else p.hd = dsHp().filter((e) => (e.hv | 0) > m.daHv).map(hpCua);
     m.daHv = D.hv;
     const moi = D.tin.filter((r) => r[0] > (m.daTin | 0));
     if (moi.length) { p.tin = moi; m.daTin = moi[moi.length - 1][0]; }
@@ -349,14 +298,54 @@ function chetBinh(e, A) {
   tin(`Nguyên Soái phe ${TEN_PHE[e.phe]} đã bị ${ai || "quân địch"} hạ!`, "#ffb74d");
   if (D.thang != null) return;
   D.thang = 1 - e.phe;
-  TG().thongBao(`Tống Kim: ${ai ? `${MT.ten(ai)} hạ` : "Hạ"} Nguyên Soái phe ${TEN_PHE[e.phe]}!`);
+  TG().thongBao(`Tống Kim: ${ai ? `${MT.ten(ai)} đã hạ` : "Đã hạ"} Nguyên Soái phe ${TEN_PHE[e.phe]}!`);
   ketThuc(Date.now());
 }
 
-// ---------- bot giả: ĐÃ GỠ HẲN (Huy lệnh 14:06 03/12/2026) ----------
-// themBot / datSoBot / tenBot / docTen / tenThat đã xóa — trận, phiên thử
-// và bãi thử đều dùng dàn bot thật (botVao / botVaoThu). D.bot luôn rỗng;
-// các vòng lặp / gửi trạng thái trên D.bot giữ nguyên (danh sách rỗng).
+// ---------- bot ----------
+// kho tên bot (đọc lại mỗi lần mở phòng — anh thêm tên vào tệp không cần khởi động lại máy chủ)
+function docTen() {
+  let j = {};
+  try { j = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "assets", "data", "ten-bot.json"), "utf8")) || {}; } catch (e) { console.error("Tống Kim: đọc ten-bot.json", e && e.message); }
+  const ds = (a) => [...new Set((Array.isArray(a) ? a : []).filter((s) => typeof s === "string").map((s) => s.trim().slice(0, 40)).filter(Boolean))];
+  return { nam: ds(j.nam), nu: ds(j.nu), chung: ds(j.chung) };
+}
+// tên mọi nhân vật thật (cả tài khoản quản trị — du-lieu.js khoaTen) — 1 lần mỗi lần mở phòng
+function tenThat() {
+  const S = new Set();
+  try { for (const T of D2.dsTk()) for (const h of Array.isArray(T.nv) ? T.nv : []) if (h && h.name) S.add(khoa(h.name)); } catch (e) { console.error("Tống Kim: đọc tên nhân vật", e && e.message); }
+  return S;
+}
+// tên bot giới sex: nam chỉ bot nam, nu chỉ bot nữ, chung bot nào cũng được; không trùng trong phòng, bỏ tên trùng nhân vật thật; hết kho thì tên kho +
+// " 2", " 3"…
+function tenBot(sex) {
+  const K = D.ten, kho = [...(sex === "f" ? K.nu : K.nam), ...K.chung].filter((s) => !D.thatTen.has(khoa(s)));
+  const dung = new Set([...D.bot.values()].map((b) => khoa(b.ten))), con = kho.filter((s) => !dung.has(khoa(s)));
+  if (con.length) return chon(con);
+  const goc = kho.length ? kho : ["Vô Danh"];
+  for (let n = 2; n < 10000; n++) { const c = goc.map((s) => `${s} ${n}`).filter((s) => !dung.has(khoa(s)) && !D.thatTen.has(khoa(s))); if (c.length) return chon(c); }
+  return `Vô Danh ${D.seq + 1}`;
+}
+// thêm 1 bot cho phe: phái thứ i của phe xoay vòng danh sách phái đã xáo của phe đó (20 bot -> mỗi phái 2)
+function themBot(phe) {
+  const i = [...D.bot.values()].filter((b) => b.phe === phe).length, fac = D.phai[phe][i % PHAI.length], L = Math.max(0, CF.lechCap | 0);
+  const co = D.mauBot.map((m, j) => (m.fk === fac ? j : -1)).filter((j) => j >= 0), mb = co.length ? co[Math.floor(Math.random() * co.length)] : -1, M = mb >= 0 ? D.mauBot[mb] : null; // bốc nhân vật mẫu của phái (anh 09/11)
+  const sex = M ? M.sex : GIOI[fac] || (Math.random() < 0.5 ? "m" : "f"), ten = tenBot(sex);
+  const b = { id: ++D.seq, ten, phe, fac, sex, mb, lv: M ? M.lvl : Math.max(1, Math.min(200, D.cap - L + Math.floor(Math.random() * (2 * L + 1)))), seed: Math.floor(Math.random() * 4294967296),
+    mau: 0, mauMax: 0, mauGoc: 0, chet: 0, hoi: 0, diem: 0, giet: 0, chetN: 0, lt: 0, lienMax: 0, binh: 0, chuc: 0, dan: "", hv: 0 };
+  D.bot.set(b.id, b);
+  return b;
+}
+// đổi số bot mỗi phe: thiếu thì thêm, thừa thì bỏ bot thêm sau cùng (sống hay chết). Trận chưa khai chiến: chỉ ghi số (bot ra lúc khai chiến)
+function datSoBot(n) {
+  if (D.loai === "tran" && (!D.batDau || D.ket)) { D.soBot = n; D.doi = true; return; }
+  for (const phe of [0, 1]) {
+    const ds = [...D.bot.values()].filter((b) => b.phe === phe);
+    for (let i = ds.length; i < n; i++) themBot(phe);
+    for (const b of ds.slice(n)) { D.bot.delete(b.id); D.vt.delete(b.id); D.han.delete("#" + b.id); D.hanHoi.delete(b.id); }
+  }
+  D.soBot = n; D.sv++; D.doi = true;
+}
 
 // ---------- dữ liệu chiến trường (assets/data/tong-kim.json — cong-cu; tọa độ = điểm ảnh bản đồ web c<bai>, bai 380) ----------
 // đọc lúc mở trận (tệp đổi không cần khởi động lại); thiếu / hỏng thì trận theo lịch không mở được (báo lỗi máy chủ), bãi thử vẫn chạy
@@ -431,7 +420,7 @@ function raSoai(phe) {
   const [x, y] = viTriSoai(phe), e = themBinh(phe, 5, x, y);
   D.soaiRa[phe] = e.id;
   tin(`Nguyên Soái phe ${TEN_PHE[phe]} đã xuất hiện ở đại doanh! Phe nào hạ Nguyên Soái địch trước sẽ giành thắng lợi — trận kết thúc ngay.`, "#ff8a80");
-  TG().thongBao(`Tống Kim: Nguyên Soái phe ${TEN_PHE[phe]} xuất hiện ở đại doanh!`);
+  TG().thongBao(`Tống Kim: Nguyên Soái phe ${TEN_PHE[phe]} đã xuất hiện ở đại doanh!`);
 }
 // tin trong trận (người trong trận thấy ở khung tin — như Msg2MSAll của kịch bản; trình duyệt chỉ nhận dòng mới)
 function tin(text, mau = "") { D.tinId++; D.tin.push([D.tinId, String(text).slice(0, 220), mau]); if (D.tin.length > TIN_GIU) D.tin.shift(); D.doi = true; }
@@ -519,14 +508,14 @@ const VIEC = {
     D.tenNg.set(m.ten, m);
     kn.tkVao = D.mo; kn.tkDt = m.dt;
     if (tran && vaoMoi) roiDoi(kn.ten, m.ten);
-    if (doiSnap) { D.snSv++; (D.snVer || (D.snVer = new Map())).set(m.ten, D.snSv); } // bản chụp đổi: chỉ gửi lại mục đổi (phat — delta theo tên), không gửi lại cả phòng
+    if (doiSnap) D.snSv++; // bản chụp đổi mới gửi lại cả phòng
     D.doi = true;
   },
   tkAn(kn, tin, m) { m.an = !!tin.an; },
   // chủ trận báo vị trí bot / quân (10 lần / giây) -> giữ (người vào sau nhận trong vt) + chuyển ngay người khác trong phòng; mục tiêu là người -> ganDanh
   tkh(kn, tin, m) {
     if (D.chu !== kn.ten || !Array.isArray(tin.q)) return;
-    const q = [], t = Date.now(); D.chuTk = t;
+    const q = [], t = Date.now();
     for (const r of tin.q.slice(0, D.loai === "tran" ? 400 : 160)) {
       const id = Array.isArray(r) ? idCua(r[0]) : NaN, b = D.bot.get(id) || D.binh.get(id); if (!b) continue;
       const x = nguyen(r[1], -1e5, 1e5, 0), y = nguyen(r[2], -1e5, 1e5, 0), tgt = typeof r[8] === "string" ? r[8].slice(0, 40) : "";
@@ -569,7 +558,6 @@ const VIEC = {
       const id = idCua(r[0]), b = D.bot.get(id) || D.binh.get(id), v = Math.floor(+r[1] || 0);
       if (!b || b.chet || !(b.mau > 0) || !(v > 0)) continue;
       const A = keDanh(kn, m, r[2]); if (!A || A.x.phe === b.phe) continue;
-      if (A.k[0] === "@" && TG().an(kn.ten)) continue; // đòn của chính người gửi đang tàng hình: bỏ, bot của chủ trận vẫn tính
       const H = hanCua(A, t), qt = A.x.tk && QT_(A.x.tk), nhan = Math.floor(Math.min(v, qt ? Infinity : H.han, b.mau)); if (!(nhan > 0)) continue; // qt: quản trị một đòn chết (anh 18/11)
       if (!qt) H.han -= nhan; b.mau -= nhan; b.dan = A.ref; doiHp(b);
       if (laBinh(b)) {
@@ -577,12 +565,11 @@ const VIEC = {
         if (b.mau <= 0) { chetBinh(b, A.x); coChet = true; }
       } else if (b.mau <= 0) { chetBot(b, A.x); coChet = true; }
     }
-    if (coChet) D.doi = true; // hạ gục: báo ở nhịp theo lịch chung (vong — thưa khi đông), không gửi ngay cả phòng ngoài nhịp
+    if (coChet) phat(trong());
     // choáng / chậm người chơi gây cho bot / quân phe kia -> chủ trận (máy chạy não)
     const st = [];
     for (const r of Array.isArray(tin.st) ? tin.st.slice(0, 60) : []) {
       const id = Array.isArray(r) ? idCua(r[0]) : NaN, b = D.bot.get(id) || D.binh.get(id); if (!b || b.chet || b.phe === m.phe) continue;
-      if (TG().an(kn.ten)) continue; // tàng hình: không áp hiệu ứng cho bot / quân (đòn của bot do chủ trận báo không qua đường này)
       const a = nguyen(r[1], 0, 30000, 0), c = nguyen(r[2], 0, 30000, 0), h = nguyen(r[3], 0, 8000, 0); if (a || c || h) st.push(h ? [b.id, a, c, h] : [b.id, a, c]); // h: hoảng loạn (Thiên Nhẫn 120)
     }
     if (st.length && D.chu && D.chu !== kn.ten) { const k = trong().get(D.chu); if (k) k.gui({ t: "tkst", st }); }
@@ -604,7 +591,6 @@ const VIEC = {
   tkn(kn, tin, m) {
     if (D.loai === "tran" && phaCua() !== "danh") return;
     const A = keDanh(kn, m, tin.src); if (!A || typeof tin.ai !== "string" || !tin.ai) return;
-    if (A.k[0] === "@" && TG().an(kn.ten)) return; // tàng hình: không đánh / áp hiệu ứng lên người thật (bot / quân do chủ trận báo có k "#mã" vẫn chạy)
     let V = null, vk = null;
     for (const [tk, k] of trong()) { const x = D.nguoi.get(tk); if (x.ten === tin.ai) { V = x; vk = k; break; } }
     if (!V || V.phe === A.x.phe) return;
@@ -633,7 +619,6 @@ const VIEC = {
     if (dv > 0) { const dn = Math.floor(Math.min(dv, H.han)); H.han -= dn; if (dn > 0) st.doc[0] = dn; else delete st.doc; }
     if (!(nhan > 0) && !(st && (st.doc || st.bua || st.cg || st.cm))) return; // hết hạn mức
     vk.gui({ t: "tkt", tu: laBinh(A.x) ? tenBinh(A.x.phe, A.x.bac) : A.x.ten, ref: A.ref, v: nhan, crit: tin.crit ? 1 : 0, ...(st && Object.keys(st).length ? { st } : {}) });
-    if (V.bot) botTruMau(V, A, nhan + (st && st.doc ? st.doc[0] : 0), t); // bot bị đánh: máu do máy chủ giữ (không có trình duyệt tự trừ)
   },
   // người gửi chết: tu = "#mã" bot / quân | tên nhân vật | "" — kẻ hạ (người / bot) phe kia thì được điểm; quân hạ: chỉ đếm chết. Trận: kẻ hạ phải vừa
   // đánh / nhắm người này trong GAN_MS (ganDanh), chưa khai chiến / đã xong thì không tính
@@ -664,7 +649,6 @@ const VIEC = {
   // cũng được
   tkMau(kn, tin) {
     if ((D.chu && D.chu !== kn.ten) || !Array.isArray(tin.m)) return;
-    D.chuTk = Date.now();
     for (const r of tin.m.slice(0, 160)) {
       const b = Array.isArray(r) ? D.bot.get(idCua(r[0])) : null, v = Array.isArray(r) ? Math.floor(+r[1]) : NaN;
       if (!b || !Number.isFinite(v)) continue;
@@ -682,104 +666,6 @@ const VIEC = {
     for (const [tk, k2] of trong(t)) { const y = D.nguoi.get(tk); if (tk !== kn.ten && y && y.phe === m.phe) k2.gui(ra); }
   },
 };
-// ---------- NPC bot trong phòng (móc hoạt động bot 26/11 — không đổi luật người chơi) ----------
-// Bot không có kênh tức thời: vào phòng qua botVao (sau khi báo danh bằng lam), hiện diện qua BOT/trong(),
-// máu người do máy chủ giữ (hp/hpMax trong mục D.nguoi), đánh bot/quân qua botDanh, bị đánh qua botBiDanh
-// hoặc qua tkn của chủ trận (mục bot trong tkn). Bot không làm chủ trận (chonChu loại BOT).
-function botVao(tk, h, o, hpMax) {
-  if (!D || D.loai !== "tran" || D.ket || !h || h.name == null) return null;
-  const dk = D.dk.get(tk + "|" + (o | 0));
-  if (!dk || h.name !== dk.ten) return null; // phe lấy theo báo danh thật (dk.phe) — đăng ký phe nào thì vào phe đó
-  const phe = dk.phe | 0;
-  let m = D.nguoi.get(tk);
-  if (!m) {
-    let snap = null;
-    try { snap = PTH.chup(h); } catch (e) { console.error("Tống Kim: chụp nhân vật bot", tk, e && e.message); }
-    m = { tk, ten: h.name, o: o | 0, phe: phe | 0, snap, diem: 0, giet: 0, chet: 0, lt: 0, lienMax: 0, binh: 0, chuc: 0, dt: 0, an: false, luc: Date.now(), daSv: -1, daSn: -1, daBsv: -1, gan: new Map() };
-    D.nguoi.set(tk, m); D.tenNg.set(m.ten, m);
-  }
-  m.bot = 1; m.hpMax = Math.max(1, Math.floor(+hpMax || 1)); if (!(m.hp > 0)) m.hp = m.hpMax; m.hoiLuc = 0; m.onl = true; m.luc = Date.now();
-  BOT.set(tk, 1); D.doi = true;
-  return m;
-}
-// Bot thật vào BÃI THỬ (loai "thu" — không báo danh, không cổng cấp/phí):
-// phe do bên gọi cân (npc-choi.js hdThuVao: ưu tiên idx % 2, không thì phe
-// ít người hơn). Não + máu như botVao; hết bãi (D mất) thì hdTkTick cho về
-// train như hết trận. Bãi thử không có quân / Nguyên Soái / thưởng — như cũ.
-function botVaoThu(tk, h, o, phe, hpMax) {
-  if (!D || D.loai !== "thu" || D.ket || !h || h.name == null) return null;
-  phe = phe === 1 ? 1 : 0;
-  let m = D.nguoi.get(tk);
-  if (!m) {
-    let snap = null;
-    try { snap = PTH.chup(h); } catch (e) { console.error("Tống Kim: chụp nhân vật bot (bãi thử)", tk, e && e.message); }
-    m = { tk, ten: h.name, o: o | 0, phe, snap, diem: 0, giet: 0, chet: 0, lt: 0, lienMax: 0, binh: 0, chuc: 0, dt: 0, an: false, luc: Date.now(), daSv: -1, daSn: -1, daBsv: -1, gan: new Map() };
-    D.nguoi.set(tk, m); D.tenNg.set(m.ten, m);
-  } else m.phe = phe;
-  m.bot = 1; m.hpMax = Math.max(1, Math.floor(+hpMax || 1)); if (!(m.hp > 0)) m.hp = m.hpMax; m.hoiLuc = 0; m.onl = true; m.luc = Date.now();
-  BOT.set(tk, 1); D.doi = true;
-  return m;
-}
-// bãi thử đang mở -> { bai, trai, moi, mo } | null (npc-choi.js hdThuVao kéo bot vào)
-const baiThu = () => (D && D.loai === "thu" ? { bai: D.bai, trai: D.trai, moi: D.moi, mo: D.mo } : null);
-function botRa(tk) {
-  BOT.delete(tk);
-  if (!D) return;
-  const m = D.nguoi.get(tk); if (m) { m.offLuc = Date.now(); m.onl = false; D.doi = true; }
-}
-function botNguoi(tk) { return D ? D.nguoi.get(tk) || null : null; }
-function botHoiSinh(tk) {
-  const m = D && D.nguoi.get(tk);
-  if (!m || !m.bot || (m.hoiLuc || 0) > Date.now()) return false;
-  m.hp = m.hpMax; m.hoiLuc = 0; D.doi = true; return true;
-}
-// máu người của bot bị trừ (máy chủ giữ thay trình duyệt): chết thì cộng điểm cho kẻ hạ như tkChet
-function botTruMau(V, A, dmg, t) {
-  if (!(dmg > 0) || V.hp == null) return;
-  V.hp = Math.max(0, V.hp - dmg);
-  if (V.hp > 0) { D.doi = true; return; }
-  if (t - (V.chetLuc || 0) < CHET_CACH()) return; // đang chờ hồi sinh: không cộng điểm lại
-  V.chetLuc = t; V.hoanMat = t; V.hoiLuc = t + Math.max(1000, (+CF.hoiSinh || 8) * 1000);
-  if (A && A.x && !laBinh(A.x) && A.x.phe !== V.phe) cong(A.x, V); else { V.chet++; V.lt = 0; D.doi = true; }
-}
-// bot (người) đánh quân phe địch — như tkd nhưng kẻ đánh là mục D.nguoi của bot; chạy cả ở bãi thử (loai "thu", không quân — chỉ đánh bot địch)
-function botDanh(tk, ds) {
-  if (!D || (D.loai !== "tran" && D.loai !== "thu") || phaCua() !== "danh") return 0;
-  const m = D.nguoi.get(tk);
-  if (!m || !m.bot || !BOT.has(tk) || !(m.hp > 0)) return 0;
-  const A = { ref: m.ten, k: "@" + tk, x: m }, t = Date.now();
-  let coChet = false, n = 0;
-  for (const r of Array.isArray(ds) ? ds.slice(0, 120) : []) {
-    if (!Array.isArray(r)) continue;
-    const id = idCua(r[0]), b = D.bot.get(id) || D.binh.get(id), v = Math.floor(+r[1] || 0);
-    if (!b || b.chet || !(b.mau > 0) || !(v > 0)) continue;
-    if (A.x.phe === b.phe) continue;
-    const H = hanCua(A, t), qt = QT_(tk), nhan = Math.floor(Math.min(v, qt ? Infinity : H.han, b.mau));
-    if (!(nhan > 0)) continue;
-    if (!qt) H.han -= nhan; b.mau -= nhan; b.dan = A.ref; doiHp(b); n++;
-    if (laBinh(b)) {
-      if (b.bac === 5 && A.x.tk) { const S = D.soaiSt[b.phe]; S.set(A.ref, (S.get(A.ref) || 0) + nhan); }
-      if (b.mau <= 0) { chetBinh(b, A.x); coChet = true; }
-    } else if (b.mau <= 0) { chetBot(b, A.x); coChet = true; }
-  }
-  if (coChet) D.doi = true; // như trên: hạ gục báo ở nhịp theo lịch chung
-  return n;
-}
-// bot (người) bị bot khác đánh — như tkn nhưng sát thương trừ thẳng vào hp máy chủ giữ; chạy cả ở bãi thử
-function botBiDanh(tkBi, atkTk, v) {
-  if (!D || (D.loai !== "tran" && D.loai !== "thu") || phaCua() !== "danh") return 0;
-  const V = D.nguoi.get(tkBi), A0 = D.nguoi.get(atkTk);
-  if (!V || !V.bot || !BOT.has(tkBi) || !A0 || !(V.hp > 0)) return 0;
-  const A = { ref: A0.ten, k: "@" + atkTk, x: A0 };
-  if (V.phe === A.x.phe) return 0;
-  const t = Date.now();
-  ganDanh(V.ten, A.ref, t);
-  const H = hanCua(A, t), nhan = Math.floor(Math.min(Math.floor(+v || 0), H.han));
-  if (!(nhan > 0)) return 0;
-  H.han -= nhan;
-  botTruMau(V, A, nhan, t);
-  return nhan;
-}
 // tin tk* chỉ nhận ở bãi phòng; mọi tin làm mới lúc báo sống; ngoài tkVao chỉ nhận từ người đã vào phòng này. Lỗi bất kỳ không ra ngoài
 for (const [loai, fn] of Object.entries(VIEC)) WS.nhan(loai, (kn, tin) => {
   if (!D || kn.zone !== D.bai) { if (loai === "tkVao") kn.gui(moTin()); return; } // phòng đã mất / khác bãi: báo lại trạng thái (trình duyệt bỏ "phòng ma")
@@ -809,14 +695,14 @@ const phaCua = (t = Date.now()) => (!D ? "" : D.loai !== "tran" ? "danh" : D.ket
 // lịch gửi lich-hd.js / Mộ binh quan: { pha, u (mở báo danh), kc (khai chiến), het, gio (giờ của trận | danh sách giờ khi không có trận), diem, thienTu }
 function lich(now = Date.now()) {
   if (!D || D.loai !== "tran") return { pha: "", gio: CF.gio, cap: CF.cap, phi: CF.phi, thienTu: false };
-  return { pha: phaCua(now), u: D.u, kc: D.kc, het: D.het, gio: D.gio, diem: D.diem.slice(), thienTu: !!D.x2, cap: CF.cap, phi: CF.phi, soNguoi: D.dk.size, thu: !!D.thu,
+  return { pha: phaCua(now), u: D.u, kc: D.kc, het: D.het, gio: D.gio, diem: D.diem.slice(), thienTu: !!D.x2, cap: CF.cap, phi: CF.phi, soNguoi: D.dk.size,
     thang: D.thang == null ? null : D.thang };
 }
 // đang có trận chưa xong (khoi-dong-s1.sh — không khởi động lại máy chủ giữa trận; lịch đến giờ mà trận trước chưa xong thì không mở)
 const dangTran = () => !!(D && D.loai === "tran" && !D.ket);
 // đang đánh (Quân Nhu quan không bán / không đúc — client song_shop.lua)
 const dangDanh = (t = Date.now()) => !!(D && D.loai === "tran" && !D.ket && t >= D.kc);
-// trận Thiên Tử (client "Đêm Rực Rỡ" — anh chốt: trận tối thứ 3, 5, 7 nhân đôi điểm thưởng + kinh nghiệm): trận giờ muộn nhất trong ngày của lịch (GM
+// trận Thiên Tử (client "Đêm Huy Hoàng" — anh chốt: trận tối thứ 3, 5, 7 nhân đôi điểm thưởng + kinh nghiệm): trận giờ muộn nhất trong ngày của lịch (GM
 // dời giờ vẫn đúng), ngày trong tuần theo lúc mở báo danh (trận qua nửa đêm vẫn tính ngày bắt đầu)
 function laThienTu(gio, u) {
   const L = (Array.isArray(CF.gio) ? CF.gio : []).filter(GV.hopLe).sort(), thu = Array.isArray(CF.thienTu.thu) ? CF.thienTu.thu.map(Number) : [];
@@ -825,50 +711,49 @@ function laThienTu(gio, u) {
 const soPhe = () => { const c = [0, 0]; if (D && D.dk) for (const x of D.dk.values()) c[x.phe]++; return c; };
 const vnPhut = (ms) => String(Math.round((ms / 60000) * 10) / 10).replace(".", ",");
 // mở trận (lịch / quản trị thử): { gio?, u? (lúc mở báo danh — máy chủ vừa chạy lại giữa giờ báo danh), baoDanh?, danh?, soai1?, soai2?, vaoMuon? (phút —
-// quản trị thử: số lẻ được; trận ngắn hơn thì phút Nguyên Soái / vào muộn co theo), thienTu? } — bãi thử / trận cũ đã xong đang mở thì đóng.
-// Phiên thử (thu): đánh đúng 5 phút (Huy lệnh 14:06 03/12/2026 — chỉ khác thời gian), dàn bot thật, thưởng như trận thật.
+// quản trị thử: số lẻ được; trận ngắn hơn thì phút Nguyên Soái / vào muộn co theo), soBot?, thienTu? } — bãi thử / trận cũ đã xong đang mở thì đóng
 function moTran(opt = {}) {
   if (D && D.loai === "tran" && !D.ket) loi("Đang có trận Tống Kim");
   const td = docTd();
   if (!td || !Array.isArray(td.phe) || td.phe.length < 2) loi("Chưa có dữ liệu chiến trường Tống Kim (assets/data/tong-kim.json)");
   const t = Date.now(), soP = (v, d) => (v !== "" && v != null && typeof v !== "boolean" && Number.isFinite(+v) && +v >= 0 ? +v : d);
-  const bd = soP(opt.baoDanh, +CF.baoDanh || 0), dn = opt.thu ? 5 : Math.max(0.1, soP(opt.danh, +CF.danh || DANH_GOC)), ty = dn / Math.max(1, +CF.danh || DANH_GOC);
+  const bd = soP(opt.baoDanh, +CF.baoDanh || 0), dn = Math.max(0.1, soP(opt.danh, +CF.danh || DANH_GOC)), ty = dn / Math.max(1, +CF.danh || DANH_GOC);
   const s1 = Math.min(dn, soP(opt.soai1, (+CF.soai1 || 0) * ty)), s2 = Math.min(dn, Math.max(s1, soP(opt.soai2, (+CF.soai2 || 0) * ty)));
   // anh 13/11 (lượt 86 — "k giới hạn thời gian vào tống kim, trận mở rồi vào lúc nào cũng dc"): CF.vaoTuDo -> báo danh / vào suốt trận (tới lúc hết giờ); tắt thì như cũ tới phút vaoMuon
   const vm = CF.vaoTuDo !== false && opt.vaoMuon == null ? dn : Math.min(dn, soP(opt.vaoMuon, (+CF.vaoMuon || 0) * ty));
-  const u = Number.isFinite(opt.u) && opt.u <= t ? opt.u : t;
-  // MỞ SỚM 27/11/2026 (Huy lệnh "cho qua trước 5p"): kc cho trước thì khai chiến đúng kc đó, u chỉ là lúc mở phòng (bot/người vào trại chờ); không kc thì như cũ (u + baoDanh)
-  const kc = Number.isFinite(opt.kc) && opt.kc > u ? Math.round(opt.kc) : u + Math.round(bd * 60000), het = kc + Math.round(dn * 60000);
+  const soBot = opt.soBot == null ? Math.max(1, Math.min(CF.soBotMax | 0, CF.soBot | 0)) : soNguyen(opt.soBot, 1, CF.soBotMax | 0, "Số bot mỗi phe");
+  const u = Number.isFinite(opt.u) && opt.u <= t ? opt.u : t, kc = u + Math.round(bd * 60000), het = kc + Math.round(dn * 60000);
   if (D) { D = null; WS.guiHet(moTin()); } // bãi thử / trận cũ đã xong: đóng
   moCuoi = Math.max(t, moCuoi + 1);
-  const gio = typeof opt.gio === "string" && GV.hopLe(opt.gio) ? opt.gio : null, x2 = !!opt.thu ? false : (laThienTu(gio, kc - Math.round(bd * 60000)) || !!opt.thienTu); // phiên thử không nhân đôi
+  const gio = typeof opt.gio === "string" && GV.hopLe(opt.gio) ? opt.gio : null, x2 = laThienTu(gio, u) || !!opt.thienTu;
   const bai = Number.isInteger(+td.bai) && +td.bai > 0 ? +td.bai : 380; // chiến trường 380 Xung phong — anh 06/11 chọn
   const hau = (p) => { const L = ds2((((td.phe[p] || {}).hau) || {}).diem); return L.length ? [Math.round(+L[0][0]), Math.round(+L[0][1])] : [0, 0]; };
-  D = { mauBot: MAU_BOT.slice(), loai: "tran", bai, mo: moCuoi, td, gio, u, kc, het, s1: Math.round(s1 * 60000), s2: Math.round(s2 * 60000), vm: Math.round(vm * 60000), tl: dn / DANH_GOC, x2, thu: !!opt.thu,
-    trai: [hau(0), hau(1)], R: CF.R, tri: Math.max(1, Math.min(3, CF.tri | 0)), hs: Math.max(HS[0], Math.min(HS[1], +CF.heSoSt || 1)), cap: 0, moi: 1, chung: 0,
-    sv: 1, snSv: 1, snVer: new Map(), ngDLuc: 0, bsv: 1, hv: 0, nguoi: new Map(), tenNg: new Map(), bot: new Map(), vt: new Map(), binh: new Map(), dk: new Map(), chu: null, chuTk: 0, diem: [0, 0],
-    kk: [], doi: true, guiLuc: 0, han: new Map(), hanHoi: new Map(), hanC: new Map(), seq: 0, bseq: 99999,
-    batDau: false, ket: null, ketLuc: 0, raLuc: 0, thang: null, soaiLuc: null, soaiRa: [0, 0],
+  D = { mauBot: MAU_BOT.slice(), loai: "tran", bai, mo: moCuoi, td, gio, u, kc, het, s1: Math.round(s1 * 60000), s2: Math.round(s2 * 60000), vm: Math.round(vm * 60000), tl: dn / DANH_GOC, x2,
+    trai: [hau(0), hau(1)], R: CF.R, tri: Math.max(1, Math.min(3, CF.tri | 0)), hs: Math.max(HS[0], Math.min(HS[1], +CF.heSoSt || 1)), soBot, cap: 0, moi: 1, chung: 0,
+    sv: 1, snSv: 1, bsv: 1, hv: 0, nguoi: new Map(), tenNg: new Map(), bot: new Map(), vt: new Map(), binh: new Map(), dk: new Map(), chu: null, diem: [0, 0],
+    kk: [], doi: true, guiLuc: 0, han: new Map(), hanHoi: new Map(), hanC: new Map(), seq: 0, bseq: 99999, phai: [tron(PHAI), tron(PHAI)],
+    ten: { nam: [], nu: [], chung: [] }, thatTen: new Set(), batDau: false, ket: null, ketLuc: 0, raLuc: 0, thang: null, soaiLuc: null, soaiRa: [0, 0],
     soaiSt: [new Map(), new Map()], dot: [], tin: [], tinId: 0, baoLuc: t, bao3: false, bao1: false, doiCho: new Map() };
   WS.guiHet(moTin());
   const con = Math.max(0, Math.round((kc - t) / 60000));
-  TG().thongBao(`${opt.thu ? "[Thử] " : ""}Tống Kim đại chiến bắt đầu báo danh! Cấp ${CF.cap} trở lên nhờ Xa phu đưa đến Điểm báo danh Tống Kim (ủng hộ ${N.tien(CF.phi)}). ${con > 0 ? `Còn ${con} phút nữa khai chiến.` : "Sắp khai chiến."}${opt.thu ? " Phiên thử — đánh 5 phút, thưởng như trận thật." : ""}${x2 ? ` Chiến dịch lần này là Đêm Rực Rỡ — ${MT.thuong("phần thưởng gấp đôi")}!` : ""}`, true);
+  TG().thongBao(`Tống Kim đại chiến đã bắt đầu báo danh! Đẳng cấp từ ${CF.cap} trở lên hãy nhờ Xa phu đưa đến Điểm báo danh Tống Kim (ủng hộ ${N.tien(CF.phi)}). ${con > 0 ? `Còn ${con} phút nữa khai chiến.` : "Sắp khai chiến."}${x2 ? ` Chiến dịch lần này là Đêm Huy Hoàng — ${MT.thuong("phần thưởng gấp đôi")}!` : ""}`, true);
   return lich();
 }
-// khai chiến: không ai báo danh thì thôi trận; Tống binh / Kim binh ra trận, lịch đợt quân bậc cao (dàn bot thật đã vào qua báo danh)
+// khai chiến: không ai báo danh thì thôi trận; bot (cấp theo cấp cao nhất máy chủ lúc này) + Tống binh / Kim binh ra trận, lịch đợt quân bậc cao
 function batDau(t) {
   if (!D.dk.size) {
     const g = D.gio; D = null; WS.guiHet(moTin());
-    TG().thongBao(`Trận Tống Kim${g ? ` ${g}` : ""} không có ai báo danh. Trận không mở.`);
+    TG().thongBao(`Trận Tống Kim${g ? ` ${g}` : ""} không có ai báo danh — trận không mở.`);
     return;
   }
-  D.batDau = true; D.cap = capCao() || +CF.cap || 100; D.baoLuc = t; D.bdLuc = t; D.tgLuc = t;
+  D.batDau = true; D.cap = capCao() || +CF.cap || 100; D.ten = docTen(); D.thatTen = tenThat(); D.baoLuc = t; D.bdLuc = t; D.tgLuc = t;
+  for (const phe of [0, 1]) for (let i = 0; i < D.soBot; i++) themBot(phe);
   D.sv++;
   for (const phe of [0, 1]) for (let i = 0; i < Math.max(0, CF.binh.so | 0); i++) { const [x, y] = diemDong(phe); themBinh(phe, 0, x, y); }
   D.dot = lichDot();
   const c = soPhe();
   tin(`Khai chiến! Quân hai phe đã xuất doanh. Nguyên Soái phe ít điểm xuất hiện ở phút ${vnPhut(D.s1)}, phe kia phút ${vnPhut(D.s2)} — hạ Nguyên Soái địch trước là thắng, trận kết thúc ngay.`, "#ffeb3b");
-  TG().thongBao(`Tống Kim khai chiến (Tống ${c[0]} – Kim ${c[1]} người)!${D.vm > 0 ? ` Cấp ${CF.cap} trở lên vẫn báo danh được ở Điểm báo danh Tống Kim ${vaoHet(D) ? "bất cứ lúc nào trước khi trận kết thúc" : `tới phút ${vnPhut(D.vm)} của trận`}.` : ""}`);
+  TG().thongBao(`Tống Kim đã khai chiến (Tống ${c[0]} – Kim ${c[1]} người)!${D.vm > 0 ? ` Đẳng cấp ${CF.cap} trở lên vẫn có thể báo danh ở Điểm báo danh Tống Kim ${vaoHet(D) ? "bất cứ lúc nào trước khi trận kết thúc" : `tới phút ${vnPhut(D.vm)} của trận`}.` : ""}`);
   D.doi = true;
 }
 // hết giờ / hạ Nguyên Soái địch (chetBinh — anh 06/11) / quản trị kết thúc: phe thắng (hạ Nguyên Soái trước ?? nhiều điểm hơn ?? Tống), bảng kết quả,
@@ -885,8 +770,6 @@ function ketThuc(t = Date.now()) {
   const me = {}, thuong = {}, nguoiXep = ds.filter((x) => D.nguoi.get(x.tk) === x); // hạng trong số người thật (htTop — bot không tính)
   for (const m of D.nguoi.values()) {
     me[m.tk] = { ten: m.ten, phe: m.phe, diem: m.diem, giet: m.giet, chet: m.chet, chuc: m.chuc, lienMax: m.lienMax | 0, binh: m.binh | 0, hang: ds.indexOf(m) + 1, thang: m.phe === thang ? 1 : 0 };
-    // PHIÊN THỬ CÓ THƯỞNG NHƯ TRẬN THẬT (Huy lệnh 14:06 03/12/2026 — chỉ khác thời gian 5 phút):
-    // đường thưởng dưới đây chạy cho cả phiên thử, kể cả đếm lượt ngày (h.tkNgay.tran) và cống hiến bang hội.
     const coMat = on.has(m.tk) || (m.offLuc > 0 && t - m.offLuc < (+T.roiGiu || 120) * 1000);
     if (!D.dk.has(m.tk + "|" + m.o)) continue;
     // anh 18/11 — nguồn sự kiện: Trung Dược theo thời gian trong trận (nskTk); không đủ điều kiện quà Tống Kim (rời trận / ít điểm) vẫn nhận phần này (traoNsk)
@@ -899,8 +782,8 @@ function ketThuc(t = Date.now()) {
   D.ketLuc = t; D.raLuc = t + Math.max(0, +CF.raSau || 0) * 1000; D.dot = [];
   D.bot.clear(); D.binh.clear(); D.vt.clear(); D.sv++; D.bsv++; // bot + quân rút
   D.ket.lyDo = lyDo;
-  tin(`${D.thu ? "[Thử] " : ""}Trận Tống Kim kết thúc: phe ${TEN_PHE[thang]} giành thắng lợi (${lyDo})! Tống ${vn(a)} điểm — Kim ${vn(b)} điểm.`, "#7cff7c");
-  TG().thongBao(`${D.thu ? "[Thử] " : ""}Tống Kim${D.gio ? ` ${D.gio}` : ""} kết thúc: phe ${TEN_PHE[thang]} thắng — ${lyDo} (Tống ${vn(a)} : Kim ${vn(b)} điểm).`);
+  tin(`Trận Tống Kim kết thúc: phe ${TEN_PHE[thang]} giành thắng lợi (${lyDo})! Tống ${vn(a)} điểm — Kim ${vn(b)} điểm.`, "#7cff7c");
+  TG().thongBao(`Tống Kim${D.gio ? ` ${D.gio}` : ""} kết thúc: phe ${TEN_PHE[thang]} giành thắng lợi — ${lyDo} (Tống ${vn(a)} : Kim ${vn(b)} điểm).`);
   D.doi = true;
   return D.ket;
 }
@@ -961,11 +844,11 @@ function traoNsk(m, mon, t) {
   h.tkTin = [...(Array.isArray(h.tkTin) ? h.tkTin : []), `Tống Kim${D.gio ? ` ${D.gio}` : ""}: ở trong trận ${Math.floor((m.tg || 0) / 60000)} phút — nhận ${chu}.${cho ? " Hành trang không đủ chỗ — vật phẩm đang chờ, dọn túi là tự nhận." : ""}`].slice(-20);
   D2.ghiTk(acc);
 }
-// quản trị hủy trận: đóng ngay (không thưởng); ly = "thu": cắt phiên thử để mở trận thật đúng giờ
-function huyTran(ly) {
+// quản trị hủy trận: đóng ngay (không thưởng)
+function huyTran() {
   if (!D || D.loai !== "tran") return false;
   const dang = !D.ket; D = null; WS.guiHet(moTin());
-  if (dang) TG().thongBao(ly === "thu" ? "Phiên thử Tống Kim kết thúc — trận thật bắt đầu." : "Trận Tống Kim bị hủy rồi.");
+  if (dang) TG().thongBao("Trận Tống Kim đã bị hủy.");
   return true;
 }
 // trong trận mỗi 100 ms: khai chiến, quân ra lại / đợt quân / Nguyên Soái, báo còn 3 / 1 phút, chiến báo, hết giờ; đã xong: giữ bảng kết quả giuKq giây
@@ -973,7 +856,7 @@ function vongTran(t) {
   if (D.ket) { if (t - D.ketLuc > Math.max(0, +CF.giuKq || 0) * 1000) { D = null; WS.guiHet(moTin()); } return; }
   if (!D.batDau) {
     if (t >= D.kc) { batDau(t); return; }
-    if (t - D.baoLuc >= 180000) { D.baoLuc = t; const p = Math.ceil((D.kc - t) / 60000); if (p > 0) TG().thongBao(`Tống Kim đang nhận báo danh ở Điểm báo danh Tống Kim (nhờ Xa phu đưa tới) (cấp ${CF.cap} trở lên, ủng hộ ${N.tien(CF.phi)}) — còn ${p} phút nữa khai chiến.`); }
+    if (t - D.baoLuc >= 180000) { D.baoLuc = t; const p = Math.ceil((D.kc - t) / 60000); if (p > 0) TG().thongBao(`Tống Kim đang nhận báo danh ở Điểm báo danh Tống Kim (nhờ Xa phu đưa tới) (đẳng cấp ${CF.cap} trở lên, ủng hộ ${N.tien(CF.phi)}) — còn ${p} phút nữa khai chiến.`); }
     return;
   }
   // Tống binh / Kim binh ra lại (cùng mã) ở 1 chỗ tiền tuyến ngẫu nhiên của phe mình
@@ -1002,24 +885,20 @@ function lichVong(t) {
   const v = GV.vn(t), L = CF.gio.filter(GV.hopLe);
   if (lanDau) {
     lanDau = false;
-    // máy chủ vừa chạy lại giữa lúc chờ sớm / báo danh của 1 trận: mở lại phòng (khai chiến đúng giờ hẹn) — trận đang đánh thì đã mất (phòng chỉ ở bộ nhớ)
+    // máy chủ vừa chạy lại giữa giờ báo danh của 1 trận: mở luôn (báo danh còn lại) — trận đang đánh thì đã mất (phòng chỉ ở bộ nhớ)
     for (const g of L) {
-      const u = GV.lucCua(v.ngay, g), som = Math.max(0, +CF.baoTruoc || 0) * 60000;
-      if (u - som <= t && t < u + (+CF.baoDanh || 0) * 60000 && GV.thuOk(CF, u) && !dangTran()) { daGoi.add(`${v.ngay} ${g}`); try { moTran(t < u ? { gio: g, u: u - som, kc: u + (+CF.baoDanh || 0) * 60000 } : { gio: g, u }); } catch (e) { console.error("Tống Kim:", e.message); } }
+      const u = GV.lucCua(v.ngay, g);
+      if (u <= t && t < u + (+CF.baoDanh || 0) * 60000 && GV.thuOk(CF, u) && !dangTran()) { daGoi.add(`${v.ngay} ${g}`); try { moTran({ gio: g, u }); } catch (e) { console.error("Tống Kim:", e.message); } }
     }
   }
   for (const g of L) {
     // khóa có giờ (GM dời giờ muộn hơn trong ngày vẫn mở trận); ngày tắt trong tuần (CF.thu) thì không báo / không mở
     if (CF.baoTruoc > 0 && v.hm === lui(g, CF.baoTruoc) && !daGoi.has(`${v.ngay} b${g}`) && GV.thuOk(CF, t + CF.baoTruoc * 60000)) {
       daGoi.add(`${v.ngay} b${g}`);
-      // MỞ SỚM (Huy lệnh 21:57 27/11/2026): mở phòng ngay lúc báo trước, khai chiến đúng giờ hẹn + baoDanh như cũ (không dịch sớm giờ đánh)
-      if (!dangTran()) try { moTran({ gio: g, u: t, kc: GV.lucCua(v.ngay, g) + (+CF.baoDanh || 0) * 60000 }); } catch (e) { console.error("Tống Kim:", e.message); }
-      if (dangTran()) TG().thongBao(`Phòng chờ Tống Kim đã mở! Cấp ${CF.cap} trở lên nhờ Xa phu đưa đến Điểm báo danh Tống Kim để vào trại chờ — còn ${(+CF.baoTruoc || 0) + (+CF.baoDanh || 0)} phút nữa khai chiến.`);
-      else TG().thongBao(`${CF.baoTruoc} phút nữa Tống Kim đại chiến bắt đầu báo danh ở Điểm báo danh Tống Kim (cấp ${CF.cap} trở lên).`);
+      if (!dangTran()) TG().thongBao(`${CF.baoTruoc} phút nữa Tống Kim đại chiến sẽ bắt đầu báo danh ở Điểm báo danh Tống Kim (đẳng cấp ${CF.cap} trở lên).`);
     }
     if (v.hm === g && !daGoi.has(`${v.ngay} ${g}`) && GV.thuOk(CF, t)) {
       daGoi.add(`${v.ngay} ${g}`);
-      if (D && D.thu && !D.ket) { try { huyTran("thu"); } catch (e) { console.error("Tống Kim:", e.message); } } // phiên thử không được ăn mất lượt thật
       if (!dangTran()) try { moTran({ gio: g }); } catch (e) { console.error("Tống Kim:", e.message); }
     }
   }
@@ -1037,35 +916,19 @@ function vong(t = Date.now()) {
     for (const m of D.nguoi.values()) if (m.onl) { m.tg = (m.tg || 0) + dt; if (m.dau == null) m.dau = t; }
   }
   chonChu(on);
-  // Đợt A (S2): cảnh báo không chủ trận — 1 chỗ duy nhất ở vòng trận, 1 dòng/trận (theo D.mo),
-  // chỉ khi trận đang đánh. Không đặt trong hdTkTick (spam 130 bot). D.chu == null nghĩa là D.vt
-  // không còn tươi: lính đứng yên, bot chỉ đánh vào điểm nhà tĩnh. D là object mới mỗi trận nên
-  // cờ lười _cbChuTu/_cbChuMo tự sạch theo trận.
-  if ((D.loai === "tran" || D.loai === "thu") && (D.batDau || D.loai === "thu") && !D.ket) {
-    if (D.chu != null) { D._cbChuTu = 0; }
-    else {
-      if (!D._cbChuTu) D._cbChuTu = t;
-      if (t - D._cbChuTu >= 10000 && D._cbChuMo !== D.mo) {
-        D._cbChuMo = D.mo;
-        try { console.error("Tống Kim: không chủ trận 10 giây — D.vt không tươi, lính đứng yên, bot chỉ đánh điểm nhà"); } catch {}
-      }
-    }
-  }
   if (D.loai === "tran") { vongTran(t); if (!D) return; }
   if (!D.ket) {
     const hs = (+CF.hoiSinh || 0) * 1000;
     for (const b of D.bot.values()) if (b.chet && t - b.chet >= hs) { b.chet = 0; b.mau = b.mauMax; b.hoi++; D.vt.delete(b.id); doiHp(b); }
   }
-  // bãi đông (> 60 người trong phòng): trạng thái trận tối đa 2 lần/giây — 10 lần/giây mang đủ bảng ~200 người làm điện thoại nghẹt tin (lag trận 28/11/2026); ít người giữ 100 ms như cũ
-  const guiMs = on.size > 60 ? 500 : GUI_MS;
-  if ((D.doi && t - D.guiLuc >= guiMs) || t - D.guiLuc >= NHAC_MS) phat(on, t);
+  if ((D.doi && t - D.guiLuc >= GUI_MS) || t - D.guiLuc >= NHAC_MS) phat(on, t);
 }
 setInterval(() => { try { vong(); } catch (e) { console.error("Tống Kim:", e && e.message); } }, 100).unref();
 
 // ---------- quản trị (/api/tong-kim-qt) ----------
 function tomTat() {
   const on = trong();
-  const s = { bai: D.bai, tri: D.tri, hs: D.hs, cap: D.cap, moi: D.moi ? 1 : 0, chung: D.chung ? 1 : 0, diem: D.diem.slice(), chu: tenChu(),
+  const s = { bai: D.bai, soBot: D.soBot, tri: D.tri, hs: D.hs, cap: D.cap, moi: D.moi ? 1 : 0, chung: D.chung ? 1 : 0, diem: D.diem.slice(), chu: tenChu(),
     nguoi: [...D.nguoi.values()].map((m) => [m.ten, m.phe, m.diem, m.giet, m.chet, on.has(m.tk) ? 1 : 0]),
     song: [0, 1].map((p) => [...D.bot.values()].filter((b) => b.phe === p && !b.chet).length) };
   // trận theo lịch: thêm giai đoạn, giờ, số người báo danh mỗi phe, quân còn sống mỗi phe, Nguyên Soái đã ra (mã)
@@ -1075,33 +938,30 @@ function tomTat() {
 }
 // cấp cao nhất máy chủ (bảng xếp hạng — không tài khoản quản trị); 0 = chưa có ai
 function capCao() { try { const r = XH.ds()[0]; return r && r.lvl > 0 ? Math.min(200, r.lvl | 0) : 0; } catch { return 0; } }
-// mở bãi thử: { bai, trai: [[x, y] Tống, [x, y] Kim], tri?, cap?, hs?, moi? (cho cả người thường vào) } — bãi thử đang mở (nếu có) đóng trước; đang có
-// trận theo lịch thì không mở. Bản quái (riêng / chung) theo người mở (tk — kênh tức thời đang mở của người đó). Không theo CF.bat (F10 chỉ bật / tắt lịch).
-// Dàn bot thật vào bãi qua botVaoThu (npc-choi.js hdThuVao) — không còn bot giả (Huy lệnh 14:06 03/12/2026).
+// mở bãi thử: { bai, trai: [[x, y] Tống, [x, y] Kim], soBot?, tri?, cap?, hs?, moi? (cho cả người thường vào) } — bãi thử đang mở (nếu có) đóng trước; đang có
+// trận theo lịch thì không mở. Bản quái (riêng / chung) theo người mở (tk — kênh tức thời đang mở của người đó). Không theo CF.bat (F10 chỉ bật / tắt lịch)
 function mo(b, tk) {
   if (D && D.loai === "tran") loi("Đang có trận Tống Kim theo lịch — bãi thử mở lại được sau khi trận xong (hoặc Hủy trận)");
   const bai = +b.bai, laSo = (v) => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= 1e6;
   if (b.bai === "" || b.bai == null || !Number.isInteger(bai) || bai < 0 || bai > 1e6) loi("Bãi không hợp lệ");
   if (!Array.isArray(b.trai) || b.trai.length !== 2 || !b.trai.every((p) => Array.isArray(p) && laSo(p[0]) && laSo(p[1]))) loi("Doanh trại 2 phe: [[x, y] Tống, [x, y] Kim]");
+  const soBot = b.soBot == null ? Math.max(1, Math.min(CF.soBotMax | 0, CF.soBot | 0)) : soNguyen(b.soBot, 1, CF.soBotMax | 0, "Số bot mỗi phe");
   const tri = b.tri == null ? Math.max(1, Math.min(3, CF.tri | 0)) : soNguyen(b.tri, 1, 3, "Mức thông minh");
   const cap = +b.cap > 0 ? Math.max(1, Math.min(200, Math.round(+b.cap))) : capCao() || 100;
   const hs = b.hs == null ? Math.max(HS[0], Math.min(HS[1], +CF.heSoSt || 1)) : soHs(b.hs);
   if (D) { D = null; WS.guiHet(moTin()); }
   const kq = tk && WS.cua(tk.ten), chung = kq && kq.zone === bai && kq.chung ? 1 : 0, moi = b.moi === 1 || b.moi === true || b.moi === "1" ? 1 : 0; // bản quái của người mở chỉ khi đứng đúng bãi
   moCuoi = Math.max(Date.now(), moCuoi + 1);
-  // Bãi thử ở đúng chiến trường (bai trong tong-kim.json) thì gắn dữ liệu bẫy như trận thật:
-  // cổng doanh là túi khép kín trên lưới va chạm, bot chỉ ra được nhờ bẫy tkBayRa (như người
-  // chơi giẫm bẫy cổng). Bãi ở zone khác thì không gắn — bẫy của 380 không có nghĩa ở đó.
-  const tdThu = docTd();
-  D = { mauBot: MAU_BOT.slice(), loai: "thu", bai, mo: moCuoi, td: tdThu && bai === tdThu.bai ? tdThu : null, trai: b.trai.map((p) => [Math.round(p[0]), Math.round(p[1])]), R: CF.R, tri, hs, cap, moi, chung, sv: 1, snSv: 1, snVer: new Map(), ngDLuc: 0,
-    bsv: 1, hv: 0, nguoi: new Map(), tenNg: new Map(), bot: new Map(), vt: new Map(), binh: new Map(), dk: new Map(), chu: null, chuTk: 0, diem: [0, 0], kk: [], doi: true,
-    guiLuc: 0, han: new Map(), hanHoi: new Map(), hanC: new Map(), seq: 0, bseq: 99999,
+  D = { mauBot: MAU_BOT.slice(), loai: "thu", bai, mo: moCuoi, trai: b.trai.map((p) => [Math.round(p[0]), Math.round(p[1])]), R: CF.R, tri, hs, soBot, cap, moi, chung, sv: 1, snSv: 1,
+    bsv: 1, hv: 0, nguoi: new Map(), tenNg: new Map(), bot: new Map(), vt: new Map(), binh: new Map(), dk: new Map(), chu: null, diem: [0, 0], kk: [], doi: true,
+    guiLuc: 0, han: new Map(), hanHoi: new Map(), hanC: new Map(), seq: 0, bseq: 99999, phai: [tron(PHAI), tron(PHAI)], ten: docTen(), thatTen: tenThat(),
     kc: 0, het: 0, s1: 0, s2: 0, thang: null, soaiLuc: null, soaiRa: [0, 0], soaiSt: [new Map(), new Map()], ket: null, tin: [], tinId: 0, doiCho: new Map() };
+  for (const phe of [0, 1]) for (let i = 0; i < soBot; i++) themBot(phe);
   WS.guiHet(moTin());
   return { ok: 1, s: tomTat() };
 }
-// { viec: "mo" | "huy" | "xem" | "phe" (phe 0 | 1 — đổi phe chính quản trị) | "tri" (tri 1–3) | "hs" (hs 0,01–2 — hệ số sát thương PK) } —
-// bãi thử; trận theo lịch (thử nhanh): "moTran" (baoDanh, danh, soai1, soai2, vaoMuon? — phút, số lẻ được; thienTu?) | "ketTran" (kết thúc
+// { viec: "mo" | "huy" | "xem" | "phe" (phe 0 | 1 — đổi phe chính quản trị) | "soBot" (soBot) | "tri" (tri 1–3) | "hs" (hs 0,01–2 — hệ số sát thương PK) } —
+// bãi thử; trận theo lịch (thử nhanh): "moTran" (baoDanh, danh, soai1, soai2, vaoMuon? — phút, số lẻ được; soBot?, thienTu?) | "ketTran" (kết thúc
 // ngay — có thưởng) | "huyTran" (đóng ngay — không thưởng)
 function quanTri(b, tk) {
   b = b && typeof b === "object" ? b : {};
@@ -1109,34 +969,25 @@ function quanTri(b, tk) {
   if (viec === "xem") return { s: D ? tomTat() : null };
   if (viec === "mo") return mo(b, tk);
   if (viec === "moTran") {
-    const l = moTran({ baoDanh: b.baoDanh, danh: b.danh, soai1: b.soai1, soai2: b.soai2, vaoMuon: b.vaoMuon, thienTu: b.thienTu === 1 || b.thienTu === true || b.thienTu === "1" });
+    const l = moTran({ baoDanh: b.baoDanh, danh: b.danh, soai1: b.soai1, soai2: b.soai2, vaoMuon: b.vaoMuon, soBot: b.soBot, thienTu: b.thienTu === 1 || b.thienTu === true || b.thienTu === "1" });
     return { ok: 1, l, s: tomTat() };
   }
-  // Mở thử (F10 Lịch hoạt động — Huy lệnh 22:18 27/11/2026, đổi 14:06 03/12/2026): phiên thử tách biệt, báo danh 1 + đánh 5 phút, thưởng như trận thật.
-  if (viec === "moThu") { const l = moTran({ thu: true, baoDanh: 1, danh: 5 }); return { ok: 1, thu: 1, l, s: tomTat() }; }
   if (viec === "ketTran") { if (!D || D.loai !== "tran" || D.ket) loi("Không có trận Tống Kim đang diễn ra"); ketThuc(Date.now()); return { ok: 1, l: lich(), s: tomTat() }; }
   if (viec === "huyTran") { if (!huyTran()) loi("Không có trận Tống Kim"); return { ok: 1, l: lich() }; }
   if (viec === "huy") { if (D && D.loai === "tran") loi("Đang có trận Tống Kim theo lịch — dùng Hủy trận"); if (D) { D = null; WS.guiHet(moTin()); } return { ok: 1 }; }
   if (!D) loi("Chưa mở bãi Tống Kim");
   if (viec === "phe") {
     if (D.loai === "tran") loi("Trận theo lịch: phe theo báo danh ở Mộ binh quan");
-    const m = tk && D.nguoi.get(tk.ten); if (!m) loi("Chưa vào bãi Tống Kim. Tới bãi đó trước đi!");
+    const m = tk && D.nguoi.get(tk.ten); if (!m) loi("Đại hiệp chưa vào bãi Tống Kim — tới bãi đó trước");
     const p = b.phe === 0 || b.phe === "0" ? 0 : b.phe === 1 || b.phe === "1" ? 1 : -1; if (p < 0) loi("Phe: 0 Tống, 1 Kim");
     m.phe = p; D.doi = true;
     return { ok: 1, s: tomTat() };
   }
+  if (viec === "soBot") { datSoBot(soNguyen(b.soBot, 1, CF.soBotMax | 0, "Số bot mỗi phe")); return { ok: 1, s: tomTat() }; }
   if (viec === "tri") { D.tri = soNguyen(b.tri, 1, 3, "Mức thông minh"); D.doi = true; return { ok: 1, s: tomTat() }; }
   if (viec === "hs") { D.hs = soHs(b.hs); D.doi = true; return { ok: 1, s: tomTat() }; }
-  loi("Không có việc Tống Kim này. Đừng bấm nữa.");
+  loi("Việc Tống Kim không đúng");
 }
-
-// Mở/đóng thử qua F10 Lịch hoạt động (may-chu/lich-hd.js gọi thẳng export này — như phong-hoa.js).
-function moThu(qt, b) { return quanTri({ viec: "moThu" }); }
-// Đóng thử lũy tiến (Huy 29/11/2026): phiên đã tự kết thúc, phòng D đã mất thì vẫn thành công (dong: 0) để cờ "Đang mở thử" xóa được; trận thật (thu falsy) không đụng tới.
-function dongThu(qt, b) { if (!D || !D.thu) return { dong: 0, daHet: 1, l: lich() }; huyTran("thu"); return { dong: 1, l: lich() }; }
-// Bật ngay (F10 Lịch hoạt động — lich-hd.js): trận THẬT, có thưởng — báo danh 1 phút, đánh đủ CF.danh; soai1/soai2/vaoMuon để
-// undefined → moTran tự lấy CF đã co giãn; trận đang chạy thì moTran() chặn sẵn.
-function batNgay(qt, b) { return quanTri({ viec: "moTran", baoDanh: 1, danh: CF.danh }); }
 
 // phe trận của tài khoản tk (đã vào phòng đang mở) -> 0 | 1 | null; zone (nếu đưa): chỉ khi đang ở bãi phòng (the-gioi.js pheNay — màu tên / vòng sáng)
 function pheCua(tk, zone) {
@@ -1217,8 +1068,8 @@ const hangTk = () => (Array.isArray(CF.quanNhu) ? CF.quanNhu : []).filter((r) =>
 const giaTk = () => new Map(hangTk());
 
 // ---------- Mộ binh quan / Quân Nhu quan (HTTP /api/tong-kim — câu theo client: battlejoin.lua, battleinfo.lua, song_shop.lua) ----------
-const QN_DANH = "Quân Nhu quan: Chiến tranh đang ác liệt phía trước. Tạm lánh đi!";
-const LOI_PHE = ["Ngươi chính thức là tướng sĩ của đại Tống rồi! Chứng tỏ bản lĩnh đi!", "Ngươi chính thức là tướng sĩ của đại Kim rồi! Chứng tỏ bản lĩnh đi!"];
+const QN_DANH = "Quân Nhu quan: Chiến tranh đang diễn ra ác liệt phía trước, các vị nên tạm lánh một chút!";
+const LOI_PHE = ["Chúc mừng bạn đã chính thức trở thành tướng sĩ của đại Tống! Hãy chứng tỏ bản lĩnh của mình đi!", "Chúc mừng bạn đã chính thức trở thành tướng sĩ của đại Kim! Hãy chứng tỏ bản lĩnh của mình đi!"];
 // trận kế tiếp theo lịch: "12:50 hôm nay" | "10:50 ngày mai" | "…" ("" = lịch đang tắt)
 function tranToi(t = Date.now()) {
   if (CF.bat === false) return "";
@@ -1232,30 +1083,30 @@ function tranToi(t = Date.now()) {
 // luật (battleinfo.lua strmarshalhelp + số của S1)
 function luatChu() {
   const T = CF.thuong, B = CF.diemBinh || [];
-  return `Bảo vệ Nguyên Soái: khai chiến ${CF.soai1} phút, Nguyên Soái xuất hiện tại doanh trại phe ít điểm tích lũy nhất; phút ${CF.soai2} Nguyên Soái phe kia cũng xuất hiện. Bằng điểm thì 2 Nguyên Soái cùng xuất hiện. Phe nào hạ Nguyên Soái địch trước thì thắng, trận kết thúc ngay. Không ai hạ được thì xét điểm tích lũy 2 bên, bằng điểm thì phe Tống thắng.`
+  return `Phương thức bảo vệ Nguyên Soái: khai chiến ${CF.soai1} phút, tại Doanh trại phe ít điểm tích lũy nhất sẽ xuất hiện Nguyên Soái, phút ${CF.soai2} Nguyên Soái phe kia cũng sẽ xuất hiện. Nếu điểm tích lũy bằng nhau thì 2 Nguyên Soái sẽ cùng xuất hiện. Phe hạ Nguyên Soái địch trước giành thắng lợi, trận kết thúc ngay; không ai hạ được thì căn cứ điểm tích lũy của 2 bên phân thắng bại, bằng điểm thì phe Tống thắng.`
     + `<enter>Điểm tích lũy: hạ người chơi / tướng sĩ phe địch ${CF.pk} điểm × hệ số chức, liên trảm 3 mạng thêm ${(CF.lienTram || [])[1] || 0}; hạ Tống binh / Kim binh ${B[0]}, Hiệu úy ${B[1]}, Thống lĩnh ${B[2]}, Phó tướng ${B[3]}, Đại tướng ${B[4]}, Nguyên Soái ${B[5]}. 1000 điểm = Hiệu úy; 3000 điểm = Thống Lĩnh; 6000 điểm = Phó tướng; 10 000 điểm = Đại Tướng.`
-    + `<enter>Thưởng cuối trận (từ ${T.diemMin} điểm, còn trong chiến trường): điểm Tống Kim = điểm trận + ${T.thang} (thắng) / ${T.thua} (thua), Nhạc Vương Hồn Thạch, kinh nghiệm theo điểm và đẳng cấp, Huân công bài (thắng, từ ${T.hcDiem} điểm, tối đa ${T.hcNgay} mỗi ngày). Trận cuối ngày thứ ba, năm, bảy là Đêm Rực Rỡ — điểm và kinh nghiệm gấp đôi.`
-    + `<enter>Chú ý: báo danh xong thì vào hậu doanh; trước khi khai chiến không được rời đại doanh. Bị trọng thương không mất gì, ${CF.hoiSinh} giây sau trở lại hậu doanh.`;
+    + `<enter>Thưởng cuối trận (từ ${T.diemMin} điểm, còn trong chiến trường): điểm Tống Kim = điểm trận + ${T.thang} (thắng) / ${T.thua} (thua), Nhạc Vương Hồn Thạch, kinh nghiệm theo điểm và đẳng cấp, Huân công bài (thắng, từ ${T.hcDiem} điểm, tối đa ${T.hcNgay} mỗi ngày). Trận cuối ngày thứ ba, năm, bảy là Đêm Huy Hoàng — điểm và kinh nghiệm gấp đôi.`
+    + `<enter>Chú ý: sau khi báo danh sẽ được đưa vào hậu doanh; trước khi khai chiến không được rời khỏi đại doanh. Bị trọng thương không mất gì, ${CF.hoiSinh} giây sau trở lại hậu doanh.`;
 }
-const xemThienTu = (R) => (R && R.x2 ? "<enter>Chiến dịch lần này là <color=yellow>Đêm Rực Rỡ<color>, phần thưởng gấp đôi! Đừng bỏ qua!" : "");
+const xemThienTu = (R) => (R && R.x2 ? "<enter>Chiến dịch lần này là <color=yellow>Đêm Huy Hoàng<color>, phần thưởng gấp đôi so với bình thường! Cơ hội không nên bỏ qua!" : "");
 // khung đầu Mộ binh quan
 // chiPhe: Mộ binh quan của 1 phe ở Điểm báo danh (song_signup / jin_signup — anh 09/11 "có tống và kim như client"): chỉ nhận phe đó
 function moBinh(h, R, pha, dk, t, chiPhe) {
-  const toi = tranToi(t), L = [["Tìm hiểu quy tắc Tống Kim", "luat"], ["Để ta nghĩ lại đã.", null]];
-  const ke = toi ? `<enter>Trận kế tiếp: ${Y(toi)} — báo danh ${CF.baoDanh} phút, cấp ${CF.cap} trở lên.` : "";
-  if (!R || pha === "xong") return say(`${pha === "xong" ? "Đại chiến kết thúc rồi! Lần sau quay lại!" : "Đại quân chưa xuất phát. Nghỉ ngơi đợi tin đi!"}${ke}`, L);
+  const toi = tranToi(t), L = [["Tìm hiểu quy tắc Tống Kim", "luat"], ["Để ta suy nghĩ lại!", null]];
+  const ke = toi ? `<enter>Trận kế tiếp: ${Y(toi)} — báo danh ${CF.baoDanh} phút, đẳng cấp ${CF.cap} trở lên.` : "";
+  if (!R || pha === "xong") return say(`${pha === "xong" ? "Xin lỗi! Đại chiến đã kết thúc! Lần sau quay lại nhé!" : "Đại quân của ta vẫn chưa xuất phát! Hãy tạm thời nghỉ ngơi đợi tin nhé!"}${ke}`, L);
   const c = soPhe(), qs = `Hiện thời quân số 2 bên là: ${c[0]} --- ${c[1]}`;
-  if (dk) return say(`${LOI_PHE[dk.phe]}<enter>${qs}${xemThienTu(R)}`, [["Hãy cho ta tham gia", "vao"], ["Để ta nghĩ lại đã.", null]]);
-  if ((h.lvl | 0) < CF.cap) return say(`Chiến trường chỉ dành cho người từ cấp ${CF.cap} trở lên. Ngươi chưa đủ điều kiện. Luyện thêm đi!`, [["Được!", null], ["Ta muốn tìm hiểu thông tin chiến dịch.", "luat"]]);
-  if (pha === "danh" && t >= R.kc + R.vm) return say(`Trống trận rền vang rồi! Trận đánh quá ${vnPhut(R.vm)} phút, Mộ binh quan không nhận thêm người. Lần sau quay lại!${ke}`, L);
+  if (dk) return say(`${LOI_PHE[dk.phe]}<enter>${qs}${xemThienTu(R)}`, [["Hãy cho ta tham gia", "vao"], ["Để ta suy nghĩ lại!", null]]);
+  if ((h.lvl | 0) < CF.cap) return say(`Chiến trường chỉ dành cho người từ cấp ${CF.cap} trở lên, ngươi chưa đủ điều kiện. Cố gắng tập luyện thêm đi!`, [["Được!", null], ["Ta muốn tìm hiểu thông tin chiến dịch.", "luat"]]);
+  if (pha === "danh" && t >= R.kc + R.vm) return say(`Trống trận đã rền vang! Trận đã đánh quá ${vnPhut(R.vm)} phút, Mộ binh quan không nhận thêm người — lần sau quay lại nhé!${ke}`, L);
   const luc = pha === "bd" ? `còn ${Math.max(1, Math.ceil((R.kc - t) / 60000))} phút nữa khai chiến` : vaoHet(R) ? "đang khai chiến — vẫn nhận thêm người tới khi hết trận" : `đang khai chiến — nhận thêm người tới phút ${vnPhut(R.vm)}`;
-  return say(`Trống trận rền vang rồi! Sao ngươi chưa tham gia chiến?<enter>${qs} (${luc}).<enter>Cấp ${CF.cap} trở lên, ${R.thu ? "miễn phí (phiên thử)" : `ủng hộ ${Y(N.tien(CF.phi))} mỗi trận`}; quân số hai phe hơn kém nhau tối đa 1 người.${xemThienTu(R)}`,
+  return say(`Trống trận đã rền vang! Sao ngươi chưa tham gia chiến?<enter>${qs} (${luc}).<enter>Đẳng cấp ${CF.cap} trở lên, ủng hộ ${Y(N.tien(CF.phi))} mỗi trận; quân số hai phe hơn kém nhau tối đa 1 người.${xemThienTu(R)}`,
     [...(chiPhe === 1 ? [] : [["Gia nhập phe Tống", "phe", 0]]), ...(chiPhe === 0 ? [] : [["Gia nhập phe Kim", "phe", 1]]), ...L]);
 }
 // vào (lại) hậu doanh phe mình: rời tổ đội, chỗ ra ngẫu nhiên ở hậu doanh
 function vaoTran(R, dk, h, tk, moi) {
   roiDoi(tk, h.name);
-  return { vao: { zone: R.bai, at: diemHau(dk.phe) }, phe: dk.phe, tin: moi ? [LOI_PHE[dk.phe], dk.nop ? `Đã ủng hộ ${N.tien(dk.nop)} — vào hậu doanh phe ${TEN_PHE[dk.phe]}.` : `Phiên thử — miễn phí. Vào hậu doanh phe ${TEN_PHE[dk.phe]}.`] : [`Trở lại hậu doanh phe ${TEN_PHE[dk.phe]}.`] };
+  return { vao: { zone: R.bai, at: diemHau(dk.phe) }, phe: dk.phe, tin: moi ? [LOI_PHE[dk.phe], `Đã ủng hộ ${N.tien(dk.nop)} — vào hậu doanh phe ${TEN_PHE[dk.phe]}.`] : [`Trở lại hậu doanh phe ${TEN_PHE[dk.phe]}.`] };
 }
 // đúc Nhạc Vương Kiếm (song_shop.lua yuewang_sure: đủ duc.can viên thì trừ viên, thêm kiếm; không tốn tiền): viên khóa bảo hiểm trừ trước, có viên khóa thì kiếm
 // khóa; không đủ chỗ thì trả lại như cũ
@@ -1263,7 +1114,7 @@ function ducKiem(h, tk) {
   const k = CF.thuong.htMon, can = Math.max(1, CF.duc.can | 0), x = N.BY.get(CF.duc.mon), c = N.coMon({ k: CF.duc.mon });
   if (!x) loi("Chưa có Nhạc Vương Kiếm trong dữ liệu vật phẩm");
   const co = (h.bag || []).reduce((s, o) => s + (o.k === k ? o.n || 1 : 0), 0);
-  if (co < can) return talk("Quân Nhu quan: Ngươi không đủ Nhạc Vương Hồn Thạch. Kiểm tra lại đi! Nhạc Vương Kiếm không phải ai cũng có được đâu.");
+  if (co < can) return talk("Quân Nhu quan: Ngươi không có nhiều Nhạc Vương Hồn Thạch, hãy kiểm tra lại đi! Thanh Nhạc Vương Kiếm không phải người nào cũng có được đâu.");
   const bag0 = h.bag.map((o) => ({ ...o })), uN0 = h.uN | 0;
   let con = can, kbh = 0;
   for (const o of h.bag.filter((v) => v.k === k).sort((a, b) => (b.kbh | 0) - (a.kbh | 0))) {
@@ -1273,19 +1124,19 @@ function ducKiem(h, tk) {
   }
   try {
     if (N.xepChong(x)) N.themChong(h, x, 1, kbh);
-    else if (!N.vaoTui(h, { k: x.k, n: 1, ...(kbh ? { kbh } : {}), u: ++h.uN })) loi("Hành trang đầy rồi. Dọn túi đi.");
+    else if (!N.vaoTui(h, { k: x.k, n: 1, ...(kbh ? { kbh } : {}), u: ++h.uN })) loi("Hành trang không đủ chỗ");
   } catch {
     h.bag = bag0; h.uN = uN0;
-    return talk(`Quân Nhu quan: Nhạc Vương Kiếm chiếm ${Y(`${c[0] * c[1]} (${c[0]} X ${c[1]})`)} ô trong hành trang. Xếp gọn rồi quay lại.`);
+    return talk(`Quân Nhu quan: Nhạc Vương Kiếm chiếm không gian trong hành trang là ${Y(`${c[0] * c[1]} (${c[0]} X ${c[1]})`)}ô — ngươi hãy xếp gọn hành trang rồi quay lại.`);
   }
   NK().ghi("hd", tk, h.name, `Tống Kim — Quân Nhu quan: đúc Nhạc Vương Kiếm (${can} Nhạc Vương Hồn Thạch${kbh ? "; có viên khóa bảo hiểm — kiếm khóa" : ""})`);
-  return { ...talk("Quân Nhu quan: Nhạc Vương Kiếm này quý lắm. Tận dụng cho tốt!"), tin: ["Nhận được Nhạc Vương Kiếm"] };
+  return { ...talk("Quân Nhu quan: Thanh Nhạc Vương Kiếm này rất quý báu, ngươi phải biết tận dụng tốt đấy!"), tin: ["Bạn nhận được Nhạc Vương Kiếm"] };
 }
 // { o, viec, x? } -> { say?: { text, opts: [[nhãn, việc, x?]] }, talk?: { text }, vao?: { zone, at: [x, y] }, shop?: { hang: [[khóa, giá]], diem }, tin?: [câu],
 // phe? } — Mộ binh quan: "mo" (khung đầu) | "phe" (x = 0 Tống | 1 Kim — báo danh, nộp phí, vào) | "vao" (vào lại, không phí) | "luat"; Quân Nhu quan: "qn" |
 // "shop" | "duc" (x = 1: bước 2 — cảnh báo chỗ) | "ducOk". Câu từ chối theo client trả bằng talk / say (lỗi khác: 400)
 function lam(h, b, tk) {
-  if (!h) loi("Chưa chọn nhân vật. Chọn rồi hãy vào.");
+  if (!h) loi("Chưa chọn nhân vật");
   b = b && typeof b === "object" ? b : {};
   const o = b.o | 0, key = tk + "|" + o, viec = String(b.viec || "mo"), t = Date.now(), z = N.BAI_NAY.get(key);
   const R = D && D.loai === "tran" ? D : null, pha = R ? phaCua(t) : "", dk = R ? R.dk.get(key) || null : null;
@@ -1301,52 +1152,46 @@ function lam(h, b, tk) {
       // đăng nhập lại khi chỗ lưu ở chiến trường (main.js tkDangNhap — nhịp cuối của nhân vật báo bãi chiến trường): người đã báo danh trận này vào lại được
       // (soát đầu-cuối 06/11: trước coi như "đứng ở bãi khác" -> thoát game giữa trận vào lại thì bị đưa về Biện Kinh). Đang ở trong phòng (trang đang chơi
       // ở chiến trường) thì không — gọi API thẳng không thành chỗ dịch chuyển về hậu doanh
-      if (xa && !(dk && z === R.bai && !trong(t).has(tk))) return talk("Mộ binh quan: Muốn tham gia chiến trường Tống Kim thì nhờ Xa phu đưa đến Điểm báo danh Tống Kim.");
+      if (xa && !(dk && z === R.bai && !trong(t).has(tk))) return talk("Mộ binh quan: Muốn tham gia chiến trường Tống Kim hãy nhờ Xa phu đưa đến Điểm báo danh Tống Kim.");
       if (!R || pha === "xong") return moBinh(h, R, pha, dk, t);
       if (dk) return vaoTran(R, dk, h, tk, false); // đã báo danh trận này: vào lại phe cũ, không thu phí (anh chốt)
       const x = b.x === 1 || b.x === "1" ? 1 : b.x === 0 || b.x === "0" ? 0 : -1;
-      const bot = laBot(tk); // MIỄN TRỪ (Huy 03/12/2026): bot nhà bỏ cổng cấp 100 + vào muộn — vào trận bất cứ lúc nào còn trận, không cần cấp/phí.
-      if (viec === "vao" || x < 0 || (!bot && (h.lvl | 0) < CF.cap) || (!bot && pha === "danh" && t >= R.kc + R.vm)) return moBinh(h, R, pha, dk, t);
+      if (viec === "vao" || x < 0 || (h.lvl | 0) < CF.cap || (pha === "danh" && t >= R.kc + R.vm)) return moBinh(h, R, pha, dk, t);
       const khac = [...R.dk.values()].find((v) => v.tk === tk);
-      if (khac) return talk(`Mộ binh quan: Nhân vật ${khac.ten} của tài khoản này báo danh trận này rồi. Mỗi tài khoản 1 nhân vật mỗi trận.`);
+      if (khac) return talk(`Mộ binh quan: Nhân vật ${khac.ten} của tài khoản này đã báo danh trận này — mỗi tài khoản 1 nhân vật mỗi trận.`);
       const c = soPhe();
-      if (c[x] > c[1 - x]) return say(`Binh lực phe ta là ${Y(`${c[x]} người`)}, địch là ${Y(`${c[1 - x]} người`)}, cách biệt ${Rd(`${c[x] - c[1 - x]} người`)}. Phe ta dư sức tiêu diệt ${x ? "Tống quân" : "Kim binh"} rồi. Sang trợ lực phe ${TEN_PHE[1 - x]} đi!`,
-        [[`Gia nhập phe ${TEN_PHE[1 - x]}`, "phe", 1 - x], ["Để ta nghĩ lại đã.", null]]);
-      const thu = !!R.thu; // phiên thử: miễn phí, không ghi nhật ký hoạt động
-      if (!thu && !bot) { // MIỄN TRỪ: bot nhà không nộp phí báo danh (không trừ vàng, không chặn vì thiếu vàng)
-        if ((h.gold || 0) < CF.phi) return talk(`Muốn tham gia chiến trường Tống Kim thì ủng hộ ${N.tien(CF.phi)} trước đã.`);
-        h.gold -= CF.phi;
-      }
-      const moi = { tk, o, ten: h.name, phe: x, lv: h.lvl | 0, nop: thu || bot ? 0 : CF.phi, luc: t };
+      if (c[x] > c[1 - x]) return say(`Hiện tại binh lực phe ta là ${Y(`${c[x]} người`)}, địch phương là ${Y(`${c[1 - x]} người`)}, cách biệt ${Rd(`${c[x] - c[1 - x]} người`)}. Quân lực của ta hiện giờ đã dư sức tiêu diệt ${x ? "Tống quân" : "Kim binh"}. Tráng sĩ hãy sang trợ lực phe ${TEN_PHE[1 - x]}!`,
+        [[`Gia nhập phe ${TEN_PHE[1 - x]}`, "phe", 1 - x], ["Để ta suy nghĩ lại!", null]]);
+      if ((h.gold || 0) < CF.phi) return talk(`Muốn tham gia chiến trường Tống Kim hãy ủng hộ ${N.tien(CF.phi)}`);
+      h.gold -= CF.phi;
+      const moi = { tk, o, ten: h.name, phe: x, lv: h.lvl | 0, nop: CF.phi, luc: t };
       R.dk.set(key, moi); R.doi = true;
-      if (!thu) NK().ghi("hd", tk, h.name, `Tống Kim${R.gio ? ` ${R.gio}` : ""}: báo danh phe ${TEN_PHE[x]}${moi.nop ? `, ủng hộ ${CF.phi} lượng` : ", miễn phí (bot nhà)"}`);
+      NK().ghi("hd", tk, h.name, `Tống Kim${R.gio ? ` ${R.gio}` : ""}: báo danh phe ${TEN_PHE[x]}, ủng hộ ${CF.phi} lượng`);
       return vaoTran(R, moi, h, tk, true);
     }
     case "qn":
       if (dangDanh(t)) return talk(QN_DANH);
-      return say(`Quân Nhu Quan: Ngươi có ${Y(vn(h.diemTk | 0))} điểm tích lũy. Muốn mua gì không?`,
-        [["Ta muốn mua đạo cụ", "shop"], ["Đúc Nhạc Vương Kiếm bằng Nhạc Vương Hồn Thạch", "duc"], ["Không cần.", null]]);
+      return say(`Quân Nhu Quan: Hiện tại ngươi có ${Y(vn(h.diemTk | 0))} điểm tích lũy, có muốn mua gì không?`,
+        [["Ta muốn mua đạo cụ", "shop"], ["Sử dụng Nhạc Vương Hồn Thạch để đúc luyện Nhạc Vương Kiếm", "duc"], ["Không cần đâu! Cảm ơn!", null]]);
     case "shop":
       if (dangDanh(t)) return talk(QN_DANH);
       return { shop: { hang: hangTk(), diem: h.diemTk | 0 } };
     case "duc": {
       if (dangDanh(t)) return talk(QN_DANH);
       const c = N.coMon({ k: CF.duc.mon });
-      if (b.x === 1 || b.x === "1") return say(`Quân Nhu quan: Nhạc Vương Kiếm chiếm ${Y(`${c[0] * c[1]} (${c[0]} X ${c[1]})`)} ô trong hành trang. Ngươi chắc còn chỗ trống chưa?`, [["Muốn", "ducOk"], ["Để ta xếp gọn hành trang đã", null]]);
-      return say(`Quân Nhu quan: Ta dùng tinh hoa Nhạc Vương Hồn Thạch chế ra Nhạc Vương Kiếm, tốn ${Y(CF.duc.can)} viên. Ngươi chắc chắn đổi chứ?`, [["Muốn", "duc", 1], ["Để ta xem lại", null]]);
+      if (b.x === 1 || b.x === "1") return say(`Quân Nhu quan: Nhạc Vương Kiếm chiếm không gian trong hành trang là ${Y(`${c[0] * c[1]} (${c[0]} X ${c[1]})`)}ô, ngươi xác định còn chỗ trống trong hành trang chưa?`, [["Muốn", "ducOk"], ["Để ta xếp gọn hành trang đã", null]]);
+      return say(`Quân Nhu quan: Từ những tinh hoa có được trong Nhạc Vương Hồn Thạch ta chế tạo ra Nhạc Vương Kiếm, cần phải tốn ${Y(CF.duc.can)} Viên Nhạc Vương Hồn Thạch này xác định đổi phải không?`, [["Muốn", "duc", 1], ["Để ta xem lại", null]]);
     }
     case "ducOk":
       if (dangDanh(t)) return talk(QN_DANH);
-      if (xa) return talk("Quân Nhu quan: Muốn đúc Nhạc Vương Kiếm thì tới gặp ta ở Điểm báo danh Tống Kim.");
+      if (xa) return talk("Quân Nhu quan: Muốn đúc Nhạc Vương Kiếm hãy đến gặp ta ở Điểm báo danh Tống Kim.");
       return ducKiem(h, tk);
-    default: loi("Không có việc Tống Kim này. Đừng bấm nữa.");
+    default: loi("Việc Tống Kim không đúng");
   }
 }
 
-module.exports = { CF, quanTri, moThu, dongThu, batNgay, pheCua, lam, lich, dangTran, dangDanh, trongTran, boBuffTk, hoanTran, hoanGiay, giaThuocTk, boThuocTk, vatTk, choDoi, giaTk, BIEN_KINH, BAO_DANH, mauBotDs, mauBotThem, mauBotXoa,
-  botVao, botVaoThu, baiThu, botRa, botDanh, botBiDanh, botNguoi, botHoiSinh,
+module.exports = { CF, quanTri, pheCua, lam, lich, dangTran, dangDanh, trongTran, boBuffTk, hoanTran, hoanGiay, giaThuocTk, boThuocTk, vatTk, choDoi, giaTk, BIEN_KINH, BAO_DANH, mauBotDs, mauBotThem, mauBotXoa,
   pvp: { stCua, thung, BUA_GOC, ST_MAX, HS }, // Lôi Đài (anh 15/11 — may-chu/loi-dai.js ldn): dùng chung kiểm đòn PvP, không đổi gì của Tống Kim
-  _thu: { get D() { return D; }, vong, trong, chonChu, phat, cong, chetBot, chucCua, diemGiet, LIEN, PHAI, tomTat, stCua, viec: VIEC,
-    viTriSoai, diemDong, diemHau, // bảng chỉ huy tổ đội (chi-huy-tk.js) lấy neo từ dữ liệu chiến trường thật
+  _thu: { get D() { return D; }, vong, trong, chonChu, phat, cong, chetBot, chucCua, diemGiet, LIEN, PHAI, tenBot, themBot, datSoBot, tomTat, stCua, viec: VIEC,
     moTran, batDau, ketThuc, huyTran, lichVong, vongTran, themBinh, chiSoBinh, chetBinh, raSoai, lichDot, laThienTu, traoThuong, ketCua, phaCua, daGoi,
     datTd(x) { TD_THU = x; }, datLanDau(v) { lanDau = !!v; } } };

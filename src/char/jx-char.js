@@ -18,26 +18,9 @@
 //   (TICK_MS = 1000/18 ms); game muốn khác thì truyền opt.ms (ms / khung) hoặc opt.duration (giây / lượt) hoặc opt.frame.
 
 import { decodeSpr, buildAtlas, anhLoc, TICK_MS } from "../jx/spr.js";
-import { layTep, banThuMuc } from "../tai-tep.js"; // tải có hạn "khựng 15 giây thì bỏ" (anh 28/10 — thanh tải kẹt)
+import { layTep } from "../tai-tep.js"; // tải có hạn "khựng 15 giây thì bỏ" (anh 28/10 — thanh tải kẹt)
 
 const RETRY_MS = 2000;
-// CHAN2: trần cache thân — 6.000.000 điểm ảnh (~24 MB RGBA), 1 mục tối đa 1.000.000, nướng tối đa 32/khung.
-// F1-v2: trần mục 96 -> 384. Đo v1 (Biện Kinh, 130 thực thể): cache luôn đầy 96,
-// mọi lần nướng đều đuổi 1 mục (bake == evict, ~2.400–2.800/cửa sổ 60s), hit-rate
-// chỉ ~7%, trong khi chỉ dùng 8–10% trần điểm ảnh (~0,5–0,6M/6M px). Trần điểm
-// ảnh vẫn là giới hạn bộ nhớ thật; 384 mục ~2,5M px vẫn dưới trần đó.
-const POSE_MAX_ENTRIES = 384, POSE_MAX_PX = 6000000, POSE_MAX_ENTRY_PX = 1000000, POSE_BAKE_PER_FRAME = 32;
-const POSE_BAKE_RESET_MS = 100; // cua so dat lai ngan sach nuong theo thoi gian (du phong khi beginFrame lau khong chay — F1: co dieu kien, xem _poseTryCache)
-// F1 (03/12/2026, sua co che GOP-3B-FIX2): art SPR co alpha mem khap noi — tham do
-// trong game (Biem Kinh, 130 thuc the): 274/274 rect nguon co pixel ban-trong
-// (alpha theo buoc 16), 452/452 lan nuong bi quet nhi-phan alpha vut, hit-rate 0%.
-// Quet nhi-phan da bien cache thanh chi phi rong thuan tuy. Replay 80 pose that
-// (nuong roi dan len nen duc, alpha=1, ti le nguyen): lech toi da 2/255, chi
-// 0,043% kenh mau, toan pixel ria AA, khong lech hinh hoc, khong mat chi tiet —
-// muc lech nay khong nhin thay duoc, nen F1 BO quet nhi-phan. GIU NGUYEN moi cong
-// an toan DPR-2: chi cache khi alpha==1, transform khung la ti le nguyen khong
-// xoay/xien, luoi neo nguyen/.5, KHONG nuong phan lighter, kiem fx-safety truoc
-// khi luu. Pose alpha<1 hoac ti le le van ve truc tiep nhu cu.
 const LOGICAL_ALIAS = { JumpFly: "JunpFly" };
 const GROUP_OF = { head: "helm", hair: "helm", shoulder: "armor", body: "armor", lhand: "armor", rhand: "armor", lweapon: "weapon", rweapon: "weapon", horsef: "horse", horsem: "horse", horseb: "horse", mantle: "mantle" };
 const LOOP = /Stand|Walk|Run/;
@@ -53,9 +36,7 @@ export const LE_PHUC = new Set([43, 44, 45, 46]);
 export class JxChar {
   static async load(base) {
     base = base.endsWith("/") ? base : base + "/";
-    // Khóa như npc.json (Giai đoạn 1, mục 1; phương án 2): ?v= theo phiên bản thư mục khi có bảng + no-cache.
-    const v = await banThuMuc(base).catch(() => null);
-    const r = await fetch(base + "jxchar.json" + (v ? "?v=" + encodeURIComponent(v) : ""), { cache: "no-cache" });
+    const r = await fetch(base + "jxchar.json");
     if (!r.ok) throw new Error(`Không đọc được ${base}jxchar.json (${r.status})`);
     const meta = await r.json();
     if (meta.format !== "vl-jxchar-pack" || meta.version !== 2) throw new Error("jxchar.json không đúng định dạng vl-jxchar-pack v2");
@@ -71,17 +52,6 @@ export class JxChar {
     this._sheets = new Map(); // chỉ số file -> { canvas, rects }
     this._load = new Map();   // chỉ số file -> { p, failed }
     this._tint = new Map();   // "file|màu" -> tấm hiệu ứng đã nhuộm
-    this._poseCache = new Map(); // CHAN2: key pose -> ảnh thân đã nướng (chỉ source-over)
-    this._posePx = 0;
-    this._bakeBudget = POSE_BAKE_PER_FRAME;
-    this._bakeFrameT = 0;
-    this._bakeResetT = 0; // F1: moc dat lai ngan sach theo thoi gian gan nhat
-    this._poseOps = []; this._poseOpsN = 0; // bộ đệm thao tác tái dùng, tránh cấp phát mỗi lần draw()
-    this._poseStat = { hit: 0, miss: 0, bake: 0, bakeFail: 0, unsafe: 0, evict: 0, noCache: 0, noGrid: 0, noScale: 0, noAlpha: 0, orderFn: 0, pending: 0, budget: 0 };
-    this._poseScaleOK = false; this._poseScale = 1; // CHAN2: chua beginFrame thi khong cache (an toan khi chua biet transform)
-    this._poseGridOK = this._poseGridOKTinh();
-    this._poseFxFrac = Math.abs(this.meta.anchor[0] % 1);
-    this._poseFyFrac = Math.abs(this.meta.anchor[1] % 1);
   }
 
   // ---------- kiểu dáng ----------
@@ -209,284 +179,6 @@ export class JxChar {
     const a = this.meta.sex[sex].order.act[ai];
     return a && a.line && a.line[g] ? "line" : a && a.dir && a.dir[dir] ? "dir" : "default";
   }
-  // Tâm khung hình của 1 bộ phận tại đúng khung/hướng đang vẽ (cùng cách tính khung + neo như draw): { dx, dy } so với điểm chân,
-  // hoặc null nếu tấm chưa tải xong (người gọi dùng điểm dự phòng). P4 (26/11/2026): neo tay cầm để phủ sáng vũ khí.
-  partCenter(look, part, opt) {
-    const ai = this.actIndex(look, opt.act);
-    if (ai < 0) return null;
-    const name = this.meta.acts[ai], main = this.mainPart(look, ai);
-    if (!main) return null;
-    const fi = this.partFile(look, part, ai);
-    if (!fi) return null;
-    const S = this._sheets.get(fi);
-    if (!S) { this._sheet(fi); return null; }
-    const MF = this.file(this.partFile(look, main, ai)), n = MF[3];
-    const dir = (((opt.dir | 0) % 8) + 8) % 8, sc = opt.scale || 1;
-    const k = opt.frame != null ? Math.max(0, Math.min(n - 1, opt.frame | 0)) : this.frameAt(n, name, opt.t, opt.ms, opt.duration);
-    const tOwn = opt.frame != null ? null : opt.t || 0;
-    const F = this.file(fi);
-    const r = S.rects[this.partFrame(F, dir, k, n, tOwn, F[2] === 1 && F[3] !== n)];
-    if (!r || !r.w || !r.h) return null;
-    const ax = F.length > 4 ? F[4] : this.meta.anchor[0], ay = F.length > 4 ? F[5] : this.meta.anchor[1];
-    return { dx: (r.ox + r.w / 2 - ax) * sc, dy: (r.oy + r.h / 2 - ay) * sc };
-  }
-
-
-  // ---------- CHAN2: cache thân nhân vật (chỉ source-over, CẤM nướng lighter) ----------
-  // Thiết kế: BAO-CAO-THICH-NGHI.md §3.4 K3 + §5 + §8.1 chặng 2. Ảnh nướng chỉ chứa
-  // phần vẽ source-over (bóng + bộ phận thân/đồ); hiệu ứng cộng sáng (lighter) của
-  // vũ khí/ngựa KHÔNG nướng, vẽ riêng mỗi khung sau khi dán (Fx-only). Khóa pose là
-  // (look, act, hướng, khung k đã lượng tử, alpha, loc, bóng) — KHÔNG chứa thời gian
-  // thô (bài học F1: key chứa this.time làm cache vô dụng + đổi nhịp vòng).
-  // Dán đúng điểm ảnh: mọi độ dời (r.ox-ax, r.oy-ay) có phần lẻ đồng nhất mỗi trục
-  // (kiểm 1 lần ở constructor: neo ∈ {0, .5}); ảnh nướng đặt tại round/floor theo
-  // phần lẻ trục + offset round — chứng minh trong BAO-CAO-CHAN2.md §2.
-  // Nhân vật MÌNH không dùng cache (R=0, §5.4): world.js truyền opt.noCache.
-  // Trần: 384 mục (F1-v2, từ 96) + 6.000.000 điểm ảnh, LRU; ngân sách nướng 32/khung (beginFrame).
-  // Chốt an toàn (probe DPR-2): alpha<1 KHÔNG cache — nướng ở độ phân giải CSS rồi
-  // phóng nearest theo transform ≠ vẽ trực tiếp ở độ phân giải thiết bị (118/5664 lệch,
-  // toàn biến thể alpha); transform khung phải là tỉ lệ nguyên, không xoay/xiên
-  // (beginFrame đọc từ ctx mỗi khung; chưa gọi beginFrame thì không cache).
-  _poseGridOKTinh() {
-    const fr = (v) => Math.abs(v % 1);
-    const fx = new Set([fr(this.meta.anchor[0])]), fy = new Set([fr(this.meta.anchor[1])]);
-    for (const F of this.meta.files) {
-      if (F.length > 4) fx.add(fr(F[4]));
-      if (F.length > 5) fy.add(fr(F[5]));
-    }
-    const ok1 = (s) => s.size === 1 && (s.has(0) || s.has(0.5));
-    return ok1(fx) && ok1(fy);
-  }
-  // Giải quyết toàn bộ thao tác vẽ của 1 lần draw() (chỉ tính toán, không vẽ):
-  // thứ tự xen kẽ gốc, rect, sheet, nguồn ảnh. Sheet chưa tải thì bỏ thao tác đó
-  // ở lượt này (đường gốc cũng bỏ) + đặt pending để gọi ensure() như cũ.
-  _posePlan(look, ai, main, MF, n, dir, sc, k, g, tOwn, opt) {
-    const ax0 = this.meta.anchor[0], ay0 = this.meta.anchor[1];
-    this._poseOpsN = 0;
-    const ops = this._poseOps;
-    let pending = false;
-    const missing = [];
-    let top = 0, drewMain = false;
-    let hasOwn = false; // GOP-3B-FIX (sua khoa cache chan2): co bo phan than theo dong rieng?
-    const sheet = (fi) => {
-      const S = this._sheets.get(fi);
-      if (!S) { pending = true; this._sheet(fi); return null; }
-      return S;
-    };
-    const pushOp = (kind, fi, own, fxColor, part, pos) => {
-      const F = this.file(fi);
-      if (!F) return;
-      if (kind === "body" && own) hasOwn = true; // chi bo phan THAN bi dong bang trong anh nuong; fx ve rieng moi lan
-      const S = sheet(fi);
-      if (!S) return;
-      const r = S.rects[this.partFrame(F, dir, k, n, tOwn, own)];
-      if (!r) return;
-      const ax = F.length > 4 ? F[4] : ax0, ay = F.length > 5 ? F[5] : ay0;
-      const src = kind === "fx" ? (fxColor != null ? this._tinted(fi, S, fxColor) : S.canvas)
-        : (opt.loc ? anhLoc(S, opt.loc) : S.canvas);
-      const o = this._poseOps[this._poseOpsN] || (this._poseOps[this._poseOpsN] = {});
-      this._poseOpsN++;
-      o.kind = kind; o.fi = fi; o.F = F; o.S = S; o.r = r; o.src = src;
-      o.dx = (r.ox - ax) * sc; o.dy = (r.oy - ay) * sc; o.w = r.w * sc; o.h = r.h * sc;
-      o.part = part; o.pos = pos;
-      if (kind === "body") {
-        if (r.h && (part === "body" || part === "head" || part === "horsem")) top = Math.min(top, (r.oy - ay0) * sc);
-        if (part === main) drewMain = true;
-      }
-      return o;
-    };
-    if (opt.shadow !== false) {
-      const sh = this.shadowFile(look, ai);
-      if (sh) pushOp("body", sh, false, null, null, -1);
-    }
-    const order = opt.orderFn ? opt.orderFn(look.sex, ai, dir, g, k) : this.order(look.sex, ai, dir, g);
-    let pos = 0;
-    for (const code of order) {
-      const part = this.codePart[code];
-      if (!part || !look.parts[part]) continue;
-      const fi = this.partFile(look, part, ai);
-      if (!fi) { missing.push(part); continue; }
-      const F = this.file(fi);
-      pushOp("body", fi, F[2] === 1 && F[3] !== n, null, part, pos);
-      for (const fx of this.fxOf[part] || []) {
-        const ff = this.partFile(look, fx, ai);
-        if (ff) pushOp("fx", ff, true, this.fxColor(look, fx), fx, pos);
-      }
-      pos++;
-    }
-    return { ops, nop: this._poseOpsN, pending, missing, top, drewMain, hasOwn };
-  }
-  // Nướng phần thân (body ops) vào 1 ảnh offscreen. Trả về null nếu không có gì
-  // để nướng hoặc ảnh vượt trần 1 mục.
-  _poseBake(plan, alpha) {
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    for (let i = 0; i < plan.nop; i++) {
-      const op = plan.ops[i];
-      if (op.kind !== "body" || !op.r.w || !op.r.h) continue;
-      const bx = Math.round(op.dx), by = Math.round(op.dy);
-      if (bx < x0) x0 = bx;
-      if (by < y0) y0 = by;
-      if (bx + op.w > x1) x1 = bx + op.w;
-      if (by + op.h > y1) y1 = by + op.h;
-    }
-    if (!isFinite(x0)) return null;
-    const W = x1 - x0, H = y1 - y0;
-    if (W <= 0 || H <= 0 || W * H > POSE_MAX_ENTRY_PX) return null;
-    const cv = typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(W, H) : Object.assign(document.createElement("canvas"), { width: W, height: H });
-    const b = cv.getContext("2d");
-    b.globalAlpha = alpha;
-    b.imageSmoothingEnabled = false;
-    for (let i = 0; i < plan.nop; i++) {
-      const op = plan.ops[i];
-      if (op.kind !== "body" || !op.r.w || !op.r.h) continue;
-      b.drawImage(op.src, op.r.x, op.r.y, op.r.w, op.r.h, Math.round(op.dx) - x0, Math.round(op.dy) - y0, op.w, op.h);
-    }
-    // F1: khong quet nhi-phan alpha nua (ly do + bang chung replay o dau file).
-    // Transfer tach canvas; loi transfer -> coi nhu nuong hong (bakeFail).
-    let img;
-    try { img = cv.transferToImageBitmap ? cv.transferToImageBitmap() : cv; }
-    catch (e) { return null; }
-    const bodyRects = [];
-    for (let i = 0; i < plan.nop; i++) {
-      const op = plan.ops[i];
-      if (op.kind !== "body" || !op.r.w || !op.r.h) continue;
-      bodyRects.push({ x0: Math.round(op.dx) - x0, y0: Math.round(op.dy) - y0, x1: Math.round(op.dx) - x0 + op.w, y1: Math.round(op.dy) - y0 + op.h, pos: op.pos });
-    }
-    return { cv: img, w: W, h: H, ox0: x0, oy0: y0, top: plan.top, missing: plan.missing, bodyRects, px: W * H };
-  }
-  // An toàn thứ tự fx: hiệu ứng lighter vẽ sau toàn bộ thân chỉ đúng khi không
-  // hiệu ứng nào chồng lên bộ phận thân vẽ SAU nó ở thứ tự gốc (bộ phận đó sẽ
-  // đè lên hiệu ứng). Kiểm tra bằng hộp bao (bảo thủ: chồng hộp là không an toàn).
-  // Chạy mỗi lần gọi (rect hiệu ứng theo đồng hồ riêng, không ghi nhớ theo key).
-  _poseFxSafe(entry, plan) {
-    for (let i = 0; i < plan.nop; i++) {
-      const op = plan.ops[i];
-      if (op.kind !== "fx" || !op.r.w || !op.r.h) continue;
-      const fx0 = Math.round(op.dx) - entry.ox0, fy0 = Math.round(op.dy) - entry.oy0;
-      const fx1 = fx0 + op.w, fy1 = fy0 + op.h;
-      for (const b of entry.bodyRects) {
-        if (b.pos <= op.pos) continue;
-        if (fx0 < b.x1 && fx1 > b.x0 && fy0 < b.y1 && fy1 > b.y0) return false;
-      }
-    }
-    return true;
-  }
-  _poseClose(entry) {
-    try { if (entry.cv && typeof entry.cv.close === "function") entry.cv.close(); } catch (e) { /* bỏ qua */ }
-  }
-  _poseStore(key, entry) {
-    const old = this._poseCache.get(key);
-    if (old) { this._posePx -= old.px; this._poseCache.delete(key); this._poseClose(old); }
-    this._poseCache.set(key, entry);
-    this._posePx += entry.px;
-    while ((this._poseCache.size > POSE_MAX_ENTRIES || this._posePx > POSE_MAX_PX) && this._poseCache.size > 1) {
-      const first = this._poseCache.keys().next().value;
-      const ov = this._poseCache.get(first);
-      this._poseCache.delete(first);
-      this._posePx -= ov.px;
-      this._poseClose(ov);
-      this._poseStat.evict++;
-    }
-  }
-  _posePaste(ctx, entry, x, y, pc0) {
-    const X0 = (this._poseFxFrac === 0 ? Math.round(x) : Math.floor(x)) + entry.ox0;
-    const Y0 = (this._poseFyFrac === 0 ? Math.round(y) : Math.floor(y)) + entry.oy0;
-    ctx.globalCompositeOperation = pc0;
-    ctx.globalAlpha = 1; // alpha đã nướng trong ảnh
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(entry.cv, X0, Y0);
-  }
-  _poseDrawFx(ctx, plan, x, y, pc0, alpha) {
-    ctx.globalCompositeOperation = "lighter";
-    ctx.globalAlpha = alpha;
-    for (let i = 0; i < plan.nop; i++) {
-      const op = plan.ops[i];
-      if (op.kind !== "fx" || !op.r.w || !op.r.h) continue;
-      ctx.drawImage(op.src, op.r.x, op.r.y, op.r.w, op.r.h, Math.round(x + op.dx), Math.round(y + op.dy), op.w, op.h);
-    }
-    ctx.globalCompositeOperation = pc0;
-  }
-  _poseDrawDirect(ctx, plan, x, y, pc0) {
-    for (let i = 0; i < plan.nop; i++) {
-      const op = plan.ops[i];
-      if (!op.r.w || !op.r.h) continue;
-      ctx.globalCompositeOperation = op.kind === "fx" ? "lighter" : pc0;
-      ctx.drawImage(op.src, op.r.x, op.r.y, op.r.w, op.r.h, Math.round(x + op.dx), Math.round(y + op.dy), op.w, op.h);
-    }
-    ctx.globalCompositeOperation = pc0;
-  }
-  // Thử đường cache: trả về kết quả draw() khi trúng + an toàn, null khi phải vẽ trực tiếp.
-  _poseTryCache(ctx, look, ai, dir, k, n, g, plan, opt, alpha, pc0) {
-    const st = this._poseStat;
-    if (opt.noCache) { st.noCache++; return null; }
-    if (opt.orderFn) { st.orderFn++; return null; }
-    if (opt.scale != null && opt.scale !== 1) { st.noScale++; return null; }
-    if (!this._poseGridOK) { st.noGrid++; return null; }
-    if (!this._poseScaleOK) { st.noScale++; return null; }
-    if (alpha !== 1) { st.noAlpha++; return null; } // alpha<1 + phong ti le: nuong roi phong != ve truc tiep o do phan giai thiet bi (probe DPR-2: 118 lech, toan bien the alpha)
-    if (plan.pending) { st.pending++; return null; }
-    // GOP-3B-FIX: khoa cache phai gom luong tu dong-rieng (tickOwn). Rect cua bo phan
-    // "own" (F[2]===1, F[3]!==n) phu thuoc tOwn (partFrame: floor(t*1000/TICK_MS)%per),
-    // khong chi k — thieu no, muc nuong o tick cu se phuc vu sai khung o tick moi
-    // (ca trong canh dong bang: muc nuong truoc khi dong bang mang rect cua thoi
-    // diem cu). Chi them khi plan co own-part de khong lam tran cache pose thuong.
-    const tOwnK = opt.frame != null ? null : opt.t || 0;
-    const tickOwn = plan.hasOwn && tOwnK != null ? Math.floor((tOwnK * 1000) / TICK_MS) : null;
-    const key = look.key + "|" + ai + "|" + dir + "|" + k + "|" + alpha + "|" + (opt.loc || "") + "|" + (opt.shadow !== false ? 1 : 0) + (tickOwn != null ? "|t" + tickOwn : "");
-    const entry = this._poseCache.get(key);
-    if (entry) {
-      if (this._poseFxSafe(entry, plan)) {
-        this._poseCache.delete(key);
-        this._poseCache.set(key, entry); // LRU: chạm thì về cuối
-        st.hit++;
-        this._posePaste(ctx, entry, opt.x, opt.y, pc0);
-        this._poseDrawFx(ctx, plan, opt.x, opt.y, pc0, alpha);
-        return { act: this.meta.acts[ai], ai, frame: k, n, g, top: entry.top, missing: [...entry.missing] };
-      }
-      st.unsafe++;
-      return null;
-    }
-    st.miss++;
-    const now = typeof performance !== "undefined" ? performance.now() : 0;
-    // F1: chi dat lai ngan sach theo thoi gian khi beginFrame da lau khong chay
-    // (vong world khong chay). Khung SwiftShader dai ~400ms: dat lai moi 100ms
-    // nhu cu se nhan ngan sach 32/khung len ~4 lan trong cung mot khung (A29 §3).
-    // beginFrame (moi khung) van la duong dat lai chinh; _bakeFrameT chi cap nhat
-    // o beginFrame nen dieu kien >1000ms nay khong bao gio dung giua khung world.
-    if (now - (this._bakeFrameT || 0) > 1000 && now - (this._bakeResetT || 0) > POSE_BAKE_RESET_MS) { this._bakeBudget = POSE_BAKE_PER_FRAME; this._bakeResetT = now; }
-    if (this._bakeBudget <= 0) { st.budget++; return null; }
-    this._bakeBudget--;
-    const baked = this._poseBake(plan, alpha);
-    if (!baked) { st.bakeFail++; return null; }
-    if (!this._poseFxSafe(baked, plan)) { st.unsafe++; this._poseClose(baked); return null; }
-    this._poseStore(key, baked);
-    st.bake++;
-    this._posePaste(ctx, baked, opt.x, opt.y, pc0);
-    this._poseDrawFx(ctx, plan, opt.x, opt.y, pc0, alpha);
-    return { act: this.meta.acts[ai], ai, frame: k, n, g, top: baked.top, missing: [...baked.missing] };
-  }
-  // Đặt lại ngân sách nướng mỗi khung (world.draw gọi 1 lần/khung; có dự phòng theo thời gian trong _poseTryCache).
-  beginFrame(ctx, nganSach) {
-    // GOP-3B/K1a: ngân sách nướng pose mới/khung theo bậc (world.draw truyền từ
-    // ảnh chụp núm). Không truyền / không hợp lệ thì giữ 32 như chặng 2 đã kiểm.
-    this._bakeBudget = Number.isFinite(nganSach) && nganSach > 0 ? nganSach : POSE_BAKE_PER_FRAME;
-    const now = typeof performance !== "undefined" ? performance.now() : 0;
-    this._bakeFrameT = now;
-    this._bakeResetT = now; // F1: khung vua bat dau -> khong dat lai theo thoi gian giua khung
-    // Chi dung cache khi transform khung la ti le nguyen, khong xoay/xien
-    // (phep dan da chung minh cho luoi nguyen/.5; ti le le nhu zoom 1.5 chua kiem chung).
-    try {
-      const m = ctx && ctx.getTransform ? ctx.getTransform() : null;
-      this._poseScaleOK = !!m && m.b === 0 && m.c === 0 && m.a === m.d && Number.isInteger(m.a) && m.a > 0;
-      this._poseScale = m ? m.a : 1;
-    } catch (e) { this._poseScaleOK = false; }
-  }
-  // Bỏ toàn bộ cache (mất ngữ cảnh canvas / đổi kho hình): vẽ trực tiếp từ lượt sau.
-  dropCache() {
-    for (const e of this._poseCache.values()) this._poseClose(e);
-    this._poseCache.clear();
-    this._posePx = 0;
-  }
 
   // ---------- vẽ ----------
   // opt: { act, dir 0..7, t (giây) | frame, ms, duration, x, y (điểm chân), scale, alpha, shadow (mặc định true),
@@ -502,27 +194,42 @@ export class JxChar {
     const k = opt.frame != null ? Math.max(0, Math.min(n - 1, opt.frame | 0)) : this.frameAt(n, name, opt.t, opt.ms, opt.duration);
     const g = this.row(MF, dir) * n + k;
     const tOwn = opt.frame != null ? null : opt.t || 0;
-    const pa = ctx.globalAlpha, ps = ctx.imageSmoothingEnabled, pc0 = ctx.globalCompositeOperation; // CHAN2: giữ composite gốc (đường cache trả về đúng trạng thái)
+    const pa = ctx.globalAlpha, ps = ctx.imageSmoothingEnabled;
     ctx.globalAlpha = opt.alpha == null ? 1 : opt.alpha;
     ctx.imageSmoothingEnabled = sc !== 1;
-    const plan = this._posePlan(look, ai, main, MF, n, dir, sc, k, g, tOwn, opt);
-    const alpha = opt.alpha == null ? 1 : opt.alpha;
-    let out = null;
-    if (plan.drewMain) {
-      const hit = this._poseTryCache(ctx, look, ai, dir, k, n, g, plan, opt, alpha, pc0);
-      if (hit) out = hit;
-      else {
-        this._poseDrawDirect(ctx, plan, opt.x, opt.y, pc0);
-        out = { act: name, ai, frame: k, n, g, top: plan.top, missing: plan.missing };
+    let top = 0, pending = false, drewMain = false;
+    const missing = [];
+    // fx = null (bộ phận thường) | { color } (hiệu ứng: nhuộm màu nếu có rồi vẽ cộng sáng)
+    const blit = (fi, own, fx) => {
+      const F = this.file(fi), S = this._sheets.get(fi);
+      if (!S) { pending = true; this._sheet(fi); return false; }
+      const r = S.rects[this.partFrame(F, dir, k, n, tOwn, own)];
+      if (!r) return false;
+      const ax = F.length > 4 ? F[4] : this.meta.anchor[0], ay = F.length > 4 ? F[5] : this.meta.anchor[1];
+      if (r.w && r.h) {
+        // opt.loc: tô màu choáng / chậm / độc cả người (bản giữ sẵn — spr.js anhLoc; bộ phận hiệu ứng cộng sáng giữ nguyên)
+        const src = fx && fx.color != null ? this._tinted(fi, S, fx.color) : opt.loc && !fx ? anhLoc(S, opt.loc) : S.canvas;
+        if (fx) { ctx.save(); ctx.globalCompositeOperation = "lighter"; }
+        ctx.drawImage(src, r.x, r.y, r.w, r.h, Math.round(opt.x + (r.ox - ax) * sc), Math.round(opt.y + (r.oy - ay) * sc), r.w * sc, r.h * sc);
+        if (fx) ctx.restore();
       }
-    } else {
-      // Chưa tải xong bộ phận chuẩn: vẽ trực tiếp những gì có, đúng đường gốc.
-      this._poseDrawDirect(ctx, plan, opt.x, opt.y, pc0);
+      return r;
+    };
+    if (opt.shadow !== false) { const sh = this.shadowFile(look, ai); if (sh) blit(sh, false); }
+    for (const code of opt.orderFn ? opt.orderFn(look.sex, ai, dir, g, k) : this.order(look.sex, ai, dir, g)) {
+      const part = this.codePart[code];
+      if (!part || !look.parts[part]) continue;
+      const fi = this.partFile(look, part, ai);
+      if (!fi) { missing.push(part); continue; }
+      const F = this.file(fi);
+      const r = blit(fi, F[2] === 1 && F[3] !== n);
+      if (r && (part === "body" || part === "head" || part === "horsem") && r.h) top = Math.min(top, (r.oy - this.meta.anchor[1]) * sc);
+      if (r && part === main) drewMain = true;
+      for (const fx of this.fxOf[part] || []) { const ff = this.partFile(look, fx, ai); if (ff) blit(ff, true, { color: this.fxColor(look, fx) }); }
     }
     ctx.globalAlpha = pa;
     ctx.imageSmoothingEnabled = ps;
-    ctx.globalCompositeOperation = pc0;
-    if (plan.pending) this.ensure(look, opt.act);
-    return out;
+    if (pending) this.ensure(look, opt.act);
+    return drewMain ? { act: name, ai, frame: k, n, g, top, missing } : null;
   }
 }

@@ -208,7 +208,7 @@ export const BossTG = {
     p.skBua = { until: w.time + Math.max(1, +U.giay || 10), giamHoi: Math.max(0, Math.min(100, +U.giamHoi || 0)), attrs: { allres_p: [-Math.max(0, +U.khang || 0)], poisontimereduce_p: [-Math.max(0, +U.doc || 0)] } };
     w.refreshStats(false);
     w.text(p, "Túy Hồ Chú", "#c78bff");
-    if (this.api) this.api.msg(`${b.ten} thi triển bùa hại lên ngươi: toàn kháng −${+U.khang || 0}, hồi sinh lực −${+U.giamHoi || 0}%, thời gian trúng độc +${+U.doc || 0}% trong ${+U.giay || 10} giây`, "canh");
+    if (this.api) this.api.msg(`${b.ten} thi triển bùa hại: toàn kháng −${+U.khang || 0}, hồi sinh lực −${+U.giamHoi || 0}%, thời gian trúng độc +${+U.doc || 0}% trong ${+U.giay || 10} giây`, "canh");
   },
   hetBuaSk() { const w = this.w, p = w && w.player; if (p && p.skBua && p.skBua.until <= w.time) { p.skBua = null; w.refreshStats(false); } },
 
@@ -220,9 +220,9 @@ export const BossTG = {
     for (const r of ds) {
       const K = r.kich, monK = (K && K.mon) || [];
       if (r.sk && !r.lai && !r.chiXem) { // siêu boss (anh 18/11): kinh nghiệm chia đều, quà theo hạng + quà tham gia (hết giờ chưa hạ: ½)
-        A.msg(`Siêu boss ${r.ten}${r.nua ? " (hết giờ chưa hạ — nhận một nửa)" : ""}: hạng ${r.hang}/${r.so} (${String(r.pct).replace(".", ",")}% sát thương) — nhận ${A.fmt(r.kn)} điểm kinh nghiệm (chia đều, đừng tranh).`, "kn");
+        A.msg(`Siêu boss ${r.ten}${r.nua ? " (hết giờ chưa hạ — nhận một nửa)" : ""}: hạng ${r.hang}/${r.so} (${String(r.pct).replace(".", ",")}% sát thương) — nhận ${A.fmt(r.kn)} điểm kinh nghiệm (chia đều).`, "kn");
         if (r.mon && r.mon.length) A.msg(`Siêu boss ${r.ten}: nhận ${mon(r.mon)}.`, "tien");
-        if (r.day) A.msg(`Siêu boss ${r.ten}: hành trang đầy — dọn chỗ mà nhận phần đồ (giữ 30 phút, quá giờ thì mất).`, "canh");
+        if (r.day) A.msg(`Siêu boss ${r.ten}: hành trang đầy — dọn chỗ để nhận phần đồ (giữ 30 phút).`, "canh");
         continue;
       }
       if (r.lai) { if (r.mon.length || monK.length) A.msg(`Boss thế giới ${r.ten}: đã nhận phần đồ còn chờ ${mon([...r.mon, ...monK])}.`, "tien"); continue; }
@@ -230,26 +230,14 @@ export const BossTG = {
       if (r.mon && r.mon.length) A.msg(`Boss thế giới ${r.ten}: quà xếp hạng ${mon(r.mon)}.`, "tien");
       if (K && K.kn) A.msg(`Boss thế giới ${r.ten}: đòn kết liễu — thêm ${A.fmt(K.kn)} điểm kinh nghiệm.`, "kn");
       if (monK.length) A.msg(`Boss thế giới ${r.ten}: quà kích sát ${mon(monK)}.`, "tien");
-      if (r.khongDu) A.msg(`Boss thế giới ${r.ten}: bạn chưa đủ ${r.khongDu}% sát thương — không có quà xếp hạng đâu, đánh thêm đi.`);
+      if (r.khongDu) A.msg(`Boss thế giới ${r.ten}: bạn chưa đủ ${r.khongDu}% sát thương — không có quà xếp hạng.`);
       // quà tham gia (anh 11/11, 13/11 lên 2 rương — may-chu/boss-tg.js r.tg): Bảo rương đồ xanh vào túi ở nhịp (hàng chờ — túi đầy thì dọn túi là vào)
       if (r.tg) A.msg(`Boss thế giới ${r.ten}: quà tham gia ${r.tg} ${A.tenMon("ms:1884")}.`, "tien");
       if (r.xu) A.msg(`Boss thế giới ${r.ten}: may mắn nhận được ${r.xu} Xu!`, "tien"); // lượt 86: mỗi người tham gia xuTl % được 1 Xu
-      if (r.day) A.msg(`Boss thế giới ${r.ten}: hành trang đầy — dọn chỗ mà nhận phần đồ (giữ 30 phút, quá giờ thì mất).`, "canh");
+      if (r.day) A.msg(`Boss thế giới ${r.ten}: hành trang đầy — dọn chỗ để nhận phần đồ (giữ 30 phút).`, "canh");
     }
     const kq = ds.filter((r) => !r.lai);
     if (kq.length && A.ketQua) A.ketQua(kq);
-  },
-
-  // tọa độ bấm được trên bảng boss (Huy lệnh 20:01 01/12/2026): cùng mẫu link tọa độ trong chat
-  // (.jx-toa + data-toa="bai:x:y" + màu #2E6BF0 — hud.js bắt bấm toàn cục -> diToaDoMo);
-  // lấy đúng zone/x/y logic từ bản ghi boss, KHÔNG parse chuỗi hiển thị. Boss đã chết/rời
-  // hoặc thiếu số thì hiện chữ thường, không bấm được.
-  _toaDo(b) {
-    const txt = `(${b.X}/${b.Y})`;
-    if (b.ket) return txt;
-    const z = +b.bai, x = Math.round(+b.x), y = Math.round(+b.y);
-    if (!Number.isFinite(z) || !Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(+b.X) || !Number.isFinite(+b.Y)) return txt;
-    return `<span class="jx-toa" data-toa="${z}:${x}:${y}" style="color:#2E6BF0">${txt}</span>`;
   },
 
   // bảng trên giữa màn: boss chính (ở bãi mình — bảng đủ; boss khác cùng bãi / bãi khác: 1 dòng gọn mỗi con, tối đa 3)
@@ -279,12 +267,12 @@ export const BossTG = {
     if (tai) { this.el.innerHTML = this._veC(b, m, mau, pct, ketCua(b), tt, kh) + this._dongKhac(khac); const o = this.el.querySelector(".btg-anh"); if (o) o.appendChild(this.anhCua(b.u, m)); this._day(); return; }
     // ở bãi khác: 1 dòng gọn — tên + bãi (x/y) · giờ còn (b.noi: chỗ ở thôn / thành — anh 02/11 "ngoài Cổng Nam"); boss khác còn sống: 1 dòng mỗi con
     const noi = (x) => (x.noi ? ` ${esc(x.noi)}` : "");
-    this.el.innerHTML = `<div class="btg-ten">${b.sk ? "Siêu boss" : "Boss thế giới"}: ${esc(b.ten)} <em>${esc(b.tenBai)}${noi(b)} ${this._toaDo(b)} · ${ketCua(b)}</em></div>` + this._dongKhac(khac);
+    this.el.innerHTML = `<div class="btg-ten">${b.sk ? "Siêu boss" : "Boss thế giới"}: ${esc(b.ten)} <em>${esc(b.tenBai)}${noi(b)} (${b.X}/${b.Y}) · ${ketCua(b)}</em></div>` + this._dongKhac(khac);
     this._day();
   },
   _dongKhac(khac) {
     const noi = (x) => (x.noi ? ` ${esc(x.noi)}` : "");
-    return khac.length ? `<div class="btg-khac">${khac.map((x) => `${esc(x.ten)} <em>${esc(x.tenBai)}${noi(x)} ${this._toaDo(x)} ${Math.max(1, Math.round((x.mau * 100) / Math.max(1, x.mauMax)))}%</em>`).join(" · ")}</div>` : "";
+    return khac.length ? `<div class="btg-khac">${khac.map((x) => `${esc(x.ten)} <em>${esc(x.tenBai)}${noi(x)} (${x.X}/${x.Y}) ${Math.max(1, Math.round((x.mau * 100) / Math.max(1, x.mauMax)))}%</em>`).join(" · ")}</div>` : "";
   },
 
   // ---------- bảng boss mẫu C (anh 17/11 — "cái này khá ổn, chỉ là avt con boss hơi mờ"): thanh gọn — chân dung · tên · cấp · hệ · BOSS · giờ còn, thanh máu chung,
@@ -296,8 +284,8 @@ export const BossTG = {
     const cua = (b.cua || 0) + this.doan(b), tl = b.mauMax ? (cua * 100) / b.mauMax : 0, ten = this.w && this.w.hero ? this.w.hero.name : "";
     const top = Array.isArray(b.top) ? b.top : [], o = top.findIndex(([t]) => t === ten), hg = b.hg || (o >= 0 ? o + 1 : 0);
     return this.bangC({ ten: b.ten, lv: b.lv, he: b.he, tag: b.sk ? "SIÊU BOSS" : "BOSS", goc: con.replace(/^còn/, "Còn"), mau, mauMax: b.mauMax, pct, tt, kh,
-      trai: `Sát thương của ngươi: <b class="xanh">${so(cua)}</b><br>Tỉ lệ: <b class="xanh">${p1(tl)}%</b>${hg ? ` · hạng <b class="vang">${hg}</b>` : ""}<br>Người đánh: <b class="vang">${b.so || 0}</b>`
-        + `${b.stK ? `<br>Boss +${b.stK}% sát thương` : ""}<br><span class="lam">${esc(b.tenBai)}${b.noi ? ` ${esc(b.noi)}` : ""} ${this._toaDo(b)}</span>`,
+      trai: `Sát thương của bạn: <b class="xanh">${so(cua)}</b><br>Tỉ lệ: <b class="xanh">${p1(tl)}%</b>${hg ? ` · hạng <b class="vang">${hg}</b>` : ""}<br>Người đánh: <b class="vang">${b.so || 0}</b>`
+        + `${b.stK ? `<br>Boss +${b.stK}% sát thương` : ""}<br><span class="lam">${esc(b.tenBai)}${b.noi ? ` ${esc(b.noi)}` : ""} (${b.X}/${b.Y})</span>`,
       phai: `<ol class="btg-top">${top.map(([t, p], i) => `<li${t === ten ? ' class="minh"' : ""}><em>${i + 1}.</em><b>${esc(t)}</b>${p1(p)}%</li>`).join("")}`
         + `${o < 0 && hg ? `<li class="minh"><em>${hg}.</em><b>${esc(ten)}</b>${p1(tl)}%</li>` : ""}${!top.length && !hg ? `<li class="trong">Chưa ai đánh</li>` : ""}</ol>` });
   },
@@ -350,11 +338,11 @@ export const BossTG = {
     this.elSat.dataset.loai = cuoi ? "cuoi" : "sat";
     const p1 = (x) => (+x).toFixed(1).replace(".", ","), cho = `${esc((w.zone && w.zone.n) || "")}${xy ? ` (${xy[0]}/${xy[1]})` : ""}`;
     this.elSat.innerHTML = cuoi ? this.bangC({ ten: String(m.name || ""), lv: m.lvl, he: m.series, tag: "BOSS", goc: "Ải cuối", mau, mauMax, pct, tt, kh,
-      trai: `Sát thương của ngươi: <b class="xanh">${so(cua)}</b><br>Tỉ lệ: <b class="xanh">${p1((cua * 100) / mauMax)}%</b>${nguoi ? `<br>Người trong ải: <b class="vang">${nguoi}</b>` : ""}<br><span class="lam">${cho}</span>`,
+      trai: `Sát thương của bạn: <b class="xanh">${so(cua)}</b><br>Tỉ lệ: <b class="xanh">${p1((cua * 100) / mauMax)}%</b>${nguoi ? `<br>Người trong ải: <b class="vang">${nguoi}</b>` : ""}<br><span class="lam">${cho}</span>`,
       phai: `<div class="btg-l">Boss cuối ${m.vd ? "Bảo tàng Viêm Đế" : "Vượt Ải"} — máu chung cả đội</div>` })
       : this.bangC({ ten: String(m.name || "").replace(/^BOSS Sát thủ - /, ""), lv: m.lvl, he: m.series, tag: "Sát thủ", goc: xy ? `${xy[0]}/${xy[1]}` : "", mau, mauMax, pct, tt, kh,
-      trai: `Sát thương của ngươi: <b class="xanh">${so(cua)}</b><br>Tỉ lệ: <b class="xanh">${p1((cua * 100) / mauMax)}%</b><br><span class="lam">${cho}</span>`,
-      phai: `<div class="btg-l">${m.qc ? "Boss chung của bản quái chung — mọi người cùng đánh, máu chung" : "Boss riêng của nhiệm vụ của ngươi"}<br><span class="mo">Phân thân không gây sát thương lên Boss Sát thủ</span></div>` });
+      trai: `Sát thương của bạn: <b class="xanh">${so(cua)}</b><br>Tỉ lệ: <b class="xanh">${p1((cua * 100) / mauMax)}%</b><br><span class="lam">${cho}</span>`,
+      phai: `<div class="btg-l">${m.qc ? "Boss chung của bản quái chung — mọi người cùng đánh, máu chung" : "Boss riêng của nhiệm vụ của bạn"}<br><span class="mo">Phân thân không gây sát thương lên Boss Sát thủ</span></div>` });
     const o = this.elSat.querySelector(".btg-anh"); if (o) o.appendChild(this.anhCua(k, m));
     this._day();
   },

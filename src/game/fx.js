@@ -15,7 +15,7 @@ export class FxPack {
     const r = await fetch(base + "fx.json");
     if (!r.ok) throw new Error("Không đọc được fx.json");
     const meta = await r.json(), imgs = {}, flyImgs = {};
-    const img = (file, to, id) => new Promise((ok) => { const im = new Image(); im.onload = ok; im.onerror = () => { console.warn("[fx] khong tai duoc hinh hieu ung trung don", id, base + file); ok(); }; im.src = base + file; to[id] = im; }); // 7-hieu-ung-chieu: truoc day loi tai im lang, hieu ung trung don (63-65) mat ma console sach
+    const img = (file, to, id) => new Promise((ok) => { const im = new Image(); im.onload = im.onerror = ok; im.src = base + file; to[id] = im; });
     await Promise.all(Object.entries(meta.fx).flatMap(([id, f]) => [img(f.file, imgs, id), f.fly ? img(f.fly.file, flyImgs, id) : null]));
     return new FxPack(meta, imgs, flyImgs);
   }
@@ -39,10 +39,10 @@ export class FxPack {
     if (!f || !im || !im.complete) return;
     const k = Math.floor(t / (f.interval * TICK));
     if (k >= f.n) return;
-    const s = this.M.scale; let prev = null; // CHAN1-K2: chi cham composite khi blend add
-    if (f.blend === "add") { prev = ctx.globalCompositeOperation; ctx.globalCompositeOperation = "lighter"; }
+    const s = this.M.scale, prev = ctx.globalCompositeOperation;
+    if (f.blend === "add") ctx.globalCompositeOperation = "lighter";
     ctx.drawImage(im, k * f.w, 0, f.w, f.h, Math.round(x - f.cx * s), Math.round(y - (f.cy + h) * s), Math.round(f.w * s), Math.round(f.h * s));
-    if (prev !== null) ctx.globalCompositeOperation = prev;
+    ctx.globalCompositeOperation = prev;
   }
   // đạn đang bay ở (x, y) trên mặt đất (nâng lên MissleHeight); (dx, dy) = hướng bay theo logic (dy đã × 2 như ldist); t = giây đã bay
   drawFly(ctx, id, dx, dy, t, x, y) {
@@ -50,10 +50,10 @@ export class FxPack {
     if (!fl || !im || !im.complete) return;
     const per = Math.max(1, Math.floor(fl.n / fl.dirs)), dir = dirOfN(dx, dy, fl.dirs);
     const k = dir * per + (Math.floor(t / (fl.interval * TICK)) % per);
-    const s = this.M.scale; let prev = null; // CHAN1-K2: chi cham composite khi blend add
-    if (fl.blend === "add") { prev = ctx.globalCompositeOperation; ctx.globalCompositeOperation = "lighter"; }
+    const s = this.M.scale, prev = ctx.globalCompositeOperation;
+    if (fl.blend === "add") ctx.globalCompositeOperation = "lighter";
     ctx.drawImage(im, k * fl.w, 0, fl.w, fl.h, Math.round(x - fl.cx * s), Math.round(y - (fl.cy + f.height) * s), Math.round(fl.w * s), Math.round(fl.h * s));
-    if (prev !== null) ctx.globalCompositeOperation = prev;
+    ctx.globalCompositeOperation = prev;
   }
 }
 
