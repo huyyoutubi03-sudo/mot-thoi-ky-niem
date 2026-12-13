@@ -303,9 +303,15 @@ async function taiKhoThat() {
     taiLai: () => { if (world && !zoneLoad) gotoZone(world.zone, { at: [world.player.x, world.player.y] }); }, // phòng thử đóng: tải lại bãi cho quái thường về
     veBienKinh: (cau) => tkVeBienKinh(cau), // trận thật: hết trận / không có tên trong trận / rời chiến trường -> Biện Kinh
     // nút Rời trận trên bảng điểm (anh 13/11 lượt 86): hỏi lại (khung của game) rồi về Biện Kinh như Quân y "Rời chiến trường"
-    roiTran: () => { if (!GW || !world || !laTk(world.zone)) return; P.audio.ui("click");
-      GW.hoi("Rời chiến trường về <color=yellow>Biện Kinh<color>?<enter>Vẫn giữ phe, điểm và chức — muốn quay lại thì nhờ Xa phu đưa đến Điểm báo danh Tống Kim (không phải nộp phí lần nữa). Thưởng cuối trận chỉ dành cho kẻ còn trong chiến trường lúc hết trận.", "Về Biện Kinh", "Ở lại")
-        .then((ok) => { if (ok && world && laTk(world.zone)) tkVeBienKinh(); }); } };
+    roiTran: () => { if (!world || !laTk(world.zone) || tkRoiDangHoi) return; P.audio.ui("click");
+      // 13/12/2026 nút Rời trận không rời được: câu hỏi dài bị chia trang ("Trang kế"
+      // trước, nút thật ở trang cuối) + khung hỏi lỗi/không có thì im lặng không về.
+      // Nay câu ngắn 1 trang, chống mở chồng, khung hỏi hỏng thì về thẳng Biện Kinh.
+      if (!GW || !GW.hoi) { tkVeBienKinh(); return; }
+      tkRoiDangHoi = true;
+      GW.hoi("Rời chiến trường về <color=yellow>Biện Kinh<color>?<enter>Vẫn giữ phe, điểm và chức, quay lại không nộp phí nữa.", "Về Biện Kinh", "Ở lại")
+        .then((ok) => { tkRoiDangHoi = false; if (ok && world && laTk(world.zone)) tkVeBienKinh(); })
+        .catch(() => { tkRoiDangHoi = false; if (world && laTk(world.zone)) tkVeBienKinh(); }); } };
   // Lôi đài (anh 15/11 — loidai.js): tin (chuỗi | [[chữ, màu]]; màu "#rrggbb" | [r, g, b]), khung hỏi của game, áp kết quả máy chủ, về chỗ máy chủ đưa (ldVe), bảng kết quả
   LoiDai.api = { msg: (t, mau) => P.hud.msg(t, Array.isArray(mau) ? mau : typeof mau === "string" && mau[0] === "#" ? [1, 3, 5].map((i) => parseInt(mau.slice(i, i + 2), 16)) : undefined),
     canh: (t) => P.hud.canh(t), ten: () => (hero ? hero.name : ""), o: () => (hero ? hero.slot | 0 : 0),
@@ -2004,6 +2010,7 @@ const laThuyen = (z) => !!z && z.kind === "thuyền";
 const laAi = (z) => !!z && z.kind === "ải"; // Vượt Ải (bãi 464 sơ cấp / 480 cao cấp — cong-cu/dung-vuot-ai.mjs)
 const laDao = (z) => !!z && z.kind === "đảo"; // Đảo Tẩy Tủy (bản đồ 242 — cong-cu/dung-tay-tuy.mjs)
 const laTk = (z) => laZoneTk(z); // chiến trường Tống Kim 380 (kind "tongkim" — chỉ vào qua Mộ binh quan Biện Kinh; tongkim.js)
+let tkRoiDangHoi = false; // khung hỏi Rời trận đang mở: bấm nút nữa không mở chồng/hủy câu cũ (13/12/2026)
 const vaoDuoc = (z) => (z.bang || laPh(z) || laTk(z) || laLd(z) || laDn(z) ? false : laVd(z) ? !!(hero.vd && hero.vd.dang && !hero.vd.dang.ket) : laAi(z) ? !!(hero.va && hero.va.dang && !hero.va.dang.ket && P.maps.zones.some((x) => x.id === z.id && x.cap === hero.va.dang.cap)) : z.chiThuyen ? !!(hero.pld && hero.pld.bac) : !laThuyen(z));
 const camPhu = () => !!(hero.pld && (hero.pld.bac || hero.pld.chuyen)) || (!!world && (laThuyen(world.zone) || !!world.zone.chiThuyen || laAi(world.zone) || laVd(world.zone) || laDao(world.zone) || laTk(world.zone) || laLd(world.zone) || laDn(world.zone))); // Tống Kim: rời trận ở Quân y hậu doanh; lôi đài: nút Rời sân; đường đua: bấm thanh đua
 // chỗ vào bãi khi không có chỗ đứng sẵn: bờ Nam = chỗ Xa phu thả; bờ Bắc = chỗ cập bờ của bến; thuyền = 1 điểm ngẫu nhiên trên thuyền

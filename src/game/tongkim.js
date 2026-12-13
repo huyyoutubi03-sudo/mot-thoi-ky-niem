@@ -872,15 +872,31 @@ export const TongKim = {
   },
 
   // ---------- bảng điểm (như bảng Phong Hỏa — dưới bản đồ nhỏ) ----------
-  ve() {
+  ve(force) {
     const p = this.p; if (!p) return;
+    // Bảng điểm chỉ cần 4 lần/giây (đo live 13/12/2026 đông bot): ve() chạy mỗi khung
+    // dựng chuỗi + thay innerHTML liên tục vừa tốn DOM/layout vừa thay nút Rời trận
+    // giữa mousedown/mouseup làm click rơi mất (nút bấm không rời được).
+    const _nowVe = performance.now();
+    if (!force && this.el && _nowVe - (this._veLuc || 0) < 250) return;
+    this._veLuc = _nowVe;
     if (!this.el) {
       this.el = document.createElement("div"); this.el.id = "tktt"; document.body.appendChild(this.el);
-      // nút Rời trận (anh 13/11 lượt 86 "thêm nút thoát tống kim giữa chừng"): hỏi lại bằng khung của game rồi về Biện Kinh (api.roiTran — main.js)
+      this.elNoi = document.createElement("div"); this.el.appendChild(this.elNoi);
+      // Nút Rời trận là node CỐ ĐỊNH ngoài phần innerHTML bị thay (13/12/2026):
+      // không bao giờ bị dựng lại giữa lúc bấm. Bắt pointerdown (không chờ click)
+      // + chặn lan xuống cảnh game (bấm nút không thành bấm đất chạy).
+      this.elRoi = document.createElement("div"); this.elRoi.className = "roi";
+      this.elRoi.innerHTML = `<span data-roi="1">Rời trận</span>`; this.elRoi.style.display = "none";
+      this.el.appendChild(this.elRoi);
+      this.elRoi.addEventListener("pointerdown", (e) => {
+        e.preventDefault(); e.stopPropagation();
+        const t = performance.now(); if (t - (this._roiLuc || 0) < 600) return; this._roiLuc = t;
+        if (this.api && this.api.roiTran) this.api.roiTran();
+      });
       this.el.onclick = (e) => {
         // bấm khung gọn / tiêu đề (chỉ điện thoại): đổi gọn ↔ đầy đủ (Huy 22:56 27/11/2026)
-        if (e.target.closest("[data-ttgon]") && document.body.classList.contains("dt")) { this.ttGon = this.ttGon === false; this.ve(); return; }
-        if (e.target.closest("[data-roi]") && this.api && this.api.roiTran) this.api.roiTran();
+        if (e.target.closest("[data-ttgon]") && document.body.classList.contains("dt")) { this.ttGon = this.ttGon === false; this.ve(true); return; }
       };
     }
     const st = this.st, me = p.me || [0, 0, 0, 0], song = [0, 0], tong = [0, 0];
@@ -917,9 +933,11 @@ export const TongKim = {
       + dong("Phe bạn", `<b class="${st.phe ? "kim" : "song"}">${PHE[st.phe]}</b>`)
       + dong("Bạn", `${me[0]} điểm · ${CHUC[me[3] | 0] || ""}`) + dong("Hạ / chết", `${me[1]} / ${me[2]}`)
       + (tong[0] + tong[1] ? dong("Bot sống", `${song[0]}/${tong[0]} · ${song[1]}/${tong[1]}`) : "") + (qt ? dong("Chủ trận", chu) + dong("Khung hình", `${this.api.fps()} / giây`) : "")
-      + (this.cho.length ? dong("Đang dựng bot — chờ đấy.", String(this.cho.length)) : "") + kk
-      + (st.tran && st.pha !== "xong" ? `<div class="roi"><span data-roi="1">Rời trận</span></div>` : ""); // hết trận: tự về Biện Kinh sau raSau giây
-    if (this.el.dataset.sig !== h) { this.el.dataset.sig = h; this.el.innerHTML = h; }
+      + (this.cho.length ? dong("Đang dựng bot — chờ đấy.", String(this.cho.length)) : "") + kk;
+    if (this.el.dataset.sig !== h) { this.el.dataset.sig = h; this.elNoi.innerHTML = h; }
+    // nút cố định: chỉ hiện khi đang trong trận thật và bảng không gọn; hết trận tự về Biện Kinh
+    const hienRoi = !!(st.tran && st.pha !== "xong" && !gon);
+    if (this.elRoi.style.display !== (hienRoi ? "" : "none")) this.elRoi.style.display = hienRoi ? "" : "none";
     this.el.classList.toggle("gon", !!gon);
     if (this.el.style.display === "none") this.el.style.display = "";
     const tl = performance.now();

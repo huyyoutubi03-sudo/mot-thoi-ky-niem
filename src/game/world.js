@@ -466,9 +466,6 @@ const VE_CAP = 20;
 // hoặc ghi đè lúc chạy qua VL.diEm (drill bật/tắt giữa chừng trong cùng 1 trang).
 const DI_EM_QS = (() => { try { const q = new URLSearchParams(location.search); return { dung: q.get("diDung") !== "0", quay: q.get("diQuay") !== "0" }; } catch { return { dung: true, quay: true }; } })();
 const diEm = (k) => { try { const v = globalThis.VL && globalThis.VL.diEm; if (v && typeof v[k] === "boolean") return v[k]; } catch {} return !!DI_EM_QS[k]; };
-// Công tắc đo/tắt vòng chân (?vong=0): tắt cả 3 lớp vòng dưới chân (chuyển sinh + vòng sáng P4 + lớp sáng kích hệ), mặc định BẬT.
-// Chỉ hiển thị, không đụng logic/di chuyển. Dùng để đo A/B trên máy Huy: cùng trận, so ?vong=0 với mặc định.
-const VONG_QS = (() => { try { return new URLSearchParams(location.search).get("vong") !== "0"; } catch { return true; } })();
 // Dừng êm (ý SpeedSlowByDistance): trần bước đuổi theo co dần theo quãng còn lại dd —
 // còn xa thì đủ VE_CAP, gần mốc thì bước nhỏ dần, tới mốc dừng êm thay vì bước đều rồi
 // đứng khựng (bậc thang S1). Chỉ qua nhánh kẹp (dd > VE_CAP); bước thường không đổi.
@@ -2446,9 +2443,10 @@ export class World {
           ctx.globalAlpha = 1;
         }
       }
-      if (vc && (e.kind === "hero" || e.kind === "mob" || e.kind === "other")) this.vcDrawStates(ctx, e, true); // other: vòng sáng người khác đang bật (e.vs)
+      const _xa2 = this._tangVeCua(e) >= 2; // 13/12/2026 đông bot: tầng xa bỏ vòng trạng thái/lớp sáng phụ, giữ thân + tên + máu (mục tiêu/đang đánh mình luôn tầng 0)
+      if (vc && !_xa2 && (e.kind === "hero" || e.kind === "mob" || e.kind === "other")) this.vcDrawStates(ctx, e, true); // other: vòng sáng người khác đang bật (e.vs)
       if (e.kind === "hero" || e.kind === "other" || (e.tkb && !e.tkq)) this.drawHeroBody(ctx, e); else if (e.kind === "npc") this.drawNpcBody(ctx, e); else this.drawMobBody(ctx, e); // bot Tống Kim: vẽ như người; quân NPC (tkq): như quái
-      if (vc && (e.kind === "hero" || e.kind === "mob" || e.kind === "other")) this.vcDrawStates(ctx, e, false);
+      if (vc && !_xa2 && (e.kind === "hero" || e.kind === "mob" || e.kind === "other")) this.vcDrawStates(ctx, e, false);
     };
     const objs = !AN.vat && map.objectsIn ? map.objectsIn(cam, vw, vh) : [];
     if (objs.length) {
@@ -2466,7 +2464,7 @@ export class World {
     if (this.veThem) this.veThem(ctx, jxText); // lớp vẽ thêm của hoạt động trên cảnh (đua ngựa — duangua.js veDem: đồng hồ đếm ngược trên 2 cổng Hậu doanh, anh 16/11)
     // Luật khung hình (Huy 20:01 30/11/2026): đạn bay / hiệu ứng trúng ngoài khung hình thì không vẽ (đạn vẫn bay, hiệu ứng vẫn chạy — chỉ bớt lệnh vẽ). Dùng chung biên inView của draw().
     for (const s of this.shots) if (inView(s)) this.P.fx.drawFly(ctx, s.id, s.dx, s.dy, s.t, s.x, s.y);
-    for (const f of this.fxs) if (inView(f.e)) this.P.fx.draw(ctx, f.id, f.t, f.e.x, f.e.y);
+    for (const f of this.fxs) if (inView(f.e) && !(_md > 80 && f.e !== this.player && this._tangVeCua(f.e) >= 2)) this.P.fx.draw(ctx, f.id, f.t, f.e.x, f.e.y); // 13/12/2026 trần FX đông bot: bỏ hiệu ứng trúng của thực thể tầng xa, đạn bay giữ nguyên
     // bụi dưới chân (MAP_DEP): cụm nở to dần, bay lên nhẹ, mờ dần trong 0,8 giây
     if (this._bui.length && (this.mucChatLuong | 0) < 2) { // P4: mức 2 bỏ bụi dưới chân
       const S = buiVe();
@@ -3066,14 +3064,13 @@ export class World {
     // nhuộm bằng bản tô màu giữ sẵn (loc — spr.js anhLoc), không đặt ctx.filter mỗi khung (anh 06/11: "bị làm chậm mà chạy thì fps tụt không phanh")
     const nTT = other && !p.tkb ? this.nguoiTT(p) : null; // người khác vừa bị mình đánh trúng độc / chậm / choáng (anh 17/11 — nguoiTT)
     const tint = nTT ? nTT.tint : (!other || p.tkb) && this.quaiVC && this.tkNhuom(p) ? this.mobTint(p) : ""; // bot Tống Kim: nhuộm choáng / chậm / độc như quái (giới hạn — tkNhuom)
-    if (VONG_QS) {
-      this._veVongSen(ctx, p, other, kcZ); // vòng rồng lam chuyển sinh: số cánh = số lần, xoay 1 vòng/30 giây (Huy chốt mẫu 15:52 ngày 27/11/2026)
-      this._veVongSang(ctx, p, other, kcZ); // P4: vòng sáng dưới chân, trước thân
-      this._veLopSang(ctx, p, other, kcZ, hid, A, p.dir, tVe, sw ? p.swing : dur); // lớp sáng bao quanh thân khi kích hết hệ theo bảng ngũ hành (trước thân — ôm silhouette)
-    }
+    const _xa2 = other && this._tangVeCua(p) >= 2; // 13/12/2026: bot/người tầng xa chỉ vẽ thân (cache pose 1 drawImage), bỏ vòng sen/lớp sáng/vũ khí sáng
+    if (!_xa2) this._veVongSen(ctx, p, other, kcZ); // vòng rồng lam chuyển sinh: số cánh = số lần, xoay 1 vòng/30 giây (Huy chốt mẫu 15:52 ngày 27/11/2026)
+    if (!_xa2) this._veVongSang(ctx, p, other, kcZ); // P4: vòng sáng dưới chân, trước thân
+    if (!_xa2) this._veLopSang(ctx, p, other, kcZ, hid, A, p.dir, tVe, sw ? p.swing : dur); // lớp sáng bao quanh thân khi kích hết hệ theo bảng ngũ hành (trước thân — ôm silhouette)
     let r = jx.draw(ctx, p.look, { act: A, dir: p.dir, t: tVe, duration: sw ? p.swing : dur, x: p.x, y: p.y - kcZ, alpha: hid ? HIDE_ALPHA : 1, noCache: !other, ...(tint ? { loc: tint } : {}) });
     if (!r && kcN) r = jx.draw(ctx, p.look, { act: fight ? "FightRun" : "NormalRun", dir: p.dir, t: tVe, duration: DUR.run, x: p.x, y: p.y - kcZ, alpha: hid ? HIDE_ALPHA : 1, shadow: false, noCache: !other }); // hình nhảy đang tải: tạm hình chạy, không biến mất
-    this._veVkSang(ctx, p, other, jx, A, p.dir, tVe, sw ? p.swing : dur, kcZ);
+    if (!_xa2) this._veVkSang(ctx, p, other, jx, A, p.dir, tVe, sw ? p.swing : dur, kcZ);
     p.top = p.y - kcZ + (r ? Math.max(-150, r.top) : -90);
   }
   drawHeroLabel(ctx, p) {
@@ -3093,7 +3090,7 @@ export class World {
     const rb = other ? (p.rb | 0) : (this.hero.reborn | 0); // chuyển sinh: số lần — hiện "×N" sau tên phái, trước hậu tố (Ẩn thân)/(Người xem)
     const tren = coCap ? `Cấp ${+lv | 0} · ${this.tenPhai(other ? p.fac : this.hero.fac)}${rb ? " · ×" + rb : ""}${hau}` : null;
     const themDong = S.showName !== false && tren ? 13 : 0; // có dòng trên thì các dòng phía trên dời lên thêm 1 dòng
-    if (S.showName !== false && _tangTen < 2) { if (tren && _tangTen === 0) this.label(ctx, p.x, ny - 13, tren, mauTen); this.label(ctx, p.x, ny, ten + (tren ? "" : hau), mauTen); } // lôi đài: "(Người xem)" (loidai.js st.xem) — P2: tầng 2 bỏ chữ, tầng 1 chỉ tên chính
+    if (S.showName !== false) { if (tren && _tangTen === 0) this.label(ctx, p.x, ny - 13, tren, mauTen); this.label(ctx, p.x, ny, ten + (tren && _tangTen === 0 ? "" : hau), mauTen); } // 13/12/2026 tầng xa vẫn hiện tên chính // lôi đài: "(Người xem)" (loidai.js st.xem) — P2: tầng 2 bỏ chữ, tầng 1 chỉ tên chính
     // dòng bang (anh 14/11 — Bang hội đợt 1; vị trí như engine KNpc::PaintInfo :8897): ngay trên tên một dòng, viền đen. Kiểu chữ: mẫu 4 anh chọn 14/11 "Chức · Tên bang"
     // (veDongBang). Người khác: chuỗi máy chủ dựng "Tên bang(Chức)" + mã chức (setOthers e.bh / e.bhc); mình: main.js bhVeLai (World.bhMinh { nhan, cv }). Trong Tống
     // Kim không vẽ (bot không có bang — không để lộ ai là bot). Có dòng bang thì danh hiệu Tống Kim / bảng hiệu sạp / cờ đội dời lên 1 dòng (dB)
@@ -3300,7 +3297,7 @@ export class World {
     if (!m.alive) return;
     const top = m.top ?? m.y - 80;
     const _tangTen = this._tangVeCua(m); // P2: tầng tên quái — 2 (+không aggro): bỏ chữ; 1: chỉ tên; 0: đủ
-    const _anTen = _tangTen === 2 && !m.aggro;
+    const _anTen = false; // 13/12/2026 tầng xa vẫn hiện tên quái/quân (luật đủ thông tin trong khung hình), chỉ bỏ icon ngũ hành phụ
     // như client (ảnh anh gửi 23/10): tên trắng, không kèm cấp; ngũ hành sau tên; thanh máu xanh luôn hiện, dưới tên. Thủ lĩnh (trùm) tên
     // cam, tinh anh tên xanh dương (anh 27/10).
     // boss thế giới (Boss Hoàng Kim — bosstg.js; anh 31/10 "tên boss xấu quá … đổi màu chữ đẹp hơn để phân biệt với boss sát thủ, thêm tiền tố
@@ -3321,7 +3318,7 @@ export class World {
     // ngũ hành (ui\npcbobo.ini [Series]) ngay sau tên như client: cách chữ 2 điểm, hình 18×18 đặt từ đường chân chữ − 13 (đo trên
     // ảnh client anh gửi: giữa hình ngang giữa chữ hoa); không thu nhỏ — chữ tên cũng vẽ cỡ thật
     const im = this.P.hud && this.P.hud.seriesImg(m.series);
-    if (im && !_anTen) ctx.drawImage(im, Math.round(m.x + w / 2 + 2), Math.round(ly) - 13);
+    if (im && _tangTen < 2) ctx.drawImage(im, Math.round(m.x + w / 2 + 2), Math.round(ly) - 13);
   }
 
   // thanh máu dưới tên như client: xanh lá thuần (ảnh client 0,252,0 = 255 ở màu 16 bit), 41 × 4 điểm giữa theo x, đỉnh = chân chữ + 5
