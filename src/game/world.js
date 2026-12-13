@@ -154,12 +154,12 @@ const laTrangSuc = (k) => [3, 4, 9].includes((ItemDB.item(k) || {}).t);
 // còn khoảng lag và delay"): mốc 10 lần / giây (main.js SAMPLE_MS — bản trước 4), dư 0,05 (bản trước 0,1), nhớ × 0,98 (mốc dày hơn) -> vẽ trễ
 // khoảng 0,25 giây thay vì 0,48
 // OTHER_LAG_GIAM (độ mượt bước 1, 13/11 tối): độ chậm quên dần theo thời gian — × 0,76 mỗi giây (nửa đời ~2,5 giây), không theo số tin nhận (mốc 4–20 lần / giây)
-const OTHER_DELAY_MAX = 3, OTHER_LAG_KEEP = 0.98, OTHER_DU = 0.05, OTHER_LAG_GIAM = 0.76;
+const OTHER_DELAY_MAX = 3, OTHER_LAG_KEEP = 0.98, OTHER_DU = 0.08, OTHER_LAG_GIAM = 0.76; // dư 0,08 như bot Tống Kim: mốc bot 100 ms + gom 50 ms, dư 0,05 làm đồng hồ vẽ chậm lại gần mốc cuối rồi đuổi theo (khựng)
 // đồng hồ vẽ êm (anh 05/11 "nâng mượt thêm 1 xíu, sắp mở pk" — đo mạng lúc nhanh lúc chậm: 10 lần đứng hình / 19 giây, chạy bù 121–228 điểm/giây):
 // thời điểm vẽ không nhảy theo độ chậm nữa mà bám dần — nhanh tối đa VE_NHANH, chậm tối đa VE_CHAM (theo lệch × VE_BAM mỗi giây); còn dưới VE_SAP_HET
 // giây mốc phía trước thì chậm lại; hết mốc thì dừng ở mốc cuối (tin tới thì đi tiếp — không nhảy); lệch quá VE_DAT giây (mới thấy, tải lại trang,
 // mất tin lâu) thì đặt thẳng. Dùng chung cho quái chung theo chủ bãi (quaichung.js). GIU_CHAY: dừng ngắn hơn chừng này vẫn giữ động tác chạy
-export const VE_NHANH = 1.08, VE_CHAM = 0.85, VE_BAM = 2, VE_SAP_HET = 0.06, VE_DAT = 1;
+export const VE_NHANH = 1.06, VE_CHAM = 0.9, VE_BAM = 1.6, VE_SAP_HET = 0.06, VE_DAT = 1; // bám êm hơn (trước 1,08/0,85/2): tốc độ nội suy dao động ít hơn, hết khựng đuổi-bù
 // anh 06/11 ("quái đánh … không có tính đều đặn"): lệch dưới VE_LUOI giây thì đồng hồ vẽ chạy đúng nhịp (× 1) — không nhanh / chậm theo từng chút đổi
 // của độ chậm mạng (nhịp vung đòn, bước chạy đều hơn); lệch hơn thì bám như cũ phần vượt
 const VE_LUOI = 0.03;
@@ -210,6 +210,7 @@ function bangChu() {
   if (BANG && BANG.g.isContextLost && BANG.g.isContextLost()) BANG = null;
   if (!BANG) {
     const c = document.createElement("canvas"); c.width = BANG_W; c.height = BANG_H;
+    c.__glDong = true; // canvas động vĩnh viễn: ve-gl không bao giờ đóng ô chữ vào atlas sprite (ô chữ bị ghi đè -> stale)
     const B = { c, g: c.getContext("2d"), x: 0, y: 0, h: 0, m: new Map() };
     c.addEventListener("contextlost", () => { if (BANG === B) BANG = null; });
     BANG = B;
@@ -651,7 +652,9 @@ export class World {
       if (!e) { e = { kind: "other", name: s.name, x: f[1], y: f[2], dir: f[3], t: 0, act: "stand", buf: [], gap: 0.1, lag: 0.2, off: 0, ...(s.pt ? { pt: 1 } : {}) }; M.set(s.name, e); }
       if (s.pt) { e.chu = s.chu; e.so = s.so | 0; } // người thuê + thứ tự phân thân (chiêu của phân thân — main.js "chieu")
       const key = s.sex + JSON.stringify(s.look);
-      if (e.lookKey !== key) { e.lookKey = key; e.sex = s.sex; e.look = this.P.jx.look({ sex: s.sex, ...s.look }); }
+      if (e.lookKey !== key) { e.lookKey = key; e.sex = s.sex; e.look = this.P.jx.look({ sex: s.sex, ...s.look });
+        // nạp trước đứng/chạy/đánh ngay khi thấy người/bot: đổi động tác không còn nhãn mà thiếu thân chờ sheet
+        if (this.P.jx.ensure) for (const a of ["NormalRun", "FightStand", "NormalStand1", "Attack1"]) this.P.jx.ensure(e.look, a).catch(() => {}); }
       e.lvl = s.lvl; e.fac = s.fac ?? null; e.series = s.series; e.co = !!s.co; e.gd = s.gd | 0; e.cp = s.cp ?? this.campPhai(s.fac); // cp: phe đang theo (máy chủ — màu tên, vòng sáng) // co: đội trưởng của đội đang mở, gd: 1 mở giao dịch / 2 đang giao dịch -> cờ trên đầu
       e.cc = s.cc | 0; // vầng trăng Nhất Kỷ / Càn khôn đang có (anh 16/11 — bit 1 Hồng Nguyệt, 2 Lam Nguyệt: vocong.js TRANG_CC; máy chủ the-gioi.js ccDau)
       e.hp = s.hp ?? 100; e.mp = s.mp ?? 100; e.vs = s.vs || null; e.qt = !!s.qt; // % sinh lực / nội lực (bảng đội ngũ), vòng sáng hỗ trợ đang bật (vongDoi)
@@ -674,7 +677,7 @@ export class World {
   // không tăng đúng lúc bắt đầu chạy); độ chậm tin tới chỉ đo theo kênh tức thời khi kênh còn sống (mốc nhịp bù tới muộn làm vẽ trễ phình)
   _moc(e, tr, don, nhanh) {
     if (e.tkb) return this._mocBot(e, tr, don);
-    const now = this.time;
+    const now = performance.now() / 1000; // đồng hồ thật lúc tin tới như _mocBot: this.time cũ theo khung nhiễm jitter vào lag (khựng)
     let got = false;
     for (const [ms, x, y, dir, act, atkN, atk, fight, tx, ty, uid] of tr) {
       const ts = ms / 1000, last = e.buf[e.buf.length - 1];
@@ -746,25 +749,31 @@ export class World {
   // Đang dịch chuyển giữa 2 mốc thì chạy, hướng theo đường đi; đứng giữa 2 mốc thì theo động tác người đó báo (đứng / ngồi / chết / bị
   // đánh). Đòn mới (atkN đổi) đánh lại từ khung đầu, đánh hết đòn mới đổi động tác khác.
   updateOther(e, dt) {
-    e.t += dt;
-    const B = e.buf; if (!B.length) return;
+    const B = e.buf; if (!B.length) { e.t += dt; return; }
     // thời điểm vẽ (đồng hồ người đó): bám êm thời điểm nên vẽ (buocVe — không nhảy lùi khi tin tới muộn, không nhảy tới khi tin tới lại)
     // người đó đang đứng yên (2 mốc cuối trùng chỗ — độ mượt bước 1, 13/11 tối): đồng hồ vẽ chạy theo thời gian thật, không dừng ở mốc cuối (lúc đứng yên mốc chỉ tới
     // mỗi 250 ms — trước đồng hồ tụt ~0,2 giây rồi bắt đầu chạy mới đuổi theo); đang chạy thì như cũ (không vẽ quá mốc mới nhất)
-    const Bc = B[B.length - 1], Bt = B[B.length - 2], tinh = !Bt || (Math.abs(Bc.x - Bt.x) < 0.5 && Math.abs(Bc.y - Bt.y) < 0.5), dichVe = this.time - e.off - Math.min(OTHER_DELAY_MAX, e.lag + e.gap + OTHER_DU);
+    const Bc = B[B.length - 1], Bt = B[B.length - 2], tinh = !Bt || (Math.abs(Bc.x - Bt.x) < 0.5 && Math.abs(Bc.y - Bt.y) < 0.5), dichVe = performance.now() / 1000 - e.off - Math.min(OTHER_DELAY_MAX, e.lag + e.gap + OTHER_DU);
     const rt = e.tkb && this._dhBot && e.dhBot === this._dhBot.id ? this._veBot() : (e.vt = buocVe(e.vt, dichVe, tinh && !e.tkb ? Math.max(Bc.ts, dichVe + VE_SAP_HET) : Bc.ts, dt));
     while (B.length > 1 && B[1].ts <= rt) B.shift();
     const a = B[0], b = B[1];
     // bot Tống Kim lên / xuống ngựa đúng lúc vẽ tới mốc đó (soát lần 2 06/11: trước đổi ngay lúc tin tới — ngựa mất trước khi bot vẽ tới chỗ đứng đánh 0,2–0,4 giây)
     if (e.tkb && e.coNgua && a.ngua != null && a.ngua !== !!e.ngua) { e.ngua = a.ngua; e.look = e.ngua ? e.lookNgua : e.lookBo; }
-    let moving = false;
+    let moving = false, tocDoan = 0;
     if (b && rt > a.ts) {
       const k = (rt - a.ts) / (b.ts - a.ts);
       e.x = a.x + (b.x - a.x) * k; e.y = a.y + (b.y - a.y) * k;
-      moving = Math.hypot(b.x - a.x, b.y - a.y) > 2;
+      const dd = Math.hypot(b.x - a.x, (b.y - a.y) * 2);
+      moving = dd > 2;
+      tocDoan = dd / Math.max(0.01, b.ts - a.ts);
       if (moving) e.chayLuc = this.time;
       if (moving) e.dir = dirOf(b.x - a.x, (b.y - a.y) * 2);
     } else { e.x = a.x; e.y = a.y; }
+    // đồng hồ animation bám đồng hồ nội suy (Δrt) + nhịp chân theo tốc độ đoạn thật:
+    // trước e.t chạy dt thật nên nội suy chậm/đứng mà chân vẫn đạp, bot chậm trượt đất ~22%
+    const dRt = e.rtTruoc == null ? dt : Math.max(0, Math.min(0.25, rt - e.rtTruoc));
+    e.rtTruoc = rt;
+    e.t += dRt * (moving ? Math.max(0.75, Math.min(1.15, tocDoan / 135)) : 1);
     e.fight = a.fight;
     if (a.act === "attack" && a.atkN !== e.atkN) { e.atkN = a.atkN; e.attack = a.atk; e.dir = a.dir; e.act = "attack"; e.t = 0; return; }
     if (e.act === "attack" && e.t < (e.tkb && e.atkDur ? e.atkDur : DUR.attack)) return; // bot Tống Kim: độ dài đòn theo tốc đánh của bot (tkbot.js tkTaoBot)
@@ -772,7 +781,12 @@ export class World {
     // dừng ngắn (< GIU_CHAY — giữa 2 mốc gần trùng, tin tới chậm) mà người đó không báo ngồi / chết / bị đánh: giữ động tác chạy, không chớp chạy -> đứng -> chạy
     const giuChay = !moving && !["sit", "die", "hurt"].includes(a.act) && a.act !== "attack" && this.time - (e.chayLuc ?? -9) < GIU_CHAY;
     if (!moving && !giuChay) e.dir = a.dir;
-    this.setAct(e, moving || giuChay ? "run" : ["sit", "die", "hurt"].includes(a.act) ? a.act : "stand");
+    if (e.act === "run") e.phaseRun = e.t;
+    const actMoi = moving || giuChay ? "run" : ["sit", "die", "hurt"].includes(a.act) ? a.act : "stand";
+    const cu = e.act;
+    this.setAct(e, actMoi);
+    // dừng ngắn rồi chạy tiếp: giữ phase chân cũ, không giật về khung đầu
+    if (actMoi === "run" && cu !== "run" && this.time - (e.chayLuc ?? -9) < 0.45 && e.phaseRun != null) e.t = e.phaseRun;
   }
 
   // ---------- cập nhật ----------
@@ -1820,6 +1834,13 @@ export class World {
     const tint = nTT ? nTT.tint : (!other || p.tkb) && this.quaiVC && this.tkNhuom(p) ? this.mobTint(p) : ""; // bot Tống Kim: nhuộm choáng / chậm / độc như quái (giới hạn — tkNhuom)
     let r = jx.draw(ctx, p.look, { act: A, dir: p.dir, t: sw ? p.t % p.swing : p.t, duration: sw ? p.swing : dur, x: p.x, y: p.y - kcZ, alpha: hid ? HIDE_ALPHA : 1, ...(tint ? { loc: tint } : {}), ...(fxSau ? { fxSau } : {}) });
     if (!r && kcN) r = jx.draw(ctx, p.look, { act: fight ? "FightRun" : "NormalRun", dir: p.dir, t: p.t, duration: DUR.run, x: p.x, y: p.y - kcZ, alpha: hid ? HIDE_ALPHA : 1, shadow: false }); // hình nhảy đang tải: tạm hình chạy, không biến mất
+    if (!r) { // sheet động tác hiện tại chưa nạp: vẽ tạm chạy/đứng đã có thay vì mất thân còn mỗi nhãn (Huy báo 00:04 14/12)
+      for (const [a, dd] of [["NormalRun", DUR.run], ["FightRun", DUR.run], ["NormalStand1", DUR.stand[sex]], ["FightStand", DUR.stand[sex]]]) {
+        if (a === A) continue;
+        r = jx.draw(ctx, p.look, { act: a, dir: p.dir, t: p.t, duration: dd, x: p.x, y: p.y - kcZ, alpha: hid ? HIDE_ALPHA : 1, shadow: false, ...(fxSau ? { fxSau } : {}) });
+        if (r) break;
+      }
+    }
     p.top = p.y - kcZ + (r ? Math.max(-150, r.top) : -90);
   }
   drawHeroLabel(ctx, p) {

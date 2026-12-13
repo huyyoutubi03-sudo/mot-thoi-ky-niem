@@ -2,7 +2,7 @@
 // Shim giả lập ctx Canvas2D cho đường vẽ cảnh: gom quad theo lô tối đa 8 texture,
 // GIỮ NGUYÊN thứ tự painter (vật che người, tên trên hết), không sắp xếp lại.
 // Không sửa lối chơi/hình gốc; không có WebGL hoặc mất ngữ cảnh -> trả null để main.js lui Canvas2D.
-const MAX_QUAD = 4096, TEX_TRAN = 512; // trần texture LRU; MAX_TEX động theo GPU (WebGL2 tới 16, WebGL1 8)
+const MAX_QUAD = 4096, TEX_TRAN = 256; // trần texture nguyên tấm (atlas đã gánh khung nhỏ; 512 tấm là ngân sách byte không kiểm soát) // trần texture LRU; MAX_TEX động theo GPU (WebGL2 tới 16, WebGL1 8)
 const ATLAS_CO = 2048, ATLAS_PAD = 2, ATLAS_TRANG_TRAN = 6, ATLAS_KHUNG_TRAN = 384; // atlas đóng gói khung sprite; 384 gồm vòng chân lớn 300–320px, tránh texture riêng cắt lô
 const VS = `attribute vec2 p; attribute vec2 uv; attribute vec4 mau; attribute float tex;
 varying vec2 vUv; varying vec4 vMau; varying float vTex;
@@ -66,7 +66,7 @@ export function taoVeGL(cv2d) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
-  const stats = { quad: 0, flush: 0, drawCall: 0, upload: 0, texDung: 0, khung: 0, atlasQuad: 0, trangAtlas: 0, tintQuad: 0, maxTex: MAX_TEX };
+  const stats = { quad: 0, flush: 0, drawCall: 0, upload: 0, texDung: 0, khung: 0, atlasQuad: 0, trangAtlas: 0, atlasThuHoi: 0, loiGL: 0, tintQuad: 0, maxTex: MAX_TEX };
   const texCache = new Map(); // nguồn -> {tex,w,h,ban} LRU theo thứ tự chèn
   const banCho = new Set(); // canvas động đã đổi (bảng chữ) — nạp lại 1 lần trước lượt flush dùng nó, không nạp mỗi nhãn
   let mat = false, blendDat = null, attribDat = false, texCuoi = null, bufCap = false;
@@ -99,10 +99,11 @@ export function taoVeGL(cv2d) {
     if (!xong) {
       try { gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, nguon); xong = true; } catch { xong = false; }
     }
-    if (xong) stats.upload++;
-    nguon.__glBan = false; nguon.__glVung = null;
+    if (xong) { stats.upload++; nguon.__glBan = false; nguon.__glVung = null; }
+    // nạp lỗi: GIỮ cờ bẩn để lượt vẽ sau nạp lại — xóa cờ là nhãn/chữ stale vĩnh viễn
   }
   function textureCua(nguon, min) {
+    if (nguon.complete === false) return null; // ảnh chưa nạp xong: chờ khung sau, không cache ô trong suốt
     let t = texCache.get(nguon);
     const w = nguon.naturalWidth || nguon.width || 0, h = nguon.naturalHeight || nguon.height || 0;
     if (!w || !h) return null;
@@ -117,7 +118,8 @@ export function taoVeGL(cv2d) {
       const tex = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-      try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, nguon); }
+      try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, nguon);
+        if (gl.getError()) { stats.loiGL++; gl.deleteTexture(tex); return null; } } // nạp lỗi (OOM) không cache texture trong suốt
       catch { gl.deleteTexture(tex); return null; }
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -145,16 +147,39 @@ export function taoVeGL(cv2d) {
   const atlasMap = new WeakMap(); // nguồn -> Map("sx,sy,sw,sh,smooth" -> ô)
   function trangMoi(smooth) {
     const c = document.createElement("canvas"); c.width = ATLAS_CO; c.height = ATLAS_CO; c.__glTrang = true;
-    const tr = { __trang: true, c, g: c.getContext("2d"), tex: null, x: ATLAS_PAD, y: ATLAS_PAD, ke: 0, ban: null, smooth };
+    const tr = { __trang: true, c, g: c.getContext("2d"), tex: null, x: ATLAS_PAD, y: ATLAS_PAD, ke: 0, ban: null, smooth, dungLuc: -1, oList: [] };
     atlasTrang[smooth ? "smooth" : "nearest"].push(tr); stats.trangAtlas++;
     return tr;
   }
+  // Atlas đầy (đông bot nhiều kiểu dáng/động tác): thu hồi trang ít dùng nhất không dùng trong
+  // khung hiện tại và không nằm trong lô chưa flush — xóa ô, gỡ ánh xạ, dùng lại trang/texture.
+  // Trước đây đầy là rơi xuống texture nguyên tấm: hàng trăm sheet nạp/xóa LRU liên tục, thân
+  // nhân vật biến mất trong khi nhãn (1 texture bảng chữ đã nạp) vẫn hiện (Huy báo 00:04 14/12).
+  function thuHoiTrang(smooth) {
+    const ds = atlasTrang[smooth ? "smooth" : "nearest"];
+    let tot = null;
+    for (const tr of ds) {
+      if (tr.dungLuc >= stats.khung || loTex.includes(tr)) continue;
+      if (!tot || tr.dungLuc < tot.dungLuc) tot = tr;
+    }
+    if (!tot) return null;
+    for (const o of tot.oList) if (o.map.get(o.khoa) === o) o.map.delete(o.khoa);
+    tot.oList.length = 0;
+    tot.g.clearRect(0, 0, ATLAS_CO, ATLAS_CO);
+    tot.x = ATLAS_PAD; tot.y = ATLAS_PAD; tot.ke = 0;
+    tot.ban = [0, 0, ATLAS_CO, ATLAS_CO];
+    stats.atlasThuHoi++;
+    return tot;
+  }
   function dongGoi(nguon, sx, sy, sw, sh, smooth) {
-    if (sw > ATLAS_KHUNG_TRAN || sh > ATLAS_KHUNG_TRAN || nguon.__glBan || nguon.__glVung || nguon.__glTrang) return null;
+    if (sw > ATLAS_KHUNG_TRAN || sh > ATLAS_KHUNG_TRAN || nguon.__glDong || nguon.__glBan || nguon.__glVung || nguon.__glTrang) return null;
+    if (nguon.complete === false) return null; // sheet chưa nạp xong: không đóng ô trong suốt vào atlas vĩnh viễn
+    const iw = nguon.naturalWidth || nguon.width || 0, ih = nguon.naturalHeight || nguon.height || 0;
+    if (sx < 0 || sy < 0 || sx + sw > iw || sy + sh > ih) return null;
     let m = atlasMap.get(nguon);
     if (!m) { m = new Map(); atlasMap.set(nguon, m); }
     const khoa = sx + "," + sy + "," + sw + "," + sh + "," + (smooth ? 1 : 0);
-    const co = m.get(khoa); if (co) return co;
+    const co = m.get(khoa); if (co) { co.tr.dungLuc = stats.khung; return co; }
     const w = sw + ATLAS_PAD * 2, h = sh + ATLAS_PAD * 2;
     let tr = null, px = 0, py = 0;
     for (const t of atlasTrang[smooth ? "smooth" : "nearest"]) {
@@ -163,8 +188,13 @@ export function taoVeGL(cv2d) {
       if (y + h <= ATLAS_CO - ATLAS_PAD) { tr = t; px = x; py = y; t.x = x + w + ATLAS_PAD; t.ke = Math.max(ke, h); t.y = y; break; }
     }
     if (!tr) {
-      if (atlasTrang[smooth ? "smooth" : "nearest"].length >= ATLAS_TRANG_TRAN) return null;
-      tr = trangMoi(smooth); px = tr.x; py = tr.y; tr.x += w + ATLAS_PAD; tr.ke = h;
+      if (atlasTrang[smooth ? "smooth" : "nearest"].length < ATLAS_TRANG_TRAN) {
+        tr = trangMoi(smooth); px = tr.x; py = tr.y; tr.x += w + ATLAS_PAD; tr.ke = h;
+      } else {
+        tr = thuHoiTrang(smooth);
+        if (!tr) return null; // mọi trang đang dùng trong khung này: khung sau thu hồi được
+        px = tr.x; py = tr.y; tr.x += w + ATLAS_PAD; tr.ke = h;
+      }
     }
     const g = tr.g, dx = px + ATLAS_PAD, dy = py + ATLAS_PAD;
     try {
@@ -177,21 +207,26 @@ export function taoVeGL(cv2d) {
     } catch { return null; }
     const v = tr.ban;
     tr.ban = v ? [Math.min(v[0], px), Math.min(v[1], py), Math.max(v[2], px + w), Math.max(v[3], py + h)] : [px, py, px + w, py + h];
-    const o = { tr, x: dx, y: dy, w: sw, h: sh };
+    const o = { tr, x: dx, y: dy, w: sw, h: sh, map: m, khoa };
     m.set(khoa, o);
+    tr.oList.push(o);
+    tr.dungLuc = stats.khung;
     return o;
   }
   function napTrang(tr) {
     if (!tr.tex) {
-      tr.tex = gl.createTexture();
-      gl.bindTexture(gl.TEXTURE_2D, tr.tex);
+      const tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, tr.c);
+      try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, tr.c);
+        if (gl.getError()) { stats.loiGL++; gl.deleteTexture(tex); tr.ban = [0, 0, ATLAS_CO, ATLAS_CO]; return trang; } }
+      catch { gl.deleteTexture(tex); tr.ban = [0, 0, ATLAS_CO, ATLAS_CO]; return trang; } // giữ bẩn, khung sau thử lại
       const loc2 = tr.smooth ? gl.LINEAR : gl.NEAREST;
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, loc2);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, loc2);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      tr.tex = tex;
       stats.upload++; tr.ban = null;
       return tr.tex;
     }
@@ -204,9 +239,9 @@ export function taoVeGL(cv2d) {
         banCtx.clearRect(0, 0, banCv.width, banCv.height);
         banCtx.drawImage(tr.c, x, y, banCv.width, banCv.height, 0, 0, banCv.width, banCv.height);
         gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, banCv);
-        stats.upload++;
-      } catch {}
-      tr.ban = null;
+        if (gl.getError()) { stats.loiGL++; tr.ban = [0, 0, ATLAS_CO, ATLAS_CO]; }
+        else { stats.upload++; tr.ban = null; }
+      } catch { tr.ban = [0, 0, ATLAS_CO, ATLAS_CO]; } // nạp vùng lỗi: nạp lại cả trang khung sau, không mất khung vĩnh viễn
     }
     return tr.tex;
   }
@@ -325,7 +360,7 @@ export function taoVeGL(cv2d) {
     scale(x, y) { S.m = hop(S.m, { a: x, b: 0, c: 0, d: y, e: 0, f: 0 }); },
     rotate(r) { const c = Math.cos(r), s = Math.sin(r); S.m = hop(S.m, { a: c, b: s, c: -s, d: c, e: 0, f: 0 }); },
     drawImage(nguon, a, b, c, d, e, f, g, h) {
-      if (!nguon || mat) return;
+      if (!nguon || mat || nguon.complete === false) return;
       const iw = nguon.naturalWidth || nguon.width || 0, ih = nguon.naturalHeight || nguon.height || 0;
       if (!iw || !ih) return;
       let sx = 0, sy = 0, sw = iw, sh = ih, dx, dy, dw, dh;
