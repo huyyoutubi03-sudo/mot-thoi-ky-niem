@@ -45,18 +45,14 @@ export const ItemDB = {
   load() {
     // vat-pham.json (cong-cu/dung-tap-hoa.js): Thổ Địa Phù + hàng Tạp hóa Ba Lăng (shops[38] = [{ k, gia, s }]); thuốc: shops[39] = [khóa]
     return (this._p = this._p || Promise.all([json(BASE + "items.json"), json("assets/data/do-goc.json"), json("assets/data/attr.json"), json("assets/data/thuoc.json"), json("assets/data/vat-pham.json").catch(() => ({ items: {}, shops: {} })),
-      json("assets/data/ky-tran-cac.json").catch(() => ({ items: {}, the: [], buff: {} })),
-      json("assets/data/do-hoang-kim.json").catch(() => ({ items: {} }))]).then(([p, g, attr, th, vp, ktc, hk]) => {
+      json("assets/data/ky-tran-cac.json").catch(() => ({ items: {}, the: [], buff: {} }))]).then(([p, g, attr, th, vp, ktc]) => {
       this.pack = p; this.by = new Map(p.items.map((x) => [x.k, x]));
-      for (const x of p.items) x.c = [1, 1]; // Huy lệnh 27/11/2026: mọi trang bị chỉ chiếm 1 ô trong hành trang (lưới 6×10 giữ nguyên 60 ô) — mọi chỗ vẽ lưới client đều đọc x.c; thuốc / phù / Kỳ Trân Các không nằm trong p.items nên giữ nguyên
       for (const [k, x] of Object.entries(th.items)) this.by.set(k, { ...x, k, thuoc: 1 });
       for (const [k, x] of Object.entries(vp.items)) this.by.set(k, { ...x, k });
       // Kỳ Trân Các (anh 27/10 — cong-cu/dung-ky-tran-cac.js): món (ktc: 1, dung = công dụng | null) + thẻ hàng (Xu) + trạng thái vật phẩm
       for (const [k, x] of Object.entries(ktc.items)) this.by.set(k, { ...x, k, tuKtc: 1 }); // tuKtc: món của bảng Kỳ Trân Các (cả thuốc trong lễ bao) — windows.js _khongBan
       this.ktc = { the: ktc.the || [], buff: ktc.buff || {}, bua: ktc.bua || { hieu: {}, mon: {} } };
       this.goc = g.items; this.serDmg = attr.serDmg || {}; this.shops = { ...th.shops, ...vp.shops };
-      // Đồ Hoàng Kim (P3 — THIET-KE.md §2.3): bảng sinh sẵn lúc build dữ liệu (cong-cu/sinh-do-hoang-kim.mjs) — gộp vào goc + by (pack lồng trong từng món); tên vàng qua gr "hkmp" (GROUP_COL sẵn có)
-      for (const [k, v] of Object.entries(hk.items || {})) { const { pack, ...gg } = v; this.goc[k] = gg; if (pack) this.by.set(k, { ...pack, k, c: [1, 1] }); }
       // cửa hàng phúc duyên (Thần bí Thương Nhân Liễu Ất — Sale 93 của client; giá = điểm phúc duyên — anh 31/10 khuya lần 2): GW.openShop(93, "pd")
       if (ktc.phucDuyen && ktc.phucDuyen.length) this.shops[93] = ktc.phucDuyen.map((o) => ({ k: o.k, gia: o.gia }));
       return p;
@@ -100,9 +96,6 @@ export function soKich(hero, slot, it) {
 }
 // dòng i (0 = dòng 1) có tác dụng: dòng 1, 3, 5 luôn có; dòng ẩn thứ j (dòng 2, 4, 6) khi j < số lần được kích
 export const coTacDung = (i, kich) => i % 2 === 0 || (i - 1) / 2 < kich;
-// boDoSang (vòng sáng kiểu bộ đồ) đã BỎ hẳn theo lệnh Huy 23:06 01/12/2026 — lớp sáng
-// lấy màu hệ phái (_hePhai ở world.js, hePhai ở may-chu/do.js). soKich/coTacDung
-// bên dưới vẫn dùng cho chuỗi kích dòng ẩn, không đụng.
 // Tống Kim (anh 06/11 — đặc tả đợt 2): trạng thái vật phẩm chỉ có tác dụng trong chiến trường (World.bonus bỏ qua ngoài trận; máy chủ cũng xóa khi rời
 // trận). Bản dự phòng khi ky-tran-cac.json chưa có — dòng thuộc tính đúng chiêu trạng thái client (settings\skills.txt): hoàn 488 / 493 / 473 / 487 /
 // 479 / 496, Chiến cổ 491, Lệnh Bài 492 (3 phút; Chiến cổ / Lệnh Bài cho cả người cùng phe đứng gần — tongkim.js dungDoi)
@@ -149,7 +142,7 @@ export function giaSua(it, L = { gia: 50, dong: 16 }) {
 export function canWear(hero, it) {
   if (isPotion(it)) return true;
   const g = ItemDB.base(it.k);
-  if ((hero.lvl || 1) < (g.lv || 1)) return false; // yêu cầu trùng sinh đã gỡ 13/12/2026
+  if ((hero.lvl || 1) < (g.lv || 1) || g.reborn) return false;
   if (g.sex && g.sex !== hero.sex) return false;
   if (g.str || g.dex) { const c = diemCo(hero); if ((g.str && c.str < g.str) || (g.dex && c.dex < g.dex)) return false; }
   return true;

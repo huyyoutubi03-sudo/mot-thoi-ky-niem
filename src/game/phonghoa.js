@@ -51,7 +51,7 @@ export const PhongHoa = {
 
   capNhat(p) {
     if (!this.w || !this.D) return;
-    if (!p || p.khong) { this.p = p; return this.roi(p && p.khong ? "Ngươi chưa báo danh trận này — về Biện Kinh đi, đừng đứng đây." : "Trận Phong Hỏa Liên Thành kết thúc rồi."); }
+    if (!p || p.khong) { this.p = p; return this.roi(p && p.khong ? "Ngươi chưa báo danh trận này — mời về Biện Kinh." : "Trận Phong Hỏa Liên Thành đã kết thúc."); }
     if (this.p && this.p.u === p.u && p.gio < this.p.gio) return;
     this.lech = p.gio - Date.now();
     if (this.p && this.p.u !== p.u) { this.spec = null; this.hpSv.clear(); }
@@ -186,7 +186,7 @@ export const PhongHoa = {
     if (t - this.songLuc >= SONG_MS) { this.songLuc = t; Net.wsGui({ t: "phAn", an: document.hidden ? 1 : 0 }); }
     if (!this.laTo()) return this.xin();
     const P = this.p;
-    if (P.ket && P.ra && this.gioSv() >= P.ra) return this.roi("Trận kết thúc rồi — về Biện Kinh đi.");
+    if (P.ket && P.ra && this.gioSv() >= P.ra) return this.roi("Trận đã kết thúc — mời về Biện Kinh.");
     if (P.pha === "bd") this.chan(t);
     if (t - this.datLuc >= DAT_MS) this.dat();
     for (const m of this.mob.values()) if (m.alive && m.duDoan) w.kill(m);
@@ -232,7 +232,7 @@ export const PhongHoa = {
     if (!dt && this.api && this.api.duoiMM && tl - (this.mmLuc || 0) > 300) { this.mmLuc = tl; const y = Math.round(this.api.duoiMM()) + 6; if (y > 6 && this.mmY !== y) { this.mmY = y; this.el.style.top = y + "px"; } }
     if (dt && this.mmY) { this.mmY = 0; this.el.style.top = ""; }
     if (this.el.dataset.sig !== out) { this.el.dataset.sig = out; this.el.style.display = ""; this.el.innerHTML = out; }
-    // bảng kết quả lúc xong trận (bấm Đóng để ẩn)
+    // bảng kết quả lúc xong trận (bấm × để ẩn)
     if (!p.ket || !p.bang) return;
     if (!this.kq) {
       this.kq = document.createElement("div"); this.kq.id = "phkq"; document.body.appendChild(this.kq);
@@ -243,7 +243,7 @@ export const PhongHoa = {
     const sig = p.u + "|" + p.ket + "|" + p.bang.length;
     if (this.kq.dataset.sig === sig) { if (this.kq.style.display === "none") this.kq.style.display = ""; return; }
     this.kq.dataset.sig = sig; this.kq.style.display = "";
-    this.kq.innerHTML = `<div class="tt">Phong Hỏa Liên Thành — ${p.ket === "thang" ? "thủ thành thành công" : p.ket === "huy" ? "trận đã hủy" : "thủ thành thất bại"}<span class="x">Đóng</span></div>`
+    this.kq.innerHTML = `<div class="tt">Phong Hỏa Liên Thành — ${p.ket === "thang" ? "thủ thành thành công" : p.ket === "huy" ? "trận đã hủy" : "thủ thành thất bại"}<span class="x">×</span></div>`
       + `<div class="ly">${esc(p.lyDo || "")}</div><table><tr><th>Nhân vật</th><th>Hạ</th><th>Kinh nghiệm trong trận</th><th>Thưởng thắng trận</th></tr>`
       + p.bang.map(([n, g, k, t]) => `<tr${n === ten ? ' class="toi"' : ""}><td>${esc(n)}</td><td>${g}</td><td>${vn(k)}</td><td>${t ? vn(t) : "—"}</td></tr>`).join("") + `</table>`;
   },
@@ -253,7 +253,7 @@ export const PhongHoa = {
     const w = this.w, p = w.player, D = this.D; if (t - this.chanLuc < CHAN_MS || !D.chan) return;
     for (let r = 0; r < D.chan.length; r++) for (const [x, y] of D.chan[r]) if (ldist(p.x, p.y, x, y) <= CHAN_R) {
       this.chanLuc = t; p.x = D.chanVe[r][0]; p.y = D.chanVe[r][1]; p.path = null; p.target = null; w.holdMove = false;
-      if (this.api) this.api.msg("Trước khi khai chiến, tướng sĩ trong thành đợi lệnh, chuẩn bị nghênh địch! Đứng yên đấy, đừng chạy lung tung.");
+      if (this.api) this.api.msg("Trước khi khai chiến các tướng sĩ trong thành đợi lệnh, chuẩn bị nghênh địch!");
       return;
     }
   },

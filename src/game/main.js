@@ -15,11 +15,7 @@ import { DoCongCu } from "./do-cong-cu.js"; // dò công cụ tự động bên 
 import { UiWins } from "./uiwin.js";
 import { GameWindows } from "./windows.js";
 import { Hotkeys } from "./hotkeys.js";
-import { taoThuongDe, TDH } from "./thuong-de.js"; // camera góc thượng đế + ghi hình — chỉ acc test1 (Huy 26/11)
-import { taoTangHinh } from "./tang-hinh.js"; // tàng hình — chỉ acc test1/test2 (Huy 27/11)
-import { taoChiHuy } from "./chi-huy.js"; // bảng chỉ huy tổ đội Tống Kim — chỉ acc test1/test2 (Huy 27/11)
 import { FxPack } from "./fx.js";
-import { ThichNghi } from "./thich-nghi.js"; // bo dieu khien tu thich nghi: mac dinh che do bong (khong tac dong num) cho toi khi hieu chuan dat — xem BAO-CAO-FIXES.md muc 2
 import { RoiPack } from "./roi.js";
 import { ItemDB, looksOf, syncRanged, isPotion, isPhu, benMax, benCua, weaponKind, laVatTk, laHoan } from "./itemdb.js";
 import { NpcDialog, setTextColors, richText } from "./npcdlg.js";
@@ -28,7 +24,6 @@ import { Net } from "./net.js";
 import { fmtMoney } from "./money.js";
 import { chuanAuto, oTrong, coCho, hopLoc } from "./auto.js";
 import { TroThu } from "./trothu.js";
-import { AutoNhanh } from "./auto-nhanh.js"; // bảng Auto nhanh: 6 công tắc to đọc / ghi cài đặt Trợ Thủ (anh 25/11)
 import { HuongDan } from "./huongdan.js"; // Hướng dẫn hoạt động: lịch, giờ, yêu cầu, tra cứu (anh 05/11)
 import { TanThu } from "./tanthu.js"; // chỉ đường tân thủ từng bước trong bảng Nhiệm vụ (anh 10/11)
 import { NhomZalo } from "./nhomzalo.js"; // khung mã QR nhóm Zalo (anh 09/11)
@@ -39,7 +34,7 @@ import { KhoaAnToan, gioNgay } from "./khoaantoan.js";
 import { datXemNguon } from "./itemtip.js"; // nguồn gốc món: chỉ quản trị thấy trong ô xem món (anh 18/11 tối) // Khóa an toàn: mật khẩu cấp 2 + tự đổi mật khẩu đăng nhập (anh 10/11 "Duyệt hết a")
 import { VoCongPack, kindOf, isHeal, suaVoCong, auraGhep, KC_ID } from "./vocong.js";
 import { ZoneLoading } from "./loading.js";
-import { dungDangNhap, dungManCho, dungTrongGame, TIN_VAO, KY_NGAN, kyChuan, voKy, loiChao } from "./an-ky.js"; // ấn ký bản gốc: logo + chữ ký + cảnh báo bản nhái (anh 11/11)
+import { dungDangNhap, dungManCho, dungTrongGame, TIN_VAO, KY_NGAN, kyChuan, voKy, loiChao } from "./an-ky.js"; // ấn ký bản gốc: logo + chữ ký Heo Búy + cảnh báo bản nhái (anh 11/11)
 import { datMocNhan, datCocDao, MocNhanPanel } from "./mocnhan.js";
 import { dangKy as dangKySW, taiTruoc } from "./tai-truoc.js";
 import { DienThoai } from "./dienthoai.js";
@@ -58,7 +53,6 @@ import { TongKim, laZoneTk } from "./tongkim.js"; // Tống Kim bãi thử — b
 import { LoiDai, laLd } from "./loidai.js"; // Lôi Đài Công Bình Tử (anh 15/11 — THIET-KE-LOI-DAI.md đợt 1): sân = vùng 2091–2095 (bản đồ c209), PvP theo đường Tống Kim, thanh tỉ số, kết quả
 import { DuaNgua, laDn, phanMau } from "./duangua.js"; // Truy Phong Đại Loạn Đấu — đua ngựa (anh 16/11 — may-chu/dua-ngua.js): đường đua 863, thanh đua, ô đạo cụ 1–3, hộp / bẫy, tốc cố định
 import { moPoster, posterAnHomNay } from "./poster.js"; // poster sự kiện lúc vào game (anh 17/11 — Báo Đáp Ân Sư)
-import * as CapNhat from "./cap-nhat.js"; // bảng "Vừa cập nhật những gì" ở màn chờ / đăng nhập (Huy 09:43 27/11/2026)
 let posterDa = false; // đã xét hiện poster ở trang này (mỗi lần tải trang / đăng nhập 1 lần)
 
 const $ = (s) => document.querySelector(s);
@@ -67,16 +61,16 @@ const SLOT_N = 3, SLOT_PTR = "vlidle.slot"; // ô đang chọn: nhớ theo máy
 // cài đặt của máy (không theo nhân vật)
 // bright / music / sound: thanh trượt 0..100 của cửa sổ Tùy chọn (50 = độ sáng gốc; nhạc 45, tiếng 70 = mặc định của audio.js)
 // showName / showLife: phím F7 / F8 của client (hiện tên / thanh máu trên đầu nhân vật)
-const SETTINGS_KEY = "vlidle.settings", SETTINGS_DEF = { mobShadow: true, bright: 50, music: 45, sound: 70, showName: true, showLife: true, muted: false, hieuUngNguoi: true, nguoiHien: -1, anSap: false, hieuUngTK: 2 }; // chặng A (H2): 2 = tự động theo bậc thích ứng // nguoiHien / anSap: ẩn bớt người chơi khác / sạp hàng (Trợ Thủ → Khác — anh 11/11, world.js nguoiHien)
+const SETTINGS_KEY = "vlidle.settings", SETTINGS_DEF = { mobShadow: true, bright: 50, music: 45, sound: 70, showName: true, showLife: false, muted: false, hieuUngNguoi: true, nguoiHien: -1, anSap: false }; // nguoiHien / anSap: ẩn bớt người chơi khác / sạp hàng (Trợ Thủ → Khác — anh 11/11, world.js nguoiHien)
 // gói 1 server (assets/server.json — tools/build-server-packs.mjs) chỉ hiện đúng server đó (P.only)
 // id 1 = gói luật Đồ xanh; khai mở lại thành S2 (anh 10/11: "giờ anh mở S2, S1 không cần nữa … người chơi sẽ cày lại từ đầu" — giữ luật S1,
 // giữ tài khoản, nhân vật mới) -> chỉ đổi tên hiện ra, không đổi id (id 2 là gói Hoàng Kim môn phái chưa dựng)
 const SERVERS = [
-  { id: 1, n: "Chiến 01" },
+  { id: 1, n: "S2 · Đồ xanh", d: "Chỉ đồ xanh thuần + ngựa cổ điển tới Siêu Quang. Lối chơi nguyên bản." },
   { id: 2, n: "S2 · Hoàng Kim môn phái", d: "Thêm đồ Hoàng Kim môn phái, An Bang, Định Quốc…, Bạch Kim môn phái." },
   { id: 3, n: "S3 · Tất cả", d: "Mọi trang bị của client: Thanh Câu, Kim Ô, Bạch Hổ, Xích Lân…, ngựa mới." },
 ];
-// tên máy chủ do máy chủ báo (anh 12/11: 2 máy chung mã — S1 Mot Thoi Ky Niem / S2 Mot Thoi Ky Niem; may-chu/api.js VL_TEN_MAY): trang-thai
+// tên máy chủ do máy chủ báo (anh 12/11: 2 máy chung mã — S1 chanlong.duckdns.org / S2 s343clgt.duckdns.org; may-chu/api.js VL_TEN_MAY): trang-thai
 // ở màn đăng nhập, Net.me.sv sau khi đăng nhập -> đổi tên thẻ máy chủ cùng mã (màn đăng nhập, chọn nhân vật, chọn máy chủ, bảng nhân vật)
 function tenMay(sv) {
   const s = sv && sv.name && SERVERS.find((x) => x.id === sv.server);
@@ -97,57 +91,44 @@ function show(id) { $$(".screen").forEach((s) => s.classList.toggle("on", s.id =
 
 // chống sao chép (anh 10/11 — có người chép nguyên game đem lên chỗ khác): bản này chỉ chạy ở tên miền của máy chủ (so mã băm) + máy thử / mạng LAN
 const bam32 = (s) => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h; };
-// mã băm: Mot Thoi Ky Niem (máy chủ S2), Mot Thoi Ky Niem (máy chủ S1 — anh 12/11, máy AWS thứ 2 chạy song song; thêm cùng lúc net.js mienMay +
+// mã băm: s343clgt.duckdns.org (máy chủ S2), chanlong.duckdns.org (máy chủ S1 — anh 12/11, máy AWS thứ 2 chạy song song; thêm cùng lúc net.js mienMay +
 // world.js NHA_GIO)
-const mienDung = () => true;
-// Phien theo TAB (lenh Huy 01/12/2026, nhac lai + mo rong 02/12/2026:
-// dong tab / dong app / dong trinh duyet roi mo lai thi phai thay form
-// dang nhap, go lai tai khoan + mat khau — ap dung ca 3 ben web / APK /
-// exe). Cookie phien vl_phien cua may chu van 30 ngay, nhung trang chi
-// tu vao thang khi TAB NAY da dang nhap bang tay trong luot mo nay
-// (dau sessionStorage, song theo tab: tai lai trang thi con, dong tab
-// thi mat; tab moi / cua so moi / process moi deu khong co dau).
-// Luot mo hien tai van giu: tai lai trang, co che tu tai lai vao dung
-// nhan vat (vl_vaoLai), chuyen nen roi mo lai ngay khi process con song.
-const PHIEN_TAB = "vl_phien_tab";
-function tabDaDangNhap() { try { return sessionStorage.getItem(PHIEN_TAB) === "1"; } catch { return false; } }
-function danhDauTabDaDangNhap() { try { sessionStorage.setItem(PHIEN_TAB, "1"); } catch {} }
-function xoaDauTabDangNhap() { try { sessionStorage.removeItem(PHIEN_TAB); } catch {} }
+const mienDung = (h) => true; // ngoại lệ vận hành: gỡ khóa tên miền gốc
 async function boot() {
-  loiChao(); // chủ server: da go kiem tra an ky / ten mien ban goc
-  P.dx = "Chien Vo Lam Xua"; // dấu riêng của bản Chiến Võ Lâm Xưa: bản chép nào có chuỗi này là chép từ máy chủ của chủ server
+  if (!mienDung(location.hostname)) { // thông báo có đường link bấm được (rà soát lượt 60: chữ thường không chạm / chép được trên điện thoại)
+    const m = $("#load-msg"), a = document.createElement("a");
+    m.textContent = "Bản game này không chính thức — vào chơi tại ";
+    a.href = "https://s343clgt.duckdns.org"; a.textContent = "s343clgt.duckdns.org"; a.style.cssText = "color:#ffd36b;text-decoration:underline;user-select:text;-webkit-user-select:text";
+    m.append(a); return;
+  }
+  loiChao(); // ấn ký bản gốc bị sửa: dừng (an-ky.js)
+  P.dx = "DX·S2·5630e77e"; // dấu riêng của bản gốc (README lượt 60): bản chép nào có chuỗi này là chép từ máy chủ của anh
   dangKySW(); // service worker: giữ file assets/ đã tải trong trình duyệt (src/sw.js — anh 28/10)
   // chống sao chép (anh 10/11 lượt 61 — "nchung em làm sao ngta k còn copy của anh là dc"): ĐĂNG NHẬP TRƯỚC, TẢI KHO SAU — máy chủ chỉ phát assets/
   // (hình, tiếng, bảng dữ liệu) cho người đã đăng nhập (may-chu/khoa-tai-nguyen.js); màn đăng nhập chỉ cần assets/server.json (tên máy chủ),
-  // ảnh nền, phông chữ (công khai). Cookie phiên còn hạn VÀ tab này đã
-  // đăng nhập bằng tay trong lượt mở này thì vào thẳng: tải kho rồi màn
-  // chọn nhân vật như cũ; tab mới thì hiện form đăng nhập (xem PHIEN_TAB).
+  // ảnh nền, phông chữ (công khai). Cookie phiên còn hạn thì vào thẳng: tải kho rồi màn chọn nhân vật như cũ
   const pack = await fetch("assets/server.json").then((r) => (r.ok ? r.json() : null)).catch(() => null);
   P.only = (pack && pack.server) || null;
   Net.onLost = kicked;
   let ok;
-  try { ok = await Net.check(); } catch (e) { return loginScreen("Không vào được máy chủ. Máy chủ không trả lời: " + e.message); }
-  // Cookie còn hạn nhưng tab mới (không có dấu) -> hiện form đăng nhập,
-  // không tự vào. Chỉ tab đã đăng nhập bằng tay trong lượt mở này mới
-  // được vào thẳng (kể cả tải lại trang).
-  if (ok && tabDaDangNhap()) vaoSauDangNhap(); else loginScreen();
+  try { ok = await Net.check(); } catch (e) { return loginScreen("Không vào được máy chủ: " + e.message); }
+  if (ok) vaoSauDangNhap(); else loginScreen();
 }
 // tải kho 1 lần mỗi trang (đăng xuất / đăng nhập lại không tải lại) rồi màn đổi mật khẩu / chọn nhân vật
 let khoTai = null;
 const taiKho = () => khoTai || (khoTai = taiKhoThat().catch((e) => { khoTai = null; throw e; }));
 async function vaoSauDangNhap() {
-  try { await taiKho(); } catch (e) { return fail(new Error("Tải kho hỏng: " + e.message), () => vaoSauDangNhap()); } // PA-2: nut Thu lai goi lai dung buoc tai kho (taiKho() tu dat lai khoTai = null khi hong)
-  dongBoCo(); // PA-5: lay co tinh nang 1 lan sau dang nhap, khong chan man chon nhan vat
+  try { await taiKho(); } catch (e) { return fail(new Error("Lỗi tải kho: " + e.message)); }
   sauDangNhap();
 }
 async function taiKhoThat() {
   const msg = (s) => ($("#load-msg").textContent = s);
   const j = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(u + " " + r.status); return r.json(); });
   // tải kho hình: cùng màn chờ với đổi bản đồ (anh 27/10 "đồng bộ") — thanh tải theo số kho đã tải xong
-  const L = LOADING.start(null, "Đang tải kho hình… Đứng yên đấy!");
+  const L = LOADING.start(null, "Đang tải kho hình…");
   try {
-    msg("Đang tải kho hình… Đứng yên đấy!");
-    const [jx, npc, maps, mons, chr, skills, audio, ui, hud, win, mobstats, fx, revive, maplist, full, npcDlg, skIcons, mapNpcs, skillTip, pack, , roi, vc, vatBanDo, trangThai, npcThem, pldData, satData, vaData, ttData, lkData, tinData, bcData, btgData, phData, cnData] = await Promise.all([
+    msg("Đang tải kho hình…");
+    const [jx, npc, maps, mons, chr, skills, audio, ui, hud, win, mobstats, fx, revive, maplist, full, npcDlg, skIcons, mapNpcs, skillTip, pack, , roi, vc, vatBanDo, trangThai, npcThem, pldData, satData, vaData, ttData, lkData, tinData, bcData, btgData, phData] = await Promise.all([
       JxChar.load("assets/web/jxchar/"), NpcPack.load("assets/web/npc/"), j("assets/web/map/map.json"),
       j("assets/data/monsters.json"), j("assets/data/char.json"), j("assets/web/skill/skills.json"), GameAudio.load(), j("assets/ui/ui.json"), Hud.load(), UiWins.load(),
       j("assets/data/mobstats.json"), // chỉ số quái theo cấp — chạy script cấp quái của client (tools/build-mob-stats.mjs)
@@ -175,29 +156,16 @@ async function taiKhoThat() {
       j("assets/ui/bieu-cam.json").catch(() => null), // biểu cảm chat như client (cong-cu/dung-bieu-cam.mjs — anh 31/10)
       j("assets/data/boss-tg.json").catch(() => null), // boss thế giới: danh sách Boss Hoàng Kim (cong-cu/dung-boss-tg.mjs — thẻ Boss TG của công cụ thử)
       j("assets/data/phong-hoa.json").catch(() => null), // Phong Hỏa Liên Thành: 3 đường, chỗ sinh quân, đại doanh (cong-cu/dung-phong-hoa.mjs — anh 04/11)
-      CapNhat.napCapNhat().catch(() => null), // bảng "Vừa cập nhật những gì" (màn đăng nhập + mục đầu Tin cập nhật — Huy 27/11; dùng chung lượt tải đã cache)
     ].map((p) => L.track(p, 1)));
     if (npcThem && npcDlg) Object.assign(npcDlg.scripts, npcThem.scripts || {});
-    const tinDs = (tinData && tinData.tin) || []; const tinCn = CapNhat.mucThanhTin(cnData); if (tinCn) tinDs.unshift(tinCn); // mục đầu Tin cập nhật = bảng cập nhật (mở lại trong game)
-    themXaPhuTayTuy(npcDlg); themLeQuan(npcDlg); themBaoDapAnSu(npcDlg); themKhamNam(npcDlg); themBauCua(npcDlg); themThuyenPhu(npcDlg);
+    themXaPhuTayTuy(npcDlg); themLeQuan(npcDlg);
     BieuCam.nap(bcData);
     P.bossTg = btgData;
     P.phongHoa = phData; PhongHoa.D = phData;
     if (full) mergeFullMaps(maps, hud, full);
     if (skillTip) setTextColors(skillTip.colors); // tên màu <color=…> của chữ client = bảng màu engine
-    Object.assign(P, { jx, npc, maps, mons: mons.mons, reach: mons.reach, chr, only: (pack && pack.server) || null, factions: skills.factions, skillDb: noiCapChieu(suaVoCong(skills.skills)),skillIcon: skIcons.skills, skillTip, npcDlg, mapNpcs, vatBanDo, trangThai, npcThem, pld: pldData, satThu: satData, vuotAi: vaData, tayTuy: ttData, luyenKy: (lkData && lkData.ky) || {}, tin: tinDs, ungHo: (tinData && tinData.ungHo) || null, audio, ui, hud, win, mobstats, fx, roi, vc, revive, maplist, settings: loadSettings(), dev: { speed: 1 } });
+    Object.assign(P, { jx, npc, maps, mons: mons.mons, reach: mons.reach, chr, only: (pack && pack.server) || null, factions: skills.factions, skillDb: noiCapChieu(suaVoCong(skills.skills)),skillIcon: skIcons.skills, skillTip, npcDlg, mapNpcs, vatBanDo, trangThai, npcThem, pld: pldData, satThu: satData, vuotAi: vaData, tayTuy: ttData, luyenKy: (lkData && lkData.ky) || {}, tin: (tinData && tinData.tin) || [], ungHo: (tinData && tinData.ungHo) || null, audio, ui, hud, win, mobstats, fx, roi, vc, revive, maplist, settings: loadSettings(), dev: { speed: 1 } });
     datLuyen(P.skillDb, P.factions); // chiêu luyện (sách 90 / 120 có cờ luyện) — rules.js LUYEN
-    // Bản đồ thế giới (hud.js setTheGioi — nút WorldMapBtn): TẤT CẢ 60 bãi — tên, cấp, loại, rect + region gốc của client, ảnh mini có sẵn.
-    // Không bịa địa danh; bãi trùng khóa bản đồ / trùng điểm neo vẫn đưa đủ (hud.js gom nhóm, bấm lặp xem hết), không lấy 1 mục đầu tiên.
-    {
-      const ds = [];
-      for (const z of maps.zones) {
-        const m = maps.maps[z.map], c = m && m.client, info = hud.M.minimap.maps[z.map];
-        if (!c || !c.rect || !info) continue;
-        ds.push({ id: z.id, n: z.n, map: z.map, lo: z.lo ?? null, hi: z.hi ?? null, kind: z.kind, rect: c.rect, region: c.region || null, file: info.file, dong: /động|Quật/.test(z.n) || /山洞/.test(c.path || "") });
-      }
-      hud.setTheGioi(ds);
-    }
     P.audio.setVolume("music", P.settings.music / 100); P.audio.setVolume("sfx", P.settings.sound / 100); if (P.settings.muted) P.audio.setMuted(true); applyBright();
     // con trỏ chuột của client (assets/ui/hud/cursor) cho cả trang; trên quái đổi sang con trỏ tấn công
     document.documentElement.style.setProperty("--jxcur", P.hud.cursorCss(0));
@@ -224,30 +192,13 @@ async function taiKhoThat() {
   // đó đứng trong 1200 quanh mình
   Net.wsNghe("chieu", (m) => {
     const w = world; if (!w || P.settings.hieuUngNguoi === false || !hero || m.ten === hero.name) return;
-    const hien = w.nguoiHien(); if (hien && !hien.has(m.ten)) return; // người đang ẩn (Trợ Thủ → Khác — anh 11/11): không vẽ chiêu của họ / phân thân của họ (giữ cửa ẩn TRƯỚC khi dựng gốc dự phòng)
-    { const s = P.skillDb && P.skillDb[m.id], kd = s ? kindOf(s, P.skillDb) : null; if (kd === "attack" || kd === "curse") { if (w.ghiDanhMinh) w.ghiDanhMinh(m.ten); } if (w.anHieuUngNguoi() && kd !== "buff") return; } // chặng A (H2): ẩn hiệu ứng người khác, giữ bùa lợi; vẫn ghi kẻ đánh mình trước khi ẩn
-    let e = m.pt != null ? [...w.ptKhac.values()].find((c) => c.chu === m.ten && c.so === m.pt) : w.others.get(m.ten); // pt: chiêu của phân thân người đó (Phân Thân — anh 05/11)
-    if (!e) { if (typeof m.x !== "number" || typeof m.y !== "number") return; e = { x: m.x, y: m.y, dir: 2 }; } // H-chieu 30/11/2026: nguồn vắng khỏi hiện diện (nhịp thưa lúc đông người) thì vẽ tại tọa độ tin gửi — chỉ vẽ (ao), không đụng sát thương
-    if (ldist(e.x, e.y, w.player.x, w.player.y) > 1200) return;
+    const e = m.pt != null ? [...w.ptKhac.values()].find((c) => c.chu === m.ten && c.so === m.pt) : w.others.get(m.ten); // pt: chiêu của phân thân người đó (Phân Thân — anh 05/11)
+    if (!e || ldist(e.x, e.y, w.player.x, w.player.y) > 1200) return;
+    const hien = w.nguoiHien(); if (hien && !hien.has(m.ten)) return; // người đang ẩn (Trợ Thủ → Khác — anh 11/11): không vẽ chiêu của họ / phân thân của họ
     w.chieuAo(m.id, m.lv, e, [m.px - m.x + e.x, m.py - m.y + e.y]);
   });
-  // Chiêu của bot acc (máy chủ gửi "chieuBot" — tin mỹ phẩm, chỉ vẽ qua chieuAo như "chieu" của
-  // người chơi: đạn ao, không sát thương, không phát lại; máy chủ không bao giờ gửi tkc giả cho
-  // bot acc). Cùng điều kiện như "chieu": bật hiệu ứng người khác, trong 1200, không ẩn.
-  // S3a (đợt A, 05/12/2026 — thu hẹp H2 đã duyệt, H9): trong map 380, chieuBot của bot đang trong
-  // tập chonHien được vẽ kể cả khi H2 ẩn. Thứ tự cửa (QĐ-M4): tắt hiệu ứng người khác > ngoài tập
-  // chonHien > S3a (chỉ 380 + trong tập, H2 thua) > H2 > ngoài 1200. Ngoài 380 và ngoài tập, H2 giữ nguyên.
-  Net.wsNghe("chieuBot", (m) => {
-    const w = world; if (!w || P.settings.hieuUngNguoi === false || !hero || m.ten === hero.name) return;
-    const hien = w.nguoiHien(); if (hien && !hien.has(m.ten)) return;
-    { const s = P.skillDb && P.skillDb[m.id], kd = s ? kindOf(s, P.skillDb) : null; if (kd === "attack" || kd === "curse") { if (w.ghiDanhMinh) w.ghiDanhMinh(m.ten); } const s3a = !!(w.zone && w.zone.id === 380 && hien && hien.has(m.ten)); if (w.anHieuUngNguoi() && kd !== "buff" && !s3a) return; } // S3a: H2 thua chieuBot trong 380 + trong tập
-    let e = w.others.get(m.ten);
-    if (!e) { if (typeof m.x !== "number" || typeof m.y !== "number") return; e = { x: m.x, y: m.y, dir: 2 }; } // H-chieu 30/11/2026: như "chieu" — bot vắng khỏi hiện diện thì vẽ tại tọa độ tin gửi, khỏi mất chiêu lúc đông người
-    if (ldist(e.x, e.y, w.player.x, w.player.y) > 1200) return;
-    w.chieuAo(m.id, m.lv, e, [m.px - m.x + e.x, m.py - m.y + e.y]);
-  });
-  BossTG.api = { msg: (t, k) => (k === "canh" ? P.hud.canh(t) : P.hud.msg(t, MAU_TIN[k])), bao: (h) => GW && GW.bao(h), ketQua: (ds) => GW && GW.ketQuaBoss(ds), tenMon: (k) => (ItemDB.item(k) || {}).n || k, fmt: fmtSo, toaClient: toaClientCua };
-  SanNhim.api = { msg: (t, k) => P.hud.msg(t, MAU_TIN[k]), canh: (t) => P.hud.canh(t), tenMon: (k) => (ItemDB.item(k) || {}).n || k, fmt: fmtSo, toaClient: toaClientCua };
+  BossTG.api = { msg: (t, k) => (k === "canh" ? P.hud.canh(t) : P.hud.msg(t, MAU_TIN[k])), bao: (h) => GW && GW.bao(h), ketQua: (ds) => GW && GW.ketQuaBoss(ds), tenMon: (k) => (ItemDB.item(k) || {}).n || k, fmt: fmtSo };
+  SanNhim.api = { msg: (t, k) => P.hud.msg(t, MAU_TIN[k]), canh: (t) => P.hud.canh(t), tenMon: (k) => (ItemDB.item(k) || {}).n || k, fmt: fmtSo };
   // Trợ Thủ tự làm nhiệm vụ ngày (tulam.js — anh 03/11): đi lại / việc ở thành / Xa phu của Trợ Thủ
   TuLam.api = { hero: () => hero, world: () => world, msg: (t) => P.hud.msg(t), canh: (t) => P.hud.canh(t),
     boKet: () => { if (thanh && performance.now() - thanh.t0 > 20000) { thanh = null; if (world) { world.holdMove = false; world.resting = false; } } }, // bấm Bắt đầu (tulam.js nut): gỡ việc ở thành đang kẹt
@@ -286,15 +237,14 @@ async function taiKhoThat() {
   Net.wsNghe("tkBuff", (m) => TongKim.nhanBuff(m)); // trận thật: người cùng phe dùng Chiến cổ / Lệnh Bài (đứng gần thì nhận buff — tongkim.js)
   // Lôi đài (anh 15/11 — src/game/loidai.js, may-chu/loi-dai.js): trạng thái sân (máy chủ gửi thành viên sân), đòn tuyển thủ bên kia đánh trúng mình (máy chủ đã kiểm)
   Net.wsNghe("ld", (m) => LoiDai.capNhat(m.p));
-  Net.wsNghe("tt", (m) => { if (!hero) return; if (m.moi) ttMoiVe([m.moi]); if (m.het) ttAn(m.het); if (m.batDau) tvBatDau(m.batDau); if (m.hetTran) tvKetThuc(m.hetTran.msg, m.hetTran.id, m.hetTran.lyDo); if (m.tuChoi) tvTuChoi(m.tuChoi); }); // tỷ võ trong thành (mobi-3011 mảnh 7): mời/đồng ý/đấu tại chỗ — KHÔNG còn nhánh vào sân (ttVao)
-  Net.wsNghe("tvt", (m) => { if (world) world.tvTrungThang(m); }); // tỷ võ: đòn đối thủ trúng mình (máy chủ đã kiểm)
+  Net.wsNghe("tt", (m) => { if (!hero) return; if (m.moi) ttMoiVe([m.moi]); if (m.het) ttAn(m.het); if (m.vao) ttVaoSan(m.vao); }); // tỉ thí (anh 17/11 — may-chu/ti-thi.js day)
   Net.wsNghe("ldt", (m) => LoiDai.trung(m));
   // đua ngựa (anh 16/11 — src/game/duangua.js, may-chu/dua-ngua.js): trạng thái lượt đua (người đua), tin trong lượt (Msg2MSAll của client)
   Net.wsNghe("dng", (m) => DuaNgua.capNhat(m.s));
   Net.wsNghe("dnt", (m) => DuaNgua.tin(m.text));
   Net.wsNghe("lichHd", () => { if (HD) HD.taiLich(); }); // GM đổi lịch hoạt động ở F10 (may-chu/lich-hd.js) — Tra cứu tự tải lại khi phiên bản đổi
   Net.wsNghe("bcua", () => { if (BC) BC.nhanWs(); }); // Bầu Cua: vừa mở ván / lắc xong (may-chu/bau-cua.js) — bàn cược đang mở thì tải lại
-  Net.wsNghe("bcuaKq", (m) => P.hud.msg(`Bầu Cua ván ${m.k | 0}: ra ${m.kq} — không trúng, mất ${Number(m.dat) || 0} vạn. Đặt cho khôn vào.`)); // người đặt mà thua (đặt ở ngoài sòng không thấy tin kết quả của bãi)
+  Net.wsNghe("bcuaKq", (m) => P.hud.msg(`Bầu Cua ván ${m.k | 0}: ra ${m.kq} — không trúng, mất ${Number(m.dat) || 0} vạn`)); // người đặt mà thua (đặt ở ngoài sòng không thấy tin kết quả của bãi)
   PhongHoa.api = { msg: (t, mau) => P.hud.msg(t, typeof mau === "string" && mau[0] === "#" ? [1, 3, 5].map((i) => parseInt(mau.slice(i, i + 2), 16)) : undefined), veThanh: () => phVeThanh(),
     // đáy khối bản đồ nhỏ (bản đồ, tọa độ, nút Tự đánh… — phóng to thì dài ra): khung trạng thái máy tính đặt ngay dưới
     duoiMM: () => { const mm = P.hud && P.hud.mm; let b = 0; if (mm) for (const e of mm.querySelectorAll("*")) { if (!e.offsetParent) continue; const r = e.getBoundingClientRect(); if (r.height && r.bottom > b) b = r.bottom; } return b; } };
@@ -303,15 +253,9 @@ async function taiKhoThat() {
     taiLai: () => { if (world && !zoneLoad) gotoZone(world.zone, { at: [world.player.x, world.player.y] }); }, // phòng thử đóng: tải lại bãi cho quái thường về
     veBienKinh: (cau) => tkVeBienKinh(cau), // trận thật: hết trận / không có tên trong trận / rời chiến trường -> Biện Kinh
     // nút Rời trận trên bảng điểm (anh 13/11 lượt 86): hỏi lại (khung của game) rồi về Biện Kinh như Quân y "Rời chiến trường"
-    roiTran: () => { if (!world || !laTk(world.zone) || tkRoiDangHoi) return; P.audio.ui("click");
-      // 13/12/2026 nút Rời trận không rời được: câu hỏi dài bị chia trang ("Trang kế"
-      // trước, nút thật ở trang cuối) + khung hỏi lỗi/không có thì im lặng không về.
-      // Nay câu ngắn 1 trang, chống mở chồng, khung hỏi hỏng thì về thẳng Biện Kinh.
-      if (!GW || !GW.hoi) { tkVeBienKinh(); return; }
-      tkRoiDangHoi = true;
-      GW.hoi("Rời chiến trường về <color=yellow>Biện Kinh<color>?<enter>Vẫn giữ phe, điểm và chức, quay lại không nộp phí nữa.", "Về Biện Kinh", "Ở lại")
-        .then((ok) => { tkRoiDangHoi = false; if (ok && world && laTk(world.zone)) tkVeBienKinh(); })
-        .catch(() => { tkRoiDangHoi = false; if (world && laTk(world.zone)) tkVeBienKinh(); }); } };
+    roiTran: () => { if (!GW || !world || !laTk(world.zone)) return; P.audio.ui("click");
+      GW.hoi("Rời chiến trường về <color=yellow>Biện Kinh<color>?<enter>Vẫn giữ phe, điểm và chức — muốn quay lại thì nhờ Xa phu đưa đến Điểm báo danh Tống Kim (không phải nộp phí lần nữa). Thưởng cuối trận chỉ dành cho người còn trong chiến trường lúc hết trận.", "Về Biện Kinh", "Ở lại")
+        .then((ok) => { if (ok && world && laTk(world.zone)) tkVeBienKinh(); }); } };
   // Lôi đài (anh 15/11 — loidai.js): tin (chuỗi | [[chữ, màu]]; màu "#rrggbb" | [r, g, b]), khung hỏi của game, áp kết quả máy chủ, về chỗ máy chủ đưa (ldVe), bảng kết quả
   LoiDai.api = { msg: (t, mau) => P.hud.msg(t, Array.isArray(mau) ? mau : typeof mau === "string" && mau[0] === "#" ? [1, 3, 5].map((i) => parseInt(mau.slice(i, i + 2), 16)) : undefined),
     canh: (t) => P.hud.canh(t), ten: () => (hero ? hero.name : ""), o: () => (hero ? hero.slot | 0 : 0),
@@ -337,18 +281,9 @@ async function taiKhoThat() {
   L.end(); // vaoSauDangNhap dựng màn chọn nhân vật / đổi mật khẩu ngay sau (cùng nhịp vẽ — không chớp màn đen)
 }
 
-// PA-2: thuLai = ham thu lai dung buoc dang do (chi tai kho dat); khong co thi nut Thu lai an nhu cu, cac cho goi fail(e) khac giu nguyen hanh vi.
-// PA-6: loi man hinh nay cung xep vao lo log + gui ngay 1 lan (guiLoGap khai bao cuoi tep, hoisted).
-function fail(e, thuLai) {
-  console.error(e); LOADING.giu = false; LOADING.datLoi(); LOADING.end(); show("s-load"); $("#load-msg").textContent = "Lỗi: " + (e && e.message || e);
+function fail(e) {
+  console.error(e); LOADING.giu = false; LOADING.end(); show("s-load"); $("#load-msg").textContent = "Lỗi: " + (e && e.message || e);
   const b = $("#load-lai"); if (b) { b.style.display = ""; b.onclick = () => location.reload(); } // anh 09/11: màn lỗi có đường thoát (người chơi mới kẹt ở màn đen, điện thoại không có F5)
-  const t = $("#load-thu-lai");
-  if (t) {
-    if (typeof thuLai === "function") {
-      t.style.display = ""; t.onclick = () => { if (LOADING.trangThai === "thuLai") return; LOADING.dangThuLai(); t.style.display = "none"; $("#load-msg").textContent = "Đang thử lại…"; thuLai(); };
-    } else { t.style.display = "none"; t.onclick = null; }
-  }
-  try { xepLoi("tai", (e && e.message) || String(e), "", 0, 0); guiLoGap(); } catch {}
 }
 
 // ---------- đăng nhập máy chủ chung ----------
@@ -358,14 +293,6 @@ function fail(e, thuLai) {
 function sauDangNhap() {
   if (KAT) KAT.capNhat({ co: Net.me && Net.me.co2 ? 1 : 0, mo: 0 });
   return Net.me && Net.me.batDoiMk ? doiMkScreen() : selectScreen();
-}
-// PA-5: dong bo co tinh nang VL_* tu GET /api/co vao P.co (1 lan sau dang nhap).
-// Khong hop nhat vao SETTINGS_DEF (do la cai dat nguoi dung luu localStorage).
-// Hien chua co code client nao doc P.co; chi la 1 nguon duy nhat cho tuong lai.
-function dongBoCo() {
-  try {
-    fetch("api/co").then((r) => (r.ok ? r.json() : null)).then((j) => { P.co = j || {}; }).catch(() => { P.co = {}; });
-  } catch { P.co = {}; }
 }
 // màn Đổi mật khẩu (game.html #s-doimk — như màn đăng nhập): mật khẩu quản trị cấp (rà soát 10/11: trước không hỏi — cookie còn sót ở máy quán net là
 // đổi được mật khẩu), mật khẩu mới ≥ 6 ký tự, khác tên tài khoản. Ô username ẩn: trình duyệt cập nhật đúng mật khẩu đã lưu của tài khoản này. Đổi xong
@@ -379,8 +306,8 @@ function doiMkScreen() {
   $("#dm-form").onsubmit = async (e) => {
     e.preventDefault();
     const cu = $("#dm-cu").value, moi = $("#dm-moi").value, lai = $("#dm-lai").value, ten = (Net.me && Net.me.ten) || "";
-    const loi = !cu ? "Gõ mật khẩu quản trị cấp — chính mật khẩu vừa dùng để đăng nhập đấy" : moi.length < 6 ? "Mật khẩu mới ít nhất 6 ký tự. Ngắn hơn thì đừng hòng." : moi.trim() !== moi ? "Mật khẩu không được thừa khoảng trắng ở đầu hay cuối. Gõ cho sạch vào."
-      : moi.toLowerCase() === ten.toLowerCase() ? "Mật khẩu không được trùng tên tài khoản. Đặt cái khác đi." : moi === cu ? "Mật khẩu mới phải khác mật khẩu quản trị cấp. Đừng có lấy lại cái cũ." : moi !== lai ? "Gõ 2 lần mà không giống nhau. Gõ lại cho khớp." : "";
+    const loi = !cu ? "Nhập mật khẩu quản trị cấp (mật khẩu vừa dùng để đăng nhập)" : moi.length < 6 ? "Mật khẩu mới ít nhất 6 ký tự" : moi.trim() !== moi ? "Mật khẩu không được có khoảng trắng ở đầu hoặc cuối"
+      : moi.toLowerCase() === ten.toLowerCase() ? "Mật khẩu không được trùng tên tài khoản" : moi === cu ? "Mật khẩu mới phải khác mật khẩu quản trị cấp" : moi !== lai ? "2 lần nhập mật khẩu mới không giống nhau" : "";
     if (loi) { $("#dm-err").textContent = loi; return; }
     $("#dm-ok").disabled = true; $("#dm-err").textContent = "";
     try { await Net.baoMat({ viec: "doiMk1", cu, moi }); }
@@ -394,11 +321,8 @@ function doiMkScreen() {
   $("#dm-cu").focus();
 }
 function loginScreen(err = "") {
-  xoaDauTabDangNhap(); // về form đăng nhập là hết lượt đăng nhập của tab này (bị đá / đăng xuất / phiên hết): lần sau phải gõ lại, kể cả cookie còn
   dungDangNhap();
   show("s-login");
-  // Tống Kim (02/12/2026): nút 2 kiếm + các khung Chiến báo gắn ngoài #hud, vòng lặp trận dừng thì không ai giấu chúng nữa — giấu hết ngay khi về màn đăng nhập (CB chưa tải thì chưa có nút nào, không làm gì).
-  try { const C = TongKim && TongKim.CB; if (C && typeof C.boHet === "function") C.boHet(); } catch (e) {}
   $("#lg-err").textContent = err;
   // máy chủ đang bảo trì (anh 31/10 khuya — may-chu/bao-tri.js): báo giờ mở ngay trên màn đăng nhập (tài khoản quản trị vẫn vào được)
   // chế độ duyệt (anh 11/11 khuya — may-chu/duyet.js): báo máy chủ chỉ cho tài khoản được duyệt
@@ -406,7 +330,7 @@ function loginScreen(err = "") {
     if (j && j.sv) { tenMay(j.sv); $("#lg-sv").textContent = (SERVERS.find((s) => s.id === P.only) || {}).n || ""; } // tên máy chủ của máy này (S1 / S2)
     if (!j || $("#lg-err").textContent) return;
     if (j.baoTri) $("#lg-err").textContent = j.baoTri.cau;
-    else if (j.duyet) $("#lg-err").textContent = "Máy chủ đang giới hạn người chơi — chỉ tài khoản quản trị duyệt mới vào được. Chưa duyệt thì đứng ngoài mà chờ.";
+    else if (j.duyet) $("#lg-err").textContent = "Máy chủ đang giới hạn người chơi — chỉ tài khoản được quản trị duyệt mới vào được.";
   }).catch(() => {});
   $("#lg-sv").textContent = (SERVERS.find((s) => s.id === P.only) || {}).n || "";
   if ($("#lg-ungho")) $("#lg-ungho").remove(); // trang chủ: Ủng hộ duy trì máy chủ (anh 13/11)
@@ -414,22 +338,12 @@ function loginScreen(err = "") {
   $("#lg-form").onsubmit = async (e) => {
     e.preventDefault();
     const ten = $("#lg-name").value.trim(), mk = $("#lg-pass").value;
-    if (!ten || !mk) { $("#lg-err").textContent = "Gõ tên tài khoản và mật khẩu vào. Thiếu một cái cũng không vào được."; return; }
+    if (!ten || !mk) { $("#lg-err").textContent = "Nhập tên tài khoản và mật khẩu"; return; }
     $("#lg-ok").disabled = true; $("#lg-err").textContent = "";
-    try { await Net.login(ten, mk); danhDauTabDaDangNhap(); $("#lg-pass").value = ""; if (P.audio) P.audio.ui("click"); vaoSauDangNhap(); } // chưa tải kho (lượt 61): tải rồi mới vào
+    try { await Net.login(ten, mk); $("#lg-pass").value = ""; if (P.audio) P.audio.ui("click"); vaoSauDangNhap(); } // chưa tải kho (lượt 61): tải rồi mới vào
     catch (er) { $("#lg-err").textContent = er.message; }
     finally { $("#lg-ok").disabled = false; }
   };
-  // nút mắt hiện/ẩn mật khẩu (chủ server duyệt 22/11/2026 — chỉ ô mật khẩu có mắt)
-  const _mk = $("#lg-pass"), _eye = $("#lg-eye");
-  if (_mk && _eye && !_eye.dataset.gan) { _eye.dataset.gan = "1"; _eye.onclick = () => { const hien = _mk.type === "password"; _mk.type = hien ? "text" : "password"; _eye.classList.toggle("on", hien); _eye.setAttribute("aria-label", hien ? "Ẩn mật khẩu" : "Hiện mật khẩu"); _mk.focus(); }; }
-  // link Fanpage đang là chỗ chờ (#): bấm chưa làm gì, tới khi chủ server thêm link thật
-  const _fp = document.querySelector("#lg-form .lg-fanpage");
-  if (_fp && !_fp.dataset.gan) { _fp.dataset.gan = "1"; _fp.onclick = (e) => { if (_fp.getAttribute("href") === "#") e.preventDefault(); }; }
-  // bảng "Vừa cập nhật những gì": tự hiện khi có bản mới (màn chờ / đăng nhập, trước khi vào game); nút mở lại
-  const _cn = $("#lg-cn");
-  if (_cn && !_cn.dataset.gan) { _cn.dataset.gan = "1"; _cn.onclick = () => CapNhat.moLaiBangCapNhat(); }
-  CapNhat.kiemTraBangCapNhat();
   ($("#lg-name").value ? $("#lg-pass") : $("#lg-name")).focus();
 }
 // mất phiên (tài khoản vừa đăng nhập ở nơi khác): dừng game, không lưu nữa, về màn đăng nhập
@@ -449,8 +363,7 @@ const facOf = (h) => (h.fac == null ? { n: "Vô Môn Phái", series: h.series } 
 function selectScreen() {
   // ô mật khẩu đăng nhập (trình duyệt có thể tự điền sẵn khi vào thẳng bằng phiên cũ): xóa khi rời màn đăng nhập — khỏi bị Chrome gắn với ô
   // nhập số trong game rồi hỏi "Cập nhật mật khẩu?" (anh 27/10)
-  $("#lg-pass").value = ""; $("#lg-pass").type = "password";
-  const _eye2 = $("#lg-eye"); if (_eye2) { _eye2.classList.remove("on"); _eye2.setAttribute("aria-label", "Hiện mật khẩu"); }
+  $("#lg-pass").value = "";
   CS.slots = [...Array(SLOT_N).keys()].map(loadSlot);
   CS.del = -1;
   let ptr = -1; try { ptr = +localStorage.getItem(SLOT_PTR); } catch {}
@@ -469,7 +382,6 @@ function selectScreen() {
   });
   show("s-select");
   csPanel();
-  CapNhat.kiemTraBangCapNhat(); // bảng cập nhật: phiên cũ vào thẳng màn chọn nhân vật cũng thấy, trước khi vào game
   // vừa tự tải lại trang lúc đang chơi (lệnh quản trị Bắt cả máy chủ F5 / nút Tải lại ngay — taiLaiNgay): vào lại đúng nhân vật
   let vl = null; try { vl = sessionStorage.getItem("vl_vaoLai"); sessionStorage.removeItem("vl_vaoLai"); } catch {}
   if (vl != null && CS.slots[+vl]) { CS.sel = +vl; CS.del = -1; csPanel(); setTimeout(() => { if (document.querySelector("#s-select.on")) csEnter(); }, 300); }
@@ -490,14 +402,14 @@ function csPanel() {
         <span class="k">Lần chơi cuối</span><span>${h.last ? new Date(h.last).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" }) : "-"}</span>
         <span class="k">Máy chủ</span><span class="wide">${sv ? esc(sv.n) : "-"}</span>
       </div>`
-    : `<div class="cs-empty">Vị trí ${CS.sel + 1} đang trống. Tạo nhân vật đi, đứng nhìn mãi làm gì.</div>`;
+    : `<div class="cs-empty">Vị trí ${CS.sel + 1} đang trống. Hãy tạo nhân vật để bước vào giang hồ.</div>`;
   // vừa bấm ủy thác (Esc → Ủy thác — anh 11/11, utRoi): dòng nhắc dưới bảng thông tin
   const ut = h && f ? utDang(CS.sel, h) : null;
-  const utChu = ut ? `<div class="cs-ut">Đang ủy thác ở <b>${esc(ut.bai)}</b> từ ${new Date(ut.luc).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })} — đóng trang cũng được.<br>Vào lại nhân vật này để dừng và xem bảng tổng kết (vắng dưới ${(luat().uyThac || {}).vangGiay || 90} giây thì không tính).</div>` : "";
+  const utChu = ut ? `<div class="cs-ut">Đang ủy thác ở <b>${esc(ut.bai)}</b> từ ${new Date(ut.luc).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })} — có thể đóng trang.<br>Vào lại nhân vật này để dừng và xem bảng tổng kết (vắng dưới ${(luat().uyThac || {}).vangGiay || 90} giây thì không tính).</div>` : "";
   $("#cs-panel").innerHTML = info + utChu +
-    (del ? `<div class="cs-warn">Xóa vĩnh viễn <b>${esc(h.name)}</b> (cấp ${h.lvl | 0 || 1})? Xóa rồi thì đừng có đòi lại — không khôi phục được đâu!</div>` : "") +
+    (del ? `<div class="cs-warn">Xác nhận xóa vĩnh viễn <b>${esc(h.name)}</b> (cấp ${h.lvl | 0 || 1})? Không thể khôi phục!</div>` : "") +
     `<div class="cs-btns">${h && f
-      ? del ? '<button class="red" id="cs-dely">Xóa Luôn</button><button id="cs-deln">Hủy Bỏ</button>'
+      ? del ? '<button class="red" id="cs-dely">Đồng Ý Xóa</button><button id="cs-deln">Hủy Bỏ</button>'
             : '<button class="go" id="cs-go">Vào Trò Chơi</button><button class="red" id="cs-del">Xóa Nhân Vật</button>'
       : '<button class="go" id="cs-new">Tạo Nhân Vật</button>'}<button id="cs-out" title="Tài khoản ${esc(Net.me.ten)}">Đăng Xuất</button></div>`;
   const on = (id, fn) => { const b = $(id); if (b) b.onclick = () => { P.audio.ui("click"); fn(); }; };
@@ -538,7 +450,7 @@ addEventListener("keydown", (e) => {
 function serverScreen(slot) {
   tenMay(Net.me && Net.me.sv);
   show("s-server");
-  $("#servers").innerHTML = SERVERS.filter((s) => !P.only || s.id === P.only).map((s) => `<button class="card" data-id="${s.id}"><img class="sv-logo" src="assets/ui/dang-nhap/logo-app.webp" alt="" width="256" height="256" decoding="async" draggable="false"><b>${s.n}</b><span class="sv-so">${String(s.id).padStart(2, "0")}</span></button>`).join(""); // thẻ chỉ tên + logo app + huy hiệu số, không mô tả (thiết kế lại 01/12/2026)
+  $("#servers").innerHTML = SERVERS.filter((s) => !P.only || s.id === P.only).map((s) => `<button class="card" data-id="${s.id}"><b>${s.n}</b><small>${s.d}</small></button>`).join("");
   $$("#servers .card").forEach((b) => (b.onclick = () => { P.audio.ui("click"); createScreen(+b.dataset.id, slot); }));
   $("#sv-back").onclick = () => selectScreen();
 }
@@ -553,14 +465,14 @@ const CAMP = { shaolin: "Chính phái", tianwang: "Trung lập", tangmen: "Trung
 // Câu tả hệ: lấy nguyên của bản 2 (FAC_DETAIL), phần danh sách môn phái sinh từ dữ liệu (10 phái — anh chốt 24/10 bỏ Hoa Sơn, Võ Hồn,
 // Tiêu Dao: nam hệ Thủy không có phái nhận -> khóa nút OK, báo như bản 2)
 const SERIES_FLAVOR = [
-  "Ngoại công cương mãnh, cận chiến không thằng nào địch nổi.",
-  "Thân pháp quỷ mị, ám khí cơ quan, độc sát một phát là chết.",
-  "Kiếm pháp băng sát làm chậm địch, trị liệu cứu người — muốn làm gì thì làm.",
-  "Chưởng pháp, đao pháp bạo liệt, lửa thiêu liên hoàn không dứt.",
-  "Kiếm khí lôi đình, nội lực hộ thể, quyền pháp không đối thủ.",
+  "Ngoại công cương mãnh, cận chiến dũng mãnh vô song.",
+  "Thân pháp phi phàm, ám khí cơ quan và độc sát trí mạng.",
+  "Kiếm pháp băng sát làm chậm và trị liệu cứu nhân độ thế.",
+  "Chưởng pháp và đao pháp bạo liệt, hỏa thiêu liên hoàn cuồng bạo.",
+  "Kiếm khí lôi đình, nội lực hộ thể huyền diệu, quyền pháp vô song.",
 ];
 const facAllowed = (f, sex) => !SEX_ONLY[f.key] || SEX_ONLY[f.key] === sex;
-const GAME_VER = "2.0.0";
+const GAME_VER = "0.1.0";
 
 function createScreen(server, slot) {
   const st = { sex: "m", s: 0 };
@@ -587,7 +499,7 @@ function createScreen(server, slot) {
     });
     const join = list.length > 1 ? list.slice(0, -1).join(", ") + " hoặc " + list[list.length - 1] : list[0];
     $("#cc-detail").innerHTML = `Hệ ${SERIES[st.s]}: Có thể gia nhập ${join}. ${SERIES_FLAVOR[st.s]}`;
-    $("#cc-warn").textContent = ok ? "" : `Hệ ${SERIES[st.s]} không có môn phái nào nhận đệ tử ${st.sex === "f" ? "nữ" : "nam"}. Chọn lại giới tính hoặc hệ khác đi!`;
+    $("#cc-warn").textContent = ok ? "" : `Hệ ${SERIES[st.s]} không có môn phái nhận đệ tử ${st.sex === "f" ? "nữ" : "nam"}. Hãy chọn lại giới tính hoặc hệ khác!`;
     $("#cc-ok").disabled = !ok;
   };
   $$("#s-create .cc-char").forEach((el) => (el.onclick = () => { st.sex = el.dataset.sx; P.audio.ui("click"); sync(); }));
@@ -596,7 +508,7 @@ function createScreen(server, slot) {
   const ok = async () => {
     if ($("#cc-ok").disabled) return;
     const name = $("#cc-name").value.trim().replace(/\s+/g, " ").slice(0, 14);
-    if (name.length < 2) { $("#cc-err").textContent = "Tên nhân vật ít nhất 2 ký tự. Đặt tên cho ra hồn vào."; $("#cc-name").focus(); return; }
+    if (name.length < 2) { $("#cc-err").textContent = "Tên nhân vật cần ít nhất 2 ký tự"; $("#cc-name").focus(); return; }
     const start = P.chr.start.find((s) => s.series === st.s && s.sex === (st.sex === "f" ? 1 : 0));
     // attr = điểm tiềm năng đã cộng, pts / skPts = điểm tiềm năng / kỹ năng chưa dùng (M2). Máy chủ kiểm tên (không trùng cả máy chủ)
     // rồi đặt ô, server, cấp 1, ngày tạo.
@@ -624,7 +536,7 @@ const devZones = () => P.maps.zones.filter((z) => DEV_KIND.includes(z.kind) && !
 // trong luat; máy chủ cũng không tính quái giết ở bãi chưa đủ cấp — may-chu/do.js capVao). Thành / thôn vào lúc nào cũng được.
 const capVao = (z) => (FARM_KINDS.has(z.kind) ? Math.max(1, (z.lo | 0) - (luat().thieuCap | 0)) : 1);
 const moBai = (z) => (hero.lvl || 1) >= capVao(z);
-const chuaMo = (z) => `Chưa đủ cấp ${capVao(z)} thì đừng mơ vào ${z.n}`;
+const chuaMo = (z) => `Cần đạt cấp ${capVao(z)} mới vào được ${z.n}`;
 // vào game đứng ở bãi + chỗ lúc thoát (anh 26/10 — bỏ "luôn đứng ở Ba Lăng" của 24/10: về thành nay phải có Thổ Địa Phù), tắt tự đánh;
 // chưa lưu chỗ / bãi không còn / chưa đủ cấp thì Ba Lăng huyện (START_ZONE — cũng là thành để về, có Xa phu)
 const START_ZONE = 53;
@@ -632,12 +544,11 @@ const START_ZONE = 53;
 // màn chờ (ảnh + thanh tải) phủ từ lúc bấm vào game tới khi giao diện dựng xong — tải bãi đầu tiên dùng tiếp màn đó (LOADING.giu).
 // Lần đầu vào game (hoặc gói tài nguyên vừa đổi): tải trước giao diện / icon / võ công của phái trên cùng màn chờ (src/game/tai-truoc.js)
 async function enterGame() {
-  CapNhat.anBang(); // vào thế giới game: bảng cập nhật tự ẩn (không ghi đã xem)
-  LOADING.start(null, "Đang vào game… Đứng yên đấy!"); LOADING.giu = true;
-  try { await taiTruoc(LOADING, P, hero).catch(() => {}); LOADING.start(null, "Đang vào game… Đứng yên đấy!"); await vaoGame(); } finally { LOADING.giu = false; LOADING.end(); }
+  LOADING.start(null, "Đang vào game…"); LOADING.giu = true;
+  try { await taiTruoc(LOADING, P, hero).catch(() => {}); LOADING.start(null, "Đang vào game…"); await vaoGame(); } finally { LOADING.giu = false; LOADING.end(); }
 }
 async function vaoGame() {
-  show("s-load"); $("#load-msg").textContent = "Đang vào game… Đứng yên đấy!";
+  show("s-load"); $("#load-msg").textContent = "Đang vào game…";
   syncRanged(hero); pending.kills.length = 0; pending.at.length = 0; pending.nhat.length = 0; pending.deaths = 0; pending.uong.clear();
   ptTheo = null; if (PT) PT.datLai(); // Phân Thân của nhân vật trước: bỏ (nhịp đầu của nhân vật này tải lại — phanthan.js nhip)
   if (BC) BC.datLai(); // bàn cược Bầu Cua của nhân vật trước: đóng
@@ -663,12 +574,6 @@ async function vaoGame() {
   const tiepDanh = !!hero.tuDanh && FARM_KINDS.has(world.zone.kind) && world.player.hp > 0;
   if (tiepDanh) { world.auto = true; world.neo = [world.player.x, world.player.y]; }
   mountHud();
-  if (!TDE) { TDE = taoThuongDe({ me: () => Net.me, cv, msg: (t) => P.hud.msg(t), getZoom: () => zoom, setZoom: (z) => { zoom = z; snapCam(); }, laDt: () => DienThoai.cheDo() === "dt" }); TDH.cur = TDE; }
-  TDE.capNhat(); // camera thượng đế + ghi hình: web chỉ test1, điện thoại mọi acc (tang-hinh vẫn chỉ test1/test2)
-  if (!TH) TH = taoTangHinh({ me: () => Net.me, msg: (t) => P.hud.msg(t), nguoiChoi: () => (world && world.player) || null });
-  TH.capNhat(); // tàng hình: chỉ acc test1/test2 mới có nút (phím H)
-  if (!CH) CH = taoChiHuy({ me: () => Net.me, msg: (t) => P.hud.msg(t), goi: (b) => Net.chiHuy(b) });
-  CH.capNhat(); // chỉ huy tổ đội Tống Kim: chỉ acc test1/test2 mới có nút CHỈ HUY
   if (DT) DT.vaoGame(); // điện thoại: vào game là thu gọn (anh 30/10 — người chơi cần thì mở)
   P.hud.datBoCuc(hero.auto.boCuc); // bố cục màn hình đã lưu của nhân vật này (Trợ Thủ → Khác — boCuc)
   setHudMap();
@@ -683,7 +588,7 @@ async function vaoGame() {
   P.hud.msg(TIN_VAO, [255, 196, 120]); dungTrongGame(P.hud); // ấn ký bản gốc (anh 11/11 — an-ky.js): soát chữ ký ô góc trái
   for (const t of khuTinCho.splice(0)) P.hud.msg(t, MAU_TIN.tien); // khu vực bang (đợt 4 — khuDangNhap): lý do không vào khu / khu đã đổi
   // tin cập nhật chưa xem (anh 29/10): 1 dòng nhắc + chữ "Mới" ở nút Tin cập nhật của bảng Esc / chấm đỏ ở nút Tùy chỉnh thanh dưới
-  { const moi = tinChuaXem(); GW.datTinMoi(moi.length > 0); if (moi.length) P.hud.msg(`Có ${moi.length} tin cập nhật mới — mới nhất: ${moi[0].ten} (${moi[0].ngay}). Bấm Esc → Tin cập nhật mà xem.`, [255, 217, 78]); }
+  { const moi = tinChuaXem(); GW.datTinMoi(moi.length > 0); if (moi.length) P.hud.msg(`Có ${moi.length} tin cập nhật mới — mới nhất: ${moi[0].ten} (${moi[0].ngay}). Bấm Esc → Tin cập nhật để xem.`, [255, 217, 78]); }
   // poster sự kiện (anh 17/11 — src/game/poster.js): lần đầu vào thế giới của trang này, sự kiện Báo Đáp Ân Sư đang mở (tu ≤ hôm nay < moHet, giờ Việt Nam — ngày máy
   // chủ gửi ở LUAT) và hôm nay chưa tích "Không hiển thị lại hôm nay". Quản trị xem trước khi sự kiện mở: thêm ?poster=1 vào địa chỉ trang. Anh 17/11 "event ngày mai có thể
   // cho hiển thị poster từ hnay, tối 00:00 reset là có thể tham gia": hiện từ 1 ngày TRƯỚC ngày mở (truoc1(tu)) — giới thiệu trước, 0 giờ hôm sau mới tham gia được
@@ -698,14 +603,14 @@ async function vaoGame() {
   if (KAT) { if (P.hud.setKhoaAnToan) P.hud.setKhoaAnToan(KAT.tt); if (DT) DT.setKhoaAnToan(KAT.tt); }
   if (Net.me && Net.me.truoc && Net.me.truoc.luc && !Net.me.daBaoTruoc) {
     Net.me.daBaoTruoc = 1;
-    P.hud.msg(`Lần đăng nhập trước: ${gioNgay(Net.me.truoc.luc)} · IP ${Net.me.truoc.ip || "?"} — không phải ngươi thì đổi mật khẩu ngay (bấm ổ khóa an toàn)`, [180, 200, 255]);
+    P.hud.msg(`Lần đăng nhập trước: ${gioNgay(Net.me.truoc.luc)} · IP ${Net.me.truoc.ip || "?"} — không phải bạn thì đổi mật khẩu ngay (bấm ổ khóa an toàn)`, [180, 200, 255]);
   }
   // đã đăng ký xóa mật mã rương (Lễ quan — moPassRuong): nhắc ngày xác nhận như client (ResetBox:AnnounceResetBoxDate lúc vào game)
   if (hero.xoaMk) {
     const s = String(hero.xoaMk), so = (t) => +new Date(t).toISOString().slice(0, 10).replace(/-/g, "");
     const xoa = so(Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8)) + 7 * 864e5), nay = so(Date.now() + 7 * 3600e3);
-    if (nay === xoa) P.hud.msg("Hôm nay là ngày xác nhận xóa pass rương — tới Lễ quan (Ba Lăng huyện) mà xác nhận. Qua hôm nay, đăng ký hủy luôn, đừng trách.");
-    else if (nay < xoa) P.hud.msg(`Pass rương sẽ bị xóa vào ngày ${ngayXoaMk(xoa)} — đúng ngày đó tới Lễ quan xác nhận. Không tới thì đăng ký hủy, ráng chịu.`);
+    if (nay === xoa) P.hud.msg("Hôm nay là ngày xác nhận xóa pass rương — đến Lễ quan (Ba Lăng huyện) để xác nhận, qua hôm nay đăng ký sẽ bị hủy");
+    else if (nay < xoa) P.hud.msg(`Pass rương sẽ được xóa vào ngày ${ngayXoaMk(xoa)} — đúng ngày đó đến Lễ quan xác nhận, nếu không đăng ký xoá pass rương sẽ bị hủy bỏ`);
   }
   saveCleanup();
   if (!looping) { looping = true; requestAnimationFrame(loop); }
@@ -724,13 +629,9 @@ function leaveGame() {
 function stopGame() {
   if (KAT) KAT.dongHet(); // khung hỏi mật khẩu cấp 2 đang mở (việc trong game): bỏ — không gửi lại việc đó ở màn chọn nhân vật
   zoom = 1; fpsEl.textContent = "";
-  if (TDE) TDE.thoat(); // góc thượng đế + ghi hình: tắt, gỡ nút (đang ghi thì tải file)
-  if (TH) TH.thoat(); // tàng hình: tắt, gỡ nút
-  if (CH) CH.thoat(); // chỉ huy tổ đội: đóng bảng, gỡ nút
   if (dev) dev.toggle(false);
   qt.toggle(false);
   Net.wsDong(); BossTG.thoat(); SanNhim.thoat(); QuaiCanh.thoat(); VaDoi.thoat(); VdDoi.thoat(); LoiDai.thoat(); DuaNgua.thoat(); // kênh tức thời + bảng boss thế giới + phòng Vượt Ải tổ đội + thanh tỉ số lôi đài + thanh đua ngựa
-  try { const C = TongKim && TongKim.CB; if (C && typeof C.boHet === "function") C.boHet(); } catch (e) {} // Tống Kim (02/12/2026): nút 2 kiếm + các khung Chiến báo gắn ngoài #hud — giấu hết khi rời game, khỏi sót lại ở màn chọn nhân vật / đăng nhập / đổi mật khẩu
   if (HD) { HD.dong(); HD.L = null; HD.api.chamDo(false); } // Hướng dẫn hoạt động: lịch của nhân vật cũ
   if (mocNhan) mocNhan.update(null); // bảng mộc nhân Ba Lăng: không còn ở lại màn đăng nhập / chọn nhân vật
   P.hud.keoBang(false); // đang kéo thả bảng mà thoát: bỏ phần chưa lưu (vào lại lấy bố cục đã lưu — vaoGame)
@@ -747,16 +648,12 @@ function stopGame() {
 // tải lại trang theo lệnh quản trị / bản mới (anh 11/11 — may-chu/cau-hinh-qt.js tlNay, nhịp trả tl { v, g, b }): v lớn hơn lúc mở trang -> đếm ngược
 // g giây (+ rải ngẫu nhiên 0–15 giây cho máy chủ khỏi dồn) rồi tự tải lại, vào lại đúng nhân vật (sessionStorage vl_vaoLai — selectScreen); b (mã bản
 // trình duyệt) khác lúc mở trang (vừa lên VPS) -> dòng nhắc "có bản mới" + nút Tải lại ngay (không bắt)
-let tlGoc = null, tlDem = false, tlNhac = false, tlNhacBan = "";
+let tlGoc = null, tlDem = false, tlNhac = false;
 function tlXet(tl) {
   if (!tl) return;
   if (!tlGoc) { tlGoc = { v: tl.v | 0, b: tl.b || "" }; return; }
-  if (!tlGoc.b && tl.b) tlGoc.b = tl.b; // mã bản về muộn (máy chủ tính chưa xong lúc nhịp đầu): lấy làm gốc, không báo nhầm
   if ((tl.v | 0) > tlGoc.v && !tlDem) { tlDem = true; batTaiLai(Math.max(5, tl.g | 0 || 30) + Math.floor(Math.random() * 16)); return; }
-  if (tl.b && tlGoc.b && tl.b !== tlGoc.b && !tlDem) {
-    if (tl.b !== tlNhacBan) { tlNhac = false; tlNhacBan = tl.b; } // mã bản MỚI: nhắc lại — bấm ✕ chỉ ẩn tới lần đổi bản sau (sửa 01/12/2026)
-    if (!tlNhac) { tlNhac = true; thanhTl("Có bản cập nhật mới — tải lại trang (F5) ngay để dùng bản mới.", false); }
-  }
+  if (tl.b && tlGoc.b && tl.b !== tlGoc.b && !tlNhac && !tlDem) { tlNhac = true; thanhTl("Đã có bản cập nhật mới của game — tải lại trang (F5) để dùng bản mới.", false); }
 }
 function thanhTl(text, dem) {
   let el = document.querySelector(".tl-bao");
@@ -774,7 +671,7 @@ function taiLaiNgay() {
   setTimeout(() => location.reload(), 150);
 }
 function batTaiLai(giay) {
-  let con = giay; const chu = () => `Máy chủ bắt tải lại trang để cập nhật — tự tải lại sau ${con} giây (vào lại đúng nhân vật).`;
+  let con = giay; const chu = () => `Máy chủ yêu cầu tải lại trang để cập nhật — tự tải lại sau ${con} giây (vào lại đúng nhân vật).`;
   if (P.hud) P.hud.msg(chu(), [255, 217, 78]); thanhTl(chu(), true);
   const t = setInterval(() => { con--; thanhTl(chu(), true); if (con <= 0) { clearInterval(t); taiLaiNgay(); } }, 1000);
 }
@@ -795,17 +692,16 @@ const DUNG_YEN = 10000; // thanh tải đứng yên chừng này (ms) thì thôi
 const coHanP = (p, ms, ten, L) => {
   if (L) L.luc = performance.now();
   let xong = false;
-  const bao = (t) => () => { if (!xong) console.warn(`Tải ${ten}: ${t} — vào bãi trước đã, tải tiếp sau`); };
+  const bao = (t) => () => { if (!xong) console.warn(`Tải ${ten}: ${t} — vào bãi trước, tải tiếp sau`); };
   return Promise.race([Promise.resolve(p).catch((e) => console.warn("Tải " + ten + " lỗi:", e)), new Promise((r) => setTimeout(r, ms)).then(bao(`quá ${ms / 1000} giây`)),
     ...(L ? [L.dungYen(DUNG_YEN).then(bao(`thanh tải đứng yên ${DUNG_YEN / 1000} giây`))] : [])]).finally(() => { xong = true; });
 };
 function gotoZone(zone, opt = {}) {
   if (zoneLoad) return zoneLoad;
-  try { TN.baoTaiMap(); } catch {} // GOP-3B: đóng băng đếm bậc 2 s khi đổi bãi (điểm nối chặng 3a)
   const L = LOADING.start(zone.n);
   zoneToi = zone.id; chungToi = !!opt.chung && laQc(zone);
   zoneLoad = loadZone(zone, opt, L)
-    .catch((e) => { console.warn("Đổi bản đồ lỗi — thử lại đi:", e); return new Promise((r) => setTimeout(r, 1500)).then(() => loadZone(zone, opt, LOADING.start(zone.n))); })
+    .catch((e) => { console.warn("Đổi bản đồ lỗi — thử lại:", e); return new Promise((r) => setTimeout(r, 1500)).then(() => loadZone(zone, opt, LOADING.start(zone.n))); })
     .finally(() => { zoneLoad = null; zoneToi = null; chungToi = false; L.end(); });
   return zoneLoad;
 }
@@ -858,7 +754,7 @@ async function loadZone(zone, opt, L) {
     const dau = LoiDai.autoTruoc == null; // vừa từ ngoài vào sân (World mới trong sân thì không báo lại)
     if (dau) LoiDai.autoTruoc = !!w.auto;
     // báo 1 câu lúc vào khi Trợ Thủ đang bật hoặc có dòng tự uống thuốc đang bật (soát 16/11: trong sân cả tự uống cũng tắt — người đánh tay chỉ bật thuốc trước không được báo)
-    if (hudMounted && (w.auto || (dau && hero.auto.thuoc.some((t) => t.on)))) P.hud.canh("Lôi đài: Trợ Thủ không hoạt động trong sân — đánh tay đi.");
+    if (hudMounted && (w.auto || (dau && hero.auto.thuoc.some((t) => t.on)))) P.hud.canh("Lôi đài: Trợ Thủ không hoạt động trong sân — đánh tay");
     // anh 17/11: trong sân không dùng thuốc / hoàn; hoàn đang có tạm mất tác dụng (world.js bonus — giờ dừng, rời sân có tác dụng lại) — báo 1 lần lúc vào nếu đang có
     if (hudMounted && dau) { const co = Object.keys(hero.buff || {}).filter((k) => hero.buff[k] > 0 && ItemDB.buffDef(k)).map((k) => String(ItemDB.buffDef(k).n || "").trim()).filter(Boolean);
       P.hud.msg(`Sân Công Bình Tử: không dùng được thuốc, hoàn${co.length ? ` — ${co.join(", ")} tạm mất tác dụng (dừng giờ), rời sân có tác dụng lại` : ""}`, "#ffd54a"); }
@@ -870,7 +766,7 @@ async function loadZone(zone, opt, L) {
   // đường đua (anh 16/11 — client racegame cấm võ công, Trợ Thủ không có việc gì): vào đường đua tắt tự đánh (nhớ lúc vào — DuaNgua.autoTruoc), ra khỏi thì World mới nhận lại
   if (laDn(zone)) {
     if (DuaNgua.autoTruoc == null) DuaNgua.autoTruoc = !!w.auto;
-    if (hudMounted && w.auto) P.hud.canh("Đường đua: Trợ Thủ không hoạt động — tự chạy bằng chuột / bản đồ nhỏ.");
+    if (hudMounted && w.auto) P.hud.canh("Đường đua: Trợ Thủ không hoạt động — tự chạy bằng chuột / bản đồ nhỏ");
     w.auto = false; if (hudMounted) P.hud.setAuto(false);
   } else if (DuaNgua.autoTruoc != null) {
     const bat = DuaNgua.autoTruoc && !!world && !w.auto; DuaNgua.autoTruoc = null;
@@ -882,11 +778,11 @@ async function loadZone(zone, opt, L) {
     P.audio.ui("levelup"); P.hud.msg(`Lên cấp ${lvl}! +${n * 5} điểm tiềm năng, +${n} điểm kỹ năng${mo.length ? " · Đã mở bãi " + mo.join(", ") : ""}`); save();
     // vừa qua mốc thưởng thăng cấp (may-chu/thuong-cap.js — anh 02/11)
     const moc = (luat().thuongCap || []).filter((c) => c > lvl - n && c <= lvl);
-    if (moc.length) P.hud.msg(`Đạt mốc thưởng thăng cấp ${moc.join(", ")} — mở Nhận thưởng → Thưởng thăng cấp mà nhận quà`, MAU_TIN.tien);
+    if (moc.length) P.hud.msg(`Đạt mốc thưởng thăng cấp ${moc.join(", ")} — mở Nhận thưởng → Thưởng thăng cấp để nhận quà`, MAU_TIN.tien);
   };
   // qua cổng thôn / thành (khu an toàn — World map.an, anh 02/11): báo trạng thái như client đổi khi qua trap cổng
   // Tống Kim trận thật: không báo ở đây — đổi pha báo danh / xong làm cả bản đồ "an toàn"; vào / ra hậu doanh đã báo lúc qua bẫy (tongkim.js dichChuyen)
-  w.onAnToan = (an) => TongKim.laTran() || laTk(zone) || laLd(zone) || laDn(zone) ? null : TongKim.laTo() ? P.hud.msg(an ? "Vào doanh trại phe mình — khu an toàn, cấm đánh nhau." : "Rời doanh trại — vào trận.") : P.hud.msg(an ? `Vào khu vực an toàn của ${zone.n} — phi chiến đấu, cấm đánh nhau` : `Rời khu vực an toàn — vào trạng thái chiến đấu`);
+  w.onAnToan = (an) => TongKim.laTran() || laTk(zone) || laLd(zone) || laDn(zone) ? null : TongKim.laTo() ? P.hud.msg(an ? "Vào doanh trại phe mình — khu an toàn, không đánh nhau được" : "Rời doanh trại — vào trận") : P.hud.msg(an ? `Vào khu vực an toàn của ${zone.n} — trạng thái phi chiến đấu, không thể đánh nhau` : `Rời khu vực an toàn — trạng thái chiến đấu`);
   // Rương chứa đồ (vật bản đồ — script client OpenBox()): mở khung rương + cửa sổ Đồ dùng
   w.onTalk = (n) => {
     if (n.viec === "ruong") return GW && GW.openStore();
@@ -904,6 +800,7 @@ async function loadZone(zone, opt, L) {
     if (n.pld) return pld({ viec: "mo", bo: n.pld.bo, ben: n.pld.ben }); // Thuyền phu Phong Lăng Độ (anh 27/10 — may-chu/phong-lang-do.js)
     if (n.sat) return satThu({ viec: "mo" }); // Nhiếp Thí Trần — Boss Sát thủ (anh 27/10 — may-chu/sat-thu.js)
     if (n.pq) return phuQuy({ viec: "mo" }); // Thần Tài Biện Kinh — Phú Quý Cẩm Hạp (anh 03/11 — may-chu/phu-quy.js)
+    if (n.bc || /赌场老板对话\.lua$/.test(n.script || "")) return null; // Chủ sòng bạc (Ba Lăng huyện, thành lớn của client) — Bầu Cua (anh 10/11)
     if (n.vd) return null; // Bình Bình cô nương — Viêm Đế Bảo Tàng (anh 04/11 — may-chu/viem-de.js)
     if (n.rtb) return moRuongTb(n.rtb); // Rương Thần Bí (anh 03/11 — may-chu/ruong-tb.js)
     if (n.mc) return n.mc === "su" ? minhChu({ viec: "mo" }) : n.mc === "thu" ? minhChu({ viec: "nguoi", ai: n.name }, n.name) : haiCay(n); // nhiệm vụ Võ Lâm Minh Chủ (anh 03/11)
@@ -914,21 +811,11 @@ async function loadZone(zone, opt, L) {
   // giết quái / trọng thương: gom lại, nhịp sau gửi máy chủ tính (kinh nghiệm, ngân lượng, rơi đồ, phạt — applyServer báo kết quả)
   // r[7] = 1: phân thân ra đòn kết liễu (World.hit ptGiet — anh 05/11): máy chủ cho đủ kinh nghiệm, không tiền / đồ (may-chu/do.js)
   w.onKill = (m) => { pending.kills.push([zone.id, m.id, m.lvl, m.va ? 4 : m.sat ? 3 : m.boss ? 1 : m.ta ? 2 : 0, m.series, Math.round(m.x), Math.round(m.y), m.ptGiet ? 1 : 0]); pending.at.push([m.x, m.y, w]); };
-  w.onDeath = () => { if (!laAi(zone) && !laVd(zone) && !laPh(zone) && !laTk(zone) && !laLd(zone) && !laDn(zone) && !TongKim.laTo() && !tvTrang) pending.deaths++; }; // Vượt Ải: tử vong trong ải không mất kinh nghiệm (ải tắt phạt — player_death.lua); Phong Hỏa: SetPunish(0); Tống Kim: bị hạ không mất gì (thiết kế mục 3); lôi đài: không mất gì (D5); tỷ võ trong thành: chết không mất gì (mảnh 7)
+  w.onDeath = () => { if (!laAi(zone) && !laVd(zone) && !laPh(zone) && !laTk(zone) && !laLd(zone) && !laDn(zone) && !TongKim.laTo()) pending.deaths++; }; // Vượt Ải: tử vong trong ải không mất kinh nghiệm (ải tắt phạt — player_death.lua); Phong Hỏa: SetPunish(0); Tống Kim: bị hạ không mất gì (thiết kế mục 3); lôi đài: không mất gì (D5)
   w.onTkChet = () => (LoiDai.laTo() ? LoiDai.chet() : TongKim.chet()); // Tống Kim: báo người kết liễu, 8 giây sau đứng dậy ở doanh (tongkim.js); lôi đài: báo bị hạ, thành người xem (loidai.js)
-  w.onTvChet = () => { // chết trong tỷ võ: báo máy chủ kết thúc trận (1 lần/trận); dự phòng: 2,5 giây sau chưa có báo kết thúc thì tự xóa trạng thái
-    if (!tvTrang || tvTrang.chetDa) return; tvTrang.chetDa = 1;
-    Net.wsGui({ t: "tvChet", tu: tvTrang.doiThu });
-    const id = tvTrang.id; setTimeout(() => { if (tvTrang && tvTrang.id === id) tvKetThuc("Ngươi đã ngã xuống trong tỷ võ — không mất gì cả.", id, "chet"); }, 2500);
-  };
-  tvApDungWorld(w); // World mới (đổi bãi/tải lại): gắn lại trạng thái tỷ võ đang chạy (nếu có)
   w.onPick = (d) => pending.nhat.push(d.g); // nhặt vật trên đất: báo máy chủ kèm nhịp
   w.onSkMsg = (t) => P.hud.canh(t); // võ công: thiếu nội lực, chưa hồi chiêu, sai vũ khí, đang cưỡi ngựa… -> ô tin dưới khung chat
-  w.potFull = (k) => { // loại thuốc này đã mang đủ chongMax của nó (bình máu / mana 999 — 25/11/2026): tự nhặt bỏ qua đúng loại đó
-    if (!k) return false;
-    const L = luat(), mx = (L.chongRieng && +L.chongRieng[k]) || L.chong || 60;
-    return (hero.bag || []).reduce((t, b) => t + (b.k === k && isPotion(b) ? b.n || 0 : 0), 0) >= mx;
-  };
+  w.potFull = () => potTotal() >= (luat().mang || 60); // mang đủ 60 bình thuốc: tự nhặt bỏ qua thuốc
   w.laQt = !!(Net.me && Net.me.admin); // tài khoản quản trị: tên vàng kim + vòng sáng Quán quân liên đấu (world.js QT_MAU / QT_VONG)
   datXemNguon(w.laQt); // ô xem món: dòng Nguồn gốc chỉ quản trị thấy (itemtip.js — anh 18/11 tối)
   w.bhMinh = bhVe; // dòng bang trên đầu mình (anh 14/11 — bhMinhApply; world.js drawHeroLabel)
@@ -970,7 +857,7 @@ async function loadZone(zone, opt, L) {
   w.onNgoai = (m, dt) => (m.ph ? PhongHoa.ngoai(m, dt) : QuaiChung.ngoai(m, dt)); // quái chung ở máy không làm chủ bãi: con không đuổi mình vẽ theo chủ bãi (World.updateMob m.ngoai)
   w.onDanhNpc = (m, p) => PhongHoa.danhNpc(m, p); // Phong Hỏa: lính <-> vệ binh / tướng quân (máy chủ bãi tính sát thương)
   // hiệu ứng chiêu cho người cùng bãi xem (vocong.js castFire -> onChieu; ws.js chuyển; nhận: Net.wsNghe("chieu") -> chieuAo)
-  w.onChieu = (id, lv, x, y, pt, so) => { if (TH && TH.dangBat()) return; TongKim.laTo() && w.tk ? w.tk.guiChieu("", id, lv, x, y, pt[0], pt[1], "") : Net.wsGui({ t: "chieu", id, lv, x: Math.round(x), y: Math.round(y), px: Math.round(pt[0]), py: Math.round(pt[1]), ...(so != null ? { pt: so } : {}) }); }; // so: chiêu của phân thân thứ mấy (nhanvatmay.js); tàng hình: không gửi hiệu ứng chiêu cho người khác thấy (máy chủ cũng lọc "chieu" — ws.js)
+  w.onChieu = (id, lv, x, y, pt, so) => TongKim.laTo() && w.tk ? w.tk.guiChieu("", id, lv, x, y, pt[0], pt[1], "") : Net.wsGui({ t: "chieu", id, lv, x: Math.round(x), y: Math.round(y), px: Math.round(pt[0]), py: Math.round(pt[1]), ...(so != null ? { pt: so } : {}) }); // so: chiêu của phân thân thứ mấy (nhanvatmay.js)
   BossTG.ganWorld(w);
   SanNhim.ganWorld(w);
   ruongDat(); // Rương Thần Bí của bãi mới
@@ -989,17 +876,16 @@ async function loadZone(zone, opt, L) {
   TongKim.ganWorld(w); // Tống Kim bãi thử: phòng đang mở ở bãi này thì vào trận
   LoiDai.ganWorld(w); // sân lôi đài: gắn World.tk của sân (sau Tống Kim — tongkim.js roi chỉ dọn World.tk của nó)
   DuaNgua.ganWorld(w); // đường đua: cấm võ công, không quái / phân thân, hộp / bẫy (duangua.js)
-  if (chung && hudMounted) P.hud.msg(`${zone.n} — bản quái chung: đánh chung một bầy quái với người chơi khác, thêm ${qcPct()}% kinh nghiệm và ngân lượng`, MAU_TIN.kn);
+  if (chung && hudMounted) P.hud.msg(`${zone.n} — bản quái chung: cùng đánh một bầy quái với người chơi khác, thêm ${qcPct()}% kinh nghiệm và ngân lượng`, MAU_TIN.kn);
   if (w.auto) w.neo = [w.player.x, w.player.y]; // Trợ Thủ "quanh chỗ bật tự đánh": vào bãi mới thì lấy chỗ đứng đầu tiên
   // vào thành / thôn lúc tự đánh đang bật (Thổ Địa Phù, trọng thương, Trợ Thủ về làm việc…): tạm dừng tự đánh — không lao vào đánh mộc nhân
   // (anh 31/10 khuya); ra bãi thì World mới tự đánh tiếp, bấm bật lại (Space 2 lần) thì đánh mộc nhân như thường. Trợ Thủ đang về làm việc ở
   // thành / đi Xa phu thì không báo. Boss thế giới đang ở thôn / thành này (anh 02/11 — ngoài cổng): báo chỗ, tới gần boss là tự đánh boss
-  // Ba Lăng giờ có bãi quái quanh thành: thôn/thành có quái THẬT gần người chơi thì tự đánh tiếp tại chỗ, không tạm dừng.
-  if (w.auto && TOWN_KINDS.has(zone.kind) && !coQuaiThatGan(w)) {
+  if (w.auto && TOWN_KINDS.has(zone.kind)) {
     w.tamDung = true;
     const bt = BossTG.b && !BossTG.b.ket && BossTG.b.bai === zone.id ? BossTG.b : null, sn = SanNhim.s && !SanNhim.s.ket && SanNhim.s.ds.some((r) => r[1] === zone.id && !r[8]);
     if (!thanh && !diXe) P.hud.msg(`Tự đánh tạm dừng ở ${zone.n} (không đánh mộc nhân) — ra bãi luyện công sẽ tự đánh tiếp, tắt rồi bật lại Tự đánh để tự về bãi${bt ? `; boss thế giới ${bt.ten} ${bt.noi || "ngoài thành"} — tới gần boss là tự đánh boss` : ""}${sn ? "; đang có Nhím béo phì ngoài thành — tới gần nhím là tự đánh nhím" : ""}`);
-  } else if (w.auto && TOWN_KINDS.has(zone.kind)) w.tamDung = false; // có quái thật gần: tự đánh tiếp tại chỗ, không tạm dừng
+  }
   hero.zone = zone.id; save();
   const look = world.player.look;
   let nAct = 0;
@@ -1051,8 +937,8 @@ function skillHud() {
 function skillsUsable() {
   if (!GW || !hero || !P.vc) return [];
   const cc = ccCong(hero), lvCo = (id) => capCong(P.skillDb[id], id, hero.skills[id] | 0, cc); // + cấp Báo Đáp Ân Sư (anh 16/11 — rules.js ccCong)
-  return GW._skillList(hero).filter((id) => ((hero.skills || {})[id] | 0) > 0).map((id) => ({ id, n: P.skillDb[id].n, lv: lvCo(id), kind: kindOf(P.skillDb[id], P.skillDb), heal: isHeal(P.skillDb[id], lvCo(id)) }))
-    .filter((x) => x.kind !== "passive" && x.kind !== "other"); // chiêu 150 chưa có gói võ công vẫn gán được ô (lúc ra chiêu skCan chặn: "chưa dùng được")
+  return GW._skillList(hero).filter((id) => ((hero.skills || {})[id] | 0) > 0 && P.vc.sk(id)).map((id) => ({ id, n: P.skillDb[id].n, lv: lvCo(id), kind: kindOf(P.skillDb[id], P.skillDb), heal: isHeal(P.skillDb[id], lvCo(id)) }))
+    .filter((x) => x.kind !== "passive" && x.kind !== "other");
 }
 // Khinh công (anh 10/11): ai đã vào phái đều có, không nằm trong hero.skills — chỉ thêm vào bảng chọn ô P và ô dùng nhanh (Trợ Thủ không dùng)
 const kcChon = () => (hero && hero.fac != null && P.skillDb[KC_ID] ? [{ id: KC_ID, n: P.skillDb[KC_ID].n, lv: 1, kind: "jump", heal: false }] : []);
@@ -1069,7 +955,7 @@ function skillPick(side, anchor) {
   // điện thoại, ô kỹ năng đang khóa (dienthoai.js datOKhoa — chỉ dùng): chạm ô T / P = ra chiêu tay đó (handUse); mở khóa mới mở bảng chọn chiêu
   if (DT && DT.on && DT.oKhoa) return handUse(side);
   const old = document.querySelector(".jx-skpick"); if (old) { old.remove(); if (old.dataset.side === side) return; }
-  if (!hero || hero.fac == null) return P.hud.msg("Chưa nhập môn phái — tới gặp đệ tử tiếp dẫn ở Ba Lăng huyện (cấp 10).");
+  if (!hero || hero.fac == null) return P.hud.msg("Chưa nhập môn phái — gặp đệ tử tiếp dẫn ở Ba Lăng huyện (cấp 10)");
   if (!P.vc) return P.hud.msg("Võ công: thiếu gói assets/web/vocong (node cong-cu/dung-vo-cong.mjs)");
   const O = (hero.oChieu = hero.oChieu || {}), cur = side === "left" ? O.trai : O.phai;
   const list = [...skillsUsable().filter((x) => side === "right" || ((x.kind === "attack" || x.kind === "curse") && (P.vc.sk(x.id) || {}).lr !== 2)), ...(side === "right" ? kcChon() : [])];
@@ -1158,7 +1044,7 @@ function tkChetBox() {
   { const B = hero.buff || {}, bo = Object.keys(B).filter(laHoan); if (bo.length) { for (const k of bo) delete B[k]; if (world) world.refreshStats(false); } }
   const w = P.win.get("info2"), hs = TongKim.giayHoiSinh();
   w.sticky = true;
-  w.set("Info", `Ngươi bị trọng thương rồi! Hiệu quả các loại hoàn mất hết — ra trận nhớ dùng lại. Về doanh trại phe mình mà hồi sinh — ${hs} giây sau mới ra khỏi hậu doanh được.`).set("OK", "Về doanh trại");
+  w.set("Info", `Bạn đã bị trọng thương! Hiệu quả các loại hoàn đã mất — ra trận nhớ dùng lại. Về doanh trại phe mình hồi sinh — ${hs} giây sau mới ra khỏi hậu doanh được.`).set("OK", "Về doanh trại");
   const go = () => { clearTimeout(w._t); w.hide(); if (!world || world.player.hp > 0) return; P.audio.ui("click"); TongKim.hoiSinhNgay(); };
   w.on("OK", go); w.show();
   clearTimeout(w._t);
@@ -1170,7 +1056,7 @@ function ldChetBox() {
   if (NPCD) NPCD.close();
   const w = P.win.get("info2");
   w.sticky = true;
-  w.set("Info", "Ngươi bị hạ rồi — không mất gì. Ở lại sân xem tiếp (tuyển thủ không thấy ngươi); muốn đi thì bấm Rời sân.").set("OK", "Xem tiếp");
+  w.set("Info", "Bạn đã bị hạ — không mất gì. Ở lại sân xem tiếp (tuyển thủ không thấy bạn); muốn đi thì bấm Rời sân.").set("OK", "Xem tiếp");
   const go = () => { clearTimeout(w._t); w.hide(); if (!world || world.player.hp > 0) return; P.audio.ui("click"); LoiDai.thanhNguoiXem(); };
   w.on("OK", go); w.show();
   clearTimeout(w._t);
@@ -1181,11 +1067,10 @@ function deathBox(town) {
   if (NPCD) NPCD.close(); // đang nói chuyện với NPC thì đóng (khung info2 dùng chung)
   const w = P.win.get("info2"), S = P.win.strings;
   w.sticky = true;
-  w.set("Info", (S.G_MSG_RENASCENCE || "Ngươi bị trọng thương rồi!").trim()).set("OK", (S.G_MSG_BACK_TO_TOWN || "Về thành dưỡng sức").trim());
+  w.set("Info", (S.G_MSG_RENASCENCE || "Bạn đã bị trọng thương!").trim()).set("OK", (S.G_MSG_BACK_TO_TOWN || "Về thành dưỡng sức").trim());
   // Viêm Đế Bảo Tàng (player_death.lua): có Hình nhân -> nút Hồi sinh ở nơi xuất phát, không có -> về Biện Kinh
-  if (world && laVd(world.zone) && (hero.vd && hero.vd.hn) > 0) w.set("Info", "Trên hành trang ngươi có Hình nhân, hồi sinh được 1 lần. Tới nơi xuất phát của bảo tàng mà bấm hồi sinh.").set("OK", "Hồi sinh");
+  if (world && laVd(world.zone) && (hero.vd && hero.vd.hn) > 0) w.set("Info", "Trên hành trang đại hiệp có Hình nhân, có thể hồi sinh được 1 lần. Tại nơi xuất phát của bảo tàng bấm hồi sinh.").set("OK", "Hồi sinh");
   const go = () => {
-    chetBoxHien = false;
     clearTimeout(w._t); w.hide();
     if (!world || world.player.hp > 0) return;
     if (laThuyen(world.zone)) { P.audio.ui("click"); return pld({ viec: "chet" }); } // Phong Lăng Độ: chết trên thuyền -> lên bờ Bắc (fld_death.lua)
@@ -1200,7 +1085,7 @@ function deathBox(town) {
     P.audio.ui("click"); P.hud.msg(`Về ${to.n} dưỡng sức…`);
     gotoZone(to, { revive: true });
   };
-  w.on("OK", go); w.show(); chetBoxHien = true;
+  w.on("OK", go); w.show();
   clearTimeout(w._t);
   if (world.auto) w._t = setTimeout(() => { if (w.visible) go(); }, AUTO_BACK * 1000);
 }
@@ -1229,8 +1114,8 @@ function revivePoints(zone, map) {
 // -> đã về Vô Môn Phái lúc nạp (fixLooks), ở đây báo 1 lần; chiêu không còn -> đã bỏ, trả điểm. Món không còn trong kho đồ + kiểu dáng
 // theo đồ mặc: máy chủ sửa lúc nạp (may-chu/do.js chuan, 25/10).
 function saveCleanup() {
-  if (hero.lostFac) { P.hud.msg(`Phái ${hero.lostFac} đã bỏ (game còn 10 phái) — ${hero.name} về Vô Môn Phái, điểm kỹ năng trả lại hết`); delete hero.lostFac; save(); }
-  if (hero.lostSkills) { P.hud.msg(`Bỏ ${hero.lostSkills} chiêu không còn trong game (kỹ năng 180…) — điểm kỹ năng trả lại hết`); delete hero.lostSkills; save(); }
+  if (hero.lostFac) { P.hud.msg(`Phái ${hero.lostFac} đã bỏ (game còn 10 phái) — ${hero.name} về Vô Môn Phái, điểm kỹ năng đã trả lại`); delete hero.lostFac; save(); }
+  if (hero.lostSkills) { P.hud.msg(`Bỏ ${hero.lostSkills} chiêu không còn trong game (kỹ năng 180…) — điểm kỹ năng đã trả lại`); delete hero.lostSkills; save(); }
   haChieu();
 }
 // chiêu cao hơn mức cấp nhân vật cho (anh 29/10 — cộng điểm như client, rules.js capChieu: nhân vật cộng trước 29/10, công cụ thử hạ cấp) ->
@@ -1278,7 +1163,6 @@ function npcApi() {
       const f = P.factions.find((x) => x.key === key); if (!f || hero.fac != null) return;
       hero.fac = f.id; hero.facKey = f.key; hero.skills = hero.skills || {};
       fixPoints(hero); save();
-      if (world) world.vcOpen = vcOpen(); // vừa bái nhập trong cùng bãi: World cũ giữ cờ vcOpen lúc chưa có phái -> chiêu bị báo "đang soát" dù phái đã mở (moPhai ["*"])
       if (GW) GW.refresh(true);
     },
     setCamp: (n) => { hero.camp = n; save(); },
@@ -1287,10 +1171,10 @@ function npcApi() {
     // Xa phu "Đưa ta đến bản đồ nhiệm vụ sát thủ": chỉ hiện khi đang nhận nhiệm vụ (anh 03/11); "Đưa ta đến nơi làm nhiệm vụ Dã Tẩu": chỉ khi nhiệm vụ có bãi / NPC bán (anh 11/11)
     // "Khu vực bang hội" (đợt 4): chỉ thành viên bang, khu vực bang đang mở (luat().khuBang.bat)
     // Võ Sư "Hoạt động báo đáp ân sư" (anh 16/11): máy chủ chưa có sự kiện (LUAT không có baoDapAnSu) thì ẩn; có thì luôn hiện (ngoài ngày: báo đã kết thúc / chưa bắt đầu)
-    anOpt: (id) => (id === "BanDoSatThu" && !satNv()) || (id === "NoiDaTau" && !coNoiDt()) || (id === "KhuBangHoi" && (!bhMinhCur || (luat().khuBang || {}).bat === 0)) || (id === "BaoDapAnSu" && !luat().baoDapAnSu) || ((id === "KhamNam" || id === "KhamNamHelp" || id === "KhamNam:hoan") && !luat().khamNam) || ((id === "WayPointFun" || id === "KhuLuyenCong") && luatDC().bat), // luật di chuyển 28/11: bật luật thì ẩn Xa phu ra bãi (đi bãi chỉ bằng Thần Hành)
+    anOpt: (id) => (id === "BanDoSatThu" && !satNv()) || (id === "NoiDaTau" && !coNoiDt()) || (id === "KhuBangHoi" && (!bhMinhCur || (luat().khuBang || {}).bat === 0)) || (id === "BaoDapAnSu" && !luat().baoDapAnSu) || ((id === "KhamNam" || id === "KhamNamHelp" || id === "KhamNam:hoan") && !luat().khamNam),
     setRank: (n) => { hero.rank = n; save(); },
-    // lựa chọn đi bản đồ khác của script (NewWorld): game chưa có bản đồ đó -> báo (TẠM câu báo); luật di chuyển 28/11: đích là thành/bãi có sẵn thì chặn, phải dùng Thần Hành Phù (về phái không có SetFaction trong node này nhưng đích không tồn tại nên vẫn báo chưa mở như cũ)
-    travel: (id, at) => { const z = P.maps.zones.find((x) => String(x.map) === String(id)); if (z) { if (luatDC().bat && (TOWN_KINDS.has(z.kind) || FARM_KINDS.has(z.kind))) { P.hud.msg(DC_CHAN()); return; } gotoZone(z, at ? { at } : {}); return; } const m = P.maplist.maps[id]; P.hud.msg(`${m ? m.name : "Bản đồ " + id}: chưa mở`); },
+    // lựa chọn đi bản đồ khác của script (NewWorld): game chưa có bản đồ đó -> báo (TẠM câu báo)
+    travel: (id) => { const m = P.maplist.maps[id]; P.hud.msg(`${m ? m.name : "Bản đồ " + id}: chưa có trong game`); },
   };
 }
 
@@ -1299,7 +1183,7 @@ function npcApi() {
 function setHudMap() {
   const m = P.maps.maps[world.zone.map], c = m && m.client, reg = c && c.region ? c.region : [0, 0], s = P.maps.scale;
   const fromClient = (X, Y) => [((X + 0.5) * 256 - reg[0] * 512) * s, (((Y + 0.5) * 512 - reg[1] * 1024) / 2) * s];
-  P.hud.setMap({ key: world.zone.map, zone: world.zone.id, name: world.zone.n + (world.chung ? " (chung)" : ""), toClient: (x, y) => [Math.floor((reg[0] * 512 + x / s) / 256), Math.floor((reg[1] * 1024 + (2 * y) / s) / 512)], fromClient });
+  P.hud.setMap({ key: world.zone.map, name: world.zone.n + (world.chung ? " (chung)" : ""), toClient: (x, y) => [Math.floor((reg[0] * 512 + x / s) / 256), Math.floor((reg[1] * 1024 + (2 * y) / s) / 512)], fromClient });
   world.fromClient = fromClient; // Trợ Thủ tự đánh theo tọa độ
 }
 
@@ -1317,7 +1201,7 @@ function mountHud() {
       if (GW.toggle(k)) return; // Nhân vật, Đồ dùng, Túi hành trang, Võ công, Nhiệm vụ, Tùy chỉnh (bảng hệ thống)
       if (k === "Horse") return toggleHorse(on);
       if (k === "Sit") {
-        if (on && world.riding()) { P.hud.setToggle("Sit", false); return P.hud.canh("Đang cưỡi ngựa không ngồi thiền được. Xuống ngựa ngay!"); } // G_CORESHELL_1 — chữ đỏ ô tin như câu cảnh báo client
+        if (on && world.riding()) { P.hud.setToggle("Sit", false); return P.hud.canh("Lúc cỡi ngựa không thể thiền tọa!"); } // G_CORESHELL_1 — chữ đỏ ô tin như câu cảnh báo client
         if (!world.sit(on)) P.hud.setToggle("Sit", false);
         return;
       }
@@ -1341,8 +1225,7 @@ function mountHud() {
     onKhoe: (it, e) => GW && (it ? GW._showTip(it, e) : GW._hideTip()), // rê / chạm chữ <tên đồ> của tin khoe đồ (khoeDo)
     onMapClick: (x, y) => world && world.clickGround(x, y),
     onMoi: moiTraLoi, // lời mời tổ đội: chữ trong ô tin hệ thống / biểu tượng (hud.js moiDoi)
-    onGoto: diToaDo, onNhiemVu: bamNhiemVu, onToaDo: diToaDoMo, onGotoMap: diToaDoTen, toaClient: toaClientCua, // link chat (28/11/2026): bấm tọa độ trong chat / ô tọa độ bản đồ nhỏ; toaClient: tọa độ logic -> (X/Y) hiện của bãi bất kỳ
-    onDoi: () => { P.audio.ui("click"); P.win.get("team").show(); }, // bảng đội ngũ -> khung Lập nhóm
+    onGoto: diToaDo, onNhiemVu: bamNhiemVu, onDoi: () => { P.audio.ui("click"); P.win.get("team").show(); }, // bảng đội ngũ -> khung Lập nhóm
     onSlot: quickClick, onSlotMenu: quickMenu, onSlotTip: quickTip,
     onSkillSlot: skillPick, onSkillTip: skillSlotTip, onSlotDown: quickDown,
     onBoCuc: (k) => { P.audio.ui("click"); boCuc(k); }, // thanh Lưu bố cục · Mặc định · Hủy lúc kéo thả bảng
@@ -1352,7 +1235,7 @@ function mountHud() {
     uyThac: moUyThac, // Esc → Ủy thác (anh 11/11)
     khoe: khoeDo, // Ctrl + bấm món ở Hành trang / Trang bị: khoe đồ lên kênh chat (anh 12/11)
     P, hero: () => hero, world: () => world, hang: () => hangCap, save, saveSettings, oThanh: () => !!world && TOWN_KINDS.has(world.zone.kind), doi: (b) => doiLam(b), msg: (t) => P.hud.msg(t), leaveGame, toggleAuto, toggleSound, get dev() { return devOn() ? dev : null; }, applyBright, doItem, thuongDN, xepHang: () => Net.xepHang(),
-    applyLooks: () => world && world.applyLooks(), help: showHelp, drink, dungPhu: (b) => dungPhu(b), dungVat: (b) => dungVat(b), luat, bought: quickAdd, troThu: () => TT && TT.open(), nguHanh: (h, lai) => TT && TT.nguHanhDom(h, lai), nhiemVu: () => (hero && world ? nhiemVuDs() : []), bamNv: (k) => bamNhiemVu(k),
+    applyLooks: () => world && world.applyLooks(), help: showHelp, drink, dungPhu: (b) => dungPhu(b), dungVat: (b) => dungVat(b), luat, bought: quickAdd, troThu: () => TT && TT.open(), nhiemVu: () => (hero && world ? nhiemVuDs() : []), bamNv: (k) => bamNhiemVu(k),
     tin: () => P.tin || [], moUngHo: () => UH && UH.open(0), tinXem: () => (hero && hero.auto && hero.auto.tinXem) | 0, daXemTin, quanTri: () => !!(Net.me && Net.me.admin), qtBang: () => qt, // Tin cập nhật, Giúp đỡ (anh 29/10)
     gd: (b) => gdLam(b), // khung giao dịch (anh 30/10 — windows.js _giaoDich)
     khamNam: (b, o) => khamGoi(b, o), // khảm nạm Thủy tinh (o.sau: promise hiệu ứng — câu báo đợi xong) (anh 17/11 — windows.js _kham, may-chu/kham-nam.js)
@@ -1368,7 +1251,6 @@ function mountHud() {
   // ô chữ góc trái dải trên: tên máy chủ của nhân vật, số người trực tuyến, ping tới máy chủ game
   NPCD = new NpcDialog(P.win, P.npcDlg, npcApi());
   TT = new TroThu(P.win, { P, net: Net, hoi: (...a) => GW.hoi(...a), hero: () => hero, world: () => world, save, saveSettings, msg: (t) => P.hud.msg(t), doItem, farmZones: () => P.maps.zones.filter((z) => FARM_KINDS.has(z.kind) && !z.chiThuyen).sort((a, b) => a.lo - b.lo || (a.kind === "chính" ? -1 : 1)), moBai: (z) => moBai(z), capVao, coChung: (z) => laQc(z), qcPct, treo: treoStart, uyThac: moUyThac, shown: (o) => P.hud.setTroThu(o),
-    moAutoNhanh: () => { if (QA) QA.open(); }, // Huy 29/11/2026: nút AUTO nổi đã bỏ — Trợ Thủ → thẻ Đánh quái mở bảng Auto nhanh qua đây
     doi: () => doiTt, boCuc, dangKeo: () => !!P.hud.dangKeo, dt: () => DT, hz: () => rafHz, khungNen: () => khungNen, datKhungNen,
     skills: skillsUsable, skillsChanged: () => { if (world) world.refreshStats(false); skillHud(); },
     // anh 03/11: thẻ con Boss Hoàng Kim (trạng thái boss), Về thành (thành có bản đồ), Tiện ích → Nhiệm vụ ngày (tulam.js — mở khóa bằng Xu)
@@ -1377,17 +1259,7 @@ function mountHud() {
     traCuu: () => (HD ? HD.TC : null), layTraCuu: () => HD && HD.layTc(), moTraCuu: (muc, q) => { if (!HD) return; HD.tim = q || ""; HD.open(1, muc); },
     lichHd: () => (HD ? HD.L : null), // lịch sống (giờ Boss Hoàng Kim GM đổi ở F10)
     moTl: moKhoaTuLam, tlNut: (loai) => { TuLam.nut(loai); if (TT) TT.render(); }, tlChay: (loai) => TuLam.chay(loai), tlBatDau: () => { TuLam.batDau(); if (TT) TT.render(); }, tlDang: () => TuLam.dang || (TuLam.s.dtDung ? "Đã thôi Dã Tẩu: " + TuLam.s.dtDung : TuLam.s.stDung ? "Đã thôi Sát thủ: " + TuLam.s.stDung : "") });
-  // bảng Auto nhanh (auto-nhanh.js): 6 công tắc to — cùng cài đặt hero.auto với Trợ Thủ đầy đủ, đổi bên nào bên kia cũng thấy
-  QA = new AutoNhanh({ P, hero: () => hero, world: () => world, save, msg: (t) => P.hud.msg(t), toggleAuto,
-    batAuto: () => { if (world && !world.auto) toggleAuto(true); },
-    openTroThu: (tab) => { if (TT) TT.open(tab); },
-    refreshTroThu: () => { if (TT && TT.w.visible) TT.render(); },
-    troThuMo: () => !!(TT && TT.w.visible),
-    tl: () => hero && TuLam.tl(hero) && { ...TuLam.tl(hero), gia: (hero.tl && hero.tl.gia) || { dt: 10, st: 5 } },
-    tlNut: (loai) => { TuLam.nut(loai); if (TT) TT.render(); }, tlChay: (loai) => TuLam.chay(loai),
-    mmBox: () => P.hud.mm });
-  HD = new HuongDan(P.win, { P, net: Net, hero: () => hero, openTin: () => GW.openTin(), dangMo: (on) => P.hud.setHuongDan(on), chamDo: (co) => P.hud.chamHuongDan(co),
-    hoi: (html, ok, huy) => (GW ? GW.hoi(html, ok, huy) : Promise.resolve(false)), msg: (t) => P.hud.msg(t), // nút Mở thử Tống Kim trong Lịch (Huy 30/11/2026 — khỏi cần F10)
+  HD = new HuongDan(P.win, { P, net: Net, hero: () => hero, nguHanh: (h, lai) => TT.nguHanhDom(h, lai), openTin: () => GW.openTin(), dangMo: (on) => P.hud.setHuongDan(on), chamDo: (co) => P.hud.chamHuongDan(co),
     tcXong: () => { if (TT && TT.w.visible) TT.render(); } });
   // Phân Thân (anh 05/11): khung thuê; phân thân đang theo đổi -> dựng / bỏ nhân vật máy ở bãi (phanThanTheo)
   NZ = new NhomZalo(P.win, { P, msg: (t) => P.hud.msg(t) });
@@ -1404,12 +1276,11 @@ function mountHud() {
   const dtChe = DienThoai.cheDo();
   TD = new TanThu({ P, hero: () => hero, world: () => world, save: () => save(), msg: (t) => P.hud.msg(t), GW: () => GW, DT: () => DT, laBai: (z) => FARM_KINDS.has(z.kind), laThanh: (z) => TOWN_KINDS.has(z.kind), xaPhu: (w) => xaPhuNpc(w), baiTreo: () => baiTreo(), zones: () => P.maps.zones, luat: () => luat(), toggleAuto: () => toggleAuto(), phu: () => phuTrongTui(), dungPhu: (b) => dungPhu(b), thuongCap: () => thuongCap({ viec: "mo" }), troThu: () => TT && TT.open(), bam: (k) => bamNhiemVu(k) });
   if (dtChe) DT = new DienThoai({ P, cv, hero: () => hero, world: () => world, GW: () => GW, TT: () => TT, toggleAuto, facOf, tinMoi: tinChuaXem, thuongCho: () => thuongCho, help: showHelp, joy: joyMove, vut: () => throwHeld(true),
-    moAutoNhanh: () => QA && QA.toggle(), // nút AUTO trên điện thoại (dienthoai.js data-a="autonhanh")
     fps: () => fpsLast, ping: () => Net.ping, online: () => Net.online, mt: dtChe === "mt" });
   chamGiu(() => GW, () => !!(DT && DT.on), P.win); // máy tính bảng: đè giữ món / chiêu để xem + nút việc làm (anh 09/11)
 }
 let GW = null; // cửa sổ của các nút (src/game/windows.js)
-let DT = null; // chế độ điện thoại, chỉ bố cục ngang (src/game/dienthoai.js) — null: giao diện máy tính
+let DT = null; // chế độ điện thoại dựng dọc (src/game/dienthoai.js) — null: giao diện máy tính
 let hangCap = null; // thứ tự cấp trong máy chủ (nhịp — may-chu/xep-hang.js), ô Hạng dải trên
 let buffLuc = 0; // lúc nhận hero.buff (trạng thái vật phẩm) từ máy chủ — đếm lùi giữa 2 nhịp
 // anh 16/11 — Báo Đáp Ân Sư: số cấp kỹ năng Nhất Kỷ / Càn khôn đang cộng ở lần tính chỉ số gần nhất (rules.js ccCong — hero.ccKn máy chủ gửi kèm nv): đổi (vừa dùng / hết
@@ -1425,7 +1296,6 @@ function ccKiem() {
 // các trạng thái vật phẩm đang cộng chỉ số (Bách Quả Lộ — World.bonus): bật / hết hạn thì tính lại chỉ số
 const buffChiSo = (b) => Object.keys(b || {}).filter((k) => { const T = b[k] > 0 && ItemDB.buffDef(k); return !!(T && (T.khang || T.attrs)); }).sort().join(); // + bùa Phong Hỏa (ItemDB.buffDef)
 let TT = null; // khung Trợ Thủ (src/game/trothu.js)
-let QA = null; // bảng Auto nhanh (src/game/auto-nhanh.js) — 6 công tắc to của Trợ Thủ, cả web lẫn điện thoại
 let HD = null; // khung Hướng dẫn hoạt động (src/game/huongdan.js — anh 05/11)
 let PT = null; // khung Phân Thân (src/game/phanthan.js — anh 05/11)
 let BC = null; // bàn cược Bầu Cua (src/game/baucua.js — anh 10/11)
@@ -1440,15 +1310,15 @@ function phanThanTheo(tt) { ptTheo = tt; if (world && world.datPhanThan) world.d
 // CH_TONG: kênh Bang hội (anh 14/11 — Bang hội đợt 1, may-chu/the-gioi.js KENH): chỉ người cùng bang nhận; chưa có bang thì chặn ngay ở đây như kênh đội ngũ
 const NET_CH = new Set(["CH_WORLD", "CH_NEARBY", "CH_CITY", "CH_TEAM", "CH_TONG", "PRIVATE"]); // PRIVATE: nhắn tin mật (anh 13/11 — hud.datMat)
 function sendChat(ch, t) {
-  if (ch === "CH_TEAM" && !doiTt) return P.hud.canh("Chưa có đội ngũ thì nói ở tần số đội ngũ làm gì — lập nhóm hay vào nhóm trước đã.");
-  if (ch === "CH_TONG" && !bhMinhCur) return P.hud.canh("Ngươi chưa thuộc bang hội nào cả!"); // tongleavepower.lua :28
-  // khoe đồ (khoeDo — link chat 28/11/2026, tối đa 2 món): chữ còn <tên đồ> đã chèn -> gửi kèm mã món, máy chủ lấy món thật (may-chu/the-gioi.js monKhoe)
-  const kd = P.hud.khoeDs || [], us = kd.filter((k) => k && t.includes(`<${k.ten}>`)).map((k) => k.u);
-  P.hud.khoeDs = [];
-  if (!NET_CH.has(ch)) { P.hud.chat(ch, hero.name, t, true); return P.hud.msg("Kênh này máy chủ chưa có — tin chỉ hiện ở máy ngươi. Muốn nói với mọi người thì dùng kênh Phụ cận / Thành thị / Thế giới."); }
+  if (ch === "CH_TEAM" && !doiTt) return P.hud.canh("Bạn chưa có đội ngũ — lập nhóm / vào nhóm rồi mới nói được ở Tần số đội ngũ");
+  if (ch === "CH_TONG" && !bhMinhCur) return P.hud.canh("Bạn hiện giờ không thuộc bang hội nào!"); // tongleavepower.lua :28
+  // khoe đồ (khoeDo): chữ còn <tên đồ> đã chèn -> gửi kèm mã món, máy chủ lấy món thật (may-chu/the-gioi.js monKhoe)
+  const kd = P.hud.khoeDo, u = kd && t.includes(`<${kd.ten}>`) ? kd.u : null;
+  P.hud.khoeDo = null;
+  if (!NET_CH.has(ch)) { P.hud.chat(ch, hero.name, t, true); return P.hud.msg("Kênh này chưa có trên máy chủ — tin chỉ hiện ở máy mình. Nói với mọi người: kênh Phụ cận / Thành thị / Thế giới"); }
   const toi = ch === "PRIVATE" ? P.hud.matToi : null; // nhắn tin mật (anh 13/11): người nhận = tên đã chọn (Ctrl + bấm tên ở khung chat / menu người chơi)
-  if (ch === "PRIVATE" && !toi) return P.hud.canh("Chưa chọn người nhận tin mật — Ctrl + bấm tên người đó ở khung chat, hoặc Ctrl + chuột phải vào người chơi → Nhắn tin mật. Chọn đi rồi hãy gửi.");
-  Net.chat(hero.slot | 0, ch, t, us, toi).then((j) => P.hud.chat(ch, hero.name, (j && j.text) || t, true, { ...(j && j.it ? khoeThem(j.it) : {}), ...(j && j.its ? { its: j.its } : {}), ...(toi ? { toi } : {}) }))
+  if (ch === "PRIVATE" && !toi) return P.hud.canh("Chưa chọn người nhận tin mật — Ctrl + bấm tên người đó ở khung chat, hoặc Ctrl + chuột phải vào người chơi → Nhắn tin mật");
+  Net.chat(hero.slot | 0, ch, t, u, toi).then((j) => P.hud.chat(ch, hero.name, (j && j.text) || t, true, { ...(j && j.it ? khoeThem(j.it) : {}), ...(toi ? { toi } : {}) }))
     .catch((e) => { if (e.ma !== "het-phien") P.hud.msg("Chưa gửi được: " + e.message); });
 }
 // khoe đồ lên kênh chat (anh 12/11 "thêm chức năng post đồ trên kênh thế giới"): Ctrl + bấm món ở Hành trang / Trang bị (điện thoại: nút Khoe đồ
@@ -1458,9 +1328,8 @@ function khoeDo(it) {
   const x = it && ItemDB.item(it.k); if (!x || !P.hud) return;
   const ten = String(x.n).replace(/\s+/g, " ").trim();
   if (DT && DT.on) { if (GW) GW.closeAll(); DT.chat = true; DT.tick(); } // điện thoại: đóng túi, mở khung Chat (ô gõ ở đó)
-  if (!P.hud.chenKhoe(ten)) return P.hud.canh("Ô chat đầy chữ rồi — xóa bớt đi rồi hãy khoe đồ.");
-  const ds = P.hud.khoeDs || (P.hud.khoeDs = []); // link chat 28/11/2026: giữ tối đa 2 món đã chèn (lúc gửi chỉ lấy món còn <tên> trong chữ)
-  if (!ds.some((k) => k.u === it.u)) { ds.push({ u: it.u, ten }); if (ds.length > 4) ds.shift(); }
+  if (!P.hud.chenKhoe(ten)) return P.hud.canh("Ô chat đầy chữ — xóa bớt rồi khoe đồ");
+  P.hud.khoeDo = { u: it.u, ten };
 }
 const khoeThem = (it) => ({ it, itMau: mauMon({ d: (it.d || []).length }) }); // màu chữ <tên đồ> như dòng nhặt đồ (xanh: món có dòng)
 // Hẹn giờ chạy cả khi tab ẩn (anh 01/11: ẩn tab / thu nhỏ / cửa sổ khác che thì nhân vật tự chết): nhịp từ luồng phụ src/game/dong-ho-nen.js —
@@ -1514,12 +1383,11 @@ henGio(async () => {
     // chv: bản danh sách sạp chợ trời của bãi World này đang có (khác bản máy chủ thì máy chủ gửi cho — sapNhan)
     const chv = choV.w === w && choV.z === zn ? choV.v : 0;
     const dct = DoCongCu.layBaoCao(); // dò công cụ (anh 13/11): có dấu hiệu mới thì gửi kèm nhịp — máy chủ ghi cờ "Nghi dùng công cụ" cho F10, không tự xử
-    const j = await Net.pulse(hero.slot | 0, { zone: zn, ...((zoneToi != null ? chungToi : w.chung) ? { c: 1 } : {}), lvl: hero.lvl, look: looksOf(hero), tr, auto: w.auto ? 1 : 0, ...(TH && TH.dangBat() ? { th: 1 } : {}), // tàng hình: chỉ test1/test2 gửi th = 1 (may-chu/the-gioi.js)
+    const j = await Net.pulse(hero.slot | 0, { zone: zn, ...((zoneToi != null ? chungToi : w.chung) ? { c: 1 } : {}), lvl: hero.lvl, look: looksOf(hero), tr, auto: w.auto ? 1 : 0,
       hp: p.hp > 0 ? Math.max(1, Math.round((p.hp * 100) / p.hpMax)) : 0, mp: Math.round((p.mp * 100) / p.mpMax), vs: w.vongPhat(), /* hp: còn sống thì ≥ 1 % — dưới 0,5 % làm tròn 0 thì người khác coi như đã ngã, không đánh được tới khi hồi (soát lôi đài 15/11) */ bl: w.buaPhat(), bc: w.buaHaiPhat(), /* bùa hại đang dính (Tống Kim — anh 12/11) */ kd: w.tkKhangPhat(), /* kháng / né thật đang có (Tống Kim — lượt 86) */
-      ...(hero.ngoaiTrang ? { nt: hero.ngoaiTrang | 0 } : {}), ...(hero.vkSang ? { vk: hero.vkSang | 0 } : {}), // mỹ phẩm P4 (vòng dưới chân vg đã gỡ 13/12/2026; vs là vòng sáng võ công)
       ...(w.phanThan.length ? { pt: w.phanThan.map((a) => ({ i: a.id, tr: (ptTrail.get(a.id) || []).splice(0), vs: a.vs || [], bl: a.bl || [] })) } : {}) }, { ...extra, dv, chv, tc: Math.round(performance.now()), nd: 1, ...(dct ? { dct } : {}), ...(bst ? { bst } : {}), ...(nst ? { nst } : {}), ...(mcv ? { mcv } : {}), ...(vad ? { vad } : {}), ...(vdd ? { vdd } : {}), ...(qcd ? { qcd } : {}), ...(phd ? { phd } : {}) }); // tc: đồng hồ trang — máy chủ dò tăng tốc (may-chu/chong-hack.js)
     if (dct) DoCongCu.daGui(dct); // nhịp tới máy chủ rồi mới đánh dấu đã báo (soát 13/11)
-    if (world === w) { w.setOthers(TongKim.laTo() && TongKim.ghostOthers ? TongKim.ghostOthers(j.ai) : j.ai); w.phe = j.cp ?? null; if (TH) { TH.xacNhan(j.th); TH.nhip(); } } // bóng ma Tống Kim 30/11/2026 (H2): trong trận, thêm bản ghi dự phòng cho người mà nhịp không mang tới — thân không vô hình; ngoài trận ghostOthers trả nguyên danh sách
+    if (world === w) { w.setOthers(j.ai); w.phe = j.cp ?? null; } // cp: phe đang theo của mình (màu tên, vòng sáng — World.pheMinh)
     tlXet(j.tl); // bắt cả máy chủ F5 / có bản mới (may-chu/cau-hinh-qt.js tlNay — anh 11/11)
     if (j.gh) ghimNhan(j.gh); // ghim của quản trị ở khung chat (anh 03/11)
     ghimDau = false;
@@ -1531,19 +1399,10 @@ henGio(async () => {
     if (j.dc && world === w && w.zone.id === zn) { w.datChung(j.dc.ds); Object.assign(datChung, { w, z: zn, v: j.dc.v }); }
     if (j.cho && world === w && w.zone.id === zn) { Object.assign(choV, { w, z: zn, v: j.cho.v }); sapNhan(w, j.cho.ds); }
     if (j.dat && world === w && w.zone.id === bai) for (const v of j.dat) w.drop(v.x, v.y, { g: v.g, tuoi: v.tuoi || 0.01, ...(v.tien ? { gold: v.tien } : { item: v }) });
-    if (hudMounted) for (const m of j.tin) { P.hud.chat(m.ch, m.name, m.text, false, { ...(m.it ? khoeThem(m.it) : {}), ...(m.its ? { its: m.its } : {}), ...(m.toas ? { toas: m.toas } : {}) }); if (m.qt && daNhan) loaThongBao(m.text); } // qt: thông báo của quản trị (bảng quản trị); it/its/toas: link chat (28/11/2026)
+    if (hudMounted) for (const m of j.tin) { P.hud.chat(m.ch, m.name, m.text, false, m.it ? khoeThem(m.it) : null); if (m.qt && daNhan) loaThongBao(m.text); } // qt: thông báo của quản trị (bảng quản trị); it: món khoe
     if (P.hud.setBauCua) P.hud.setBauCua(j.bcua || null); if (DT) DT.setBauCua(j.bcua || null); // biểu tượng Bầu Cua (anh 10/11 lần 3 — may-chu/bau-cua.js nhipCon)
     if (j.km && KAT) KAT.capNhat(j.km); // ổ khóa an toàn: máy chủ khởi động lại / khóa lại ở thẻ khác -> trang này khóa lại (may-chu/bao-mat.js trangThai)
     applyServer(j, extra && extra.at);
-    // D2 (việc 50): nhịp là nhịp thật của bãi đang đứng (world === w) mà không
-    // còn trả tv, trạng thái trận vẫn còn (tin hetTran bị nuốt/trễ, hoặc máy
-    // chủ đã kết thúc mà nhịp cũ tái tạo tvTrang) thì xóa trạng thái tại chỗ —
-    // khỏi kẹt đồng hồ + world.tv (zombie). Chỉ ở nhịp, không ở applyServer
-    // chung (API khác không trả tv). Đang nằm (hp 0) thì coi như chết để hồi sinh.
-    if (!j.tv && tvTrang && world === w) {
-      const id = tvTrang.id, chet = !!(world && world.player && world.player.hp <= 0);
-      tvKetThuc(chet ? "Ngươi đã ngã xuống trong tỷ võ — không mất gì cả." : null, id, chet ? "chet" : "hetNhip");
-    }
     if (utXem) hienUyThac(); // báo cáo ủy thác chưa bấm "Đã xem" mà bảng đã bị đóng: hiện lại
     nhipXong++; utSauNhip(); // ủy thác bằng nút (moUyThac): đủ nhịp báo máy chủ "đang tự đánh ở bãi" thì rời game
   } catch (e) {
@@ -1566,11 +1425,9 @@ function takePending(bai) {
   const hz = world && world.hao, hao = hz && (hz[0] || hz[1] || hz[2]) ? hz.splice(0, 3, 0, 0, 0) : null;
   // luyen = số lần trúng quái của từng chiêu luyện từ nhịp trước (vocong.js misHit — máy chủ cộng độ luyện, anh 29/10)
   const lk = world && world.luyenDem && world.luyenDem.size ? [...world.luyenDem] : null;
-  // npcHit = đòn của mình trúng NPC nhân vật mẫu từ nhịp trước (world.js npcHit — chỉ sự kiện, KHÔNG số sát thương; máy chủ tự tính sau khi kiểm tra chống giả)
-  const nh = world && world.npcHitQ && world.npcHitQ.length ? world.npcHitQ.splice(0, 12) : null;
-  if (!pending.kills.length && !pending.deaths && !pending.uong.size && !pending.nhat.length && bai == null && !hao && !lk && !nh) return undefined;
+  if (!pending.kills.length && !pending.deaths && !pending.uong.size && !pending.nhat.length && bai == null && !hao && !lk) return undefined;
   if (lk) world.luyenDem.clear();
-  const r = { k: pending.kills.splice(0, 200), chet: pending.deaths, uong: [...pending.uong], nhat: pending.nhat.splice(0), ...(bai != null ? { bai } : {}), ...(hao ? { hao } : {}), ...(lk ? { luyen: lk } : {}), ...(nh ? { npcHit: nh } : {}) };
+  const r = { k: pending.kills.splice(0, 200), chet: pending.deaths, uong: [...pending.uong], nhat: pending.nhat.splice(0), ...(bai != null ? { bai } : {}), ...(hao ? { hao } : {}), ...(lk ? { luyen: lk } : {}) };
   pending.deaths = 0; pending.uong.clear();
   Object.defineProperty(r, "at", { value: pending.at.splice(0, r.k.length) }); // không đếm được -> không vào JSON gửi đi
   return r;
@@ -1609,24 +1466,8 @@ const fmtSo = (n) => Math.round(n).toLocaleString("vi-VN");
 // Bản ở máy (Net.me.nv) cập nhật luôn — không gọi save(): máy chủ không nhận các trường này từ trình duyệt.
 // at = chỗ các con quái của lần báo giết này: món + tiền rơi xuống đất ở chỗ con đó (còn ở bãi đó); nhặt =
 // kết quả nhặt vật trên đất; vut = món vừa vứt ra đất
-// Đòn đánh trả của NPC nhân vật mẫu tới mình (may-chu/npc-choi.js layDanhCho — máy chủ đã kiểm tra đòn của
-// mình trước khi cho bot đánh trả, số sát thương do máy chủ tính). Nguồn đòn phải là entity bot đang thấy
-// trong world.others (không thấy thì bỏ — tên giả trong nhịp không tự tạo nguồn được); tái dùng đúng đường
-// World.hit lên người chơi (Lưỡng Nghi Chân Khí, nội lực hộ thân, hao đồ, trọng thương) — không tự trừ máu.
-function npcDanhNhan(ds) {
-  if (!world || !world.player || world.player.hp <= 0 || !Array.isArray(ds)) return;
-  if (world.player.voHinh) return; // tàng hình: đòn đánh trả của bot không dính gì
-  const bot = world._npcChoi;
-  if (!bot || !world.others.has(bot.name)) return;
-  for (const d of ds) {
-    if (!d || !(d.st > 0) || world.player.hp <= 0) continue;
-    const src = { kind: "other", name: d.ten || bot.name, x: bot.x, y: bot.y, hp: 100, mp: 100, tkRef: null };
-    world.hit(src, world.player, { v: Math.max(1, Math.floor(d.st)), crit: !!d.crit, cold: d.cold || 0 });
-  }
-}
 function applyServer(j, at) {
   if (!j || !hero) return;
-  if (j.npcDanh) npcDanhNhan(j.npcDanh); // đòn đánh trả của NPC nhân vật mẫu (may-chu/npc-choi.js layDanhCho — số sát thương máy chủ đã tính, chỉ nhắm đúng người bị đánh)
   // boss thế giới (bosstg.js — anh 31/10): trạng thái kèm nhịp (kênh tức thời chưa mở / dự phòng) + thưởng theo % sát thương
   if ("btgDs" in j) BossTG.capNhat(j.btgDs); else if ("btg" in j) BossTG.capNhat(j.btg); // btgDs: mọi boss (lượt 86)
   if (j.ntc) capNhatThuong(j.ntc); // phần thưởng đang chờ nhận (số đỏ trên nút Nhận thưởng)
@@ -1641,7 +1482,7 @@ function applyServer(j, at) {
   if ("vaPhong" in j) VaDoi.capNhat(j.vaPhong);
   if (j.vaKq) {
     const r = j.vaKq;
-    if (r.kn > 0) P.hud.msg(`Nhận được ${fmtSo(r.kn)} điểm kinh nghiệm.`, MAU_TIN.kn, true);
+    if (r.kn > 0) P.hud.msg(`Bạn nhận được ${fmtSo(r.kn)} điểm kinh nghiệm.`, MAU_TIN.kn, true);
     for (const t of r.tin || []) P.hud.msg(t);
     // anh 17/11: thưởng thêm mỗi ải Vượt Ải — dòng vàng ở kênh Khác (nhan: chỉ thẻ Khác, như dòng nhận kinh nghiệm) cho người đang trong ải
     for (const t of r.tinVa || []) P.hud.msg(String(t), [255, 213, 74], true);
@@ -1656,7 +1497,7 @@ function applyServer(j, at) {
   // món / tiền rơi ở chỗ con chết (riêng người nhận trọn)
   if (j.qcKq) {
     const r = j.qcKq;
-    if (r.kn > 0) P.hud.msg(`Nhận được ${fmtSo(r.kn)} điểm kinh nghiệm.`, MAU_TIN.kn, true);
+    if (r.kn > 0) P.hud.msg(`Bạn nhận được ${fmtSo(r.kn)} điểm kinh nghiệm.`, MAU_TIN.kn, true);
     for (const t of r.tin || []) P.hud.msg(t);
     if (world) for (const m of r.nhan || []) if (world.zone.id === m.z) world.drop(m.x, m.y, { g: m.g, item: m });
     if (world) for (const o of r.roi || []) if (world.zone.id === o.z) world.drop(o.x, o.y, { g: o.g, gold: o.tien });
@@ -1664,7 +1505,7 @@ function applyServer(j, at) {
   // Phong Hỏa Liên Thành (may-chu/phong-hoa.js nhanThuong): kinh nghiệm giết quái + thưởng thắng trận (câu riêng)
   if (j.phKq) {
     const r = j.phKq, kk = r.kn - (r.thang | 0);
-    if (kk > 0) P.hud.msg(`Nhận được ${fmtSo(kk)} điểm kinh nghiệm.`, MAU_TIN.kn, true);
+    if (kk > 0) P.hud.msg(`Bạn nhận được ${fmtSo(kk)} điểm kinh nghiệm.`, MAU_TIN.kn, true);
     for (const t of r.tin || []) P.hud.msg(t, r.thang ? MAU_TIN.kn : undefined);
     if (world) for (const m of r.nhan || []) if (world.zone.id === m.z) world.drop(m.x, m.y, { g: m.g, item: m }); // rơi thêm (anh 04/11): nằm đất chỗ con chết
   }
@@ -1687,9 +1528,9 @@ function applyServer(j, at) {
     ccKiem(); // anh 16/11 — Báo Đáp Ân Sư: Nhất Kỷ / Càn khôn (nv.ccKn) vừa thêm / hết -> tính lại chỉ số, bảng Võ công
   }
   const kq = j.kq;
-  if (kq && kq.kn > 0) P.hud.msg(`Nhận được ${fmtSo(kq.kn)} điểm kinh nghiệm.`, MAU_TIN.kn, true); // câu client MSG_GET_EXP (gộp các con của 1 nhịp)
+  if (kq && kq.kn > 0) P.hud.msg(`Bạn nhận được ${fmtSo(kq.kn)} điểm kinh nghiệm.`, MAU_TIN.kn, true); // câu client MSG_GET_EXP (gộp các con của 1 nhịp)
   // tổ đội (may-chu/do.js chiaDoi): phần đồng đội giết chia cho + lên cấp thống soái
-  if (j.chia && j.chia.kn > 0) P.hud.msg(`Nhận được ${fmtSo(j.chia.kn)} điểm kinh nghiệm (tổ đội).`, MAU_TIN.kn, true);
+  if (j.chia && j.chia.kn > 0) P.hud.msg(`Bạn nhận được ${fmtSo(j.chia.kn)} điểm kinh nghiệm (tổ đội).`, MAU_TIN.kn, true);
   for (const t of (j.chia && j.chia.tin) || []) P.hud.msg(t);
   for (const t of j.mcTin || []) P.hud.msg(t); // nhiệm vụ Võ Lâm Minh Chủ: con quái nhiệm vụ đồng đội hạ giúp
   if (kq && kq.tin) for (const t of kq.tin) P.hud.msg(t); // Boss Sát thủ: xong nhiệm vụ, nhận Sát Thủ lệnh
@@ -1704,20 +1545,20 @@ function applyServer(j, at) {
     if (world) for (const m of n.nhan) if (m.hoi) world.hoiNgay(m.hoi); // bùa Phong Hỏa hồi ngay (may-chu/do.js nhatBua)
     for (const m of n.nhan) { if (m.tin) P.hud.msg(m.tin, MAU_TIN.do); else P.hud.msg([["Nhặt được "], [m.sl ? `${m.sl} ${m.n}` : m.n, mauMon(m)], [m.sl ? (m.con ? ` (còn ${m.con} bình trên đất)` : "") : m.d ? ` (${m.d} dòng)` : " (đồ trắng)"]]); if (world && !m.con) world.dropGone(m.g); }
     if (world) for (const g of n.du || []) world.dropBack(g);
-    if ((n.du || []).length) P.hud.msg(`Mang đủ giới hạn loại thuốc đó rồi — thuốc còn lại cứ nằm trên đất đấy`);
+    if ((n.du || []).length) P.hud.msg(`Đã mang đủ ${luat().mang || 60} bình thuốc (mọi loại) — thuốc còn lại vẫn nằm trên đất`);
     if (world) { for (const g of n.mat) world.dropGone(g); for (const g of n.day) world.dropBack(g); }
-    if (n.day.length) P.hud.msg("Hành trang đầy rồi — đồ vẫn nằm trên đất. Dọn túi đi rồi bấm vào đồ mà nhặt.", MAU_TIN.do);
+    if (n.day.length) P.hud.msg("Hành trang đã đầy — đồ vẫn nằm trên đất, dọn túi rồi bấm vào đồ để nhặt", MAU_TIN.do);
     if (world) for (const g of n.vang) world.dropGone(g);
     if (n.tien && world) world.text(world.player, `+${n.tien} lượng`, "#ffe680");
-    if (n.tien) P.hud.msg(`Nhận được ${fmtSo(n.tien)} lượng bạc!`, MAU_TIN.tien, true); // câu client MSG_EARN_MONEY
+    if (n.tien) P.hud.msg(`Bạn nhận được ${fmtSo(n.tien)} lượng bạc!`, MAU_TIN.tien, true); // câu client MSG_EARN_MONEY
   }
   if (j.vut && world) world.drop(j.vut.x, j.vut.y, { g: j.vut.g, chung: 1, item: j.vut }); // món vứt ra: chung cả bãi (người khác nhặt thì nhịp bỏ đi)
   // độ bền: câu client — về 0: G_STR_ITEM_ABRADETOZERO (bản VNG: món tổn hại, không dùng được tới khi sửa); còn ≤ 5: MSG_ITEM_NEARLY_DAMAGED
   if (j.hao) {
-    for (const n of j.hao.hong) P.hud.msg(`${n} hỏng rồi, không dùng tiếp được — mang ra cửa hàng mà sửa (nút Sửa)`);
-    for (const n of j.hao.sap) P.hud.msg(`Đồ ngươi đang mặc ${n} sắp hao mòn hết — liệu mà sửa ngay`);
+    for (const n of j.hao.hong) P.hud.msg(`${n} đã tổn hại, không thể tiếp tục sử dụng — sửa ở cửa hàng (nút Sửa)`);
+    for (const n of j.hao.sap) P.hud.msg(`Những thứ bạn trang bị ${n} đã sắp bị hao mòn, xin kịp thời xử lý`);
   }
-  if (j.phat) P.hud.msg(`Ngươi bị trọng thương: mất ${fmtN(j.phat.exp)} kinh nghiệm${j.phat.gold ? `, ${fmtMoney(j.phat.gold)}` : ""}`);
+  if (j.phat) P.hud.msg(`Bạn đã trọng thương: mất ${fmtN(j.phat.exp)} kinh nghiệm${j.phat.gold ? `, ${fmtMoney(j.phat.gold)}` : ""}`);
   if (j.uyThac) baoUyThac(j.uyThac);
   if (j.hang !== undefined) hangCap = j.hang;
   // sách / điểm từ vật phẩm Kỳ Trân Các (máy chủ giữ): nâng chiêu tới cấp tối thiểu, tính lại điểm chưa dùng
@@ -1737,12 +1578,12 @@ function applyServer(j, at) {
   const quaQt = (j.qua || []).filter((q) => !q.he), quaHe = (j.qua || []).filter((q) => q.he);
   if (quaQt.length) {
     for (const q of quaQt) P.hud.msg(`Quản trị gửi quà: ${q.ds.join(", ")}${q.loi ? ` — "${q.loi}"` : ""}`, MAU_TIN.tien);
-    if (GW) GW.bao(`<color=yellow>Ngươi nhận được quà từ quản trị<color>${quaQt.map((q) => `<enter>${q.ds.join(", ")}${q.loi ? `<enter>"${q.loi}"` : ""}`).join("")}`);
+    if (GW) GW.bao(`<color=yellow>Bạn nhận được quà từ quản trị<color>${quaQt.map((q) => `<enter>${q.ds.join(", ")}${q.loi ? `<enter>"${q.loi}"` : ""}`).join("")}`);
   }
   for (const q of quaHe) P.hud.msg(`Nhận phần thưởng còn chờ: ${q.ds.join(", ")}${q.loi ? ` — ${q.loi}` : ""}`, MAU_TIN.tien);
   // quản trị vừa đổi nhân vật (may-chu/quan-tri.js — anh 04/11): câu báo (cấp mới đã nhận ở j.nv); giải kẹt: về Ba Lăng ngay
   for (const t of j.qtTin || []) P.hud.msg(t, MAU_TIN.tien);
-  if (j.qtDi) { P.hud.msg(j.qtDi.tin || "Quản trị đã đưa ngươi về Ba Lăng", MAU_TIN.tien); diPld({ z: j.qtDi.z }); }
+  if (j.qtDi) { P.hud.msg(j.qtDi.tin || "Quản trị đã đưa bạn về Ba Lăng", MAU_TIN.tien); diPld({ z: j.qtDi.z }); }
   // khu vực bang (đợt 4 — máy chủ khu-bang.js nhip): không còn được ở khu (rời / bị đuổi / bang giải tán / đổi lãnh địa / khu đóng) -> đi; đang tải sang bãi không phải bãi bang
   // (hoặc đang tải đúng bãi phải tới) thì bỏ qua. Đang tải VÀO bãi bang (nhịp lúc tải báo bãi đang tới — máy chủ đã xét): tải xong rồi đi (diPld chờ zoneLoad), không đợi lần gửi lại
   if (j.kbDi) {
@@ -1759,7 +1600,7 @@ function applyServer(j, at) {
   // tin riêng của GM (anh 10/11 "gửi tn trực tiếp qua bảng GM" — may-chu/quan-tri.js xu-ly nhan): dòng kênh Mật + khung báo giữa màn hình
   // có người nhập sai mật khẩu (cấp 2 / đăng nhập lúc đổi) ở phiên trước (may-chu/bao-mat.js baoSai — anh 10/11): báo chủ tài khoản ở lần vào sau
   if (j.mk2Bao) {
-    const b = j.mk2Bao, t = `Có người nhập sai mật khẩu ${b.n | 0} lần, gần nhất lúc ${gioNgay(b.luc)} · IP ${b.ip || "?"}. Không phải ngươi thì đổi mật khẩu đăng nhập ngay (bấm ổ khóa an toàn).`;
+    const b = j.mk2Bao, t = `Có người nhập sai mật khẩu ${b.n | 0} lần, gần nhất lúc ${gioNgay(b.luc)} · IP ${b.ip || "?"}. Không phải bạn thì đổi mật khẩu đăng nhập ngay (bấm ổ khóa an toàn).`;
     P.hud.canh(t); if (GW) GW.bao(`<color=red>Cảnh báo bảo mật<color>: ${t}`);
   }
   if (Array.isArray(j.gmTin) && j.gmTin.length) {
@@ -1782,12 +1623,11 @@ function applyServer(j, at) {
   // Lôi đài (anh 15/11 — may-chu/loi-dai.js nhip): đứng ở vùng lôi đài mà không còn tên ở sân nào -> về chỗ máy chủ đưa (đang tải bản đồ thì thôi — máy chủ gửi lại sau 5
   // giây nếu còn); câu báo riêng (hoàn phí… — tiền mới đã ở j.nv). Chỗ về đã biết của sân này trước (LoiDai.veCho — soát 16/11: máy chủ vừa khởi động lại trả mặc định Ba Lăng)
   if ("ttMoi" in j) ttMoiVe(j.ttMoi); // tỉ thí (anh 17/11): chiến thư đang chờ mình trả lời (nhịp — dự phòng kênh tức thời)
-  if (j.tv) tvBatDau(j.tv); // tỷ võ trong thành (mảnh 7): trạng thái trận theo nhịp (dự phòng kênh "tt")
-  if (Array.isArray(j.tvBao)) for (const n of j.tvBao) tvBaoXuLy(n); // tỷ võ: kết thúc/từ chối/hết hạn theo nhịp
-  if (j.ldDi && world && laLd(world.zone) && !zoneLoad) ldVe(LoiDai.veCho || j.ldDi, "Lôi đài: ngươi không còn tên ở sân này — về đi.");
+  if (j.ttVao) ttVaoSan(j.ttVao); // sân tỉ thí mình (người thách) chưa vào
+  if (j.ldDi && world && laLd(world.zone) && !zoneLoad) ldVe(LoiDai.veCho || j.ldDi, "Lôi đài: bạn không còn tên ở sân này — mời về.");
   for (const t of Array.isArray(j.ldTin) ? j.ldTin : []) P.hud.msg(String(t).replace(/<color=?\w*>/g, ""), MAU_TIN.tien);
   // đua ngựa (anh 16/11 — may-chu/dua-ngua.js nhip): đứng ở đường đua mà không còn lượt của mình -> về Ba Lăng (đang tải bản đồ thì thôi — máy chủ gửi lại sau 5 giây)
-  if (j.dnDi && world && laDn(world.zone) && !zoneLoad) dnVe(j.dnDi, "Đường đua: ngươi không còn tên trong lượt đua nào — về Ba Lăng huyện đi.");
+  if (j.dnDi && world && laDn(world.zone) && !zoneLoad) dnVe(j.dnDi, "Đường đua: bạn không còn tên trong lượt đua nào — mời về Ba Lăng huyện.");
 }
 // Nhận thưởng (nút cột icon phải / bảng Giang hồ điện thoại — anh 30/10 "gom các loại thưởng vào đây"): khung Say chọn Đăng nhập nhận thưởng
 // hoặc Online nhận thưởng (anh 31/10 khuya — tích lũy online mốc 1 / 2 / 3 giờ). Khung Đăng nhập đang mở thì bấm lại = đóng như trước
@@ -1795,7 +1635,7 @@ function nhanThuong() {
   if (!hero || !NPCD) return;
   if (GW && GW.W.get("loginprize") && GW.W.get("loginprize").visible) return GW.openLoginPrize();
   const co = (k) => TEN_THUONG[k] + (thuongCho.includes(k) ? " <color=green>(có thể nhận)<color>" : ""); // mục còn quà chờ nhận (capNhatThuong)
-  NPCD.choose("msgsel", "InfoText", richText("Chọn phần thưởng đi. Đừng lề mề.", hero.name),
+  NPCD.choose("msgsel", "InfoText", richText("Đại hiệp, xin hãy chọn phần thưởng:", hero.name),
     [[co("dn"), () => GW.openLoginPrize()], [co("cap"), () => thuongCap({ viec: "mo" })], [co("onl"), () => thuongOnline({ viec: "mo" })], [co("pd"), () => phucDuyen({ viec: "mo" })], ["Kết thúc", null]]);
 }
 // Phúc duyên (anh 31/10 khuya lần 2 — may-chu/phuc-duyen.js, lời Võ Lâm Minh Truyền Nhân của client): say / talk / tin như Online nhận thưởng;
@@ -1851,7 +1691,7 @@ function haiCay(n) {
     if (!p) { haiDang = null; return; }
     const x0 = p.x, y0 = p.y, hp0 = p.hp, t0 = performance.now(), ms = (j.haiGiay || 3) * 1000;
     let tm = 0;
-    const het = (ok) => { clearInterval(tm); haiDang = null; GW.tienDo(null); if (!ok) P.hud.msg("Thu thập bị gián đoạn rồi. Làm lại đi."); };
+    const het = (ok) => { clearInterval(tm); haiDang = null; GW.tienDo(null); if (!ok) P.hud.msg("Thu thập bị gián đoạn"); };
     GW.tienDo("Đang thu thập", 0);
     tm = setInterval(() => {
       const q = world && world.player;
@@ -1900,7 +1740,7 @@ const gioPhut = (s) => { const g = Math.floor(s / 3600), p = Math.floor((s % 360
 function baoUyThac(k) {
   const Y = (t) => `<color=Yellow>${t}<color>`, L = [], tien = fmtMoney(k.tien + k.banTien);
   L.push(`Trợ Thủ ủy thác ${Y(gioPhut(k.giay))} ở ${Y(k.bai)}${k.vang - k.giay >= 60 ? ` (vắng ${gioPhut(k.vang)})` : ""}.`);
-  if (!k.giay) L.push(k.thieuBch ? "Hết giờ Bạch Câu Hoàn rồi — ủy thác cần Bạch Câu Hoàn (Kỳ Trân Các: Bạch Câu Hoàn Đặc Biệt, 8 giờ mỗi viên). Mua đi rồi hãy ủy thác." : `Hôm nay dùng hết ${luat().uyThac ? luat().uyThac.gioNgay : 12} giờ ủy thác rồi — 0 giờ ngày mai tính lại.`);
+  if (!k.giay) L.push(k.thieuBch ? "Không còn giờ Bạch Câu Hoàn — ủy thác cần Bạch Câu Hoàn (Kỳ Trân Các: Bạch Câu Hoàn Đặc Biệt, 8 giờ mỗi viên)." : `Hôm nay đã dùng hết ${luat().uyThac ? luat().uyThac.gioNgay : 12} giờ ủy thác — 0 giờ ngày mai tính lại.`);
   else {
     const dacBiet = [k.ta ? `${fmtN(k.ta)} tinh anh` : "", k.trum ? `${fmtN(k.trum)} thủ lĩnh` : ""].filter(Boolean).join(", ");
     L.push(`Giết ${Y(fmtN(k.quai))} quái${dacBiet ? ` (${dacBiet})` : ""} · ${fmtN(k.toc)}/giờ × ${Math.round(k.tiLe * 100)} %`);
@@ -1948,45 +1788,45 @@ function moUyThac(daTai) {
   const toi = HD && HD.L && HD.L.toi ? HD.L.toi.uyThac : null, con = Array.isArray(toi) ? Math.max(0, toi[1] - toi[0]) : null; // giờ ủy thác còn hôm nay (lịch hoạt động)
   const oBai = FARM_KINDS.has(w.zone.kind) && !zoneLoad, b = oBai ? null : baiTreo(), z = b && P.maps.zones.find((x) => x.id === b.z), O = [];
   // gọn trong 6 dòng của ô lời khung Say (~53 ký tự / dòng — như baoUyThac): dài hơn thì client chia trang ("Trang kế"), nút lựa chọn bị đẩy sang trang sau
-  const L = ["Ủy thác: rời game — máy chủ đánh quái thay ngươi.", `Tốc độ ${Y(Math.round((U.tiLe || 0.7) * 100) + " %")} lúc tự đánh · tối đa ${U.gioNgay || 12} giờ / ngày.`,
+  const L = ["Ủy thác: rời game — máy chủ đánh quái thay bạn.", `Tốc độ ${Y(Math.round((U.tiLe || 0.7) * 100) + " %")} lúc tự đánh · tối đa ${U.gioNgay || 12} giờ / ngày.`,
     `Bạch Câu Hoàn còn ${Y(bch ? gioPhut(bch) : "0 giờ")}${con != null ? ` · hôm nay còn ${Y(con + " giờ")}` : ""}.`];
   if (!bch) { L.push("Cần Bạch Câu Hoàn Đặc Biệt: 8 giờ ủy thác mỗi viên."); O.push(["Mở Kỳ Trân Các", () => { if (GW && !GW.W.get("market").visible) GW.toggle("Market"); }]); }
-  else if (con === 0) L.push("Hôm nay hết giờ ủy thác rồi — 0 giờ đêm nay tính lại.");
+  else if (con === 0) L.push("Hôm nay đã hết giờ ủy thác — 0 giờ đêm nay tính lại.");
   else if (oBai) { L.push(`Bãi ${Y(w.zone.n + (w.chung ? " (quái chung)" : ""))} — vào lại để xem bảng tổng kết.`); O.push(["Ủy thác ngay (rời game)", uyThacNgay]); }
-  else if (TOWN_KINDS.has(w.zone.kind) && z) { L.push(`Trợ Thủ đưa ngươi ra ${Y(z.n)} rồi tự ủy thác.`); O.push(["Ra bãi rồi tự ủy thác", utRaBai]); }
-  else L.push("Ra bãi luyện công mới ủy thác được. Đứng đây thì không.");
-  if (utCho) O.unshift(["Thôi tự ủy thác", () => { utCho = null; P.hud.msg("Ủy thác: đã thôi — vẫn tự đánh như thường."); }]);
+  else if (TOWN_KINDS.has(w.zone.kind) && z) { L.push(`Trợ Thủ đưa bạn ra ${Y(z.n)} rồi tự ủy thác.`); O.push(["Ra bãi rồi tự ủy thác", utRaBai]); }
+  else L.push("Phải ra bãi luyện công mới ủy thác được.");
+  if (utCho) O.unshift(["Thôi tự ủy thác", () => { utCho = null; P.hud.msg("Ủy thác: đã thôi — vẫn tự đánh như thường"); }]);
   O.push(["Để sau", null]);
   NPCD.choose("msgsel", "InfoText", richText(L.join("<enter>"), hero.name), O);
 }
 function uyThacNgay() {
   const w = world;
-  if (!w || !hero || !FARM_KINDS.has(w.zone.kind) || zoneLoad) return P.hud.canh("Ủy thác: phải đứng ở bãi luyện công. Về bãi đi.");
+  if (!w || !hero || !FARM_KINDS.has(w.zone.kind) || zoneLoad) return P.hud.canh("Ủy thác: phải đứng ở bãi luyện công");
   if (!w.auto) toggleAuto(true); // đứng ở bãi rồi: chỉ bật, không đi đâu
   utCho = null; const d = (utDi = { moc: nhipXong, w });
   P.hud.msg(`Ủy thác ở ${w.zone.n}: đang báo máy chủ…`);
-  setTimeout(() => { if (utDi === d) { utDi = null; P.hud.canh("Ủy thác: chưa báo được máy chủ (mạng chậm?) — thử lại Esc → Ủy thác."); } }, 8000);
+  setTimeout(() => { if (utDi === d) { utDi = null; P.hud.canh("Ủy thác: chưa báo được máy chủ (mạng chậm?) — thử lại Esc → Ủy thác"); } }, 8000);
 }
 function utRaBai() {
   const w = world; if (!w || !hero) return;
   utCho = { t0: performance.now(), toi: null };
   if (!w.auto) toggleAuto(true); // bật tự đánh, chưa đi — đi ở dưới
   if (!thanh && !diXe) tuVeBai(true); // ở thôn / thành: Trợ Thủ đi Xa phu ra bãi treo máy — đứng cạnh mộc nhân Ba Lăng cũng đi (bấm ủy thác là muốn ra bãi)
-  P.hud.msg("Ủy thác: Trợ Thủ đưa ra bãi luyện công, tới nơi tự ủy thác — tắt tự đánh để thôi.");
+  P.hud.msg("Ủy thác: Trợ Thủ đưa ra bãi luyện công, tới nơi tự ủy thác — tắt tự đánh để thôi");
 }
 // sau mỗi nhịp thành công: đang chờ báo máy chủ (utDi) / đang chờ ra tới bãi (utCho)
 function utSauNhip() {
   const w = world;
   if (utDi) {
     const d = utDi;
-    if (w !== d.w || !hero || zoneLoad) { utDi = null; return P.hud.canh("Ủy thác: đã rời bãi — chưa ủy thác."); }
-    if (!w.auto) { utDi = null; return P.hud.canh("Ủy thác: đã tắt tự đánh — chưa ủy thác."); }
+    if (w !== d.w || !hero || zoneLoad) { utDi = null; return P.hud.canh("Ủy thác: đã rời bãi — chưa ủy thác"); }
+    if (!w.auto) { utDi = null; return P.hud.canh("Ủy thác: đã tắt tự đánh — chưa ủy thác"); }
     if (nhipXong >= d.moc + 2) { utDi = null; setTimeout(() => utRoi(w), 0); }
     return;
   }
   if (!utCho) return;
   if (!w || !hero) { utCho = null; return; }
-  if (!w.auto || performance.now() - utCho.t0 > UT_CHO) { utCho = null; return P.hud.msg("Ủy thác: thôi chờ ra bãi (đã tắt tự đánh hoặc quá 10 phút)."); }
+  if (!w.auto || performance.now() - utCho.t0 > UT_CHO) { utCho = null; return P.hud.msg("Ủy thác: thôi chờ ra bãi (đã tắt tự đánh hoặc quá 10 phút)"); }
   if (!FARM_KINDS.has(w.zone.kind) || zoneLoad) { utCho.toi = null; return; }
   if (utCho.toi == null) { utCho.toi = nhipXong; P.hud.msg(`Đã tới ${w.zone.n} — ủy thác (rời game)…`); }
   else if (nhipXong >= utCho.toi + 2) { utCho = null; setTimeout(() => utRoi(w), 0); }
@@ -2010,7 +1850,6 @@ const laThuyen = (z) => !!z && z.kind === "thuyền";
 const laAi = (z) => !!z && z.kind === "ải"; // Vượt Ải (bãi 464 sơ cấp / 480 cao cấp — cong-cu/dung-vuot-ai.mjs)
 const laDao = (z) => !!z && z.kind === "đảo"; // Đảo Tẩy Tủy (bản đồ 242 — cong-cu/dung-tay-tuy.mjs)
 const laTk = (z) => laZoneTk(z); // chiến trường Tống Kim 380 (kind "tongkim" — chỉ vào qua Mộ binh quan Biện Kinh; tongkim.js)
-let tkRoiDangHoi = false; // khung hỏi Rời trận đang mở: bấm nút nữa không mở chồng/hủy câu cũ (13/12/2026)
 const vaoDuoc = (z) => (z.bang || laPh(z) || laTk(z) || laLd(z) || laDn(z) ? false : laVd(z) ? !!(hero.vd && hero.vd.dang && !hero.vd.dang.ket) : laAi(z) ? !!(hero.va && hero.va.dang && !hero.va.dang.ket && P.maps.zones.some((x) => x.id === z.id && x.cap === hero.va.dang.cap)) : z.chiThuyen ? !!(hero.pld && hero.pld.bac) : !laThuyen(z));
 const camPhu = () => !!(hero.pld && (hero.pld.bac || hero.pld.chuyen)) || (!!world && (laThuyen(world.zone) || !!world.zone.chiThuyen || laAi(world.zone) || laVd(world.zone) || laDao(world.zone) || laTk(world.zone) || laLd(world.zone) || laDn(world.zone))); // Tống Kim: rời trận ở Quân y hậu doanh; lôi đài: nút Rời sân; đường đua: bấm thanh đua
 // chỗ vào bãi khi không có chỗ đứng sẵn: bờ Nam = chỗ Xa phu thả; bờ Bắc = chỗ cập bờ của bến; thuyền = 1 điểm ngẫu nhiên trên thuyền
@@ -2029,15 +1868,7 @@ const DIEM = new Map();
 function diemQuai(zone) {
   if (DIEM.has(zone.id)) return DIEM.get(zone.id);
   const m = P.maps.maps[zone.map], c = m && m.tiles && m.client, L = c && P.mapNpcs && P.mapNpcs.maps[c.id], s = P.maps.scale;
-  const ids = new Set([...(zone.m || []), zone.boss]);
-  let out = L && L.mobs ? L.mobs.filter((q) => ids.has(q[0])).map(([, x, y]) => [(x - c.region[0] * 512) * s, ((y - c.region[1] * 1024) / 2) * s]) : null;
-  // vùng cấm đặt quái (zone.cam: [x1, y1, x2, y2] px web — chỉ bãi nào khai mới lọc, bãi khác giữ nguyên): Ba Lăng huyện — trong
-  // thành + 600px đệm (quái đuổi theo, leash 525 theo ldist, không vào được thành) và 400px quanh mọi NPC của bản đồ (kể cả Thuyền phu,
-  // Bao cát / Cọc gỗ / Mộc nhân), tính từ đúng tọa độ NPC trong mapnpcs.json.
-  if (out && Array.isArray(zone.cam) && zone.cam.length) {
-    const npc = c && c.region && L && Array.isArray(L.talk) ? L.talk.map((t) => [(t.x - c.region[0] * 512) * s, ((t.y - c.region[1] * 1024) / 2) * s]) : [];
-    out = out.filter(([x, y]) => !zone.cam.some(([a, b, cc, dd]) => x >= a && x <= cc && y >= b && y <= dd) && !npc.some(([nx, ny]) => Math.hypot(x - nx, y - ny) < 400));
-  }
+  const ids = new Set([...(zone.m || []), zone.boss]), out = L && L.mobs ? L.mobs.filter((q) => ids.has(q[0])).map(([, x, y]) => [(x - c.region[0] * 512) * s, ((y - c.region[1] * 1024) / 2) * s]) : null;
   DIEM.set(zone.id, out && out.length ? out : null);
   return DIEM.get(zone.id);
 }
@@ -2064,13 +1895,9 @@ function xuLyPld(j) {
 function diPld(di) {
   const z = P.maps.zones.find((x) => x.id === di.z);
   // trình duyệt còn bản danh sách bãi cũ (chưa có bãi máy chủ vừa thêm — vd đảo Tẩy Tủy): báo, không đứng im (anh 28/10)
-  if (!z) { P.hud.canh("Bản đồ này trình duyệt chưa có — tải lại trang (F5) rồi hãy nói chuyện lại với NPC"); return; }
+  if (!z) { P.hud.canh("Trình duyệt chưa có bản đồ này — tải lại trang (F5) rồi nói chuyện lại với NPC"); return; }
   if (NPCD) NPCD.close();
-  // link chat (28/11/2026): Thần Hành theo link tọa độ thì tới đúng tọa độ đích (không thì về điểm vào bãi như thường); chờ quá 120 giây thì thôi
-  let at = Array.isArray(di.at) ? di.at : null;
-  if (linkDichCho && linkDichCho.z === di.z && Date.now() - linkDichCho.t < 120000) at = [linkDichCho.x, linkDichCho.y];
-  linkDichCho = null;
-  const di1 = () => gotoZone(z, di.hoiSinh ? { revive: true, at } : { ...(at ? { at } : {}), ...(di.chung ? { chung: true } : {}) }).catch(fail); // chung: bản quái chung (Boss Sát thủ — công cụ thử)
+  const at = Array.isArray(di.at) ? di.at : null, di1 = () => gotoZone(z, di.hoiSinh ? { revive: true, at } : { ...(at ? { at } : {}), ...(di.chung ? { chung: true } : {}) }).catch(fail); // chung: bản quái chung (Boss Sát thủ — công cụ thử)
   if (zoneLoad) zoneLoad.catch(() => {}).finally(di1); else di1();
 }
 // trên thuyền: báo giờ, sinh Thủy tặc / đầu lĩnh, tới giờ thì cập bờ (mỗi khung hình — chỉ làm khi tới mốc)
@@ -2086,19 +1913,19 @@ function pldTick() {
     keDl != null ? `Đầu lĩnh ${ra + 1}/${L.dauLinh.length} sau ${mmss(keDl - t)}` : `Đầu lĩnh đã ra đủ ${L.dauLinh.length}`,
     keDot != null ? `Thủy tặc đợt ${dot.length - dot.filter((m) => m > t).length + 1}/${dot.length} sau ${mmss(keDot - t)}` : `Thủy tặc đã ra đủ ${dot.length} đợt`].join("  ·  "));
   if (t < L.baoDanh) { if (phut > 0 && phut % 3 === 0) bao("r" + phut, `còn ${L.baoDanh - phut} phút rời bến`); return; } // báo danh: chưa đánh nhau
-  if (!S.chay) { S.chay = true; S.dot = 0; P.hud.msg("Thuyền đi rồi! 30 phút nữa mới tới bờ Bắc Phong Lăng Độ."); }
+  if (!S.chay) { S.chay = true; S.dot = 0; P.hud.msg("Thuyền đi rồi! 30 phút sau sẽ đến bờ Bắc Phong Lăng Độ."); }
   // Thủy tặc theo đợt (cau-hinh.json phongLangDo.dotThuyTac — client 1 đợt 30 con lúc thuyền chạy): mỗi đợt thuyTac con, sống tối đa songToiDa
   const dotDen = dot.filter((m) => t >= m).length;
   while ((S.dot | 0) < dotDen) {
     S.dot = (S.dot | 0) + 1;
     const song = w.mobs.filter((m) => m.alive && !m.boss).length, con = Math.max(0, Math.min(L.thuyTac, (L.songToiDa || 45) - song));
     for (let i = 0; i < con; i++) w.spawnMob(false, 150);
-    if (S.dot > 1) P.hud.msg(`Thủy tặc lại kéo lên thuyền (đợt ${S.dot}/${dot.length})! Cầm vũ khí lên!`);
+    if (S.dot > 1) P.hud.msg(`Thủy tặc lại kéo lên thuyền (đợt ${S.dot}/${dot.length})!`);
   }
-  if (keDl != null && keDl - t <= 1) bao("dl" + keDl, "Thủy tặc đầu lĩnh sắp ra (1 phút nữa)! Coi chừng đấy.");
+  if (keDl != null && keDl - t <= 1) bao("dl" + keDl, "Thủy tặc đầu lĩnh sắp xuất hiện (1 phút nữa)!");
   if (phut < L.capBo && (phut % 5 === 0 || phut === L.capBo - 1)) bao("c" + phut, `còn ${L.capBo - phut} phút sẽ đến bờ Bắc Phong Lăng Độ`);
   const daHa = (hero.pld && hero.pld.dl) | 0;
-  while (S.ra < ra) { S.ra++; if (S.ra > daHa && w.spawnMob(true, 150)) P.hud.msg("Thủy tặc đầu lĩnh ra rồi đấy!"); }
+  while (S.ra < ra) { S.ra++; if (S.ra > daHa && w.spawnMob(true, 150)) P.hud.msg("Thủy tặc đầu lĩnh đã xuất hiện."); }
   if (t >= L.capBo && performance.now() - S.cap > 5000) { S.cap = performance.now(); pld({ viec: "cap" }); } // máy chủ chưa tới giờ thì 5 giây hỏi lại
 }
 // ---------- Phong Hỏa Liên Thành (anh 04/11 — src/game/phonghoa.js, may-chu/phong-hoa.js, assets/data/phong-hoa.json — cong-cu/dung-phong-hoa.mjs) ----------
@@ -2124,10 +1951,10 @@ function phVeThanh() {
 }
 function phNpc(n) {
   if (!NPCD) return;
-  if (n.ph === "qn") return NPCD.choose("msgsel", "InfoText", richText("Quân nhu quan thủ thành: Chỗ ta toàn dược phẩm quý, đồ dùng chiến trường. Muốn mua thứ gì, nói mau.", hero.name, n.name),
+  if (n.ph === "qn") return NPCD.choose("msgsel", "InfoText", richText("Quân nhu quan thủ thành: Chỗ ta có nhiều loại dược phẩm quý, những vật phẩm sử dụng chiến trường. Ngươi muốn mua thứ gì?", hero.name, n.name),
     [["Mua dược phẩm", () => GW && GW.openShop(39)], ["Hủy bỏ", null]]);
-  if (n.ph === "xp") return NPCD.choose("msgsel", "InfoText", richText("Xa phu: Chiến tranh đang kịch liệt! Biết thế ta đã báo danh ra tiền phương rồi! Ngươi tới đây có chuyện gì? Nói mau.", hero.name, n.name),
-    [["Ta có chuyện quan trọng báo Tướng quân! Mời ông ta về hậu doanh!", () => { P.audio.ui("click"); phVeThanh(); }], ["Không có gì. Ta chỉ tới đây chơi thôi.", null]]);
+  if (n.ph === "xp") return NPCD.choose("msgsel", "InfoText", richText("Xa phu: Chiến tranh đang kịch liệt! Sớm biết ta đã báo danh đi tiền phương rồi! Đúng rồi! Ngươi có chuyện gì vậy?", hero.name, n.name),
+    [["Ta có chuyện quan trọng báo với Tướng quân! Xin mời ông ta về hậu doanh!", () => { P.audio.ui("click"); phVeThanh(); }], ["Không có chi! Ta chỉ đến đây chơi.", null]]);
 }
 function phongHoaVe(n) {
   if (!hero) return;
@@ -2141,15 +1968,15 @@ function phongHoaVe(n) {
 }
 function phMuonDi(ten, j) {
   const l = j.l || {}, con = Math.max(1, Math.round(((l.het || 0) - (l.kc || 0)) / 60000)), gio = con % 60 ? `${con} phút` : `${con / 60} tiếng`;
-  if ((hero.lvl | 0) < (l.cap | 0)) return NPCD.talk([richText(`${ten}: Hả? Ngươi cũng đòi tham gia thủ thành à? Cấp chưa đủ ${l.cap}, tài nghệ như ngươi thì giúp được gì — có khi còn mất mạng. Ở yên trong thành này đi!`, hero.name, ten)], 0, null);
+  if ((hero.lvl | 0) < (l.cap | 0)) return NPCD.talk([richText(`${ten}: á? Ngươi cũng muốn tham gia chiến dịch thủ thành àh? Đẳng cấp chưa đủ ${l.cap} cấp đâu, tài nghệ như ngươi đây giúp không được gì đâu, có thể mất mạng như chơi nữa, thôi ở lại thành này đi!`, hero.name, ten)], 0, null);
   if (j.daNop) return phVao();
-  NPCD.choose("msgsel", "InfoText", richText(`${ten}: Ngươi muốn đi giữ thành? Gan cũng to đấy! Tình hình đang cấp bách lắm — trong thành chỉ còn thủ được ${gio} nữa thôi, không đẩy lui được quân địch là thất thủ. Muốn tham gia thì chỉ tướng quân mới quyết được, ta dẫn ngươi qua đó.`, hero.name, ten),
-    [["Biết rồi! Dẫn ta qua đó mau!", () => phTuongQuan(j)], ["Để ta chuẩn bị đã!", null]]);
+  NPCD.choose("msgsel", "InfoText", richText(`${ten}: Ngươi muốn đi giữ thành àh? Muốn lắm àh? úi! Ngươi vĩ đại thật đó! Nhưng nghe đâu tình huống cấp bách lắm thì phải! Trong thành chỉ còn thủ được ${gio} nữa thôi, nếu không kích lui được quân địch thì thất thủ rồi! Còn muốn tham gia chỉ có tướng quân mới quyết định được, ta có thể dẫn ngươi qua đó.`, hero.name, ten),
+    [["Ta biết rồi! Mau dẫn ta qua đó đi!", () => phTuongQuan(j)], ["Để ta chuẩn bị đã!", null]]);
 }
 function phTuongQuan(j) {
   const ten = "Tướng quân thủ thành";
-  NPCD.choose("msgsel", "InfoText", richText(`${ten}: Ngươi muốn giúp chống địch? Mấy tên này không phải binh sĩ tầm thường đâu — võ nghệ cao cường, cưỡi ngựa rất tài, lại còn biết phóng ám khí. Liệu mà đánh.`, hero.name, ten),
-    [["Tướng quân! Ông không sao chứ?", () => NPCD.choose("msgsel", "InfoText", richText(`${ten}: Thôi, nói ít thôi. Lai lịch bọn chúng rất khả nghi. Số người tham gia thủ thành là <color=yellow>${j.soNguoi | 0}<color> người. Trước tiên nộp ${j.phiTxt || "lệ phí"} lệ phí báo danh. Chuẩn bị xong chưa?`, hero.name, ten),
+  NPCD.choose("msgsel", "InfoText", richText(`${ten}: à! Ngươi muốn giúp chúng ta chống lại kẻ địch? ái chà! Mấy tên này không giống binh sĩ tầm thường, bọn chúng võ nghệ cao cường, cưỡi ngựa rất tài, lại còn biết phóng ám khí.`, hero.name, ten),
+    [["Tướng quân! Ông không sao chứ?", () => NPCD.choose("msgsel", "InfoText", richText(`${ten}: Được rồi! Không cần nói nhiều, nói chung ta cảm thấy lai lịch của bọn họ rất khả nghi. Số người tham gia thủ thành là <color=yellow>${j.soNguoi | 0}<color> người. Trước tiên phải nộp ${j.phiTxt || "lệ phí"} lệ phí báo danh, chuẩn bị sẵn sàng chưa?`, hero.name, ten),
       [["Đúng vậy!", phVao], ["Để ta chuẩn bị đã!", null]])]]);
 }
 function phVao() {
@@ -2179,7 +2006,7 @@ function tongKimNpc(b, n) {
       if (Number.isFinite(+j.shop.diem)) hero.diemTk = +j.shop.diem;
       ItemDB.shops[98] = (j.shop.hang || []).filter((r) => Array.isArray(r) && r[0]).map(([k, gia]) => ({ k, gia: +gia || 0 }));
       if (NPCD) NPCD.close();
-      if (!GW.openShop(98, "tk")) P.hud.msg("Quân Nhu quan: cửa hàng chưa có hàng (trình duyệt chưa có vật phẩm Tống Kim — tải lại trang F5 đi).");
+      if (!GW.openShop(98, "tk")) P.hud.msg("Quân Nhu quan: cửa hàng chưa có hàng (trình duyệt chưa có vật phẩm Tống Kim — tải lại trang F5)");
       else P.hud.msg(`Quân Nhu quan: điểm Tống Kim hiện có ${fmtSo(hero.diemTk | 0)}`, MAU_TIN.tien);
     }
     if (j.vao) tkVaoTran(j.vao);
@@ -2188,7 +2015,7 @@ function tongKimNpc(b, n) {
 // vào chiến trường (máy chủ đã nhận báo danh / cho vào lại): đang tải dở bản đồ khác thì tải xong rồi đi (như diPld)
 function tkVaoTran(vao) {
   const z = P.maps.zones.find((x) => x.id === vao.zone);
-  if (!z) { P.hud.canh("Bản đồ chiến trường Tống Kim trình duyệt chưa có — tải lại trang (F5) rồi hãy nói chuyện lại với Mộ binh quan."); return; }
+  if (!z) { P.hud.canh("Trình duyệt chưa có bản đồ chiến trường Tống Kim — tải lại trang (F5) rồi nói chuyện lại với Mộ binh quan"); return; }
   if (NPCD) NPCD.close();
   thanh = null; diXe = null;
   const di = () => gotoZone(z, Array.isArray(vao.at) ? { at: vao.at } : {}).catch(fail);
@@ -2231,7 +2058,7 @@ function tkNpcs() {
 // Kinh (vào lại ở Mộ binh quan: giữ phe, điểm, chức, không thu phí lần nữa)
 function tkQuanY(n) {
   if (!NPCD || !hero) return;
-  NPCD.choose("msgsel", "InfoText", richText("Quân y: Hậu doanh này do ta phụ trách! Cần gì thì nói, đừng đứng ì ra đấy.", hero.name, n.name),
+  NPCD.choose("msgsel", "InfoText", richText("Quân y: Hậu doanh do ta phụ trách! Ngươi có cần giúp đỡ gì không?", hero.name, n.name),
     // thuốc Tống Kim đồng giá 1 lượng (lượt 86), rời trận tự mất (anh 12/11 — may-chu/do.js CAU_TK); trận đã xong (pha "xong" — 30 giây trước khi về Biện Kinh) máy chủ bán giá thường
     // thuốc thường -> cửa hàng thường (soát 12/11)
     [["Mua dược phẩm", () => GW && GW.openShop(39, null, TongKim.st && TongKim.st.pha === "xong" ? null : { tk: 1 })],
@@ -2249,7 +2076,7 @@ const CBT = "<link=image[0,14]:\\spr\\npcres\\passerby\\passerby094\\passerby094
 // thì tải xong rồi đi. Nhớ thành vừa đi (chỗ về dự phòng)
 function ldVaoTran(vao) {
   const z = vao && P.maps.zones.find((x) => x.id === vao.zone && laLd(x));
-  if (!z) { P.hud.canh("Bản đồ lôi đài trình duyệt chưa có — tải lại trang (F5) rồi hãy nói chuyện lại với Công Bình Tử."); return; }
+  if (!z) { P.hud.canh("Trình duyệt chưa có bản đồ lôi đài — tải lại trang (F5) rồi nói chuyện lại với Công Bình Tử"); return; }
   if (NPCD) NPCD.close();
   thanh = null; diXe = null;
   if (world && !laLd(world.zone)) LoiDai.tuZ = world.zone.id;
@@ -2301,7 +2128,7 @@ const phanMauDn = (t) => { const p = phanMau(t); return Array.isArray(p) ? p : S
 // vào đường đua (báo danh / trở lại / lượt thử): như ldVaoTran — dừng việc Trợ Thủ đang làm ở thành; trình duyệt thiếu bãi 863 (map.json cũ) -> F5
 function dnVao(vao) {
   const z = vao && P.maps.zones.find((x) => x.id === vao.zone && laDn(x));
-  if (!z) { P.hud.canh("Bản đồ đường đua trình duyệt chưa có — tải lại trang (F5) rồi hãy nói chuyện lại với Truy Phong Sứ Giả."); return; }
+  if (!z) { P.hud.canh("Trình duyệt chưa có bản đồ đường đua — tải lại trang (F5) rồi nói chuyện lại với Truy Phong Sứ Giả"); return; }
   if (NPCD) NPCD.close();
   thanh = null; diXe = null;
   if (world && !laDn(world.zone)) DuaNgua.tuZ = world.zone.id;
@@ -2331,39 +2158,6 @@ async function dnDangNhap(v) {
   if (!z || !me || me.ve || me.roi || s.tt === "ket" || (me.o != null && (me.o | 0) !== (hero.slot | 0))) return null; // me.o: ô nhân vật đang đua (tài khoản có nhiều nhân vật)
   DuaNgua.capNhat(s);
   return { zone: z, at: Number.isFinite(v.x) && Number.isFinite(v.y) ? [v.x, v.y] : Array.isArray(me.xp) ? me.xp : null };
-}
-// ---------- Lôi Đài / Đua Ngựa: hàm hội thoại cho entry "LoiDai" / "DuaNgua" (npc-them.json scripts) ----------
-// Thiết kế ở comment trên (khung Describe, mỗi lựa chọn là 1 việc máy chủ "LoiDai:<viec>" / "DuaNgua:<viec>") — trước đây
-// chỉ có trong comment, script không có entry nên bấm vào chỉ thấy "hội thoại chưa làm". Máy chủ hiện là vỏ rỗng (may-chu/loi-dai.js,
-// dua-ngua.js chỉ ném 400) nên mọi việc đều rơi vào câu trung thực của máy chủ; khi nào máy chủ có hệ thống thật thì khung say/talk/
-// vào sân/về của nó chạy qua đây, không phải sửa thêm ở client.
-function loiDaiFn(id) {
-  if (!hero || !GW) return { close: true };
-  const [, viec = "mo"] = id.split(":");
-  const lai = [["Rời khỏi", null]];
-  const loi = (e) => (e && (e.ma === "het-phien" || e.boQua) ? { close: true } : { desc: 1, text: CBT + String((e && e.message) || "Lát nữa quay lại."), opts: lai });
-  return Net.loiDai(hero.slot | 0, { viec }).then((j) => {
-    if (!j) return { close: true };
-    if (j.say) return { desc: 1, text: CBT + String(j.say.text || ""), opts: (j.say.opts || []).map(([nhan, v]) => [nhan, v ? `LoiDai:${v}` : null]) };
-    if (j.talk) return { desc: 1, text: CBT + (Array.isArray(j.talk.text) ? j.talk.text : [j.talk.text]).join("<enter>"), opts: lai };
-    if (j.vao) { ldVaoTran(j.vao); return { close: true }; }
-    if (j.ve) { ldVe(j.ve); return { close: true }; }
-    if (j.msg) P.hud.msg(phanMauDn(j.msg));
-    return { close: true };
-  }, loi);
-}
-function duaNguaFn(id) {
-  if (!hero || !GW) return { close: true };
-  const [, viec = "mo"] = id.split(":");
-  const lai = [["Rời khỏi", null]];
-  const loi = (e) => (e && (e.ma === "het-phien" || e.boQua) ? { close: true } : { desc: 1, text: TPS + String((e && e.message) || "Lát nữa quay lại."), opts: lai });
-  return Net.duaNgua(hero.slot | 0, { viec }).then((j) => {
-    if (!j) return { close: true };
-    if (j.say) return { desc: 1, text: TPS + String(j.say.text || ""), opts: (j.say.opts || []).map(([nhan, v]) => [nhan, v ? `DuaNgua:${v}` : null]) };
-    if (j.talk) return { desc: 1, text: TPS + (Array.isArray(j.talk.text) ? j.talk.text : [j.talk.text]).join("<enter>"), opts: lai };
-    dnApply(j); // tin / trạng thái / vào / về — đã đi bản đồ khác thì đóng khung
-    return { close: true };
-  }, loi);
 }
 // ---------- Báo Đáp Ân Sư (anh 16/11 — may-chu/bao-dap-an-su.js; sự kiện tháng 11 của client activitysys\config\22 "Đỗ Khang Tửu") ----------
 // Võ Sư Ba Lăng (script client 巴陵县武师.lua): thêm "Hoạt động báo đáp ân sư" trước "Không có gì!…" (themBaoDapAnSu) -> khung Describe có chân dung (passerby097 — hình của
@@ -2411,14 +2205,13 @@ function bdApply(j) {
   if (j.bdas) bdTtCu = bdChuan(j.bdas);
   const msg = typeof j.msg === "string" ? j.msg : "";
   if (msg) P.hud.msg(/<color/i.test(msg) ? phanMauDn(msg) : msg);
-  if (+kn > 0 && !/kinh nghiệm/i.test(msg)) P.hud.msg(`Nhận được ${fmtSo(+kn)} điểm kinh nghiệm.`, MAU_TIN.kn, true);
+  if (+kn > 0 && !/kinh nghiệm/i.test(msg)) P.hud.msg(`Bạn nhận được ${fmtSo(+kn)} điểm kinh nghiệm.`, MAU_TIN.kn, true);
   for (const t of Array.isArray(j.tin) ? j.tin : []) P.hud.msg(phanMauDn(t));
   return j;
 }
 const bdGoi = (b) => Net.baoDapAnSu(hero.slot | 0, b).then(bdApply);
-// trạng thái mới (viec "tt" — không cần đứng gần NPC); máy chủ không trả lời: theo LUAT lúc vào game NẾU có lịch sự kiện;
-// không có lịch mà máy chủ cũng không trả lời (tính năng chưa có trong bản này) thì để lỗi hiện ra — tránh câu "đã kết thúc" sai sự thật
-const bdTt = () => bdGoi({ viec: "tt" }).then((j) => (j && j.bdas ? bdTtCu : bdChuan(null)), (e) => { const L = luat().baoDapAnSu || {}; return (L.tu || L.den) ? bdChuan(null) : Promise.reject(e); });
+// trạng thái mới (viec "tt" — không cần đứng gần NPC); máy chủ chưa có / mất mạng: theo LUAT lúc vào game
+const bdTt = () => bdGoi({ viec: "tt" }).then((j) => (j && j.bdas ? bdTtCu : bdChuan(null)), () => bdChuan(null));
 // câu kết quả trong khung NPC: câu máy chủ (thẻ <color> khung NPC hiểu — richText) hoặc dựng từ kn / tra; không có gì thì câu mặc định mac
 const bdKetQua = (j, mac = "") => {
   const L = []; j = j || {};
@@ -2429,7 +2222,7 @@ const bdKetQua = (j, mac = "") => {
 // sự kiện không mở: chưa tới ngày / đã kết thúc (+ hạn mở hương bao)
 function bdHet(S) {
   const nay = ngayVN();
-  if (S.tu && nay < S.tu) return `Hoạt động báo đáp ân sư chưa bắt đầu — từ <color=yellow>${bdNgay(S.tu)}<color> đến hết <color=yellow>${bdNgay(S.den, 1)}<color>. Nhớ giờ mà tới, tới sớm cũng vô ích.`;
+  if (S.tu && nay < S.tu) return `Hoạt động báo đáp ân sư chưa bắt đầu — từ <color=yellow>${bdNgay(S.tu)}<color> đến hết <color=yellow>${bdNgay(S.den, 1)}<color>.`;
   return `Hoạt động báo đáp ân sư đã kết thúc.${S.moHb && S.moHet ? `<enter>Hương bao vẫn mở được tới hết <color=yellow>${bdNgay(S.moHet, 1)}<color>.` : ""}`;
 }
 // Giới thiệu (client: "Vào thời gian từ 18/11/2010 đến 13/12/2010 là thời gian hoạt động báo đáp ân sư. Các hạ có thể xem cách tham gia ở trang chủ.") — ngày + cách tham gia của S1
@@ -2438,11 +2231,11 @@ function bdMoChu(S) {
   const M = S.soMo || {}, B = S.bao || {}, tenK = (k) => String((ItemDB.item(k) || {}).n || k).trim(), L = [["tt", "Tơ Tằm"], ["ns", "Ngũ Sắc"], ["td", "Trung Dược"]].filter(([l]) => Array.isArray(M[l]) && M[l][1] > 0);
   if (!L.length) return "";
   const moc = [["ns", "Ngũ Sắc"], ["td", "Trung Dược"]].filter(([l]) => Array.isArray(M[l]) && M[l][1] > 0 && (B[l] || []).length).map(([l, n]) => `cái thứ ${fmtSo(M[l][1])} ${n} chắc chắn ra <color=yellow>${B[l].map(tenK).join(" hoặc ")}<color> (món chưa có trước)`);
-  return `. Mỗi nhân vật mở tối đa ${L.map(([l, n]) => `${fmtSo(M[l][1])} ${n}`).join(", ")} cả sự kiện — ngươi đã mở ${L.map(([l, n]) => `${n} ${fmtSo(M[l][0])}/${fmtSo(M[l][1])}`).join(", ")}${moc.length ? `; ${moc.join("; ")}` : ""}`;
+  return `. Mỗi nhân vật mở tối đa ${L.map(([l, n]) => `${fmtSo(M[l][1])} ${n}`).join(", ")} cả sự kiện — các hạ đã mở ${L.map(([l, n]) => `${n} ${fmtSo(M[l][0])}/${fmtSo(M[l][1])}`).join(", ")}${moc.length ? `; ${moc.join("; ")}` : ""}`;
 }
 function bdGioiThieu(S) {
   const R = S.ruou, D = S.dangHb, K = S.knHb;
-  return [`Từ <color=yellow>${bdNgay(S.tu)}<color> đến hết <color=yellow>${bdNgay(S.den, 1)}<color> là thời gian hoạt động báo đáp ân sư. Nhớ giờ mà làm.`,
+  return [`Vào thời gian từ <color=yellow>${bdNgay(S.tu)}<color> đến hết <color=yellow>${bdNgay(S.den, 1)}<color> là thời gian hoạt động báo đáp ân sư.`,
     `• ${BD_NGUON[BD_MON.ruou]}`,
     `• Mời Võ Sư (Ba Lăng huyện) dùng Đỗ Khang Tửu: mỗi bình được kinh nghiệm và 3 hoặc 6 Tây Hồ Long Tĩnh Trà${R && R.tran ? ` (kinh nghiệm từ rượu tối đa ${fmtSo(R.tran)} mỗi ngày — hết vẫn nhận trà)` : ""}.`,
     `• Chưởng Đăng Cung Nữ (Ba Lăng huyện): 1 trà + 1 Tơ Tằm / Sợi chỉ màu / Trung Dược đổi 1 Tơ Tằm / Ngũ Sắc / Trung Dược Hương Bao. Tơ Tằm mua ở Cung Nữ (${fmtMoney(S.giaTo)}); Sợi chỉ màu, Trung Dược ở Kỳ Trân Các.`,
@@ -2455,9 +2248,9 @@ function bdasFn(id, npc) {
   if (cn) return cungNuFn(viec, loai, id, npc);
   const vs = (text, opts) => ({ desc: 1, text: VO_SU + text, opts });
   const lai = [["Trở lại", "BaoDapAnSu"], ["Rời khỏi", null]];
-  const loi = (e) => (e && (e.ma === "het-phien" || e.boQua) ? { close: true } : vs(String((e && e.message) || "Lát nữa quay lại."), lai));
+  const loi = (e) => (e && (e.ma === "het-phien" || e.boQua) ? { close: true } : vs(String((e && e.message) || "Lát nữa hãy quay lại."), lai));
   const ve = () => bdasFn("BaoDapAnSu", npc); // Hủy ở khung số -> trang chính
-  if (viec === "gioiThieu") return bdTt().then((S) => vs(bdGioiThieu(S), lai), loi);
+  if (viec === "gioiThieu") return bdTt().then((S) => vs(bdGioiThieu(S), lai));
   // anh 18/11 — Nhiệm vụ ngày lễ (máy chủ may-chu/nguon-su-kien.js nvLam — sườn dùng lại): xem / nhận / trả, mỗi ngày làm lại
   if (viec === "nvLe" || viec === "nvNhan" || viec === "nvTra") return bdGoi({ viec }).then((j) => {
     const V = (j && j.nvLe) || {}, nut = V.nut === "nhan" ? [["Nhận nhiệm vụ", "BaoDapAnSu:nvNhan"]] : V.nut === "tra" ? [["Trả nhiệm vụ", "BaoDapAnSu:nvTra"]] : [];
@@ -2465,7 +2258,7 @@ function bdasFn(id, npc) {
   }, loi);
   if (viec === "ruou") {
     const co = bdDem(BD_MON.ruou);
-    if (!co) return vs(`Hành trang không có Đỗ Khang Tửu. Đi kiếm đi rồi hãy quay lại.<enter>${BD_NGUON[BD_MON.ruou]}`, lai);
+    if (!co) return vs(`Hành trang không có Đỗ Khang Tửu.<enter>${BD_NGUON[BD_MON.ruou]}`, lai);
     const max = Math.min(co, 100); // máy chủ: tối đa 100 bình mỗi lần
     return GW.chonSo({ tieuDe: "Mời võ sư dùng Đỗ Khang Tửu", ten: `${bdTen(BD_MON.ruou)} (có ${co})`, toiDa: max, toiThieu: 1, san: max, thongTin: (n) => `Mời ${n} bình${co > 100 ? " — mỗi lần tối đa 100 bình" : ""}` })
       .then((n) => (n ? bdGoi({ viec: "moiRuou", n }).then((j) => vs(`${bdKetQua(j)}`,
@@ -2473,13 +2266,13 @@ function bdasFn(id, npc) {
   }
   if (viec === "dang") return bdTt().then((S) => {
     const co = bdDem(BD_MON.hbNs), D = S.dangHb, con = D && D.toiDa ? Math.max(0, (D.toiDa | 0) - (D.da | 0)) : co;
-    if (!co) return vs(`Hành trang không có ${bdTen(BD_MON.hbNs)}.<enter>Ngũ Sắc Hương Bao do Chưởng Đăng Cung Nữ (Ba Lăng huyện) làm từ 1 Tây Hồ Long Tĩnh Trà + 1 Sợi chỉ màu — đi làm đi rồi hãy quay lại.`, lai);
+    if (!co) return vs(`Hành trang không có ${bdTen(BD_MON.hbNs)}.<enter>Ngũ Sắc Hương Bao do Chưởng Đăng Cung Nữ (Ba Lăng huyện) làm từ 1 Tây Hồ Long Tĩnh Trà + 1 Sợi chỉ màu.`, lai);
     if (!S.mo) return vs(bdHet(S), lai);
-    if (con <= 0) return vs(`Mỗi ngày chỉ tặng được ${D.toiDa} Ngũ Sắc Hương Bao!`, lai); // câu client (config.lua [23])
+    if (con <= 0) return vs(`Mỗi ngày chỉ có thể tặng ${D.toiDa} Ngũ Sắc Hương Bao !`, lai); // câu client (config.lua [23])
     const max = Math.min(co, con);
     return GW.chonSo({ tieuDe: "Dâng tặng Ngũ Sắc Hương Bao", ten: `${bdTen(BD_MON.hbNs)} (có ${co})`, toiDa: max, toiThieu: 1, san: max, thongTin: (n) => (D && D.toiDa ? `Dâng ${n} — hôm nay còn ${con} lần` : `Dâng ${n}`) })
       .then((n) => (n ? bdGoi({ viec: "dang", n }).then((j) => vs(bdKetQua(j, `Đã dâng tặng ${n} ${bdTen(BD_MON.hbNs)}.`), [...(bdDem(BD_MON.hbNs) > 0 ? [["Dâng tặng thêm", "BaoDapAnSu:dang"]] : []), ...lai]), loi) : ve()));
-  }, loi);
+  });
   // trang chính (lựa chọn "Hoạt động báo đáp ân sư" ở khung Say của Võ sư)
   return bdTt().then((S) => {
     if (!S.mo) return vs(bdHet(S), [["Giới thiệu hoạt động báo đáp ân sư", "BaoDapAnSu:gioiThieu"], ["Rời khỏi", null]]);
@@ -2487,15 +2280,15 @@ function bdasFn(id, npc) {
     const hom = [R && R.tran ? `kinh nghiệm từ rượu <color=yellow>${fmtSo(+R.kn || 0)} / ${fmtSo(R.tran)}<color>` : "", D && D.toiDa ? `đã dâng <color=yellow>${D.da | 0} / ${D.toiDa}<color> hương bao` : ""].filter(Boolean).join(", ");
     return vs(`Lại một năm sương phong mưa tuyết, lại một năm đào lê tỏa hương,  Không biết đệ tử của ta hành tẩu giang hồ ra sao rồi?<enter>Trong hành trang: ${bdDem(BD_MON.ruou)} ${bdTen(BD_MON.ruou)} · ${bdDem(BD_MON.hbNs)} ${bdTen(BD_MON.hbNs)}${hom ? `<enter>Hôm nay: ${hom}.` : ""}`,
       [["Giới thiệu hoạt động báo đáp ân sư", "BaoDapAnSu:gioiThieu"], ...(hero.nsk ? [["Nhiệm vụ ngày lễ", "BaoDapAnSu:nvLe"]] : []), ["Mời võ sư dùng Đỗ Khang Tửu", "BaoDapAnSu:ruou"], ["Dâng tặng Ngũ Sắc Hương Bao", "BaoDapAnSu:dang"], ["Rời khỏi", null]]);
-  }, loi);
+  });
 }
 // Chưởng Đăng Cung Nữ: viec "" (trang chính) | "doi" (loai tt / ns / td) | "muaTo" | "gioiThieu"
 function cungNuFn(viec, loai, id, npc) {
   const cn = (text, opts) => ({ desc: 1, text: CUNG_NU + text, opts });
   const lai = [["Trở lại", "ChuongDang"], ["Rời khỏi", null]];
-  const loi = (e) => (e && (e.ma === "het-phien" || e.boQua) ? { close: true } : cn(String((e && e.message) || "Lát nữa quay lại."), lai));
+  const loi = (e) => (e && (e.ma === "het-phien" || e.boQua) ? { close: true } : cn(String((e && e.message) || "Lát nữa hãy quay lại."), lai));
   const ve = () => cungNuFn("", "", "ChuongDang", npc);
-  if (viec === "gioiThieu") return bdTt().then((S) => cn(bdGioiThieu(S), lai), loi);
+  if (viec === "gioiThieu") return bdTt().then((S) => cn(bdGioiThieu(S), lai));
   if (viec === "doi") {
     const [hb, nl] = BD_HB[loai] || []; if (!hb) return cn("Việc không rõ.", lai);
     const tra = bdDem(BD_MON.tra), co = bdDem(nl), max = Math.min(tra, co);
@@ -2507,7 +2300,7 @@ function cungNuFn(viec, loai, id, npc) {
   }
   if (viec === "muaTo") {
     const gia = (bdTtCu && bdTtCu.giaTo) || 30000, vang = hero.gold || 0, max = Math.min(Math.floor(vang / gia), 999);
-    if (max < 1) return cn(`Mỗi ${bdTen(BD_MON.to)} giá <color=yellow>${fmtMoney(gia)}<color> — ngân lượng mang theo không đủ (có ${fmtMoney(vang)}). Mang thêm tiền rồi hãy mua.`, lai);
+    if (max < 1) return cn(`Mỗi ${bdTen(BD_MON.to)} giá <color=yellow>${fmtMoney(gia)}<color> — ngân lượng mang theo không đủ (có ${fmtMoney(vang)}).`, lai);
     return GW.chonSo({ tieuDe: "Mua Tơ Tằm", ten: `${bdTen(BD_MON.to)} — ${fmtMoney(gia)} mỗi cái`, toiDa: max, toiThieu: 1, san: 1, thongTin: (n) => `Cần ${fmtMoney(n * gia)}` })
       .then((n) => (n ? bdGoi({ viec: "muaTo", n }).then((j) => cn(bdKetQua(j, `Ngươi đã mua ${n} ${bdTen(BD_MON.to)}.`), [["Mua thêm", "ChuongDang:muaTo"], ...lai]), loi) : ve()));
   }
@@ -2515,32 +2308,14 @@ function cungNuFn(viec, loai, id, npc) {
   return bdTt().then((S) => {
     if (!S.mo) return cn(bdHet(S), [["Giới thiệu hoạt động báo đáp ân sư", "ChuongDang:gioiThieu"], ["Rời khỏi", null]]);
     const co = [[BD_MON.tra, "trà"], [BD_MON.to, "Tơ Tằm"], [BD_MON.chi, "Sợi chỉ màu"], [BD_MON.duoc, "Trung Dược"]].map(([k, t]) => `${bdDem(k)} ${t}`).join(" · ");
-    return cn(`Gần đây ta cần gấp Tây Hồ Long Tĩnh trà, tơ lụa, sợi chỉ màu, trung dược. Mang mấy thứ đó tới đây, ta thưởng cho ngươi.<enter>Trong hành trang: ${co}`,
+    return cn(`Gần đây ta cần 1 ít Tây Hồ long tĩnh trà, tơ lụa, sợi chỉ màu, trung dược , ta rất cần gấp những thứ này, nếu như ngươi tặng ta những thứ trên, ta sẽ tặng cho ngươi phần thưởng<enter>Trong hành trang: ${co}`,
       [["Giới thiệu hoạt động báo đáp ân sư", "ChuongDang:gioiThieu"], ["Đổi tơ tằm hương bao (1 trà + 1 Tơ Tằm)", "ChuongDang:doi:tt"], ["Đổi ngũ sắc hương bao (1 trà + 1 Sợi chỉ màu)", "ChuongDang:doi:ns"], ["Đổi trung dược hương bao (1 trà + 1 Trung Dược)", "ChuongDang:doi:td"], // anh 17/11 "chỗ đổi quà chưa rõ ràng, k biết cần gì và gì": nhãn ghi nguyên liệu
         [`Mua Tơ Tằm (${fmtMoney(S.giaTo)})`, "ChuongDang:muaTo"], ["Rời khỏi", null]]);
-  }, loi);
-}
-// ---------- Bầu Cua: hàm hội thoại cho Chủ sòng bạc (themBauCua nối opts tới "BauCua*") ----------
-// Máy chủ may-chu/bau-cua.js là vỏ rỗng (ném 400) nên Bầu Cua chỉ hiện câu trung thực của máy chủ; 5 trò còn lại
-// (Tài Xỉu / Chẵn Lẻ / Oẳn Tù Tì / Đánh Xèng) chưa có trong bản này — không bịa luật chơi, chỉ báo chưa có.
-function bauCuaFn(id) {
-  if (!hero || !GW) return { close: true };
-  const TRO = { TaiXiu: "Tài Xỉu", ChanLe: "Chẵn Lẻ", OanTuTi: "Oẳn Tù Tì", DanhXeng: "Đánh Xèng" };
-  const [, tro = ""] = id.split(":");
-  const lai = [["Rời khỏi", null]];
-  if (tro && TRO[tro]) return { desc: 1, text: `${TRO[tro]} chưa có trong bản Chien Vo Lam Xua.`, opts: lai };
-  const loi = (e) => (e && (e.ma === "het-phien" || e.boQua) ? { close: true } : { desc: 1, text: String((e && e.message) || "Lát nữa quay lại."), opts: lai });
-  return Net.bauCua(hero.slot | 0, { viec: "mo" }).then((j) => {
-    if (!j) return { close: true };
-    if (j.say) return { desc: 1, text: String(j.say.text || ""), opts: (j.say.opts || []).map(([nhan, v]) => [nhan, v ? `BauCua:${v}` : null]) };
-    if (j.talk) return { desc: 1, text: (Array.isArray(j.talk.text) ? j.talk.text : [j.talk.text]).join("<enter>"), opts: lai };
-    return { close: true };
-  }, loi);
+  });
 }
 // ---------- Khảm nạm Thủy tinh (anh 16/11 tối, chốt 17/11 — may-chu/kham-nam.js; khung khảm client ui3 打造物品.ini — windows.js _kham) ----------
 // Thợ rèn Ba Lăng / Biện Kinh (script client 巴陵县_铁匠对话.lua, 汴京_铁匠1对话.lua, 汴京_铁匠2对话.lua): thêm "Khảm nạm" / "Liên quan khảm nạm" sau "Giao dịch"
-// (như client: Giao dịch · Khảm nạm · Liên quan khảm nạm · Không giao dịch — themKhamNam); luật khảm do máy chủ gửi lúc vào game
-// (LUAT.khamNam — bản này {bat:false}: tính năng chưa có, lựa chọn vẫn hiện để mở khung/khung giúp đỡ, máy chủ báo chưa có khi Khảm).
+// (như client: Giao dịch · Khảm nạm · Liên quan khảm nạm · Không giao dịch — themKhamNam); máy chủ chưa có khảm (LUAT không có khamNam) thì ẩn (npcApi anOpt).
 // Thương nhân thần bí (NPC thêm — npc-them.json script "s1:thuong-nhan", hình Thần Bí Thương Nhân Liễu Ất của client, có chân dung): bán Hoán Linh Thạch bằng Xu
 const THO_REN = /(巴陵县_铁匠对话|汴京_铁匠[12]对话)\.lua$/;
 const THUONG_NHAN = "<link=image[0,14]:\\spr\\npcres\\passerby\\passerby184\\passerby184_pst.spr>Thương nhân thần bí:<link> "; // chân dung: cong-cu/dung-chan-dung-npc.mjs THEM
@@ -2580,19 +2355,19 @@ function hoanMo(loai) {
   GW.giaoDo({ tieuDe: hh ? "Hoán hình vũ khí" : "Hoán tính trang bị", loi }).then((ds) => {
     if (!ds || !hero) return;
     const bag = hero.bag || [], L2 = ds.map((u) => bag.find((b) => b.u === u)).filter(Boolean), da = L2.find((b) => b.k === D.k), mon = L2.filter((b) => b.k !== D.k);
-    if (!da) return P.hud.canh(`Chưa đặt ${tenDa} vào khung. Đặt vào đi rồi hãy bấm.`);
-    if (mon.length !== 1) return P.hud.canh(mon.length ? "Mỗi lần chỉ đổi 1 món. Đừng tham." : (hh ? "Chưa đặt vũ khí vào khung. Đặt vào đi." : "Chưa đặt trang bị vào khung. Đặt vào đi."));
+    if (!da) return P.hud.canh(`Chưa đặt ${tenDa} vào khung`);
+    if (mon.length !== 1) return P.hud.canh(mon.length ? "Mỗi lần chỉ đổi 1 món" : (hh ? "Chưa đặt vũ khí vào khung" : "Chưa đặt trang bị vào khung"));
     const it = mon[0], x = ItemDB.item(it.k) || {}, vk = x.t === 0 || x.t === 1;
-    if (x.gr !== "xanh" || !ItemDB.base(it.k).cl) return P.hud.canh("Chỉ đổi được trang bị đồ xanh. Món khác thì mang đi chỗ khác.");
-    if (it.het) return P.hud.canh("Trang bị có hạn sử dụng thì không đổi được.");
+    if (x.gr !== "xanh" || !ItemDB.base(it.k).cl) return P.hud.canh("Chỉ đổi được trang bị đồ xanh");
+    if (it.het) return P.hud.canh("Trang bị có hạn sử dụng không đổi được");
     const lam = (b, cau) => GW.hoi(cau, hh ? "Hoán hình" : "Hoán tính", "Thôi").then((ok) => { if (ok) { P.audio.ui("click"); khamGoi(b).catch((e) => P.hud.canh(String((e && e.message) || e))); } });
     if (hh) {
-      if (!vk) return P.hud.canh(`${tenDa} chỉ dùng cho vũ khí — áo, mũ… đổi nam / nữ thì dùng Hoán Tính Lệnh`);
+      if (!vk) return P.hud.canh(`${tenDa} chỉ dùng cho vũ khí — áo, mũ… đổi nam / nữ bằng Hoán Tính Lệnh`);
       const cl = ItemDB.base(it.k).cl, ds2 = hoanXanh().filter((y) => (y.t === 0 || y.t === 1) && y.k !== it.k && ItemDB.base(y.k).cl === cl);
-      if (!ds2.length) return P.hud.canh("Không có vũ khí nào khác cùng đẳng cấp. Khỏi đổi.");
+      if (!ds2.length) return P.hud.canh("Không có vũ khí nào khác cùng đẳng cấp");
       const chon = (k) => lam({ viec: "hoanHinh", u: it.u, da: da.u, k }, `Hoán hình <color=yellow>${tenM(it.k)}<color> thành <color=yellow>${tenM(k)}<color> (${ItemDB.type(ItemDB.item(k)).toLowerCase()}), giữ ngũ hành và các dòng?<enter>Thành công ${tl}%, phí ${phi}. Trượt mất 1 ${tenDa} và phí, vũ khí giữ nguyên.`);
-      NPCD.choose("msgsel", "InfoText", richText(`Thợ rèn: ${tenM(it.k)} (đẳng cấp ${cl}) đổi được sang các vũ khí sau. Chọn dáng nào, nói một câu thôi!`, hero.name),
-        [...ds2.map((y) => [`${tenM(y.k)} — ${ItemDB.type(y).toLowerCase()}`, () => chon(y.k)]), ["Để ta nghĩ đã", null]]);
+      NPCD.choose("msgsel", "InfoText", richText(`Thợ rèn: ${tenM(it.k)} (đẳng cấp ${cl}) có thể đổi sang các vũ khí sau. Đại hiệp chọn dáng nào?`, hero.name),
+        [...ds2.map((y) => [`${tenM(y.k)} — ${ItemDB.type(y).toLowerCase()}`, () => chon(y.k)]), ["Để ta suy nghĩ lại", null]]);
       return;
     }
     if (vk) return P.hud.canh(`Vũ khí dùng chung nam nữ — đổi loại vũ khí bằng Hoán Hình Phù`);
@@ -2600,23 +2375,6 @@ function hoanMo(loai) {
     if (!k2) return P.hud.canh(`${tenM(it.k)} không có bản ${x.x === 1 ? "nam" : x.x === 0 ? "nữ" : "khác giới"} cùng đẳng cấp (đai, nhẫn dùng chung nam nữ)`);
     lam({ viec: "hoanTinh", u: it.u, da: da.u }, `Hoán tính <color=yellow>${tenM(it.k)}<color> (${x.x === 0 ? "nam" : "nữ"}) thành <color=yellow>${tenM(k2)}<color> (${x.x === 0 ? "nữ" : "nam"}), giữ ngũ hành và các dòng?<enter>Thành công ${tl}%, phí ${phi}. Trượt mất 1 ${tenDa} và phí, trang bị giữ nguyên.`);
   });
-}
-// ---------- Khảm nạm: hàm hội thoại cho lựa chọn "KhamNam*" ở Thợ rèn (themKhamNam nối opts) ----------
-// "KhamNam": mở khung khảm của game (windows.js _kham — đặt đồ + đá rồi bấm Khảm; máy chủ vỏ rỗng nên bấm Khảm sẽ báo
-// chưa có, như _dbMua). "KhamNamHelp": khung giúp đỡ bằng đúng lời gợi ý ô của khung khảm. "KhamNam:hoan*": Hoán hình / Hoán tính
-// qua hoanMo (khung Giao vật phẩm; máy chủ vỏ rỗng nên báo chưa có).
-function khamNamFn(id) {
-  if (!hero || !GW) return { close: true };
-  if (id === "KhamNam") { GW.moKham(); return { close: true }; }
-  if (id === "KhamNam:hoanHh") { hoanMo("hh"); return { close: true }; }
-  if (id === "KhamNam:hoanHt") { hoanMo("ht"); return { close: true }; }
-  if (id === "KhamNam:hoan") {
-    return { desc: 1, text: "Thợ rèn: Hoán hình đổi dáng vũ khí, Hoán tính đổi bản nam / nữ của trang bị — cần 1 phù / lệnh tương ứng, giữ ngũ hành và các dòng. Mang đủ đồ rồi hãy tới.",
-      opts: [["Hoán hình vũ khí", "KhamNam:hoanHh"], ["Hoán tính trang bị", "KhamNam:hoanHt"], ["Rời khỏi", null]] };
-  }
-  // KhamNamHelp
-  return { desc: 1, text: "Thợ rèn: đặt trang bị vào ô giữa, đặt thủy tinh vào các ô xung quanh rồi bấm Khảm.<enter>Ô Đẳng cấp: Tử Thủy Tinh — nâng cấp đồ. Ô Linh lực: Lục Thủy Tinh — quay lại các dòng. Ô ngũ hành: Lam Thủy Tinh (đổi hệ ngẫu nhiên) hoặc Hoán Linh Thạch (đổi sang hệ đã chọn).<enter>Bấm Khảm thì ta hỏi lại phí và tỉ lệ trước — đừng có bấm bừa.",
-    opts: [["Hoán hình · Hoán tính", "KhamNam:hoan"], ["Rời khỏi", null]] };
 }
 // Trợ Thủ "ở lại trận": sắp hết thuốc (mức Treo máy) -> chạy về Quân Nhu quan gần nhất mua theo danh sách mua của Treo máy (không bán / cất); 60 giây
 // mới thử lại 1 lần
@@ -2628,7 +2386,7 @@ function phMuaTick() {
     const can = (T.thuocOn && hpPotions() <= T.thuoc) || (T.nlOn && mpPotions() <= T.nl);
     if (!can || !T.mua.some((m) => m.on) || performance.now() < phMuaLuc) return;
     const n = w.npcs.filter((x) => x.ph === "qn").sort((a, b) => ldist(p.x, p.y, a.x, a.y) - ldist(p.x, p.y, b.x, b.y))[0]; if (!n) return;
-    phMua = { n, t0: performance.now() }; P.hud.msg("Trợ Thủ: sắp hết thuốc — về Quân Nhu quan mà mua.");
+    phMua = { n, t0: performance.now() }; P.hud.msg("Trợ Thủ: sắp hết thuốc — về Quân Nhu quan mua");
   }
   w.holdMove = true; if (p.target) { p.target = null; p.path = null; }
   if (ldist(p.x, p.y, phMua.n.x, phMua.n.y) > 80 && performance.now() - phMua.t0 < 25000) { if (!p.goal) w.walkTo(phMua.n.x, phMua.n.y); return; }
@@ -2639,7 +2397,7 @@ function phMuaTick() {
     for (const m of T.mua) if (m.on && potCount(m.k)) quickAdd(m.k);
     // không mua thêm được bình nào (thiếu tiền / túi đầy): 5 phút sau mới thử lại — không chạy đi chạy lại bỏ đánh
     const duoc = hpPotions() + mpPotions() > truoc;
-    if (!duoc) P.hud.canh("Trợ Thủ: không mua được thuốc ở Quân Nhu quan (thiếu tiền hoặc hành trang đầy) — đánh tiếp đi, 5 phút sau thử lại.");
+    if (!duoc) P.hud.canh("Trợ Thủ: không mua được thuốc ở Quân Nhu quan (thiếu tiền hoặc hành trang đầy) — đánh tiếp, 5 phút sau thử lại");
     phMua = null; phMuaLuc = performance.now() + (duoc ? 60000 : 300000); if (world) world.holdMove = false;
   });
 }
@@ -2691,21 +2449,17 @@ function themXaPhuTayTuy(D) {
     if (!/驿站车夫对话\.lua$/.test(k)) continue;
     const o = s.nodes && s.nodes.main && s.nodes.main.opts;
     if (o && !o.some((x) => x[1] === "GotoClearSkillMap")) o.splice(Math.max(0, o.length - 1), 0, ["Đi đảo Tẩy Tủy", "GotoClearSkillMap"]);
-    // 23/11 — lỗi Xa phu: ô lựa chọn chỉ hiện 6 dòng (92 điểm / 15 điểm), các lựa chọn thêm chèn ĐẦU (unshift) đẩy "Những thành thị đã đi
-    // qua" (gốc) xuống dòng 7+ → phải cuộn mới thấy, Huy báo "không thấy chỗ chuyển các thành". Đưa 4 lựa chọn thêm xuống SAU các lựa
-    // chọn gốc (ngay trước "Đi đảo Tẩy Tủy") để lựa chọn gốc luôn hiện; không bớt lựa chọn nào. Riêng NoiDaTau giữ đầu danh sách (anh 11/11).
-    const chenSauGoc = (label, id) => { if (o && !o.some((x) => x[1] === id)) { const at = o.findIndex((x) => x[1] === "GotoClearSkillMap"); o.splice(at >= 0 ? at : Math.max(0, o.length - 1), 0, [label, id]); } };
-    chenSauGoc("Đưa ta đến bản đồ nhiệm vụ sát thủ", "BanDoSatThu"); // anh 03/11 — chỉ hiện khi đang nhận (NPCD anOpt)
-    chenSauGoc("Khu vực bang hội", "KhuBangHoi"); // đợt 4 — chỉ hiện với thành viên (anOpt); máy chủ xét (xaPhuFn KhuBangHoi)
-    chenSauGoc("Điểm báo danh Tống Kim", "TkBaoDanh"); // anh 09/11 — xaPhuFn
-    chenSauGoc("Khu vực luyện công", "KhuLuyenCong");
+    if (o && !o.some((x) => x[1] === "KhuLuyenCong")) o.unshift(["Khu vực luyện công", "KhuLuyenCong"]);
+    if (o && !o.some((x) => x[1] === "TkBaoDanh")) o.unshift(["Điểm báo danh Tống Kim", "TkBaoDanh"]); // anh 09/11 — xaPhuFn
+    if (o && !o.some((x) => x[1] === "KhuBangHoi")) o.unshift(["Khu vực bang hội", "KhuBangHoi"]); // đợt 4 — chỉ hiện với thành viên (anOpt); máy chủ xét (xaPhuFn KhuBangHoi)
+    if (o && !o.some((x) => x[1] === "BanDoSatThu")) o.unshift(["Đưa ta đến bản đồ nhiệm vụ sát thủ", "BanDoSatThu"]); // anh 03/11 — chỉ hiện khi đang nhận (NPCD anOpt)
     if (o && !o.some((x) => x[1] === "NoiDaTau")) o.unshift(["Đưa ta đến nơi làm nhiệm vụ Dã Tẩu", "NoiDaTau"]); // anh 11/11 (kiểu A) — đầu danh sách, chỉ hiện khi có nơi làm (anOpt)
   }
 }
 // Lễ quan (script client 路人_礼官.lua — Ba Lăng): thêm "Nhập mã kích hoạt" đầu danh sách (anh 29/10 — chucNangFn NhapMaKichHoat).
-// Anh 29/10 lần 3 ("giao diện Lễ quan hơi trống, bấm Đêm Rực Rỡ nhảy ra khung khác không đồng nhất"): script mở menu bằng DailogClass:Show
+// Anh 29/10 lần 3 ("giao diện Lễ quan hơi trống, bấm Đêm Huy Hoàng nhảy ra khung khác không đồng nhất"): script mở menu bằng DailogClass:Show
 // (CreateNewSayEx — lời mặc định "<npc>Chào mừng bạn đến với Võ Lâm Truyền Kỳ…", công cụ dựng dữ liệu không lấy được lời nên khung Say trống)
-// -> menu chính cũng là khung Describe có chân dung + tên như các trang Đêm Rực Rỡ; thêm "Kết thúc đối thoại" cuối như DailogClass;
+// -> menu chính cũng là khung Describe có chân dung + tên như các trang Đêm Huy Hoàng; thêm "Kết thúc đối thoại" cuối như DailogClass;
 // "Mở Pass Rương" (ResetBox) chạy thật — moPassRuong
 const LE_QUAN = "<link=image[0,13]:\\spr\\npcres\\passerby\\passerby181\\passerby181_pst.spr>Lễ quan:<link> ";
 function themLeQuan(D) {
@@ -2713,64 +2467,10 @@ function themLeQuan(D) {
     if (!/路人_礼官\.lua$/.test(k)) continue;
     const m = s.nodes && s.nodes.main; if (!m) continue;
     m.t = "desc";
-    m.text = [LE_QUAN + "Tới <color=yellow>Chiến Võ Lâm Xưa<color> rồi thì nghe cho kỹ.<enter>Ta lo việc ban thưởng của võ lâm: có <color=yellow>mã kích hoạt<color> thì đưa đây mà nhận quà; quên mật mã rương chứa đồ thì tìm ta mở pass rương; vật phẩm không cần nữa, kể cả vật phẩm <color=green>khóa bảo hiểm<color>, thì đưa ta hủy; có đồ xanh đủ dòng thì đưa ta đổi đồ Hoàng Kim — cấp 99, đã bái nhập môn phái mới đổi được. Ở đây không mất tiền, AI quản, ta nói sao thì nghe vậy — cãi thì khỏi chơi."];
-    // anh 05/11: thêm "Hủy vật phẩm" (huyVatPham) trước "Kết thúc đối thoại"; đổi đồ Hoàng Kim (doiVatPhamHK — Q5, Huy quyết 13:49 ngày 27/11/2026) trước "Hủy vật phẩm"; chuyển sinh đã gỡ 13/12/2026
-    m.opts = [["Đưa mã đây", "NhapMaKichHoat"], ...(m.opts || []).filter((x) => x[1] !== "NhapMaKichHoat" && x[1] !== "ChuyenSinh" && x[1] !== "DoiHK" && x[1] !== "HuyVatPham" && x[1] != null).map(([t, f]) => [t, t === "Mở Pass Rương" ? "MoPassRuong" : f]),
-      ["Đổi đồ Hoàng Kim", "DoiHK"], ["Hủy vật phẩm", "HuyVatPham"], ["Kết thúc đối thoại", null]]; // anh 12/11: tâm thư (Esc → Ủng hộ tác giả)
-  }
-}
-// ---------- Báo Đáp Ân Sư: chèn lựa chọn vào khung Say của Võ sư (themBaoDapAnSu — như themLeQuan, chạy lúc dựng dữ liệu) ----------
-// Trước đây chỉ có trong comment: lựa chọn không bao giờ xuất hiện. Chèn trước lựa chọn cuối ("Không có gì!…").
-// Chưởng Đăng Cung Nữ chưa đặt NPC (npc-them.json chỉ có ghi chú) — entry s1:chuong-dang ở npc-them.json scripts để sẵn,
-// có NPC thì khung ChuongDang mở qua bdasFn/cungNuFn. Lựa chọn chỉ hiện khi luat().baoDapAnSu có (anOpt) — luật do máy chủ gửi (do.js LUAT).
-function themBaoDapAnSu(D) {
-  for (const [k, s] of Object.entries((D && D.scripts) || {})) {
-    if (!/巴陵县武师\.lua$/.test(k)) continue;
-    const o = s.nodes && s.nodes.main && s.nodes.main.opts;
-    if (!o || o.some((x) => x[1] === "BaoDapAnSu")) continue;
-    o.splice(Math.max(0, o.length - 1), 0, ["Hoạt động báo đáp ân sư", "BaoDapAnSu"]);
-  }
-}
-// ---------- Khảm nạm: chèn lựa chọn vào khung Describe của 3 Thợ rèn (themKhamNam — như themLeQuan) ----------
-// Trước đây chỉ có trong comment + cổng anOpt: lựa chọn không bao giờ xuất hiện. Chèn ngay sau "Giao dịch".
-// Lựa chọn chỉ hiện khi luat().khamNam có (anOpt) — luật do máy chủ gửi (do.js LUAT).
-function themKhamNam(D) {
-  for (const [k, s] of Object.entries((D && D.scripts) || {})) {
-    if (!THO_REN.test(k)) continue;
-    const o = s.nodes && s.nodes.main && s.nodes.main.opts;
-    if (!o || o.some((x) => x[1] === "KhamNam")) continue;
-    const i = o.findIndex((x) => x[1] === "yes");
-    o.splice(i >= 0 ? i + 1 : 1, 0, ["Khảm nạm", "KhamNam"], ["Liên quan khảm nạm", "KhamNamHelp"]);
-  }
-}
-// ---------- Chủ sòng bạc Biện Kinh: nối 6 lựa chọn của script gốc vào hàm Bầu Cua (themBauCua — như themLeQuan) ----------
-// Script gốc có đủ 6 lựa chọn nhưng trỏ tới 6 node act chết (#g_DailogBack — callback DailogClass mà công cụ dựng không chuyển được),
-// lại thêm onTalk return null nên bấm vào không có gì. Giữ nguyên nhãn gốc, chỉ đổi đích sang id hàm: Bầu Cua gọi máy chủ
-// (vỏ rỗng -> câu trung thực), 5 trò còn lại chưa có trong bản này -> câu trung thực, "Thôi không chơi" đóng khung.
-function themBauCua(D) {
-  for (const [k, s] of Object.entries((D && D.scripts) || {})) {
-    if (!/赌场老板对话\.lua$/.test(k)) continue;
-    const m = s.nodes && s.nodes.main; if (!m || !Array.isArray(m.opts) || m.opts.length !== 6) continue;
-    if (m.opts[0][1] === "BauCua") continue;
-    const dich = ["BauCua", "BauCua:TaiXiu", "BauCua:ChanLe", "BauCua:OanTuTi", "BauCua:DanhXeng", null];
-    m.opts = m.opts.map(([nhan], i) => [nhan, dich[i]]);
-  }
-}
-// ---------- Thuyền phu: dựng lại entry cho 4 script chỉ còn node act chết (themThuyenPhu — như themLeQuan) ----------
-// Entry {"t":"act"} không acts/không next -> mở ra đóng ngay. Lời gốc không còn (không có file .lua nào trong bản gốc / repo);
-// dựng theo đúng mẫu 2 script Động Đình còn sống (Say chào + chọn đi thuyền + câu đùa tiền đò, không vận chuyển thật):
-// lựa chọn "Đi thuyền" chỉ tới câu đùa rồi đóng, như anh em Động Đình. Không bịa đích, không thêm vận chuyển.
-function themThuyenPhu(D) {
-  const CHET = /长江码头船夫对话\.lua$|码头船夫[123]对话\.lua$/;
-  for (const [k, s] of Object.entries((D && D.scripts) || {})) {
-    if (!CHET.test(k)) continue;
-    const nodes = s.nodes || {};
-    if (nodes.main && nodes.main.t !== "act") continue;
-    s.nodes = {
-      main: { t: "say", text: ["Ta chèo đò Động Đình mấy chục năm, chỗ nào ta cũng thuộc. Đi đâu nói mau, đừng đứng ì ra đấy chắn đường."], opts: [["Đi thuyền", "yes"], ["Ta chỉ ngắm cảnh", "no"]] },
-      yes: { t: "say", text: ["Thiên Vương đảo sóng to gió lớn, toàn phường bất lương. Muốn đi thì trả thêm tiền, không có tiền thì ở yên đây."], opts: [["Được, đi đi.", "ok2"]] },
-      ok2: { t: "say", text: ["Chèo không công thì nhà ta chết đói à? Tiền đâu, đưa đây rồi ta mới nhổ sào."], opts: [] },
-    };
+    m.text = [LE_QUAN + "Chào mừng bạn đến với <color=yellow>Võ Lâm Truyền Kỳ<color>!<enter>Ta lo việc ban thưởng của võ lâm: đại hiệp có <color=yellow>mã kích hoạt<color> thì nhập ở chỗ ta để nhận quà; quên mật mã rương chứa đồ thì tìm ta để mở pass rương; vật phẩm không cần nữa, kể cả vật phẩm <color=green>khóa bảo hiểm<color>, thì đưa ta hủy."];
+    // anh 05/11: thêm "Hủy vật phẩm" (huyVatPham) trước "Kết thúc đối thoại"
+    m.opts = [["Nhập mã kích hoạt", "NhapMaKichHoat"], ...(m.opts || []).filter((x) => x[1] !== "NhapMaKichHoat" && x[1] !== "HuyVatPham" && x[1] != null).map(([t, f]) => [t, t === "Mở Pass Rương" ? "MoPassRuong" : f]),
+      ["Hủy vật phẩm", "HuyVatPham"], ["Kết thúc đối thoại", null]]; // anh 12/11: tâm thư (Esc → Ủng hộ tác giả)
   }
 }
 // Lễ quan → Hủy vật phẩm (anh 05/11: "thêm vào lễ quan 1 chức năng đó là hủy vật phẩm, có thể hủy tất cả các loại vật phẩm bao gồm khóa bảo
@@ -2778,32 +2478,10 @@ function themThuyenPhu(D) {
 // món của hành trang (mọi loại, cả món khóa bảo hiểm) -> Xác nhận. S1 hỏi lại 1 lần ở khung hỏi của game (kể tên món sẽ hủy) vì hủy rồi không
 // lấy lại được; máy chủ may-chu/do.js act huy (nhật ký quản trị "huy"). Xong: câu client Msg2Player "Thao tác hủy vật phẩm thành công" + Talk
 // "Thao tác thành công, kiểm tra lại!"
-// Lễ quan → Đổi đồ Hoàng Kim (Q5 — Huy quyết 13:49 ngày 27/11/2026: nút gắn ở Lễ quan, món nền ở túi, phí 10.000.000
-// lượng, cần nhân vật cấp 99 + cùng phái; món Hoàng Kim khóa vĩnh viễn; chuyển sinh đã gỡ 13/12/2026).
-// Mẫu huyVatPham: chọn 1 món trong khung giao đồ -> hỏi chắc -> Net.doItem({ act: "doiHK", u }) -> máy chủ
-// (may-chu/do.js) kiểm đủ điều kiện rồi đổi, món cũ biến mất.
-function doiVatPhamHK() {
-  if (!hero || !GW) return;
-  GW.giaoDo({ tieuDe: "Đổi đồ Hoàng Kim", loi: "Chọn 1 món đồ xanh trong túi để đổi lấy đồ Hoàng Kim — món nền phải đủ dòng, cùng phái, ngươi phải cấp 99." }).then((ds) => {
-    if (!ds || !ds.length || !hero) return;
-    const o = (hero.bag || []).find((x) => x.u === ds[0]);
-    if (!o) return;
-    const x = ItemDB.item(o.k) || {};
-    return GW.hoi(`Đổi <color=yellow>${String(x.n || o.k).trim()}${(o.d || []).length ? ` (${(o.d || []).length} dòng)` : ""}<color> lấy đồ Hoàng Kim?<enter>Phí <color=yellow>10.000.000 lượng<color>. Món Hoàng Kim khóa vĩnh viễn, không giao dịch, không vứt được (bán cho cửa hàng được).`, "Đổi lấy Hoàng Kim", "Để sau đã").then((ok) => {
-      if (!ok || !hero) return;
-      return Net.doItem(hero.slot | 0, { act: "doiHK", u: o.u }).then((j) => {
-        applyServer(j);
-        P.hud.msg(j.msg || "Đổi đồ Hoàng Kim xong rồi.");
-        P.audio.ui("click");
-        GW.bao("Lễ quan: Xong rồi, tự kiểm tra lại đi!");
-      });
-    });
-  }).catch((e) => { if (e.ma !== "het-phien" && !e.boQua) GW.bao(`Lễ quan: ${e.message}`); });
-}
 function huyVatPham() {
   if (!hero || !GW) return;
   const ten = (o) => { const x = ItemDB.item(o.k) || {}, d = (o.d || []).length; return `${o.n > 1 ? o.n + " " : ""}${String(x.n || o.k).trim()}${d ? ` (${d} dòng)` : ""}`; };
-  GW.giaoDo({ tieuDe: "Hủy vật phẩm", loi: "Hủy vật phẩm thì cẩn trọng vào — hủy rồi không lấy lại được đâu!" }).then((ds) => {
+  GW.giaoDo({ tieuDe: "Hủy vật phẩm", loi: "Đại hiệp hãy cẩn trọng trong việc hủy vật phẩm, vật phẩm đã hủy không thể lấy lại được!" }).then((ds) => {
     if (!ds || !ds.length || !hero) return;
     // khung hỏi ~50 chữ / dòng, ngắt cả giữa từ -> 3 dòng ngắn: tên mọi món nếu vừa 1 dòng, không thì ≤ ~36 chữ + "và N món khác"
     const mon = ds.map((u) => (hero.bag || []).find((o) => o.u === u)).filter(Boolean), tat = mon.map(ten);
@@ -2811,13 +2489,13 @@ function huyVatPham() {
     const chot = mon.map((o) => ({ u: o.u, k: o.k, n: o.n || 1 }));
     let ke = tat.join(", ");
     if (ke.length > 50) { const L = []; for (const t of tat) { if (L.length && [...L, t].join(", ").length > 36) break; L.push(t); } ke = L.join(", ") + ` và ${tat.length - L.length} món khác`; }
-    return GW.hoi(`Hủy <color=yellow>${mon.length}<color> vật phẩm đã đặt vào khung:<enter><color=yellow>${ke}<color><enter>Vật phẩm đã hủy không lấy lại được đâu — chắc chưa?`, "Hủy vật phẩm", "Hủy bỏ").then((ok) => {
+    return GW.hoi(`Hủy <color=yellow>${mon.length}<color> vật phẩm đã đặt vào khung:<enter><color=yellow>${ke}<color><enter>Vật phẩm đã hủy không thể lấy lại được!`, "Hủy vật phẩm", "Hủy bỏ").then((ok) => {
       if (!ok || !hero) return;
       return Net.doItem(hero.slot | 0, { act: "huy", ds: chot }).then((j) => {
         applyServer(j);
-        P.hud.msg(j.msg || "Hủy vật phẩm xong rồi.");
+        P.hud.msg(j.msg || "Thao tác hủy vật phẩm thành công");
         P.audio.ui("click");
-        GW.bao("Lễ quan: Xong rồi, tự kiểm tra lại đi!");
+        GW.bao("Lễ quan: Thao tác thành công, kiểm tra lại!");
       });
     });
   }).catch((e) => { if (e.ma !== "het-phien" && !e.boQua) GW.bao(`Lễ quan: ${e.message}`); });
@@ -2827,7 +2505,7 @@ function huyVatPham() {
 // hiện ở khung Describe có chân dung như các lời khác của Lễ quan. id: "MoPassRuong" (menu) | "MoPassRuong:dangKy" | ":xacNhan" | ":huy" |
 // ":thoiGian" -> Promise trang kế cho NpcDialog (npcdlg.js show)
 const ngayXoaMk = (so) => { const s = String(so); return `${+s.slice(6, 8)}-${+s.slice(4, 6)}-${s.slice(0, 4)}`; };
-const henXoaMk = (so) => `Pass rương sẽ bị xóa vào ngày <color=yellow>${ngayXoaMk(so)}<color><enter>Sau 24h ngày <color=yellow>${ngayXoaMk(so)} <color>mà ngươi không xác nhận thì đăng ký xóa pass rương hủy luôn!`;
+const henXoaMk = (so) => `Pass rương sẽ được xóa vào ngày <color=yellow>${ngayXoaMk(so)}<color><enter>Nếu sau 24h ngày <color=yellow>${ngayXoaMk(so)} <color>đại hiệp không xác nhận thì đăng ký xoá pass rương sẽ bị hủy bỏ!`;
 function moPassRuong(id) {
   const viec = id.split(":")[1] || "xem", lai = [["Trở lại", "MoPassRuong"], ["Kết thúc đối thoại", null]];
   return Net.doItem(hero.slot | 0, { act: "xoaMk", viec: viec === "thoiGian" ? "xem" : viec }).then((j) => {
@@ -2839,31 +2517,21 @@ function moPassRuong(id) {
     if (x.dk && (viec === "dangKy" || viec === "thoiGian")) return { desc: 1, text: LE_QUAN + henXoaMk(x.xoa), opts: lai };
     const opts = x.dk ? [...(x.xacNhan ? [["Xác nhận xóa pass rương", "MoPassRuong:xacNhan"]] : []), ["Xem thời gian hoàn thành xóa pass rương", "MoPassRuong:thoiGian"], ["Hủy xóa pass rương", "MoPassRuong:huy"]]
       : [["Đăng ký xóa pass rương", "MoPassRuong:dangKy"]];
-    const them = x.dk ? `<enter>${henXoaMk(x.xoa)}` : `<enter>Quên mật mã rương chứa đồ: đăng ký xóa pass rương, đúng ngày thứ 7 sau ngày đăng ký tới gặp ta xác nhận thì mật mã mới bị xóa.${x.coMk ? "" : "<enter><color=yellow>Rương chứa đồ của ngươi hiện chưa có mật mã.<color>"}`;
-    return { desc: 1, text: LE_QUAN + "Tìm ta có việc gì? Nói mau." + them, opts: [...opts, ["Thoát", null]] };
+    const them = x.dk ? `<enter>${henXoaMk(x.xoa)}` : `<enter>Quên mật mã rương chứa đồ: đăng ký xóa pass rương, đúng ngày thứ 7 sau ngày đăng ký đến gặp ta xác nhận thì mật mã được xóa.${x.coMk ? "" : "<enter><color=yellow>Rương chứa đồ của đại hiệp hiện chưa có mật mã.<color>"}`;
+    return { desc: 1, text: LE_QUAN + "Đại hiệp tìm ta có việc gì?" + them, opts: [...opts, ["Thoát", null]] };
   }, (e) => (e.ma === "het-phien" ? { close: true } : { desc: 1, text: LE_QUAN + e.message, opts: lai }));
 }
 // khung nhập chữ của client -> máy chủ kiểm mã (may-chu/ma-qua.js) -> túi mới + khung báo quà như quà của quản trị
-// mã chung theo phái (chủ server 23/11/2026): máy chủ trả chonHe -> hiện lựa chọn hệ rồi gửi lại kèm hệ đã chọn
-function baoMaKichHoat(j) {
-  applyServer(j);
-  P.audio.ui("levelup");
-  P.hud.msg(`Kích hoạt mã thành công — nhận được: ${j.ds.join(", ")}`, MAU_TIN.kn);
-  // mã khóa (anh 11/11 — may-chu/ma-qua.js j.khoa: có món thật sự khóa; j.khoaTru: món luôn không khóa có trong quà — Mật đồ thần bí)
-  GW.bao(`Lễ quan: Kích hoạt mã thành công!<enter>Ngươi nhận được: <color=yellow>${j.ds.join(", ")}<color>${j.khoa ? `<enter>Vật phẩm nhận được đã khóa bảo hiểm vĩnh viễn${j.khoaTru ? ` (trừ ${j.khoaTru})` : ""} — không giao dịch, bày bán được` : ""}${j.loi ? `<enter>${j.loi}` : ""}`);
-}
 function nhapMaKichHoat() {
   if (!hero || !GW) return;
   GW.nhapChu({ tieuDe: "Nhập mã kích hoạt", toiDa: 32 }).then((ma) => {
     if (!ma || !hero) return;
     return Net.maQua(hero.slot | 0, ma).then((j) => {
-      if (j.chonHe && j.chonHe.length) {
-        if (!NPCD) { GW.bao("Lễ quan: mã này cần chọn hệ — nói chuyện lại với ta rồi nhập mã."); return; }
-        const opts = j.chonHe.map((c) => [c.ten, () => Net.maQua(hero.slot | 0, ma, c.eqt).then(baoMaKichHoat).catch((e) => { if (e.ma !== "het-phien" && !e.boQua) GW.bao(`Lễ quan: ${e.message}`); })]);
-        NPCD.choose("msgsel", "InfoText", "Mã này phát đồ theo phái. Luyện đường nào? Nói một câu thôi!", [...opts, ["Để sau", null]]);
-        return;
-      }
-      baoMaKichHoat(j);
+      applyServer(j);
+      P.audio.ui("levelup");
+      P.hud.msg(`Kích hoạt mã thành công — nhận được: ${j.ds.join(", ")}`, MAU_TIN.kn);
+      // mã khóa (anh 11/11 — may-chu/ma-qua.js j.khoa: có món thật sự khóa; j.khoaTru: món luôn không khóa có trong quà — Mật đồ thần bí)
+      GW.bao(`Lễ quan: Kích hoạt mã thành công!<enter>Bạn nhận được: <color=yellow>${j.ds.join(", ")}<color>${j.khoa ? `<enter>Vật phẩm nhận được đã khóa bảo hiểm vĩnh viễn${j.khoaTru ? ` (trừ ${j.khoaTru})` : ""} — không giao dịch, bày bán được` : ""}${j.loi ? `<enter>${j.loi}` : ""}`);
     });
   }).catch((e) => { if (e.ma !== "het-phien" && !e.boQua) GW.bao(`Lễ quan: ${e.message}`); });
 }
@@ -2980,7 +2648,7 @@ function vaTick() {
   const S = w._va || (w._va = { dot: 0, sinh: 0, ra: -1e9, phut: -1, ket: 0 });
   if (S.vaObj !== V) { S.vaObj = V; S.lech = V ? V.gio - Date.now() : 0; } // giờ máy chủ − giờ máy (lúc nhận)
   const hoiRa = () => { if (bay - S.ra > 5000 && !pending.kills.length && !pulsing) { S.ra = bay; vuotAi({ viec: "ra" }); } };
-  if (!D || !B || D.cap !== w.zone.cap) { P.hud.setThuyen("Thách thức thời gian kết thúc rồi."); return hoiRa(); }
+  if (!D || !B || D.cap !== w.zone.cap) { P.hud.setThuyen("Thách thức thời gian đã kết thúc"); return hoiRa(); }
   const now = Date.now() + S.lech, con = D.han - (now - D.bd) / 1000, song = w.mobs.filter((m) => m.va && m.alive).length;
   const ten = `Thách thức thời gian ${B.cap === 2 ? "cao cấp" : "sơ cấp"}`;
   if (D.ket) {
@@ -2991,7 +2659,7 @@ function vaTick() {
     return;
   }
   if (now < D.bd) return P.hud.setThuyen(`${ten}  ·  Chuẩn bị — quái xuất hiện sau ${giayMs((D.bd - now) / 1000)}`); // chưa tính 30 phút
-  if (con <= 0) { P.hud.setThuyen("Hết giờ — khiêu chiến thất bại. Luyện thêm đi rồi hãy quay lại."); return hoiRa(); }
+  if (con <= 0) { P.hud.setThuyen("Hết giờ — khiêu chiến thất bại"); return hoiRa(); }
   if (S.dot !== D.dot) { // đám mới (máy chủ đã chuyển): lần đầu / vào lại giữa chừng ra ngay, hết đám thì nghỉ VA_NGHI giây
     if (S.dot && !S.choDen) S.choDen = bay + VA_NGHI * 1000;
     if (S.choDen && bay < S.choDen) return P.hud.setThuyen(`${ten}  ·  Đã hạ đám ${S.dot} — đám ${D.dot} xuất hiện sau ${Math.ceil((S.choDen - bay) / 1000)} giây  ·  ${giayMs(con)}`);
@@ -2999,10 +2667,10 @@ function vaTick() {
     for (const m of w.mobs) if (m.va && m.alive) { m.alive = false; if (w.player.target === m) w.player.target = null; } // quái đám cũ còn sống (công cụ thử nhảy đám)
     w.mobs = w.mobs.filter((m) => !m.va || m.hp <= 0);
     S.dot = D.dot; S.sinh = bay;
-    const n = sinhDot(w, D); if (n) P.hud.msg(`Xuất hiện ${n} con quái! Đánh đi!`);
+    const n = sinhDot(w, D); if (n) P.hud.msg(`Xuất hiện ${n} con quái!`);
   } else if (!song && bay - S.sinh > 4000 && !pending.kills.length && !pulsing) { S.sinh = bay; sinhDot(w, D); } // đã hạ hết mà máy chủ chưa nhận đủ: sinh lại phần thiếu
   const phut = Math.floor((D.han - con) / 60);
-  if (phut > S.phut) { if (S.phut >= 0) P.hud.msg(`Nhiệm vụ 'Thách thức Thời gian' bắt đầu được ${phut} phút rồi, bây giờ là đám quái thứ ${D.dot}, còn dư ${song} con quái.`); S.phut = phut; }
+  if (phut > S.phut) { if (S.phut >= 0) P.hud.msg(`Nhiệm vụ 'Thách thức Thời gian' đã bắt đầu rồi ${phut} phút, bây giờ là đám quái thứ ${D.dot}, còn dư ${song} con quái.`); S.phut = phut; }
   P.hud.setThuyen(`${ten}  ·  Đám ${D.dot}/${D.tong}  ·  còn ${song} con  ·  ${giayMs(con)}`);
 }
 // Vượt Ải tổ đội (anh 31/10 — vadoi.js, may-chu/vuot-ai.js phòng): quái theo máy chủ (VaDoi.tick — sinh / máu / mục tiêu / vị trí), dòng giữa
@@ -3013,7 +2681,7 @@ function vaTickDoi(w, D) {
   VaDoi.tick();
   const p = VaDoi.p && VaDoi.p.id === D.phong && VaDoi.p.bai === w.zone.id ? VaDoi.p : null;
   if (!p) {
-    if (D.ket || VaDoi.het) { P.hud.setThuyen("Thách thức thời gian kết thúc rồi."); return hoiRa(); } // het: máy chủ báo phòng không còn (tắt máy chủ / đã bị đưa ra)
+    if (D.ket || VaDoi.het) { P.hud.setThuyen("Thách thức thời gian đã kết thúc"); return hoiRa(); } // het: máy chủ báo phòng không còn (tắt máy chủ / đã bị đưa ra)
     VaDoi.xin();
     return P.hud.setThuyen("Thách thức thời gian (tổ đội) — đang nối máy chủ…");
   }
@@ -3026,12 +2694,12 @@ function vaTickDoi(w, D) {
     if (sau <= 0) hoiRa();
     return;
   }
-  if (p.ket || con <= 0) { P.hud.setThuyen("Hết giờ — khiêu chiến thất bại. Luyện thêm đi rồi hãy quay lại."); return hoiRa(); }
+  if (p.ket || con <= 0) { P.hud.setThuyen("Hết giờ — khiêu chiến thất bại"); return hoiRa(); }
   if (now < p.bd) return P.hud.setThuyen(`${ten}  ·  Chuẩn bị — quái xuất hiện sau ${giayMs((p.bd - now) / 1000)}`); // chưa tính 30 phút
   if (now < p.sinh) return P.hud.setThuyen(`${ten}  ·  Đã hạ đám ${p.dot - 1} — đám ${p.dot} xuất hiện sau ${Math.ceil((p.sinh - now) / 1000)} giây  ·  ${giayMs(con)}`);
-  if (S.dot !== p.dot) { S.dot = p.dot; P.hud.msg(`Xuất hiện ${song} con quái! Đánh đi!`); }
+  if (S.dot !== p.dot) { S.dot = p.dot; P.hud.msg(`Xuất hiện ${song} con quái!`); }
   const phut = Math.floor((p.han - con) / 60);
-  if (phut > S.phut) { if (S.phut >= 0) P.hud.msg(`Nhiệm vụ 'Thách thức Thời gian' bắt đầu được ${phut} phút rồi, bây giờ là đám quái thứ ${p.dot}, còn dư ${song} con quái.`); S.phut = phut; }
+  if (phut > S.phut) { if (S.phut >= 0) P.hud.msg(`Nhiệm vụ 'Thách thức Thời gian' đã bắt đầu rồi ${phut} phút, bây giờ là đám quái thứ ${p.dot}, còn dư ${song} con quái.`); S.phut = phut; }
   P.hud.setThuyen(`${ten}  ·  Đám ${p.dot}/${p.tong}  ·  còn ${song} con  ·  ${giayMs(con)}`);
 }
 // Máy chủ trả: say { text, opts: [[nhãn, việc, tham số]] } (khung Say của client) | talk [câu] (khung Talk, xong quay lại hỏi chuyện) | giao
@@ -3050,7 +2718,7 @@ function xuLyDaTau(j, w0 = world) {
   if (j.talk && NPCD) NPCD.talk(j.talk.map((t) => richText(t, hero.name, "Dã Tẩu")), 0, () => daTau({ viec: "mo" }));
   // khung Giao vật phẩm / Chọn thưởng chỉ khi còn ở bản đồ lúc hỏi (như xuLySatThu — soát 13/11)
   const roi = world !== w0;
-  if ((j.giao || j.thuong) && GW && roi) P.hud.canh("Đã rời chỗ Dã Tẩu — nói chuyện lại với Dã Tẩu đi.");
+  if ((j.giao || j.thuong) && GW && roi) P.hud.canh("Đã rời chỗ Dã Tẩu — nói chuyện lại với Dã Tẩu");
   if (j.giao && GW && !roi) GW.giaoDo(j.giao).then((ds) => { if (ds && world === w0) daTau({ viec: "xong", u: ds }); });
   if (j.thuong && GW && !roi) GW.chonThuong(j.thuong).then((i) => { if (i != null && world === w0) daTau({ viec: "chon", i }); });
   return j;
@@ -3063,7 +2731,7 @@ function xuLyDaTau(j, w0 = world) {
 function denDaTau(xe, phu) {
   const xong = xe ? { close: true } : null, bao = (t) => { if (xe) return { text: t, opts: [] }; P.hud.canh(t); return null; };
   if (!hero || !world) return Promise.resolve(xong);
-  const chan = zoneLoad ? "Đang chuyển bản đồ — tải xong rồi bấm lại." : world.player.hp <= 0 ? "Đang trọng thương — không đi được đâu. Nằm yên đấy."
+  const chan = zoneLoad ? "Đang chuyển bản đồ — tải xong rồi bấm lại" : world.player.hp <= 0 ? "Đang trọng thương — không đi được"
     : TuLam.chiem && TuLam.loai === "dt" ? `Trợ Thủ đang tự làm nhiệm vụ Dã Tẩu — tắt Tự đánh${DT && DT.on ? "" : " (Space)"} rồi bấm lại` : null; // Trợ Thủ cũng đang đưa đi: không kéo nhau
   if (chan) return Promise.resolve(bao(chan));
   const z0 = world.zone.id; // chỗ đứng lúc bấm (máy chủ xét theo chỗ này) — diDaTau: chờ trả lời mà đã bị đưa sang ải / đảo… thì thôi
@@ -3088,12 +2756,12 @@ function diDaTau(di, z0) {
   const z = P.maps.zones.find((x) => x.id === di.z);
   // thôi đi mà máy chủ đã trừ Thổ Địa Phù (di.phu): xin hoàn 1 tấm (may-chu/da-tau.js hoanPhu — soát 11/11)
   const hoan = () => { if (di.phu && hero) Net.daTau(hero.slot | 0, { viec: "hoanPhu" }).then((j) => { applyServer(j); if (GW) GW.refresh(true); for (const t of j.tin || []) P.hud.msg(t); }).catch((e) => { if (e.ma !== "het-phien" && !e.boQua) P.hud.msg(e.message); }); };
-  if (!z) { hoan(); return P.hud.canh("Bản đồ này trình duyệt chưa có — tải lại trang (F5) rồi bấm lại."); }
+  if (!z) { hoan(); return P.hud.canh("Trình duyệt chưa có bản đồ này — tải lại trang (F5) rồi bấm lại"); }
   if (NPCD) NPCD.close();
   if (di.phu && world && FARM_KINDS.has(world.zone.kind)) { const p = world.player; hero.diemCu = { z: world.zone.id, x: Math.round(p.x), y: Math.round(p.y), ...(world.chung ? { c: 1 } : {}) }; hero.farmZone = world.zone.id; hero.farmChung = world.chung ? 1 : 0; save(); }
   const toiNpc = () => {
     const w = world, p = w.player, n = w.npcs.filter((v) => npcBan(v, di.ban)).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0]; // Biện Kinh có 2 Thợ rèn: gần nhất
-    if (!n) return P.hud.msg(`Không thấy NPC bán món này ở ${w.zone.n}. Tìm chỗ khác đi.`);
+    if (!n) return P.hud.msg(`Không thấy NPC bán món này ở ${w.zone.n}`);
     w.clickNpc(n); P.hud.msg(`Tìm đường tới ${n.name}`);
   };
   const di1 = () => {
@@ -3169,8 +2837,6 @@ async function dungVat(b, them = {}) {
   P.audio.ui("click");
   // anh 16/11 — Báo Đáp Ân Sư: Phong Lăng Truyền Tống Lệnh (pldBac — máy chủ đã đặt h.pld bờ Bắc) -> đi bờ Bắc như Thuyền phu (diPld: đang tải dở thì tải xong rồi đi)
   if (j.di) diPld(j.di);
-  // Thần Hành Phù (anh 28/11 — máy chủ trả diChon): chọn thành muốn tới rồi dùng tiếp (chỉ trừ 1 tấm khi tới nơi)
-  if (j.diChon && NPCD) NPCD.choose("msgsel", "InfoText", richText("Dùng Thần Hành Phù tới đâu? Chọn cho đúng, đừng bấm bừa.", hero.name), [...j.diChon.ds.map(([z, ten]) => [ten, () => dungVat(b, { chon: z })]), ["Hủy bỏ", null]]);
   // Tống Kim trận thật (đặc tả đợt 2 — máy chủ do.js dungVat): Chiến cổ / Lệnh Bài -> buff mình + người cùng phe đứng gần; Càn Khôn Tạo Hóa Đan -> hồi theo nhịp
   if (j.tkDoi) TongKim.dungDoi(j.tkDoi);
   if (j.tkHoi) TongKim.dungHoi(j.tkHoi);
@@ -3187,14 +2853,14 @@ async function dungVat(b, them = {}) {
     const G = { m: "nam", f: "nữ" }, g = j.doiGioi, ten = ((ItemDB.item(b.k) || {}).n || "").trim();
     NPCD.choose("msgsel", "InfoText", richText([`Dùng <color=yellow>${ten}<color> đổi giới tính từ ${G[g.tu]} sang <color=yellow>${G[g.sang]}<color>?`,
       ...(g.mon && g.mon.length ? [`Các món chỉ ${G[g.tu]} mặc được sẽ cất vào hành trang: ${g.mon.join(", ")}.`] : []),
-      "Đổi xong thì về màn chọn nhân vật — vào lại game là diện mạo mới."].join("<enter>"), hero.name), [["Đồng ý", () => dungVat(b, { chon: 1 })], ["Hủy bỏ", null]]);
+      "Đổi xong sẽ về màn chọn nhân vật — vào lại game là diện mạo mới."].join("<enter>"), hero.name), [["Đồng ý", () => dungVat(b, { chon: 1 })], ["Hủy bỏ", null]]);
   }
   // trang giữ nhân vật trong bộ nhớ (màn chọn nhân vật vào lại bằng chính đối tượng này — csEnter): áp giới / chỉ số gốc / dpV mới trước khi lưu + rời game
   // (thử 16/11: không áp thì vào lại vẫn là giới cũ dù máy chủ đã đổi)
   if (j.gioiXong && j.gioiMoi && hero) { hero.sex = j.gioiMoi.sex === "f" ? "f" : "m"; if (j.gioiMoi.start) hero.start = { ...j.gioiMoi.start }; hero.dpV = j.gioiMoi.dpV | 0; }
   // soát 16/11: chỉ rời game khi vẫn đang ở đúng lượt chơi đó (#hud bật, cùng world) — tự thoát / vào lại / đăng xuất trong 1,5 giây thì không gọi
   if (j.gioiXong) { const w0 = world; setTimeout(() => { if (hero && world && world === w0 && $("#hud").classList.contains("on")) leaveGame(); }, 1500); }
-  if (j.chon && NPCD) NPCD.choose("msgsel", "InfoText", richText("Chọn kỹ năng cần nâng cấp. Chọn cho đúng, đừng bấm bừa.", hero.name),[...j.chon.map(([id, n, lv]) => [`Nâng cấp ${n} (đang cấp ${lv})`, () => dungVat(b, { chon: id })]), ["Kết thúc đối thoại", null]]);
+  if (j.chon && NPCD) NPCD.choose("msgsel", "InfoText", richText("Chọn kỹ năng cần nâng cấp:", hero.name),[...j.chon.map(([id, n, lv]) => [`Nâng cấp ${n} (đang cấp ${lv})`, () => dungVat(b, { chon: id })]), ["Kết thúc đối thoại", null]]);
   // Phú quý cẩm hạp (anh 03/11 — may-chu/phu-quy.js): máy chủ đã kiểm điều kiện -> khung nhập số như g_AskClientNumberEx(10, 99, "Nhập số 10-99")
   // Pháo Hoa / Hoa hồng (anh 03/11): vẽ hiệu ứng quanh mình + gửi người cùng bãi (kênh tức thời "chieu" — vocong.js chieuAo nhận ra mã vật phẩm)
   if (j.hieuUng && world) { const p = world.player; world.hieuUng(j.hieuUng, p); if (world.onChieu) world.onChieu(j.hieuUng, 1, p.x, p.y, [p.x, p.y]); }
@@ -3210,9 +2876,9 @@ function thuongDN(b = {}) {
     if (j.msg) P.hud.msg(j.msg);
     if (j.hoi && NPCD) {
       const phi = (luat().dangNhap || {}).phiTiep ?? 5;
-      NPCD.choose("msgsel", "InfoText", richText(`Ngươi đã đăng nhập liên tục trên 42 ngày, duy trì đăng nhập thì cứ nhận phần thưởng thứ 42, nhưng mỗi lần nhận phải trả ${phi} tiền đồng. Bỏ thì nhận lại từ ngày thứ 1`, hero.name),
+      NPCD.choose("msgsel", "InfoText", richText(`Bạn đã đăng nhập liên tục trên 42 ngày, duy trì đăng nhập sẽ liên tục nhận được phần thưởng thứ 42, nhưng mỗi lần nhận phải trả ${phi} tiền đồng. Nếu như từ bỏ sẽ bắt đầu nhận lại từ ngày thứ 1`, hero.name),
         [[`Đồng ý trả ${phi} tiền đồng`, () => thuongDN({ ...b, chon: "tra" }).then((k) => k && k.tt && GW.loginPrizeFill(k.tt))],
-         ["Ta muốn nhận lại từ đầu", () => thuongDN({ ...b, chon: "lai" }).then((k) => k && k.tt && GW.loginPrizeFill(k.tt))], ["Hủy bỏ", null]]);
+         ["Tôi muốn bắt đầu nhận lại từ đầu", () => thuongDN({ ...b, chon: "lai" }).then((k) => k && k.tt && GW.loginPrizeFill(k.tt))], ["Hủy bỏ", null]]);
     }
     return j;
   }).catch((e) => { if (e.ma !== "het-phien") P.hud.msg(e.message); return null; });
@@ -3319,7 +2985,7 @@ function trangThaiHud() {
   { const p = world.player;
     for (const [sid, het] of Object.entries(p.trigCd || {})) {
       const con = het - world.time, s = P.skillDb[sid], ic = P.skillIcon && P.skillIcon[sid]; if (!(con > 0) || !s || !ic || co.has("cd:" + sid)) continue;
-      co.add("cd:" + sid); L.push({ img: "../web/icon/" + ic, t: con, n: `${String(s.n || "").trim()} — đang hồi`, d: `Chiêu tự phát, còn ${Math.ceil(con)} giây nữa mới phát lại được`, xau: 0, hoi: 1 });
+      co.add("cd:" + sid); L.push({ img: "../web/icon/" + ic, t: con, n: `${String(s.n || "").trim()} — đang hồi`, d: `Chiêu tự phát, còn ${Math.ceil(con)} giây mới phát lại được`, xau: 0, hoi: 1 });
     }
   }
   // đường đua (anh 16/11 — duangua.js hieuUng): tăng tốc (hình Gia Tốc hoàn), chậm / choáng do tù và / bẫy (hình trạng thái client Hàn Băng / Lôi Kích như quái võ công)
@@ -3339,61 +3005,6 @@ function doiHud() {
     const tip = `<color=Yellow>${x.ten}<color>${x.ten === doiTt.truong ? " (đội trưởng)" : ""}\nCấp ${x.lvl || "?"} · ${fac}\n${x.on ? bai : "Rời mạng"}${cung ? `\nSinh lực ${pc(hp)}% · Nội lực ${pc(mp)}%` : ""}`;
     return { ten: x.ten, truong: x.ten === doiTt.truong, toi, xa: !cung, hp: pc(hp), mp: pc(mp), tip };
   }), doiTt.toiDa);
-}
-// tọa độ client <-> logic của BẤT KỲ bãi nào (link chat 28/11/2026 — cùng công thức setHudMap, theo region của map bãi đó)
-function vungCua(zone) { const m = zone && P.maps.maps[zone.map], c = m && m.client; return { reg: (c && c.region) || [0, 0], s: P.maps.scale || 1 }; }
-function toaClientCua(z, x, y) { const zone = typeof z === "object" ? z : P.maps.zones.find((v) => v.id === +z); if (!zone) return null; const { reg, s } = vungCua(zone); return [Math.floor((reg[0] * 512 + x / s) / 256), Math.floor((reg[1] * 1024 + (2 * y) / s) / 512)]; }
-function fromClientCua(zone, X, Y) { const { reg, s } = vungCua(zone); return [((X + 0.5) * 256 - reg[0] * 512) * s, (((Y + 0.5) * 512 - reg[1] * 1024) / 2) * s]; }
-// Thần Hành Phù trong túi (link chat 28/11/2026): món Kỳ Trân Các có dung.loai "thanHanh", còn số lượng
-function thanHanhTrongTui() { return (hero.bag || []).find((b) => b.n > 0 && ((ItemDB.item(b.k) || {}).dung || {}).loai === "thanHanh") || null; }
-// bấm tọa độ trong chat / bảng boss / săn nhím (link chat 28/11/2026): cùng bãi -> đi bộ A* (Q6: bị đánh trúng đòn thật thì dừng — world.js _linkDich);
-// khác bãi -> hỏi xác nhận rồi mới dùng Thần Hành Phù thẳng tới đúng tọa độ (29/11/2026: bấm tọa độ khác map phải hỏi trước khi tốn phù;
-// luật di chuyển 28/11: Xa phu chỉ liên thành, đi map bắt buộc Thần Hành Phù)
-let linkDichCho = null; // { z, x, y, t } — đích link đang chờ Thần Hành đưa tới (diPld nhận rồi đi đúng tọa độ)
-async function diToaDoMo(z, x, y) {
-  if (!world || !Number.isFinite(z) || !Number.isFinite(x) || !Number.isFinite(y)) return;
-  const lab = toaClientCua(z, x, y), hien = lab ? `${lab[0]}/${lab[1]}` : `${x}/${y}`;
-  if (z === world.zone.id) {
-    if (world.map.walkable(x, y) || (world.map.grid && world.map.nearestCell(x, y, 30) >= 0)) {
-      if (world.clickGround(x, y)) { world._linkDich = true; P.hud.msg(`Tìm đường tới ${hien}`); }
-      else P.hud.msg(`Không tới được ${hien}`);
-    }
-    else P.hud.msg(`Không tới được ${hien}`);
-    return;
-  }
-  const zone = P.maps.zones.find((v) => v.id === z);
-  if (!zone) return P.hud.msg("Bãi này chưa mở.");
-  const phu = thanHanhTrongTui();
-  if (!phu) return P.hud.canh("Muốn tới bãi khác thì cần Thần Hành Phù — mua ở Kỳ Trân Các (5 Xu).");
-  if (GW && typeof GW.hoi === "function") {
-    const dongY = await GW.hoi(`Tới ${zone.n} (${hien})? Tốn 1 Thần Hành Phù.`, "Đi ngay", "Hủy bỏ").catch(() => false);
-    if (!dongY) return; // hủy: không tốn phù, không dịch chuyển
-    const phuMoi = thanHanhTrongTui(); // đọc lại sau khi hộp mở (tránh đua khi phù đã dùng mất)
-    if (!phuMoi) return P.hud.canh("Muốn tới bãi khác thì cần Thần Hành Phù — mua ở Kỳ Trân Các (5 Xu).");
-    return dungPhuThanHanh(phuMoi, z, x, y);
-  }
-  return dungPhuThanHanh(phu, z, x, y);
-}
-function dungPhuThanHanh(phu, z, x, y) {
-  linkDichCho = { z, x, y, t: Date.now() };
-  Net.doItem(hero.slot | 0, { act: "dung", u: phu.u, chon: z }).then((j) => {
-    if (!j) { linkDichCho = null; return; }
-    applyServer(j);
-    if (j.msg) P.hud.msg(j.msg);
-    if (j.di) diPld(j.di); else linkDichCho = null;
-  }).catch((e) => { linkDichCho = null; if (e.ma !== "het-phien") P.hud.msg(e.message); });
-}
-// ô tọa độ bản đồ nhỏ (Q4 — mặc định 28/11/2026): "200/200" = bãi đang đứng; "tên bãi 200/200" / "mã bãi 200/200" = bãi khác (thần hành)
-function diToaDoTen(ten, X, Y) {
-  if (!world) return;
-  const t = String(ten || "").trim();
-  let zone = null;
-  if (/^\d+$/.test(t)) zone = P.maps.zones.find((v) => v.id === +t);
-  if (!zone) zone = P.maps.zones.find((v) => v.n === t);
-  if (!zone) { const g = P.maps.zones.filter((v) => v.n.startsWith(t)); if (g.length === 1) zone = g[0]; }
-  if (!zone) return P.hud.msg(`Không thấy bãi "${t}" — ghi đúng tên bãi rồi bấm lại.`);
-  const [x, y] = fromClientCua(zone, X, Y);
-  diToaDoMo(zone.id, Math.round(x), Math.round(y));
 }
 // chạy tới tọa độ client X/Y của bãi đang đứng (ô tọa độ bản đồ nhỏ, bảng nhiệm vụ)
 function diToaDo(X, Y) {
@@ -3419,25 +3030,6 @@ function nhiemVuHud() {
 // hằng ngày hơn" — bản trước có cả dòng "Gặp … nhận nhiệm vụ", "đã xong hôm nay"): [{ k ("dt" | "st" | "va" | "mc"), ten, phu, dong: [[[chữ, màu?, khóa
 // bấm?]…]…], icon (khóa món làm hình), hom: [đã xong hôm nay, tối đa], td: [có, cần] (tiến độ nhiệm vụ đang làm) | null, trang: "lam" đang làm | "tra" về
 // trả / chọn thưởng }]
-// Chỗ nhận nhiệm vụ hằng ngày (Huy 29/11/2026 — bảng nhiệm vụ hiện cả nhiệm vụ chưa nhận kèm tọa độ NPC cần đến): vị trí NPC lấy từ
-// dữ liệu đặt NPC của game (P.mapNpcs / P.npcThem — cùng nguồn dựng NPC trong thành, tọa độ gốc đổi sang tọa độ thế giới như zoneNpcs),
-// ưu tiên thành đang đứng, rồi Ba Lăng (53), rồi Biện Kinh (37). Không có dữ liệu thì trả null — bảng hiện không tọa độ, không bịa.
-function npcNhanNv(loai) {
-  const hop = loai === "dt" ? (n) => /seasonnpc\.lua$/i.test(n.script || "")
-    : loai === "mc" ? (n) => n.mc === "su"
-    : (n) => n.name === "Nhiếp Thí Trần" || !!n.sat;
-  for (const zid of [...new Set([world.zone.id, 53, 37])]) {
-    const zone = P.maps.zones.find((z) => z.id === zid);
-    if (!zone) continue;
-    const m = P.maps.maps[zone.map], c = m && m.client;
-    if (!c || !c.region) continue;
-    const s = P.maps.scale || 1;
-    const ds = [...((P.mapNpcs && P.mapNpcs.maps[c.id] && P.mapNpcs.maps[c.id].talk) || []), ...((P.npcThem && P.npcThem.maps[c.id]) || [])];
-    const n = ds.find(hop);
-    if (n) return { zone, x: (n.x - c.region[0] * 512) * s, y: ((n.y - c.region[1] * 1024) / 2) * s, ten: n.name };
-  }
-  return null;
-}
 function nhiemVuDs() {
   const ngay = [];
   // Dã Tẩu: đang làm (bước 1) / xong chờ chọn thưởng (bước 2) — chưa nhận, đã thưởng chờ nhận tiếp: không hiện (hoạt động hằng ngày — anh 03/11 lượt 18)
@@ -3503,26 +3095,6 @@ function nhiemVuDs() {
     const nx = ["giet", "thu", "hai"].filter((k) => xg[k]).length, tra = (gk && gk.n >= gk.can) || (th && th.da) || (hi && co >= hi.can);
     ngay.push({ k: "mc", ten: "Võ Lâm Minh Chủ", phu: `xong ${nx}/3`, dong, icon: "ms:2571", hom: [nx, 3], td: gk ? [gk.n, gk.can] : hi ? [co, hi.can] : null, trang: tra ? "tra" : "lam" });
   }
-  // Mục chưa nhận (Huy 29/11/2026 — bảng hiện cả nhiệm vụ hằng ngày chưa nhận, kèm NPC + tọa độ cần đến; bấm vào thì tới đó, khác
-  // thành tốn 1 Thần Hành Phù theo đường diToaDoMo): loại nào đã có mục đang làm ở trên thì không thêm mục này.
-  const coMuc = new Set(ngay.map((m) => m.k));
-  const mucNhan = (k, ten, icon, hom) => {
-    const g = npcNhanNv(k), dong = [];
-    if (g) {
-      const xy = toaClientCua(g.zone, g.x, g.y);
-      dong.push([["Gặp "], [`${g.ten} · ${g.zone.n}${xy ? ` (${xy[0]}/${xy[1]})` : ""}`, XANH, `nvdi:${k}`]]);
-    } else dong.push([[`Gặp ${k === "dt" ? "Dã Tẩu" : k === "mc" ? "Hắc Bạch Sứ Giả" : "Nhiếp Thí Trần"} nhận nhiệm vụ`]]);
-    if (hom) dong.push([[`Hôm nay ${hom[0]}/${hom[1]}`, XAM]]);
-    ngay.push({ k, ten, phu: "chưa nhận", dong, icon, hom, td: null, trang: "nhan" });
-  };
-  if (!coMuc.has("dt")) mucNhan("dt", "Dã Tẩu", "ms:206", D ? [D.xongNgay | 0, D.gioiHan || 40] : null);
-  if (!coMuc.has("st")) mucNhan("st", "Boss Sát thủ", "ms:399", S ? [S.dem | 0, toiDa] : null);
-  if (!coMuc.has("va")) mucNhan("va", "Vượt Ải", "ms:400:90", V ? [V.luot | 0, V.toiDa | 0] : null);
-  if (!coMuc.has("mc")) {
-    let nx0 = 0;
-    if (M) { const hom0 = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10), xg0 = (M.ngay === hom0 && M.xong) || {}; nx0 = ["giet", "thu", "hai"].filter((t) => xg0[t]).length; }
-    mucNhan("mc", "Võ Lâm Minh Chủ", "ms:2571", M ? [nx0, 3] : null);
-  }
   return ngay;
 }
 function bamNhiemVu(k) {
@@ -3530,17 +3102,6 @@ function bamNhiemVu(k) {
   const [loai, a, X, Y] = k.split(":");
   if (loai === "tt") return TD && TD.bam(a, X); // chỉ đường tân thủ (tanthu.js)
   if (loai === "dt") return a === "cho" ? moChoDt() : void denDaTau(); // Dã Tẩu (anh 11/11): "Mua ở: sạp Hệ thống" / "Đưa ta đến: …"
-  if (loai === "nvdi") { // mục chưa nhận trên bảng nhiệm vụ (Huy 29/11/2026): tới chỗ NPC nhận nhiệm vụ — cùng thành thì đi tới nói
-    // chuyện, khác thành thì diToaDoMo (hỏi xác nhận rồi mới tốn 1 Thần Hành Phù, đúng luật di chuyển đã chốt)
-    const g = npcNhanNv(a);
-    if (!g) return P.hud.msg("Chưa rõ chỗ nhận nhiệm vụ này đứng ở đâu — đi thành hỏi thử xem.");
-    if (g.zone.id === world.zone.id) {
-      const hop = a === "dt" ? (v) => v.script && /seasonnpc\.lua$/i.test(v.script) : a === "mc" ? (v) => v.mc === "su" : (v) => !!v.sat;
-      const n = world.npcs.find(hop);
-      if (n) { world.clickNpc(n); return P.hud.msg(`Tìm đường tới ${g.ten}`); }
-    }
-    return diToaDoMo(g.zone.id, Math.round(g.x), Math.round(g.y));
-  }
   // Võ Lâm Minh Chủ: Hắc Bạch Sứ Giả (Biện Kinh / Ba Lăng) -> đi tới nói chuyện; tên cây -> đi tới cây gần nhất cùng loại (đang ở thành có cây)
   if (loai === "npc" && a === "mc") {
     const n = world.npcs.find((v) => v.mc === "su");
@@ -3560,11 +3121,9 @@ function bamNhiemVu(k) {
     return P.hud.msg(`${ten} ở ${(townZone() || {}).n || "thành"} — về thành rồi bấm lại`);
   }
   if (loai === "toa") {
-    const zone = P.maps.zones.find((v) => v.id === +a);
-    if (!zone) return P.hud.msg(`Boss ở ${tenBaiNv(+a)} (${X}/${Y}) — bãi này chưa mở.`);
-    if (laQc(zone) && world.zone.id === +a && !world.chung) P.hud.msg("Boss Sát thủ chỉ xuất hiện ở bản quái chung — đi Xa phu chọn bản Quái chung");
-    const [x, y] = fromClientCua(zone, +X, +Y);
-    diToaDoMo(+a, Math.round(x), Math.round(y)); // khác bãi: thần hành thẳng tới đúng tọa độ (link chat 28/11/2026)
+    if (world.zone.id !== +a) return P.hud.msg(`Boss ở ${tenBaiNv(+a)}${laQc({ id: +a }) ? " bản quái chung" : ""} (${X}/${Y}) — tới bãi đó rồi bấm lại (Xa phu: Đưa ta đến bản đồ nhiệm vụ sát thủ)`);
+    if (laQc(world.zone) && !world.chung) P.hud.msg("Boss Sát thủ chỉ xuất hiện ở bản quái chung — đi Xa phu chọn bản Quái chung");
+    diToaDo(+X, +Y);
   }
 }
 // Vứt món đang cầm trên tay (lấy từ túi) xuống đất cạnh nhân vật (anh muốn 25/10): nhặt lại được trong ~133 giây như vật rơi. Món quý (từ
@@ -3573,16 +3132,16 @@ function bamNhiemVu(k) {
 function throwHeld(hoiLuon) {
   const H = GW.hand; if (!H || !world) return Promise.resolve(false);
   if (KAT && KAT.dangHoi()) return Promise.resolve(false); // đang hỏi mật khẩu cấp 2 cho lần vứt trước: không gửi thêm
-  if (H.from !== "bag" && H.from !== "giao") { P.hud.msg("Tháo món này vào túi trước rồi mới vứt ra đất được."); return Promise.resolve(false); } // giao: món từ lưới khung Giao (vẫn ở túi)
+  if (H.from !== "bag" && H.from !== "giao") { P.hud.msg("Tháo món này vào túi trước rồi mới vứt ra đất được"); return Promise.resolve(false); } // giao: món từ lưới khung Giao (vẫn ở túi)
   // khóa bảo hiểm (anh 05/11 — thưởng thăng cấp / online): không vứt được như engine ServerThrowAwayItem (máy chủ cũng chặn — do.js CAU_KBH)
   if (H.it.kbh) {
-    P.hud.msg("Để bảo vệ tài sản của ngươi! Vật phẩm khóa bảo hiểm không được tùy ý vứt ra ngoài — không cần nữa thì tới Lễ quan (Ba Lăng) mà hủy.");
+    P.hud.msg("Nhằm bảo vệ tài sản cho bạn! Vật phẩm khóa bảo hiểm không được tùy ý vứt ra ngoài — không cần nữa thì đến Lễ quan (Ba Lăng) hủy vật phẩm.");
     if (hoiLuon && GW.hand === H) GW.drop();
     return Promise.resolve(false);
   }
   // khu vực bang (đợt 4): vật vứt theo mã bãi — chung mọi bản bang (máy chủ cũng chặn — do.js vut)
-  if (world.zone.bang) { P.hud.msg("Khu vực bang hội cấm vứt vật phẩm ra đất."); if (hoiLuon && GW.hand === H) GW.drop(); return Promise.resolve(false); }
-  if (laLd(world.zone)) { P.hud.msg("Trong lôi đài cấm vứt vật phẩm ra đất."); if (hoiLuon && GW.hand === H) GW.drop(); return Promise.resolve(false); } // lôi đài (anh 15/11 — máy chủ cũng chặn: do.js vut)
+  if (world.zone.bang) { P.hud.msg("Khu vực bang hội không vứt vật phẩm ra đất được"); if (hoiLuon && GW.hand === H) GW.drop(); return Promise.resolve(false); }
+  if (laLd(world.zone)) { P.hud.msg("Trong lôi đài không vứt vật phẩm ra đất được"); if (hoiLuon && GW.hand === H) GW.drop(); return Promise.resolve(false); } // lôi đài (anh 15/11 — máy chủ cũng chặn: do.js vut)
   const x = ItemDB.item(H.it.k), n = (H.it.d || []).length;
   const vut = () => {
     if (!world || GW.hand !== H) return;
@@ -3592,8 +3151,8 @@ function throwHeld(hoiLuon) {
   const quy = n >= 4 && hero.auto && hero.auto.baoVe; // Trợ Thủ → Khác → Bảo vệ trang bị tắt: vứt luôn
   if (!quy && !hoiLuon) { vut(); return Promise.resolve(true); }
   // khung hỏi 2 nút của game (提示.ini — windows.js hoi); câu đầu là chữ client G_STR_FORBIT_THROWITEM
-  const S = P.win.strings, cam = (S.G_STR_FORBIT_THROWITEM || "Để bảo vệ tài sản của ngươi! Vật phẩm quý không được tùy ý vứt ra ngoài!").trim();
-  return GW.hoi(quy ? `${cam}<enter>Vẫn vứt <color=yellow>${x.n} (${n} dòng)<color> ra đất?` : `Vứt <color=yellow>${x.n}<color> ra đất?<enter>Ai cùng bản đồ cũng nhặt được, khoảng 2 phút thì mất. Chắc chưa?`, "Vứt ra đất", "Hủy bỏ")
+  const S = P.win.strings, cam = (S.G_STR_FORBIT_THROWITEM || "Nhằm bảo vệ tài sản cho bạn! Vật phẩm quý không được tùy ý vứt ra ngoài!").trim();
+  return GW.hoi(quy ? `${cam}<enter>Vẫn vứt <color=yellow>${x.n} (${n} dòng)<color> ra đất?` : `Vứt <color=yellow>${x.n}<color> ra đất?<enter>Ai cùng bản đồ cũng nhặt được, khoảng 2 phút thì mất.`, "Vứt ra đất", "Hủy bỏ")
     .then((ok) => { if (ok) vut(); else if (hoiLuon && GW.hand === H) GW.drop(); return ok; });
 }
 // số bình mỗi chồng / mỗi lần mua, giá bán lại cho NPC: máy chủ gửi lúc đăng nhập (cau-hinh.json — may-chu/api.js SV.luat)
@@ -3620,7 +3179,7 @@ const ldCamMon = (k) => { const D = (ItemDB.item(k) || {}).dung; return !!(D && 
 let ldCamLuc = 0;
 function ldCamDung() {
   const t = performance.now(); if (t - ldCamLuc < 1500) return; ldCamLuc = t;
-  P.hud.canh("Trong sân Công Bình Tử cấm dùng thuốc, hoàn — rời sân rồi hãy dùng.");
+  P.hud.canh("Trong sân Công Bình Tử không dùng được thuốc, hoàn — rời sân rồi dùng");
 }
 // ---------- thuốc (25/10): uống ở máy (World.drink hồi sinh lực / nội lực), báo máy chủ trừ bình kèm nhịp ----------
 // it = chồng thuốc trong túi. Trả true nếu đã uống.
@@ -3646,7 +3205,7 @@ function drink(it) {
 // (bùa lợi: lên mình, vòng sáng: bật / tắt ở ô tay phải, chiêu đánh: bấm phím — theo con trỏ chuột, bấm ô — con đang nhắm hoặc gần nhất). Gắn / gỡ tùy ý: kéo ô sang ô khác
 // = đổi chỗ, kéo ra ngoài thanh hoặc chuột phải = gỡ khỏi ô (ô trống: chuột phải mở Trợ Thủ).
 const quick = () => (hero.nhanh = Array.isArray(hero.nhanh) && hero.nhanh.length === 9 ? hero.nhanh : Array(9).fill(null));
-const potTotal = () => (hero.bag || []).reduce((t, b) => t + (isPotion(b) ? b.n || 0 : 0), 0); // tổng bình thuốc mọi loại (chỉ tham khảo — giới hạn mang theo từng loại, xem potFull)
+const potTotal = () => (hero.bag || []).reduce((t, b) => t + (isPotion(b) ? b.n || 0 : 0), 0); // tổng bình thuốc (mang ≤ luat().mang)
 const potCount = (k) => (hero.bag || []).reduce((t, b) => t + (b.k === k ? b.n || 0 : 0), 0);
 const potHp = (k, hp) => { const x = ItemDB.item(k); return !!(x && x.thuoc && (hp ? x.hp : x.mp && !x.hp)); }; // thuốc sinh lực / chỉ nội lực
 const laPhu = (k) => !!(ItemDB.item(k) || {}).phu; // Thổ Địa Phù
@@ -3665,13 +3224,13 @@ function quickUse(i, auto, byKey) {
   if (laDungNhanh(q.k)) { // vật phẩm dùng được (lượt 86): như chuột phải trong túi; chồng khóa bảo hiểm / ít nhất trước
     if (auto) return false;
     const b = (hero.bag || []).filter((o) => o.k === q.k).sort((a, c) => !a.kbh - !c.kbh || (a.n || 1) - (c.n || 1))[0];
-    if (!b) { P.hud.msg(`Hết ${ItemDB.item(q.k).n} rồi`); return false; }
+    if (!b) { P.hud.msg(`Hết ${ItemDB.item(q.k).n}`); return false; }
     dungVat(b); return true;
   }
   if (laPhu(q.k)) {
     if (auto) return false;
     const b = chongIt(q.k);
-    if (!b) { P.hud.msg(`Hết ${ItemDB.item(q.k).n} rồi`); return false; }
+    if (!b) { P.hud.msg(`Hết ${ItemDB.item(q.k).n}`); return false; }
     dungPhu(b); return true;
   }
   const st = chongIt(q.k);
@@ -3695,36 +3254,36 @@ function quickSkill(id, byKey) {
   if (!world || !P.vc) return false;
   const s = P.skillDb[id], k = kindOf(s, P.skillDb), p = world.player, O = (hero.oChieu = hero.oChieu || {});
   if (!s) return false;
-  if (!(world.skLv(id) > 0)) { P.hud.msg(`Chưa học ${s.n} — học đi rồi hãy gắn.`); return false; }
+  if (!(world.skLv(id) > 0)) { P.hud.msg(`Chưa học ${s.n}`); return false; }
   if (k === "aura") { const on = O.phai !== id; setSkill("right", on ? id : 0); P.hud.msg(`${s.n}: ${on ? "bật" : "tắt"}`); return true; }
   if (k === "buff") return world.castSelf(id);
-  if (byKey && mouseC) { const x = mouseC[0] / zoom + cam.x, y = mouseC[1] / zoom + cam.y; return world.castAt(id, world.mobAt(x, y) || world.npcChoiAt(x, y) || world.tvDoiThuTai(x, y), x, y); }
+  if (byKey && mouseC) { const x = mouseC[0] / zoom + cam.x, y = mouseC[1] / zoom + cam.y; return world.castAt(id, world.mobAt(x, y), x, y); }
   if (k === "jump") { const [x, y] = truocMat(world.skRange(id, 1)); return world.castAt(id, null, x, y); } // bấm ô bằng chuột / chạm ô: nhảy thẳng về phía trước
   const c = world.skCan(id); if (!c.ok) { P.hud.msg(c.why); return false; }
   // điện thoại: con gần trong tầm (mucGan) — không có thì chiêu đánh ra thẳng trước mặt, bùa hại báo; không chạy đi tìm con ở xa (handUse)
   if (DT && DT.on) {
     const R = world.skRange(id, world.skLv(id)), g = mucGan(R);
     if (g) return world.castAt(id, g, g.x, g.y);
-    if (k === "curse") { P.hud.msg("Không có mục tiêu gần. Lại gần rồi hãy bấm."); return false; }
+    if (k === "curse") { P.hud.msg("Không có mục tiêu gần"); return false; }
     const [x, y] = truocMat(R); return world.castAt(id, null, x, y);
   }
-  // PC bấm ô bằng chuột: chỉ nhắm con gần trong tầm chiêu + MUC_GAN như điện thoại (mucGan) — không chạy đi tìm con ở xa (nearestMob không giới hạn tầm)
-  const R = world.skRange(id, world.skLv(id)), m = mucGan(R);
-  if (m) return world.castAt(id, m, m.x, m.y);
-  if (k === "curse") { P.hud.msg("Không có mục tiêu gần. Lại gần rồi hãy bấm."); return false; }
-  const [x, y] = truocMat(R); return world.castAt(id, null, x, y);
+  const m = p.target && p.target.alive ? p.target : world.nearestMob();
+  if (!m) { P.hud.msg("Không có mục tiêu gần"); return false; }
+  if (k === "move") return world.castAt(id, m, m.x, m.y); // di hình: tới con đang nhắm / gần nhất
+  world.clickMob(m); p.once = id;
+  return true;
 }
 // điện thoại, ô kỹ năng đang khóa (dienthoai.js datOKhoa — anh 31/10 lần 2): chạm ô T / P = ra chiêu tay đó vào con đang nhắm / gần nhất như chạm
 // ô dùng nhanh có chiêu (tay trái trống: đánh thường; tay phải bùa lợi: lên mình, vòng sáng: báo đang bật — World.useLeft / useRight)
 function handUse(side) {
   if (!world || !hero) return false;
   const O = hero.oChieu || {}, id = side === "left" ? O.trai : O.phai, s = id && P.skillDb[id], k = s && kindOf(s, P.skillDb), p = world.player;
-  if (side === "right" && !s) { P.hud.msg("Ô tay phải chưa có chiêu — mở khóa ô kỹ năng (nút khóa cạnh ô) rồi chạm ô P mà chọn."); return false; }
+  if (side === "right" && !s) { P.hud.msg("Ô tay phải chưa có chiêu — mở khóa ô kỹ năng (nút khóa cạnh ô) rồi chạm ô P để chọn"); return false; }
   if (k === "aura" || k === "buff") return world.useRight(null, p.x, p.y);
   if (k === "jump") { const [jx0, jy0] = truocMat(world.skRange(id, 1)); return world.useRight(null, jx0, jy0); } // chạm ô: nhảy thẳng về phía trước; kéo ô để ngắm chỗ nhảy (dienthoai.js _ngam)
   const R = s ? world.skRange(id, world.skLv(id)) : DON_THUONG_R, m = mucGan(R);
   if (m) return side === "left" ? world.useLeft(m, m.x, m.y) : world.useRight(m, m.x, m.y);
-  if (k === "curse") { P.hud.msg("Không có mục tiêu gần. Lại gần rồi hãy bấm."); return false; }
+  if (k === "curse") { P.hud.msg("Không có mục tiêu gần"); return false; }
   const [x, y] = truocMat(R);
   return side === "left" ? world.useLeft(null, x, y) : world.useRight(null, x, y);
 }
@@ -3734,15 +3293,9 @@ function handUse(side) {
 const MUC_GAN = 150, DON_THUONG_R = 80;
 function mucGan(R) {
   const p = world.player, xa = (m) => ldist(p.x, p.y, m.x, m.y) - (m.radius || 0);
-  if (p.target && p.target.alive && (world.mobs.includes(p.target) || p.target.npc || world.laTv(p.target)) && xa(p.target) <= R + MUC_GAN) return p.target;
-  // Tỷ võ (vá 04/12/2026): đối thủ đang sống là mục tiêu gần — trước đây chỉ quét quái/_npcChoi nên bấm ô chiêu/nút đánh trong thành
-  // rơi sang nhánh điểm-cast và bị chặn "Khu vực an toàn" (probe M1, G1+G2).
-  const tv = world.tvDoiThuSong(); if (tv && xa(tv) <= R + MUC_GAN) return tv;
+  if (p.target && p.target.alive && world.mobs.includes(p.target) && xa(p.target) <= R + MUC_GAN) return p.target;
   let best = null, bd = R + MUC_GAN;
   for (const m of world.mobs) { if (!m.alive) continue; const d = xa(m); if (d < bd) { bd = d; best = m; } }
-  // NPC nhân vật mẫu (may-chu/npc-choi.js): cũng là mục tiêu gần được — chỉ khi đang sống và trong tầm
-  const b = world._npcChoi;
-  if (b && b.alive) { const d = xa(b); if (d < bd) { bd = d; best = b; } }
   return best;
 }
 // chỗ trước mặt nhân vật cách R (hướng đang nhìn — src/dir.js: 0 xuống, 2 trái, 4 lên, 6 phải; trục dọc bản đồ = nửa trục màn hình như World)
@@ -3785,10 +3338,10 @@ addEventListener("pointerup", (e) => {
     const i = +slot.dataset.slot;
     if (d.from != null) { [L[i], L[d.from]] = [L[d.from], L[i]]; }
     else {
-      if (d.s && kindOf(P.skillDb[d.s], P.skillDb) === "passive") return P.hud.msg(`${what}: chiêu bị động — tự có tác dụng, khỏi đặt vào ô`);
+      if (d.s && kindOf(P.skillDb[d.s], P.skillDb) === "passive") return P.hud.msg(`${what}: chiêu bị động — tự có tác dụng, không cần đặt vào ô`);
       const was = L.findIndex((q) => q && (d.s ? q.s === d.s : q.k === d.k)); if (was >= 0) L[was] = null;
       L[i] = d.s ? { s: d.s } : { k: d.k };
-      P.hud.msg(`Đặt ${what} vào ô ${i + 1} (phím ${d.s ? "QWEASDZXC"[i] : i + 1})`);
+      P.hud.msg(`Đặt ${what} vào ô ${i + 1} (phím ${i + 1})`);
       if (d.s && P.vc) P.vc.warm(d.s);
     }
     P.audio.ui("click"); save(); quickHud(); return;
@@ -3813,7 +3366,7 @@ function quickClick(i, e) {
   }
   if (!it && !quick()[i]) return quickPick(i, e && e.target && e.target.closest(".jx-slot")); // ô trống: bảng chọn chiêu / thuốc
   if (!it) return quickUse(i);
-  if (!isPotion(it) && !laPhu(it.k) && !laDungNhanh(it.k)) return P.hud.msg("Ô phím tắt chỉ đặt được chiêu, thuốc, Thổ Địa Phù và vật phẩm dùng được (chuột phải = Dùng).");
+  if (!isPotion(it) && !laPhu(it.k) && !laDungNhanh(it.k)) return P.hud.msg("Ô phím tắt chỉ đặt được chiêu, thuốc, Thổ Địa Phù và vật phẩm dùng được (chuột phải = Dùng)");
   const L = quick(), was = L.findIndex((q) => q && q.k === it.k);
   if (was >= 0) L[was] = null;
   L[i] = { k: it.k };
@@ -3843,7 +3396,7 @@ function quickTip(i, e) {
   const n = potCount(q.k), pct = quickPct(i);
   if (x.phu) return GW._showTip({ k: q.k, n }, e, [`Còn ${n} tấm`, `Phím ${i + 1} / bấm: dùng (về thành) · chuột phải: gỡ khỏi ô · kéo: đổi ô`]);
   if (laDungNhanh(q.k)) return GW._showTip({ k: q.k, n }, e, [`Còn ${n}`, `Phím ${i + 1} / bấm: dùng · chuột phải: gỡ khỏi ô · kéo: đổi ô`]);
-  GW._showTip({ k: q.k, n }, e, GW._potHint(x, n, [`Phím ${i + 1} / bấm: uống · chuột phải: gỡ khỏi ô · kéo: đổi ô`, world && laLd(world.zone) ? "Trong sân Công Bình Tử cấm dùng thuốc" : `Tự uống: ${pct ? `khi dưới ${pct}%` : "tắt"} (Trợ Thủ → Thuốc)`]));
+  GW._showTip({ k: q.k, n }, e, GW._potHint(x, n, [`Phím ${i + 1} / bấm: uống · chuột phải: gỡ khỏi ô · kéo: đổi ô`, world && laLd(world.zone) ? "Trong sân Công Bình Tử không dùng được thuốc" : `Tự uống: ${pct ? `khi dưới ${pct}%` : "tắt"} (Trợ Thủ → Thuốc)`]));
 }
 function quickHud() {
   P.hud.setQuick(quick().map((q, i) => {
@@ -3907,7 +3460,7 @@ function veThanh(why, tz) {
   const town = (tz && P.maps.zones.find((z) => z.id === tz)) || shopTown(); if (!town || thanh || zoneLoad) return false;
   if (camPhu()) { if (world && !world._phuBao) { world._phuBao = true; P.hud.msg(`Trợ Thủ: ${why} nhưng ở đây không dùng được Thổ Địa Phù (Phong Lăng Độ — về bờ Nam bằng Thuyền phu)`); } return false; }
   const b = phuTrongTui();
-  if (!b) { if (!treoNghi.phu) P.hud.msg(`Trợ Thủ: ${why} nhưng hết Thổ Địa Phù — không về thành được (Tạp hóa Ba Lăng bán, đi mua đi)`); treoNghi.phu = true; return false; }
+  if (!b) { if (!treoNghi.phu) P.hud.msg(`Trợ Thủ: ${why} nhưng hết Thổ Địa Phù — không về thành được (Tạp hóa Ba Lăng bán)`); treoNghi.phu = true; return false; }
   thanh = { buoc: "di", t0: performance.now(), why };
   P.hud.msg(`Trợ Thủ: ${why} — dùng Thổ Địa Phù về ${town.n}`);
   dungPhu(b, { rest: true, thanh: town }).then((ok) => { if (!ok) thanh = null; });
@@ -3918,8 +3471,8 @@ const phuTrongTui = () => (hero.bag || []).find((b) => b.n > 0 && isPhu(b)) || n
 // khác — tự làm nhiệm vụ), nhớ chỗ dùng: Xa phu "Trở lại địa điểm cũ" đưa về đúng chỗ đó (client ReturnFromPortal). Máy chủ trừ 1 tấm (act "phu")
 function dungPhu(b, opt = {}) {
   if (!world || !b || zoneLoad) return Promise.resolve(false);
-  if (camPhu()) { P.hud.canh("Ở đây không dùng được Thổ Địa Phù."); return Promise.resolve(false); } // thuyền / bờ Bắc Phong Lăng Độ (client G_ItemList_0)
-  if (!FARM_KINDS.has(world.zone.kind)) { P.hud.msg("Đang ở thành rồi — Thổ Địa Phù dùng ở bãi luyện công cơ."); return Promise.resolve(false); }
+  if (camPhu()) { P.hud.canh("Không thể sử dụng Thổ Địa Phù ở đây"); return Promise.resolve(false); } // thuyền / bờ Bắc Phong Lăng Độ (client G_ItemList_0)
+  if (!FARM_KINDS.has(world.zone.kind)) { P.hud.msg("Đang ở thành — Thổ Địa Phù dùng ở bãi luyện công"); return Promise.resolve(false); }
   const { thanh: tz, ...o } = opt, town = tz || shopTown() || townZone(), p = world.player, cu = { z: world.zone.id, x: Math.round(p.x), y: Math.round(p.y), ...(world.chung ? { c: 1 } : {}) };
   if (!town) return Promise.resolve(false);
   return doItem({ act: "phu", u: b.u }).then((ok) => {
@@ -3929,16 +3482,13 @@ function dungPhu(b, opt = {}) {
     return gotoZone(town, o).then(() => true);
   }).catch((e) => { fail(e); return false; });
 }
-// Luật di chuyển (Huy chốt 16:34 28/11/2026): Xa phu chỉ đi liên thành; đi sang map khác bắt buộc dùng Thần Hành Phù. Công tắc cau-hinh.json luatDiChuyen (LUAT gửi lúc vào game): bat 0 / không có = luật cũ, mọi chặn dưới đây tự tắt.
-function luatDC() { const L = (luat().luatDiChuyen || {}); return { bat: L.bat ? 1 : 0, gia: +L.giaThanHanh || 5 }; }
-const DC_CHAN = () => `Xa phu chỉ đưa đi các thành thôi — đi sang map khác phải dùng Thần Hành Phù (Kỳ Trân Các bán, ${luatDC().gia} Xu/tấm).`;
 // ---------- Xa phu (anh 26/10: bỏ đi bản đồ bằng chọn trên bản đồ nhỏ, chỉ đi bằng Xa phu) ----------
 // Hàm của client script\global\station.lua: "Những nơi đã đi qua" (WayPointFun) — client: 3 nơi luyện công vừa đi qua; bản đồ game không
 // nối nhau nên là mọi bãi luyện công đủ cấp, bãi cao trước; miễn phí như script (PrePay đã tắt). "Những thành thị đã đi qua" (StationFun) —
 // client: thành có đường xe từ thành này (settings\stationprice.txt: Ba Lăng chỉ nối Tương Dương, Giang Tân Thôn, Nam Nhạc trấn); game (anh
 // 02/11 — Biện Kinh dựng nguyên): mọi thôn / thành đã có bản đồ, trừ chỗ đang đứng, miễn phí như Những nơi đã đi qua; chưa có thì câu "chưa đi
 // đâu cả" của client. "Trở lại địa điểm cũ" (TownPortalFun) — chỗ đã dùng Thổ Địa Phù, miễn phí như script
-const XE_KHONG = "Ta chỉ đưa ngươi tới những nơi đã đi qua — mà ngươi chưa đi đâu cả! Đi bộ đi.";
+const XE_KHONG = "Xin lỗi!  Ta chỉ có thể đưa ngươi đến những nơi đã đi qua nhưng ngươi chưa đi đâu cả! ";
 // Boss Sát thủ đang nhận (hero.satThu — may-chu/sat-thu.js tomTat): { b (assets/data/sat-thu.json), z (bãi) } | null
 const satNv = () => { const S = hero && hero.satThu, b = S && S.nv && P.satThu ? P.satThu.boss[S.nv] : null, z = b && P.maps.zones.find((x) => x.id === b.bai); return z ? { b, z } : null; };
 // Xa phu "Đưa ta đến bản đồ nhiệm vụ sát thủ" (anh 03/11 "khi nhận nv sát thủ xong, ở xa phu thêm 1 nút là đưa ta đến bản đồ làm nv sát thủ"):
@@ -3956,15 +3506,15 @@ function xaPhuFn(id) {
   // Khu vực bang hội (đợt 4 — Xa phu các thành, chỉ thành viên): máy chủ xét (khu của bang, chỗ đang đứng) rồi trả di; không được thì câu máy chủ trong khung Xa phu
   if (id === "KhuBangHoi") return khuLam({ viec: "vao" }, true).then((j) => {
     if (!j || j.boQua || j.ma === "het-phien") return { close: true };
-    if (j.loi) return { text: j.loi, opts: [["Đâu cũng không đi!", null]] };
+    if (j.loi) return { text: j.loi, opts: [["Đâu cũng không muốn đi!", null]] };
     for (const t of j.tin || []) P.hud.msg(t);
     if (j.di) diPld(j.di);
     return { close: true };
   });
-  if (id === "TkBaoDanh") return { text: "Chọn đi: ", opts: [["Vào điểm báo danh phe Vàng (T)", "TkBd0"], ["Vào điểm báo danh phe Tím (K)", "TkBd1"], ["Không đi đâu cả ", null]] };
+  if (id === "TkBaoDanh") return { text: "Xin lựa chọn: ", opts: [["Vào điểm báo danh phe Vàng (T)", "TkBd0"], ["Vào điểm báo danh phe Tím (K)", "TkBd1"], ["Không đi đâu cả ", null]] };
   if (id === "TkBd0" || id === "TkBd1") {
     const z = P.maps.zones.find((x) => x.id === TK_BD.z);
-    if (!z) return { text: "Bản đồ Điểm báo danh trình duyệt chưa có — tải lại trang (F5) rồi nói chuyện lại.", opts: [] };
+    if (!z) return { text: "Trình duyệt chưa có bản đồ Điểm báo danh — tải lại trang (F5) rồi nói chuyện lại.", opts: [] };
     if (zoneLoad) return { close: true };
     P.hud.msg(`Ngồi yên chưa? Chúng ta đi ${z.n}`);
     gotoZone(z, { at: TK_BD.at[id === "TkBd1" ? 1 : 0] }).catch(fail);
@@ -3972,21 +3522,19 @@ function xaPhuFn(id) {
   }
   if (id === "BanDoSatThu") {
     const v = satNv();
-    if (!v) return { text: "Ngươi chưa nhận nhiệm vụ sát thủ — tới gặp Nhiếp Thí Trần ở Ba Lăng huyện đi.", opts: [] };
+    if (!v) return { text: "Ngươi chưa nhận nhiệm vụ sát thủ — hãy gặp Nhiếp Thí Trần ở Ba Lăng huyện.", opts: [] };
     if (!moBai(v.z)) return { text: chuaMo(v.z), opts: [] };
     xeSat(v);
     return { close: true };
   }
   if (id === "NoiDaTau") return denDaTau(true); // anh 11/11 (kiểu A): máy chủ tính nơi + kiểm (Xa phu ở thành — miễn phí); khung giữ tới khi có trả lời
   if (id === "WayPointFun") {
-    if (luatDC().bat) return { text: DC_CHAN(), opts: [["Không đi đâu cả ", null]] }; // luật di chuyển 28/11: đi bãi chỉ bằng Thần Hành Phù
     const zs = P.maps.zones.filter((z) => FARM_KINDS.has(z.kind) && !z.chiThuyen && moBai(z)).sort((a, b) => b.lo - a.lo || (a.kind === "chính" ? -1 : 1));
     if (!zs.length) return { text: XE_KHONG, opts: [] };
-    return { text: "Chọn đi: ", opts: [...zs.map((z) => [`${z.n} (cấp ${z.lo}–${z.hi})`, xeChon(z)]), ["Không đi đâu cả ", null]] };
+    return { text: "Xin lựa chọn: ", opts: [...zs.map((z) => [`${z.n} (cấp ${z.lo}–${z.hi})`, xeChon(z)]), ["Không đi đâu cả ", null]] };
   }
   // bãi có 2 bản (anh 03/11 — luat().quaiChung.bai): quái riêng như mọi bãi / quái chung cùng người khác, thêm % kinh nghiệm + ngân lượng
   if (/^BanBai:\d+$/.test(id)) {
-    if (luatDC().bat) return { text: DC_CHAN(), opts: [["Không đi đâu cả ", null]] }; // luật di chuyển 28/11: vào bãi chỉ bằng Thần Hành Phù (dự phòng — đường vào bãi chính đã chặn ở trên)
     const z = P.maps.zones.find((x) => x.id === +id.split(":")[1]);
     if (!z || !moBai(z)) return { text: XE_KHONG, opts: [] };
     // khung lời client ngắt dòng giữa chữ (bản đầu "người chơi khá / c") -> tự xuống dòng, mỗi dòng ≤ ~50 ký tự
@@ -3996,7 +3544,6 @@ function xaPhuFn(id) {
   // "Khu vực luyện công" (anh 29/10 — game thêm, client không có): ô = 1 mốc cấp (bãi cùng cấp vào, như bản đồ chia 1–10, 10–20 …), chọn ô
   // thì ra các bãi của mốc đó. Chỉ bãi đủ cấp vào; bờ Bắc Phong Lăng Độ chỉ tới bằng thuyền nên không có
   if (id === "KhuLuyenCong" || /^KhuLuyenCong:\d+$/.test(id)) {
-    if (luatDC().bat) return { text: DC_CHAN(), opts: [["Không đi đâu cả ", null]] }; // luật di chuyển 28/11: đi bãi chỉ bằng Thần Hành Phù
     const zs = P.maps.zones.filter((z) => FARM_KINDS.has(z.kind) && !z.chiThuyen && moBai(z)).sort((a, b) => a.lo - b.lo || (a.kind === "chính" ? -1 : 1));
     if (!zs.length) return { text: XE_KHONG, opts: [] };
     const nhom = new Map();
@@ -4005,17 +3552,17 @@ function xaPhuFn(id) {
       return { text: "Khu vực luyện công — xin chọn cấp: ", opts: [...[...nhom].reverse().map(([lo, g]) => [`Cấp ${lo} – ${Math.max(...g.map((z) => z.hi))} (${g.length} bãi)`, "KhuLuyenCong:" + lo]), ["Không đi đâu cả ", null]] };
     }
     const g = nhom.get(+id.split(":")[1]) || [];
-    return { text: "Chọn đi: ", opts: [...g.map((z) => [`${z.n} (cấp ${z.lo}–${z.hi})`, xeChon(z)]), ["Chọn cấp khác", "KhuLuyenCong"], ["Không đi đâu cả ", null]] };
+    return { text: "Xin lựa chọn: ", opts: [...g.map((z) => [`${z.n} (cấp ${z.lo}–${z.hi})`, xeChon(z)]), ["Chọn cấp khác", "KhuLuyenCong"], ["Không đi đâu cả ", null]] };
   }
   if (id === "StationFun") {
     const zs = P.maps.zones.filter((z) => TOWN_KINDS.has(z.kind) && !z.tkBd && !z.bang && (!world || z.id !== world.zone.id)); // tkBd: Điểm báo danh Tống Kim chọn phe riêng (TkBaoDanh); bang: khu vực bang (đợt 4 — KhuBangHoi)
     if (!zs.length) return { text: XE_KHONG, opts: [] };
-    return { text: "Chọn đi: ", opts: [...zs.map((z) => [z.n, () => xeThanh(z)]), ["Không đi đâu cả ", null]] };
+    return { text: "Xin lựa chọn: ", opts: [...zs.map((z) => [z.n, () => xeThanh(z)]), ["Không đi đâu cả ", null]] };
   }
   if (id === "GotoClearSkillMap") { tayTuy({ viec: "xaPhu" }); return { close: true }; } // đảo Tẩy Tủy (may-chu/tay-tuy.js)
   if (id === "TownPortalFun") {
     const d = hero.diemCu, z = d && P.maps.zones.find((x) => x.id === d.z);
-    if (!z) return { text: "Ngươi chưa dùng Thổ Địa Phù — không có địa điểm cũ để trở lại đâu.", opts: [] };
+    if (!z) return { text: "Ngươi chưa dùng Thổ Địa Phù — không có địa điểm cũ để trở lại.", opts: [] };
     xeToi(z, [d.x, d.y], !!d.c); // c: dùng phù ở bản quái chung
     return { close: true };
   }
@@ -4028,17 +3575,12 @@ function chucNangFn(id, npc) {
   const L = luat();
   if (id === "NhapMaKichHoat") { nhapMaKichHoat(); return { close: true }; } // Lễ quan Ba Lăng (anh 29/10)
   if (id === "HuyVatPham") { huyVatPham(); return { close: true }; } // Lễ quan: hủy vật phẩm (anh 05/11)
-  if (id === "DoiHK") { doiVatPhamHK(); return { close: true }; } // Lễ quan: đổi đồ Hoàng Kim (may-chu/do.js act doiHK — Q5, Huy quyết 13:49 ngày 27/11/2026)
-  if (/^LoiDai(:|$)/.test(id)) return loiDaiFn(id); // Công Bình Tử (npc-them.json s1:loi-dai)
-  if (/^DuaNgua(:|$)/.test(id)) return duaNguaFn(id); // Truy Phong Sứ Giả (npc-them.json s1:dua-ngua)
-  if (/^BauCua(:|$)/.test(id)) return bauCuaFn(id); // Chủ sòng bạc Biện Kinh
-  if (id === "KhamNam" || id === "KhamNamHelp" || /^KhamNam:hoan/.test(id)) return khamNamFn(id); // Thợ rèn: khảm nạm / giúp đỡ / hoán hình-tính
   if (/^MoPassRuong(:|$)/.test(id)) return moPassRuong(id); // Lễ quan: xóa mật mã rương (anh 29/10 lần 3)
   if (id === "buy_addibox") {
     const gia = (L.ruong || {}).moRong || [], n = hero.ruongMo | 0;
-    if (n >= gia.length) return { text: `Thẩm Cửu: Ngươi đã có đủ ${gia.length} rương mở rộng rồi, ta không còn chiếc nào nữa đâu.`, opts: [["Đa tạ", null]] };
-    return { text: `Thẩm Cửu: Đây là chiếc rương làm từ đá san hô xanh, bỏ thêm được vật phẩm, khóa lại được an toàn.<enter>Rương mở rộng thứ <color=yellow>${n + 1}<color>: <color=yellow>${gia[n]} Xu<color> (trên người có ${hero.xu | 0} Xu).`,
-      opts: [[`Dùng ${gia[n]} Xu để mua.`, () => doItem({ act: "moRuong" })], ["Đắt quá! Lần sau mua!", null]] };
+    if (n >= gia.length) return { text: `Thẩm Cửu: Ngươi đã có đủ ${gia.length} rương mở rộng rồi, ta không còn chiếc nào nữa.`, opts: [["Đa tạ", null]] };
+    return { text: `Thẩm Cửu: Đây là chiếc rương được làm từ đá san hô xanh, có thể cho ngươi bỏ thêm vật phẩm, còn có thể khóa lại một cách an toàn.<enter>Rương mở rộng thứ <color=yellow>${n + 1}<color>: <color=yellow>${gia[n]} Xu<color> (trên người có ${hero.xu | 0} Xu).`,
+      opts: [[`Dùng ${gia[n]} Xu để mua.`, () => doItem({ act: "moRuong" })], ["Đắt quá! Lần sau sẽ mua! ", null]] };
   }
   if (id === "box_help") {
     const gia = (L.ruong || {}).moRong || [];
@@ -4050,29 +3592,21 @@ function chucNangFn(id, npc) {
     // cách bày bán: từng trang ngắn trong khung lời NPC (anh 02/11 — bản đầu dồn cả đoạn vào khung báo nên tràn chữ); không viết hoa chữ có dấu (phông
     // khung lời của client thiếu chữ hoa có dấu — "RAO BÁN" hiện "RAO BeN")
     const huongDan = [
-      "Bày bán: mở <color=yellow>Hành trang<color>, bấm <color=yellow>Định giá<color> rồi bấm món muốn bán, nhập giá niêm yết. Món lên sạp ngay.",
-      "Bấm <color=yellow>Lời rao<color> mà viết chữ lên bảng hiệu (1 – 16 chữ).",
-      `Đứng trong thôn hoặc thành (khu vực an toàn), bấm ô <color=yellow>Rao bán<color>: nhân vật ngồi xuống bày bán. Từ cấp <color=yellow>${cap}<color> mới được bày bán — chưa đủ cấp thì đừng mơ.`,
-      "Đi luyện công hay thoát game, sạp vẫn mở — có người bán hàng đứng trông sạp thay. Bán được thì tiền vào thẳng hành trang, có dòng báo.",
+      "Bày bán: mở <color=yellow>Hành trang<color>, bấm <color=yellow>Định giá<color> rồi bấm món muốn bán, nhập giá niêm yết. Món sẽ lên sạp.",
+      "Bấm <color=yellow>Lời rao<color> để viết chữ trên bảng hiệu (1 – 16 chữ).",
+      `Đứng trong thôn hoặc thành (khu vực an toàn), bấm ô <color=yellow>Rao bán<color>: nhân vật ngồi xuống bày bán. Từ cấp <color=yellow>${cap}<color> mới được bày bán.`,
+      "Đi luyện công hay thoát game, sạp vẫn mở — một người bán hàng đứng trông sạp thay. Bán được thì tiền vào thẳng hành trang, có dòng báo.",
       `Thuế <color=yellow>${thue}%<color> chia 2 bên: người mua trả giá niêm yết cộng <color=yellow>${tMua}%<color>${tBan ? `, người bán nhận giá niêm yết trừ <color=yellow>${tBan}%<color>` : ""}. Xem hàng: bấm vào người đang bày bán, hoặc mở bảng Chợ Trời bằng nút hộp vàng ở thanh dưới (điện thoại: bảng Giang hồ).`,
-      "Trên sạp của mình: bấm món để định giá lại, chuột phải để thôi bán (món về hành trang).",
+      "Trên sạp của mình: bấm món để định giá lại, chuột phải để không bán nữa (món về hành trang).",
     ];
-    return { text: `Hàng của các sạp trong thôn, trong thành ta đều ghi vào sổ — cần món gì cứ xem, mua ngay tại đây cũng được. Quan phủ thu thuế <color=yellow>${thue}%<color> trên mỗi món bán được, đừng có kêu.`,
+    return { text: `Hàng của các sạp trong thôn, trong thành ta đều ghi vào sổ — cần món gì cứ xem, mua ngay tại đây cũng được. Quan phủ thu thuế <color=yellow>${thue}%<color> trên mỗi món bán được.`,
       opts: [["Xem Chợ Trời", () => GW.cho.moBang()], ["Cách bày bán", () => NPCD.talk(huongDan.map((t) => richText(t, hero.name)), 0, null)], ["Không có gì", null]] };
   }
   if (id === "tienTrang") {
     const gia = (L.tienTrang || {}).luongMotXu || 5000000, max = Math.floor((hero.gold || 0) / gia), doi = (n) => () => doItem({ act: "doiXu", n });
-    const banGia = (L.tienTrang || {}).luongBanXu || 0, banNgay = (L.tienTrang || {}).banXuNgay ?? 10;
-    const ban = () => Net.doItem(hero.slot | 0, { act: "banXu", hoi: 1 }).then((j) => {
-      applyServer(j);
-      const con = Math.min(hero.xu | 0, j.banXu ?? 0);
-      if (con <= 0) { P.hud.msg(`Hôm nay ngươi đã bán hết ${banNgay} Xu rồi — mai hãy quay lại.`); return; }
-      GW.chonSo({ tieuDe: "Bán Xu", ten: `Có thể bán tối đa ${con} Xu`, toiDa: con, san: 1, thongTin: (n) => `Nhận ${fmtMoney(n * banGia)}` }).then((n) => n && doItem({ act: "banXu", n }));
-    }).catch((e) => { if (e.ma !== "het-phien" && !e.boQua) P.hud.msg(e.message); });
     const opts = [...[1, 10, 100].filter((n) => n < max).map((n) => [`Đổi ${n} Xu (${fmtMoney(n * gia)})`, doi(n)]), ...(max > 0 ? [[`Đổi hết: ${max} Xu (${fmtMoney(max * gia)})`, doi(max)],
-      ["Chọn số Xu muốn đổi", () => GW.chonSo({ tieuDe: "Đổi Xu", ten: `Có thể đổi tối đa ${max} Xu`, toiDa: max, san: 1, thongTin: (n) => `Cần ${fmtMoney(n * gia)}` }).then((n) => n && doItem({ act: "doiXu", n }))]] : []),
-      ...((hero.xu | 0) > 0 && banGia > 0 ? [[`Bán Xu lấy ngân lượng (1 Xu = ${fmtMoney(banGia)})`, ban]] : []), ["Nhân tiện ghé qua thôi", null]];
-    return { text: `Bổn trang đổi <color=yellow>${fmtMoney(gia)}<color> lấy 1 Xu (tiền của Kỳ Trân Các).${banGia > 0 ? ` Thu lại Xu: 1 Xu = <color=yellow>${fmtMoney(banGia)}<color>, mỗi tài khoản tối đa ${banNgay} Xu mỗi ngày.` : ""}<enter>Trên người ngươi có ${fmtMoney(hero.gold || 0)}, ${hero.xu | 0} Xu.${max > 0 ? "" : "<enter>Ngân lượng mang theo chưa đủ đổi 1 Xu."}`, opts };
+      ["Chọn số Xu muốn đổi", () => GW.chonSo({ tieuDe: "Đổi Xu", ten: `Có thể đổi tối đa ${max} Xu`, toiDa: max, san: 1, thongTin: (n) => `Cần ${fmtMoney(n * gia)}` }).then((n) => n && doItem({ act: "doiXu", n }))]] : []), ["Nhân tiện ghé qua thôi", null]];
+    return { text: `Bổn trang đổi <color=yellow>${fmtMoney(gia)}<color> lấy 1 Xu (tiền của Kỳ Trân Các).<enter>Trên người ngươi có ${fmtMoney(hero.gold || 0)}, ${hero.xu | 0} Xu.${max > 0 ? "" : "<enter>Ngân lượng mang theo chưa đủ đổi 1 Xu."}`, opts };
   }
   return null;
 }
@@ -4131,8 +3665,7 @@ function treoTick() {
   if (treoNghi.phu && phuTrongTui()) treoNghi.phu = false;
   if (FARM_KINDS.has(w.zone.kind) && !thanh) {
     if (T.boss && w.bossGan(false)) return; // anh 31/10: đang đánh boss thế giới (đứng gần nó) — không tự về thành, vẫn tự uống thuốc
-    const ve = T.veOn !== 0; // công tắc "Tự về thành" của bảng Auto nhanh (treo.veOn, mặc định bật): tắt thì không tự về vì bất cứ lý do nào dưới đây
-    if (ve && A.veThanh.on && p.hp * 100 < p.hpMax * A.veThanh.pct) return veThanh("sinh lực thấp");
+    if (A.veThanh.on && p.hp * 100 < p.hpMax * A.veThanh.pct) return veThanh("sinh lực thấp");
     // kieu (thẻ Nhặt đồ — anh 08/11): Nhặt rác / Train lọc đồ luôn về khi đầy túi; Train lọc đồ "cắm map là chính" — chỉ về khi đầy túi, hết thuốc sinh lực, sinh lực thấp
     const conCho = conChoMon(T), kieu = A.nhat.kieu, camMap = kieu === "train", pots = hpPotions(), mpots = mpPotions();
     if (treoNghi.tui && conCho) treoNghi.tui = false;
@@ -4141,10 +3674,10 @@ function treoTick() {
     if (treoNghi.sua && !doSap(T.sua.pct)) treoNghi.sua = false;
     // Kim Tê trong túi (anh 31/10 "có kim tê trong túi thì không cần tới thợ rèn sửa"): sửa tại chỗ, không về thành (mỗi 10 giây thử 1 lần)
     if (T.sua.on && doSap(T.sua.pct)) { const kt = kimTeTui(); if (kt) { if (performance.now() - kimTeLuc > 10000) { kimTeLuc = performance.now(); dungVat(kt); } return; } }
-    if (ve && !camMap && T.sua.on && !treoNghi.sua && doSap(T.sua.pct)) return veThanh("trang bị sắp hỏng");
-    if (ve && (T.tuiOn || kieu !== "tu") && !treoNghi.tui && !conCho) return veThanh("hành trang sắp đầy");
-    if (ve && T.thuocOn && !treoNghi.thuoc && pots <= T.thuoc && T.mua.some((m) => m.on)) return veThanh("sắp hết thuốc");
-    if (ve && !camMap && T.nlOn && !treoNghi.nl && mpots <= T.nl && T.mua.some((m) => m.on)) return veThanh("sắp hết thuốc nội lực");
+    if (!camMap && T.sua.on && !treoNghi.sua && doSap(T.sua.pct)) return veThanh("trang bị sắp hỏng");
+    if ((T.tuiOn || kieu !== "tu") && !treoNghi.tui && !conCho) return veThanh("hành trang sắp đầy");
+    if (T.thuocOn && !treoNghi.thuoc && pots <= T.thuoc && T.mua.some((m) => m.on)) return veThanh("sắp hết thuốc");
+    if (!camMap && T.nlOn && !treoNghi.nl && mpots <= T.nl && T.mua.some((m) => m.on)) return veThanh("sắp hết thuốc nội lực");
     return;
   }
   if (!thanh || !TOWN_KINDS.has(w.zone.kind)) return;
@@ -4191,7 +3724,7 @@ function veBai(w = world, treo = true, dau = "Đã hồi phục") {
   if (back && !moBai(back)) { P.hud.msg(`${dau} — ${chuaMo(back)}`); oLai(); }
   // anh 31/10 khuya ("lên map mà không mang theo thổ địa phù"): bật mua Thổ Địa Phù mà trong túi vẫn không có (túi đầy / thiếu tiền) thì ở
   // lại thành — ra bãi rồi không tự về thành được
-  else if (back && world.auto && T.phu && T.phu.on && !phuTrongTui()) { P.hud.canh(`Trợ Thủ: không mua được Thổ Địa Phù (túi đầy hoặc thiếu tiền) — ở lại ${world.zone.n}, chưa ra ${tenB} được.`); oLai(); }
+  else if (back && world.auto && T.phu && T.phu.on && !phuTrongTui()) { P.hud.canh(`Trợ Thủ: không mua được Thổ Địa Phù (túi đầy hoặc thiếu tiền) — ở lại ${world.zone.n}, chưa ra ${tenB}`); oLai(); }
   else if (back && world.auto) { P.hud.msg(`${dau} — đi Xa phu về ${tenB}`); diXe = { z: back.id, t0: 0, c: bc }; }
   else { P.hud.msg(`${dau}${back ? ` — nói chuyện với Xa phu để về ${tenB}` : ""}`); oLai(); }
 }
@@ -4264,7 +3797,7 @@ function bossTick() {
   if (b && w.bossGan(false)) bossTheo = b.u;
   if (!b) { // boss chết / hết giờ: Trợ Thủ đã đưa đi -> việc ở thành rồi về bãi treo máy
     bossTheo = 0; bossDi = null;
-    if (bossVe && B.veBai && TOWN_KINDS.has(w.zone.kind) && !thanh && !diXe && !zoneLoad) { bossVe = 0; P.hud.msg("Trợ Thủ: boss thế giới hết rồi — bán / mua rồi về bãi treo máy."); thanh = { buoc: "di", t0: performance.now(), why: "boss thế giới đã hết" }; }
+    if (bossVe && B.veBai && TOWN_KINDS.has(w.zone.kind) && !thanh && !diXe && !zoneLoad) { bossVe = 0; P.hud.msg("Trợ Thủ: boss thế giới đã hết — bán / mua rồi về bãi treo máy"); thanh = { buoc: "di", t0: performance.now(), why: "boss thế giới đã hết" }; }
     else if (bossVe && !TOWN_KINDS.has(w.zone.kind)) bossVe = 0;
     return;
   }
@@ -4299,8 +3832,8 @@ function bossTick() {
 }
 // nút "Bắt đầu treo máy": bật tự đánh, tới bãi treo máy
 function treoStart() {
-  if (world && laDn(world.zone)) return P.hud.canh("Đường đua: Trợ Thủ không hoạt động — tự chạy bằng chuột / bản đồ nhỏ."); // đua ngựa (anh 16/11)
-  if (world && laLd(world.zone)) return P.hud.canh("Lôi đài: Trợ Thủ không hoạt động trong sân — đánh tay đi."); // anh 15/11 D9: không bật tự đánh, không dùng phù / đi Xa phu từ sân
+  if (world && laDn(world.zone)) return P.hud.canh("Đường đua: Trợ Thủ không hoạt động — tự chạy bằng chuột / bản đồ nhỏ"); // đua ngựa (anh 16/11)
+  if (world && laLd(world.zone)) return P.hud.canh("Lôi đài: Trợ Thủ không hoạt động trong sân — đánh tay"); // anh 15/11 D9: không bật tự đánh, không dùng phù / đi Xa phu từ sân
   const T = hero.auto.treo, z = P.maps.zones.find((x) => x.id === T.bai), tc = !!z && laQc(z) && !!T.chung; // tc: treo ở bản quái chung (anh 03/11)
   if (z && !moBai(z)) return P.hud.msg("Trợ Thủ: " + chuaMo(z));
   if (!world.auto) toggleAuto(true);
@@ -4312,7 +3845,7 @@ function treoStart() {
   // sửa, mua thuốc + Thổ Địa Phù, cất tiền / đồ — dưỡng sức xong mới đi Xa phu (onRested)
   if (TOWN_KINDS.has(world.zone.kind)) { thanh = { buoc: "di", t0: performance.now(), why: "chuẩn bị treo máy" }; return P.hud.msg(`Trợ Thủ: bán / mua ở ${world.zone.n} rồi đi Xa phu tới ${ten}`); }
   const b = phuTrongTui();
-  if (!b) return P.hud.msg("Trợ Thủ: hết Thổ Địa Phù — không về thành đổi bãi được (Tạp hóa Ba Lăng bán, đi mua đi).");
+  if (!b) return P.hud.msg("Trợ Thủ: hết Thổ Địa Phù — không về thành đổi bãi được (Tạp hóa Ba Lăng bán)");
   thanh = { buoc: "di", t0: performance.now(), why: "đổi bãi treo máy" }; // về thành cũng bán / mua lại phù như trên rồi mới đi Xa phu
   dungPhu(b).then((ok) => { if (!ok) thanh = null; else P.hud.msg(`Trợ Thủ: về thành bán / mua rồi đi Xa phu tới ${ten}`); });
 }
@@ -4332,12 +3865,12 @@ addEventListener("pagehide", () => { if (world && hero) { save(); Net.leave(hero
 // Lên / xuống ngựa (nút bật / tắt của client): chỉ khi đang mặc ngựa. Cách lần đổi trước ít nhất 3 giây (World.doiNgua — anh 28/10): chưa đủ
 // thì báo câu client MSG_CANT_SWITCH_HORSE, chữ đỏ ở ô tin dưới khung chat như client
 function toggleHorse(on) {
-  if (!(hero.looks && hero.looks.horse)) { P.hud.setToggle("Horse", false); return P.hud.msg("Chưa có ngựa — mặc ngựa ở trang Trang bị đi."); }
+  if (!(hero.looks && hero.looks.horse)) { P.hud.setToggle("Horse", false); return P.hud.msg("Chưa có ngựa — mặc ngựa ở trang Trang bị"); }
   // như client: đang ngồi thì không lên ngựa được (stringtable_core MSG_CANT_SWITCH_HORSE_WHEN_SIT)
-  if (on && world.player.sit) { P.hud.setToggle("Horse", false); return P.hud.canh("Ngươi ngồi xuống rồi, không lên ngựa được đâu. Đứng dậy đi."); }
+  if (on && world.player.sit) { P.hud.setToggle("Horse", false); return P.hud.canh("Bạn ngồi xuống rồi, không thể lên ngựa."); }
   // đường đua (anh 16/11 — thiết kế: tốc cố định, không lên / xuống ngựa): giữ nguyên như lúc vào
-  if (laDn(world.zone)) { P.hud.setToggle("Horse", world.riding()); return P.hud.canh("Đường đua: không lên / xuống ngựa được — mọi người cùng một tốc độ."); }
-  if (!world.doiNgua(on)) { P.hud.setToggle("Horse", world.riding()); return P.hud.canh("Ngươi mệt quá rồi, không lên hay xuống ngựa được nữa đâu."); }
+  if (laDn(world.zone)) { P.hud.setToggle("Horse", world.riding()); return P.hud.canh("Đường đua: không lên / xuống ngựa được — mọi người cùng một tốc độ"); }
+  if (!world.doiNgua(on)) { P.hud.setToggle("Horse", world.riding()); return P.hud.canh("Bạn quá mệt rồi không thể tiếp tục lên hoặc xuống ngựa."); }
   save();
   P.hud.msg(on ? "Lên ngựa" : "Xuống ngựa");
 }
@@ -4365,8 +3898,8 @@ function nguaBoss() {
 }
 // ---------- Trợ Thủ tự dùng (thẻ Thuốc — anh 28/10 lần 4 "tự dùng tiên thảo lộ, bách quả lộ, thiên sơn bảo lộ" + "tự mở lễ bao hồi thiên tái tạo đơn") ----------
 // Đang tự đánh: trạng thái của món hết (hero.buff — máy chủ đếm) mà trong túi còn thì dùng 1 bình; hết Hồi Thiên Tái Tạo Đơn mà có Hồi thiên
-// tái tạo lễ bao thì rút dung.leBao.n viên (máy chủ do.js dungVat leBao — mỗi loại thuốc mang tối đa chongMax của nó). Mỗi lần 1 món; máy chủ không cho (đã có
-// hiệu quả, đủ giới hạn loại đó…) thì món đó 5 phút sau mới thử lại
+// tái tạo lễ bao thì rút dung.leBao.n viên (máy chủ do.js dungVat leBao — mang tối đa 60 bình thuốc). Mỗi lần 1 món; máy chủ không cho (đã có
+// hiệu quả, đủ 60 bình…) thì món đó 5 phút sau mới thử lại
 const HTD = "potion:44", LE_BAO_HTD = "ms:2527";
 const tuDungLuc = new Map();
 let tuDungDang = false;
@@ -4415,7 +3948,7 @@ function doiApply(d) {
       // Trợ Thủ "Tự vào đội" chỉ lúc đang tự đánh (anh 31/10 lần 3: "người khác pt cái là vào luôn mà không có thông báo hay hộp thoại hay icon — làm
       // theo client, để người chơi bấm vào hoặc có hội thoại để họ chọn"); tự chơi: luôn hỏi
       if (D.tuVao && !D.truong && world && world.auto && !(world.pk && world.pk()) && (!doiTt || doiTt.tv.length < 2)) { moiTuVao.add(m.id); doiLam({ viec: "nhan", id: m.id }); continue; } // thẻ PK (trận Tống Kim): không tự vào đội (anh 06/11)
-      if (document.body.classList.contains("dt") && !(doiTt && doiTt.tv.length > 1)) P.hud.msg(`${m.tu} mời ngươi gia nhập nhóm của họ`); // điện thoại: không có ô tin hệ thống; đang ở đội: chỉ biểu tượng
+      if (document.body.classList.contains("dt") && !(doiTt && doiTt.tv.length > 1)) P.hud.msg(`${m.tu} mời bạn gia nhập nhóm của họ`); // điện thoại: không có ô tin hệ thống; đang ở đội: chỉ biểu tượng
     }
     if (!moiTuVao.has(m.id)) cho.push(m);
   }
@@ -4432,7 +3965,7 @@ function veMoi() { if (hero) P.hud.moiDoi([...moiDoiCho, ...moiBhCho], !!(doiTt 
 // hết điều kiện đội mới trước, không đủ thì giữ đội cũ — to-doi.js nhan). Lời mời đã trả lời / hết hạn -> không gửi lại
 function moiTraLoi(m, v) { P.audio.ui("click"); if (m && v) moiGui(m, v); }
 function moiGui(m, v) {
-  if (!P.hud.moiCon(m.id)) { if (v !== "an") P.hud.msg("Lời mời hết hạn rồi. Mời lại đi."); return; }
+  if (!P.hud.moiCon(m.id)) { if (v !== "an") P.hud.msg("Lời mời đã hết hạn"); return; }
   P.hud.boMoi(m.id);
   if (v === "an") return;
   // lời mời vào bang (anh 14/11): trả lời bằng viec nhanMoi — giữ mục trong moiBhCho tới khi nhịp báo hết (đã bỏ ở máy này — boMoi), không thì nhịp tới trước khi máy chủ xử lý
@@ -4444,8 +3977,8 @@ function moiGui(m, v) {
 function doiLam(b, im) {
   if (!hero) return Promise.resolve(null);
   // lôi đài (anh 15/11): trong sân không lập / mời / vào / mở tổ đội (máy chủ cũng chặn — to-doi.js); rời đội, từ chối lời mời vẫn được
-  if (world && laLd(world.zone) && b && ["lap", "moi", "nhan", "mo"].includes(b.viec)) { if (!im) P.hud.canh("Trong lôi đài cấm lập / vào tổ đội."); return Promise.resolve(null); }
-  if (world && laDn(world.zone) && b && ["lap", "moi", "nhan", "mo"].includes(b.viec)) { if (!im) P.hud.canh("Trên đường đua cấm lập / vào tổ đội."); return Promise.resolve(null); } // đua ngựa (anh 16/11 — client SetCreateTeam(0))
+  if (world && laLd(world.zone) && b && ["lap", "moi", "nhan", "mo"].includes(b.viec)) { if (!im) P.hud.canh("Trong lôi đài không được lập / vào tổ đội"); return Promise.resolve(null); }
+  if (world && laDn(world.zone) && b && ["lap", "moi", "nhan", "mo"].includes(b.viec)) { if (!im) P.hud.canh("Trên đường đua không được lập / vào tổ đội"); return Promise.resolve(null); } // đua ngựa (anh 16/11 — client SetCreateTeam(0))
   return Net.doi(hero.slot | 0, b).then((j) => { doiApply(j.doi); if (j.msg && !im) P.hud.msg(j.msg); return j; })
     .catch((e) => { if (e.ma !== "het-phien" && !im) P.hud.msg(e.message); return null; });
 }
@@ -4466,96 +3999,20 @@ function gdApply(g) {
     if (gdDaHoi.has(x.id) || !GW) continue;
     gdDaHoi.add(x.id);
     if (world && laLd(world.zone)) { gdLam({ viec: "tuChoi", id: x.id }); continue; } // lôi đài (anh 15/11): không giao dịch trong sân — lời xin tự từ chối, không hỏi
-    GW.hoi(`<color=yellow>${x.tu}<color> muốn giao dịch với ngươi`, "Đồng ý", "Từ chối").then((ok) => gdLam({ viec: ok ? "nhan" : "tuChoi", id: x.id }));
+    GW.hoi(`<color=yellow>${x.tu}<color> hy vọng cùng với bạn giao dịch`, "Đồng ý", "Từ chối").then((ok) => gdLam({ viec: ok ? "nhan" : "tuChoi", id: x.id }));
   }
   if (GW) GW.giaoDichVe(g && g.p);
 }
 function gdLam(b) {
   if (!hero) return Promise.resolve(null);
   // lôi đài (anh 15/11): trong sân không mở giao dịch / xin / nhận (máy chủ cũng chặn — giao-dich.js); đóng giao dịch, từ chối vẫn được
-  if (world && laLd(world.zone) && b && (b.viec === "xin" || b.viec === "nhan" || (b.viec === "mo" && b.on))) { P.hud.canh("Trong lôi đài cấm giao dịch."); if (b.viec === "mo") P.hud.setToggle("Exchange", false); return Promise.resolve(null); }
+  if (world && laLd(world.zone) && b && (b.viec === "xin" || b.viec === "nhan" || (b.viec === "mo" && b.on))) { P.hud.canh("Trong lôi đài không được giao dịch"); if (b.viec === "mo") P.hud.setToggle("Exchange", false); return Promise.resolve(null); }
   return Net.giaoDich(hero.slot | 0, b).then((j) => { if (j.tui || j.nv) applyServer(j); gdApply(j.gd); if (j.msg) P.hud.msg(j.msg); return j; })
     .catch((e) => { if (e.ma !== "het-phien" && !e.boQua) P.hud.msg(e.message); return null; });
 }
-// ---------- Thẻ avatar người chơi trên điện thoại (mảnh 5, 30/11/2026) ----------
-// Chạm 1 lần vào người chơi (chạm giữ 450 ms vẫn mở thẳng menu cũ — xem mouseAct /
-// chamNguoiXong) thì hiện thẻ avatar ở trên (góc trái trên, dưới thanh của mình —
-// game.css .dt-muctieu); bấm thẻ thì mở bảng hành động. Ảnh avatar theo phương án A:
-// chân dung mặc định theo giới như thanh của mình (_tren), KHÔNG đụng máy chủ, không
-// gọi xemDo (cổng G6 — Huy chưa trả lời; chốt mắt một thể, xem BAO-CAO.md mảnh 5).
-// Mục Tỷ võ TẠM ẨN: máy chủ ti-thi.js đã gỡ, hệ thống mới là của mảnh 7 — hiện mục
-// rồi bấm vào chỉ nhận lỗi 400, nên bảng này không bao giờ dựng dòng đó.
-let avChon = null; // { o, name, w, zone, el, bang }
-function avAnh(o) {
-  const PT = P.win && P.win.portrait, L = (PT && PT.list) || [];
-  const im = L[(o.portrait || (o.sex === "f" ? 5 : 1)) - 1];
-  return im && P.win.base ? P.win.base + im.file : "";
-}
-function avAn() {
-  if (!avChon) return;
-  avChon.el && avChon.el.remove(); avChon.bang && avChon.bang.remove(); avChon = null;
-}
-function avHetHan() { // mỗi khung (hud): người được chọn rời bãi / đổi map / ẩn thân thì ẩn thẻ
-  if (!avChon) return;
-  const o = avChon.o;
-  if (!DT || !DT.on || !world || world !== avChon.w) return avAn();
-  if (o.an && !world.thayAn(o)) return avAn();
-  if (o.tkb) { const T = world.tk; if (!T || !T.bots || ![...T.bots.values()].includes(o) || o.alive === false) return avAn(); return; }
-  if (world.others.get(avChon.name) !== o) return avAn();
-}
-function avHien(o) {
-  if (!DT || !DT.on || !o) return;
-  const host = (DT.el || document.getElementById("dt")); if (!host) return;
-  avAn();
-  const el = document.createElement("div");
-  el.className = "dt-muctieu";
-  const src = avAnh(o), gdChu = o.gd === 1 ? "" : o.gd === 2 ? "đang giao dịch" : "chưa mở giao dịch";
-  const dongDuoi = [o.bh || "", o.tkb ? "" : gdChu].filter(Boolean).join(" · ");
-  el.innerHTML = `<div class="dt-avanh"${src ? ` style="background-image:url('${src}')"` : ""}>${src ? "" : esc((o.name || "?")[0])}</div><div class="dt-avtt"><b>${esc(o.name)}</b><span>Cấp ${o.lvl | 0} · ${esc(world.tenPhai(o.fac))}${o.rb ? " · ×" + (o.rb | 0) : ""}</span><em>${esc(dongDuoi)}</em></div><span class="dt-avx" title="Đóng">Đóng</span>`;
-  el.addEventListener("click", (e) => { if (e.target.closest(".dt-avx")) { avAn(); return; } try { P.audio.ui("click"); } catch {} avBang(); });
-  host.appendChild(el);
-  avChon = { o, name: o.name, w: world, zone: world.zone, el, bang: null };
-}
-function avBang() { // bảng hành động (mobi, chạm thẻ avatar): cùng điều kiện + cùng hàm gọi với menuNguoi, chỉ khác vỏ; dòng Tỷ võ theo tvCoTheMoi (33-tyvo-webmobi — trước đây không có, mobi chạm không mời được)
-  if (!avChon) return;
-  const o = avChon.o;
-  if (avChon.bang && avChon.bang.isConnected) { avChon.bang.remove(); avChon.bang = null; return; }
-  const sap = o.tkb ? null : sapCuaTen(o.name), ld = !!world && laLd(world.zone), tt = tvCoTheMoi(o); // tỷ võ (33): hiện khi đang ở thành, chưa đấu, không phải bot Tống Kim — như menuNguoi
-  const m = document.createElement("div");
-  m.className = "jx-menu jx-nguoi dt-avbang";
-  m.innerHTML = `<div class="dau">${esc(o.name)}${o.lvl ? ` · cấp ${o.lvl}` : ""}</div>${sap ? `<div data-v="sap">Xem sạp</div>` : ""}${ld ? "" : `<div data-v="gd">Giao dịch${o.gd === 1 ? "" : o.gd === 2 ? " <small>(đang giao dịch)</small>" : " <small>(chưa mở giao dịch)</small>"}</div><div data-v="doi">Tổ đội</div>`}${tt ? `<div data-v="tt">Tỷ võ</div>` : ""}${o.tkb ? "" : `<div data-v="mat">Nhắn tin mật</div>`}<div data-v="xem">Xem thông tin</div>`;
-  m.addEventListener("click", (e) => {
-    const d = e.target.closest("[data-v]"); if (!d) return;
-    const v = d.dataset.v; avAn(); try { P.audio.ui("click"); } catch {}
-    avLam(o, v, sap);
-  });
-  avChon.bang = m;
-  popup(m, avChon.el.getBoundingClientRect(), "down");
-  // Màn ngang thấp (33-tyvo-webmobi): bảng mở xuống có thể tràn khỏi mép dưới khung nhìn
-  // (popup không kẹp mép dưới) khiến các dòng dưới — trong đó có Tỷ võ — không chạm tới được.
-  // Kéo bảng lên cho vừa khung nhìn, giữ nguyên thứ tự + nội dung các dòng.
-  const rB = m.getBoundingClientRect();
-  if (rB.bottom > innerHeight - 4) m.style.top = Math.max(4, innerHeight - m.offsetHeight - 4) + "px";
-}
-function avLam(o, v, sap) {
-  if (o.tkb) return menuBot(o, v); // bot Tống Kim: như menuNguoi (xem / giao dịch / tổ đội giả lập)
-  if (v === "sap") { if (sap) GW.cho.xemSap(sap.k); }
-  else if (v === "xem") xemTrangBi(o.name);
-  else if (v === "mat") {
-    P.hud.datMat(o.name);
-    if (DT && DT.on) { if (GW) GW.closeAll(); DT.chat = true; DT.tick(); const go = document.querySelector("body.dt .dt-cgo"); if (go) go.focus(); } // mở khung chat mobi để gõ ngay (datMat chỉ focus ô gõ)
-  }
-  else if (v === "gd") gdLam({ viec: "xin", ten: o.name });
-  else if (v === "tt") moiTyVo(o); // tỷ võ (33-tyvo-webmobi): bảng avatar mobi gọi cùng hàm chung với menuNguoi; moiTyVo tự kiểm lại tvCoTheMoi
-  else doiLam({ viec: "moi", ten: o.name });
-}
-// Bấm ra ngoài thẻ/bảng (kể cả bấm lên cảnh) thì ẩn thẻ — trừ chính thẻ/bảng. Gắn 1 lần;
-// chamNguoiXong / Mouse_Action cũng gọi avAn() nên bấm đất vẫn ẩn ngay cả khi thẻ đang mở.
-addEventListener("pointerdown", (e) => { if (avChon && e.target && e.target.closest && !e.target.closest(".dt-muctieu, .dt-avbang")) avAn(); }, true);
 // menu người chơi (client Mouse_Menu — Ctrl + chuột phải vào người chơi; điện thoại: chạm giữ người chơi): tên + cấp, Giao dịch (G_UIGAME_2), Tổ đội
 // (G_UIGAME_4 — mời vào nhóm), Xem trang bị (anh 03/11 — xemTrangBi). Người kia phải đang mở giao dịch (máy chủ kiểm tra, báo câu nếu chưa)
 function menuNguoi(o, cx, cy) {
-  avAn(); // chỉ 1 bảng tại 1 thời điểm: menu cũ (chạm giữ) ẩn thẻ avatar nếu đang mở
   document.querySelector(".jx-menu")?.remove();
   const m = document.createElement("div");
   m.className = "jx-menu jx-nguoi";
@@ -4563,8 +4020,8 @@ function menuNguoi(o, cx, cy) {
   // "Mời vào bang" (anh 14/11 — Bang hội đợt 1): chỉ khi mình có quyền chiêu mộ (bang chủ / trưởng lão / đội trưởng); bot Tống Kim cũng có dòng này (trả lời như cự tuyệt)
   const moiBang = false; // bản chia sẻ: không có bang hội
   const ld = !!world && laLd(world.zone); // lôi đài (anh 15/11): không Giao dịch / Tổ đội / Mời vào bang trong sân
-  const tt = tvCoTheMoi(o); // tỷ võ trong thành (mảnh 7): hiện khi đang ở thành, chưa đấu, không phải bot Tống Kim
-  m.innerHTML = `<div class="dau">${esc(o.name)}${o.lvl ? ` · cấp ${o.lvl}` : ""}</div>${sap ? `<div data-v="sap">Xem sạp</div>` : ""}${ld ? "" : `<div data-v="gd">Giao dịch${o.gd === 1 ? "" : o.gd === 2 ? " <small>(đang giao dịch)</small>" : " <small>(chưa mở giao dịch)</small>"}</div><div data-v="doi">Tổ đội</div>`}${tt ? `<div data-v="tt">Tỷ võ</div>` : ""}${moiBang && !ld ? `<div data-v="bang">Mời vào bang${o.bh ? " <small>(đã có bang)</small>" : ""}</div>` : ""}${o.tkb ? "" : `<div data-v="mat">Nhắn tin mật</div>`}<div data-v="xem">Xem thông tin</div>`;
+  const tt = false; // bản chia sẻ: không có tỉ thí
+  m.innerHTML = `<div class="dau">${esc(o.name)}${o.lvl ? ` · cấp ${o.lvl}` : ""}</div>${sap ? `<div data-v="sap">Xem sạp</div>` : ""}${ld ? "" : `<div data-v="gd">Giao dịch${o.gd === 1 ? "" : o.gd === 2 ? " <small>(đang giao dịch)</small>" : " <small>(chưa mở giao dịch)</small>"}</div><div data-v="doi">Tổ đội</div>`}${tt ? `<div data-v="tt">Tỉ thí</div>` : ""}${moiBang && !ld ? `<div data-v="bang">Mời vào bang${o.bh ? " <small>(đã có bang)</small>" : ""}</div>` : ""}${o.tkb ? "" : `<div data-v="mat">Nhắn tin mật</div>`}<div data-v="xem">Xem thông tin</div>`;
   m.onclick = (e) => {
     const d = e.target.closest("[data-v]"); if (!d) return;
     m.remove(); P.audio.ui("click");
@@ -4573,138 +4030,56 @@ function menuNguoi(o, cx, cy) {
     else if (d.dataset.v === "xem") xemTrangBi(o.name);
     else if (d.dataset.v === "mat") P.hud.datMat(o.name); // nhắn tin mật (anh 13/11)
     else if (d.dataset.v === "bang") bhLam({ viec: "moi", ten: o.name });
-    else if (d.dataset.v === "tt") moiTyVo(o); // tỷ võ trong thành: hàm chung PC + mobi (bảng avatar mảnh 5 gọi cùng hàm)
+    else if (d.dataset.v === "tt") ttChon(o, cx, cy);
     else if (d.dataset.v === "gd") gdLam({ viec: "xin", ten: o.name }); else doiLam({ viec: "moi", ten: o.name });
   };
   popup(m, { left: cx, top: cy, bottom: cy }, "down");
 }
-// ---------- Tỷ võ trong thành (mobi-3011 mảnh 7, đợt 1 — may-chu/ti-thi.js) ----------
-// Điểm vào chung duy nhất: menuNguoi (PC, Ctrl + chuột phải) và bảng avatar mobi
-// (mảnh 5) đều gọi moiTyVo(o). Không câu khịa, không chuẩn bị trong sân, không vào
-// sân lôi đài: đồng ý là đánh ngay tại chỗ trong thành. Máy chủ là trọng tài duy
-// nhất — client chỉ xin/đồng ý/gửi đòn, mọi kết thúc do máy chủ báo (WS "tt" +
-// nhịp tv/tvBao dự phòng).
-let ttThe = null;
-let tvTrang = null; // { id, doiThu (tên), ten (tài khoản), hetAt, demHet, hen, chetDa }
-let chetBoxHien = false; // bảng trọng thương (info2) đang hiện — hồi sinh sau tỷ võ thì ẩn đi, khỏi kẹt bảng cũ
-const tvHetDa = new Set(); // mã trận đã xử lý kết thúc (WS + nhịp trùng nhau thì chỉ báo 1 lần)
-const tvDaBao = new Set(); // mã lời mời đã báo từ chối/hết hạn (chống lặp WS + nhịp)
+// ---------- Tỉ thí (anh 17/11 — may-chu/ti-thi.js + loi-dai.js moTiThi; anh chọn mẫu C) ----------
+// Menu người chơi → Tỉ thí -> bảng chọn câu khịa #ttChon (cạnh chỗ bấm; điện thoại: giữa màn): "Ngẫu nhiên 1 câu" + câu của luat().tiThi.cau; bấm 1 câu là gửi chiến thư
+// (POST /api/ti-thi gui — máy chủ lấy chữ theo số thứ tự). Người nhận: thẻ CHIẾN THƯ #ttC giữa phía trên (tên · cấp · phái, câu khịa, luật, thanh đếm ngược, Nhận chiến /
+// Từ chối) — kênh tức thời "tt" { moi } ngay, nhịp ttMoi dự phòng (rỗng / "tt" { het } -> ẩn). Nhận -> máy chủ mở sân lôi đài 1 vs 1 và đưa vào ngay (ldVaoTran). Người
+// thách: "tt" { vao: mã trận } / nhịp ttVao -> POST /api/ti-thi vao (mỗi trận 1 lần). Trong sân là luật lôi đài (loidai.js — thanh tỉ số có dòng sát thương 2 bên)
+let ttThe = null, ttVaoDa = 0;
+const ttVaoLan = new Map(); // mã trận -> số lần đã thử vào (tối đa 3 — lỗi không lặp mỗi nhịp)
 const ttDaTra = new Set(); // mã chiến thư đã bấm trả lời ở máy này (nhịp tới trước khi máy chủ xử không hiện lại)
 const ttPhai = (k) => (k == null ? "" : ((P.factions || []).find((f) => f.id === +k || f.key === k) || {}).n || ""); // h.fac = mã phái (factions[].id)
 const ttGio = (s) => { s = s | 0; return s % 60 === 0 ? `${s / 60} phút` : s < 60 ? `${s} giây` : `${Math.floor(s / 60)} phút ${s % 60} giây`; };
-const tvLuat = () => luat().tyVo || luat().tiThi || {};
-// Điều kiện hiện mục Tỷ võ (PC + mobi dùng chung): cấu hình bật, đang ở thành/thôn,
-// chưa đấu, đối tượng không phải bot Tống Kim.
-function tvCoTheMoi(o) {
-  if (!o || o.tkb || tvTrang) return false;
-  if (tvLuat().bat === false) return false;
-  if (!world || !TOWN_KINDS.has(world.zone.kind)) return false;
-  return true;
-}
-// Hàm chung duy nhất để mời tỷ võ — o = entity trong world.others (có o.name).
-function moiTyVo(o) {
-  if (!o || !o.name) return;
-  if (!tvCoTheMoi(o)) { if (!tvTrang) P.hud.canh("Phải đứng trong thành mới tỷ võ được."); return; }
-  ttLam({ viec: "gui", ten: o.name });
-}
-function ttChon(o) { moiTyVo(o); } // tên cũ (vỏ tỉ thí cũ + điểm vào khác gọi) — nay gửi thẳng, không bảng chọn câu
 function ttLam(b) {
   if (!hero) return Promise.resolve(null);
   return Net.tiThi(hero.slot | 0, b).then((j) => {
     applyServer(j);
     if (j.msg) P.hud.msg(String(j.msg).replace(/<color=?\w*>/g, ""), MAU_TIN.tien);
-    if (j.tv) tvBatDau(j.tv);
+    if (j.say && j.say.text) P.hud.canh(String(j.say.text).replace(/<color=?\w*>/g, "").replace(/<enter>/g, " ")); // lôi đài từ chối cho vào (lời của Công Bình Tử)
+    if (j.vao) ldVaoTran(j.vao);
     if (GW) GW.refresh(true);
     return j;
   }).catch((e) => { if (e.ma !== "het-phien" && !e.boQua) P.hud.canh(e.message); return null; });
 }
-// Trạng thái đang tỷ võ: đặt/xóa world.tv (ngoại lệ vùng an toàn + rơ-le đòn),
-// bổ sung trường công thức sát thương cho entity đối thủ, hiện đồng hồ nhỏ.
-function tvApDungWorld(w0) {
-  const W = w0 || world;
-  if (!W) return;
-  if (!tvTrang) { W.tv = null; return; }
-  const T = tvLuat();
-  W.tv = {
-    doiThu: tvTrang.doiThu, hs: +T.hs > 0 ? +T.hs : 1,
-    danhNguoi: (ten, d, ref, st) => Net.wsGui({ t: "tvn", ai: ten, v: d.v, crit: d.crit ? 1 : 0, ...(st ? { st } : {}), src: ref || "" }),
-  };
-  const e = W.others.get(tvTrang.doiThu);
-  if (e) { e.tvDoi = 1; e.alive = true; e.radius = 14; if (e.def == null) e.def = 0; if (e.series == null) e.series = 0; if (!e.res) e.res = { phys: 0, cold: 0, fire: 0, light: 0, poison: 0 }; }
-}
-function tvBatDau(tv) {
-  if (!tv || !tv.doiThu) return;
-  const moi = !tvTrang || tvTrang.id !== tv.id;
-  // D1 (việc 50): trận mới/tái tạo trạng thái thì gỡ mã khỏi tập đã-kết-thúc —
-  // nhịp cũ mang tv tới sau khi hetTran đã xử lý sẽ tái tạo tvTrang, và hết-
-  // trận thật tới sau đó không được nuốt bởi dedup nữa (zombie đồng hồ + world.tv).
-  if (moi) tvHetDa.delete(tv.id);
-  // Đếm ngược 5 giây sau khi đồng ý (sửa 01/12/2026): máy chủ gửi dem = mili giây
-  // đếm ngược còn lại; trận mới thì tính từ lúc này, nhịp sau giữ mốc cũ (khỏi
-  // chạy lại đếm ngược mỗi nhịp). Không có dem (máy chủ cũ) thì hết ngay.
-  const demMs = Math.max(0, +tv.dem || 0);
-  tvTrang = { id: tv.id, doiThu: tv.doiThu, ten: tv.ten || "", hetAt: Date.now() + Math.max(0, +tv.con || 0), demHet: (moi || !tvTrang || !tvTrang.demHet) ? Date.now() + demMs : tvTrang.demHet, hen: tvTrang ? tvTrang.hen : null, chetDa: 0 };
-  if (moi && diXe) { diXe = null; if (world) world.holdMove = false; } // tỷ võ (40-tyvo-cham-do): trận mới bắt đầu thì thôi đi Xa phu — đang đi dở cũng dừng lại đánh, kẻo xeTick khóa mục tiêu
-  tvApDungWorld();
-  let el = document.getElementById("tvTrang");
-  if (!el) {
-    el = document.createElement("div"); el.id = "tvTrang";
-    Object.assign(el.style, { position: "fixed", left: "50%", top: "52px", transform: "translateX(-50%)", zIndex: 60, pointerEvents: "none", background: "rgba(20,12,6,.82)", color: "#ffd54a", border: "1px solid #8a6d3b", borderRadius: "6px", padding: "4px 10px", fontSize: "13px", whiteSpace: "nowrap" });
-    document.body.appendChild(el);
+function ttChon(o, x, y) {
+  document.getElementById("ttChon")?.remove();
+  const T = luat().tiThi || {}, cau = Array.isArray(T.cau) ? T.cau : [];
+  if (T.bat === false) return P.hud.canh("Tỉ thí đang tạm đóng");
+  const c = document.createElement("div"); c.id = "ttChon";
+  c.innerHTML = `<div class="dau">Chiến thư gửi ${esc(o.name)} — chọn 1 câu<span class="x" data-x="1">✕</span></div><div class="ds"><div class="c ng" data-i="-1"><b>?</b>Ngẫu nhiên 1 câu</div>`
+    + cau.map((t, i) => `<div class="c" data-i="${i}"><b>${i + 1}.</b>${esc(t)}</div>`).join("") + `</div>`
+    + `<div class="chan">Bấm 1 câu là gửi · miễn phí · đối phương có ${T.cho | 0 || 30} giây trả lời · đấu 1 vs 1 ở Lôi đài Công Bình Tử</div>`;
+  document.body.appendChild(c);
+  if (!document.body.classList.contains("dt")) { // máy tính: cạnh chỗ bấm, tràn phải thì sang trái; điện thoại: game.css đặt giữa màn
+    const r = c.getBoundingClientRect(); let l = x + 6, t = y - 60;
+    if (l + r.width > innerWidth - 8) l = Math.max(8, x - r.width - 6);
+    t = Math.max(8, Math.min(t, innerHeight - r.height - 8));
+    Object.assign(c.style, { left: Math.round(l) + "px", top: Math.round(t) + "px" });
   }
-  const ve = () => {
-    const bay = Date.now();
-    if (bay < tvTrang.demHet) { el.textContent = `⚔ Tỷ võ: ${tvTrang.doiThu} · bắt đầu sau ${Math.ceil((tvTrang.demHet - bay) / 1000)} giây`; return; }
-    const c = Math.max(0, tvTrang.hetAt - bay), s = Math.ceil(c / 1000); el.textContent = `⚔ Tỷ võ: ${tvTrang.doiThu} · còn ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  const ngoai = (e) => { if (!c.contains(e.target)) dong(); }, phim = (e) => { if (e.key === "Escape") { e.stopPropagation(); dong(); } };
+  const dong = () => { c.remove(); removeEventListener("pointerdown", ngoai, true); removeEventListener("keydown", phim, true); };
+  setTimeout(() => { if (c.isConnected) { addEventListener("pointerdown", ngoai, true); addEventListener("keydown", phim, true); } }, 0);
+  c.onclick = (e) => {
+    if (e.target.closest("[data-x]")) { P.audio.ui("click"); return dong(); }
+    const d = e.target.closest("[data-i]"); if (!d) return;
+    P.audio.ui("click"); dong();
+    ttLam({ viec: "gui", ten: o.name, cau: +d.dataset.i });
   };
-  if (!tvTrang.hen) tvTrang.hen = setInterval(() => { if (!tvTrang) return; ve(); }, 500);
-  ve();
-  if (moi && hero) P.hud.msg(`Tỷ võ với ${tv.doiThu} bắt đầu — ra khỏi thành là hủy, hết 5 phút thì hủy.`, "#ffd54a");
-}
-function tvKetThuc(msg, id, lyDo) {
-  // Đua dedup (vá 04/12/2026): lần kết trận không-phải-"chet" tới trước (nhịp hết tv, WS hetGio/roiGame) không được nuốt hồi-sinh
-  // của lần "chet" tới sau — người chết vẫn phải đứng dậy. tvHoiSinhSauChet tự kiểm máu > 0 nên gọi thừa vô hại.
-  if (id != null) { if (tvHetDa.has(id)) { if (lyDo === "chet" || (world && world.player && world.player.hp <= 0)) tvHoiSinhSauChet(); return; } tvHetDa.add(id); if (tvHetDa.size > 20) tvHetDa.delete(tvHetDa.keys().next().value); }
-  const dang = !!tvTrang;
-  if (tvTrang) { clearInterval(tvTrang.hen); tvTrang = null; }
-  tvApDungWorld();
-  document.getElementById("tvTrang")?.remove();
-  if (msg && dang) P.hud.msg(String(msg).replace(/<color=?\w*>/g, ""), "#ffd54a");
-  // Chết trong ván thì bên thua hồi sinh tại thành, đầy máu/mana, không mất gì
-  // (sửa 01/12/2026 — trước đây chỉ trông vào bảng trọng thương, bấm không lên
-  // thì nằm luôn). Người thắng (còn sống) thì hàm tự trả ngay, không làm gì.
-  // Hết trận mà đang nằm (dù lyDo gì) cũng hồi sinh — tránh kẹt chết khi lần kết trận đầu không mang lyDo "chet".
-  if (lyDo === "chet" || (world && world.player && world.player.hp <= 0)) tvHoiSinhSauChet();
-}
-// Hồi sinh sau khi ngã trong tỷ võ: đứng dậy TẠI CHỖ ở điểm hồi sinh của thành
-// đang đứng, đầy sinh lực/nội lực, không qua tải lại bản đồ (đang ở trong thành
-// rồi), không mất exp/tiền (pending.deaths đã loại từ onDeath). Chờ 1,2 giây cho
-// xong động tác ngã; chỉ làm khi vẫn đang nằm ở đúng thế giới lúc chết — đã về
-// thành bằng bảng trọng thương rồi thì thôi (máu > 0).
-function tvHoiSinhSauChet() {
-  if (!world || !world.player || world.player.hp > 0) return;
-  const w0 = world;
-  setTimeout(() => {
-    if (world !== w0 || !world || !world.player || world.player.hp > 0) return;
-    const q = world.player;
-    if (chetBoxHien) { try { P.win.get("info2")?.hide(); } catch {} chetBoxHien = false; }
-    const rp = revivePoint(world.zone, world.map);
-    if (rp) { q.x = rp[0]; q.y = rp[1]; }
-    q.hp = q.hpMax; q.mp = q.mpMax; q.st = q.stMax; q.deadT = 0; q.reviving = false;
-    q.target = null; q.path = null; q.goal = null; q.manual = false; q.talkTo = null; q.sit = false; q.poison = null;
-    world.setAct(q, "stand");
-    P.hud.msg("Đã hồi sinh tại thành — không mất gì cả.", "#ffd54a");
-  }, 1200);
-}
-function tvTuChoi(m) {
-  if (!m || m.id == null || tvDaBao.has(m.id)) return;
-  tvDaBao.add(m.id); if (tvDaBao.size > 20) tvDaBao.delete(tvDaBao.keys().next().value);
-  P.hud.msg(`${m.ten || "Đối phương"} từ chối tỷ võ.`);
-}
-function tvBaoXuLy(n) {
-  if (!n) return;
-  if (n.het) return tvKetThuc(n.msg, n.id, n.lyDo);
-  if (n.msg && !tvDaBao.has(n.id)) { tvDaBao.add(n.id); P.hud.msg(String(n.msg).replace(/<color=?\w*>/g, "")); }
 }
 // chiến thư đang chờ mình (ds từ nhịp / kênh tức thời): hiện cái đầu, rỗng -> ẩn
 function ttMoiVe(ds) {
@@ -4716,12 +4091,11 @@ function ttMoiVe(ds) {
 function ttAn(id) { if (!ttThe || (id && ttThe.id !== id)) return; clearInterval(ttThe.hen); ttThe.el.remove(); ttThe = null; }
 function ttHien(m) {
   if (ttThe) ttAn(ttThe.id);
-  const T = tvLuat(), phai = ttPhai(m.fac), tong = Math.max(1, (T.cho | 0 || 30) * 1000), het = performance.now() + Math.max(0, +m.con || 0);
+  const T = luat().tiThi || {}, phai = ttPhai(m.fac), tong = Math.max(1, (T.cho | 0 || 30) * 1000), het = performance.now() + Math.max(0, +m.con || 0);
   const el = document.createElement("div"); el.id = "ttC";
   el.innerHTML = `<div class="tieu">⚔ CHIẾN THƯ ⚔</div><div class="ai"><span>${esc(m.tu)}</span>${m.cap ? ` · cấp ${m.cap | 0}` : ""}${phai ? ` · ${esc(phai)}` : ""} thách đấu bạn</div>`
-    + (m.cau ? `<div class="cau">“${esc(m.cau)}”</div>` : ``)
-    + `<div class="luat">Tỷ võ trong thành · đấu tại chỗ · chết không mất gì</div>`
-    + `<div class="luat">Đấu ${ttGio(T.thiDau || 300)} — hết giờ thì hủy, không phân thắng bại · ra khỏi thành là hủy</div>`
+    + `<div class="cau">“${esc(m.cau)}”</div><div class="luat">Lôi đài Công Bình Tử · đấu 1 vs 1 · miễn phí · chết không mất gì</div>`
+    + `<div class="luat">Chuẩn bị ${ttGio(T.chuanBi || 60)}, đấu ${ttGio(T.thiDau || 300)} — hết giờ bên gây nhiều sát thương hơn thắng</div>`
     + `<div class="gio"><i></i></div><div class="giay"></div><div class="nut"><span class="tt-nut" data-v="nhan">Nhận chiến</span><span class="tt-nut do" data-v="tuChoi">Từ chối</span></div>`;
   document.body.appendChild(el);
   const bar = el.querySelector(".gio i"), giay = el.querySelector(".giay");
@@ -4733,6 +4107,13 @@ function ttHien(m) {
     ttLam({ viec: d.dataset.v, id: m.id }).finally(() => ttAn(m.id));
   };
 }
+// người thách: sân tỉ thí đã mở, mình chưa vào -> vào (1 lần mỗi trận; lỗi thì nhịp sau thử lại)
+function ttVaoSan(id) {
+  if (!id || id === ttVaoDa || !hero || zoneLoad || (world && laLd(world.zone)) || (ttVaoLan.get(id) | 0) >= 3) return;
+  ttVaoDa = id; ttVaoLan.set(id, (ttVaoLan.get(id) | 0) + 1);
+  if (ttVaoLan.size > 20) ttVaoLan.delete(ttVaoLan.keys().next().value);
+  ttLam({ viec: "vao" }).then((j) => { if (!j || !j.vao) setTimeout(() => { if (ttVaoDa === id) ttVaoDa = 0; }, 4000); });
+}
 // menu người chơi trên bot Tống Kim (anh 06/11 "cho xem thông tin của bot nữa, như xem người chơi khác"): Xem trang bị = khung Trang bị chỉ xem (soiDo)
 // từ nhân vật bot dựng ở máy mình (tkbot.js heroBot — mọi máy cùng 1 con); Giao dịch / Tổ đội trả lời như người chơi chưa mở giao dịch / cự tuyệt mời
 // (câu client — bot không đánh dấu là bot, anh 05/11 C4)
@@ -4741,7 +4122,7 @@ function menuBot(o, v) {
   if (v === "xem") return GW && GW.soiDo({ name: o.name, lvl: o.lvl | 0 || H.lvl || 1, sex: H.sex === "f" ? "f" : "m", series: H.series | 0, fac: H.fac ?? null, start: H.start || {}, attr: H.attr || {},
     equip: Object.fromEntries(Object.entries(H.equip || {}).filter(([, it]) => it && it.k).map(([s, it]) => [s, { ...it }])) });
   if (v === "gd") return P.hud.msg(`${o.name} chưa mở giao dịch.`);
-  if (v === "doi") { P.hud.msg(`Đã gửi lời mời tới ${o.name}`); setTimeout(() => P.hud.msg(`${o.name} từ chối lời mời vào nhóm!`), 1500 + Math.random() * 2500); }
+  if (v === "doi") { P.hud.msg(`Đã gửi lời mời tới ${o.name}`); setTimeout(() => P.hud.msg(`${o.name} cự tuyệt lời mời của nhóm Bạn!`), 1500 + Math.random() * 2500); }
   if (v === "bang") bhLam({ viec: "moi", ten: o.name, bot: 1 }); // máy chủ trả lời y hệt người thật cự tuyệt — cùng câu, kênh, màu, độ trễ (soát 14/11: câu tự làm ở đây khác màu / dấu, lộ bot)
 }
 // ---------- Bang hội đợt 1 (anh 14/11 — THIET-KE-BANG-HOI.md; máy chủ may-chu/bang-hoi.js POST /api/bang-hoi, khung windows.js _faction) ----------
@@ -4756,7 +4137,7 @@ const BH_TAI_MS = 20000, BH_CV_TEN = { chu: "Bang chủ", lao: "Trưởng Lão",
 function bhLam(b, o = {}) {
   if (!hero) return Promise.resolve(null);
   return Net.bangHoi(hero.slot | 0, b).then((j) => { bhNhan(j); return j; })
-    .catch((e) => { if (e.ma !== "het-phien" && !e.boQua && !o.im) P.hud.msg(e.message); return { loi: e.message || "Không làm được đâu.", ma: e.ma, boQua: !!e.boQua }; });
+    .catch((e) => { if (e.ma !== "het-phien" && !e.boQua && !o.im) P.hud.msg(e.message); return { loi: e.message || "Không làm được", ma: e.ma, boQua: !!e.boQua }; });
 }
 function bhNhan(j) {
   if (!j) return;
@@ -4808,7 +4189,7 @@ function bhMoiApply(m) {
   const k = m.id + "|" + (m.nguoi || "");
   if (k !== bhMoiKhoa) {
     bhMoiKhoa = k; bhMoiSo = -(Math.abs(bhMoiSo) + 1);
-    if (document.body.classList.contains("dt")) P.hud.msg(`${m.nguoi || "?"} mời ngươi gia nhập bang hội ${m.ten || ""}`); // điện thoại: không có ô tin hệ thống
+    if (document.body.classList.contains("dt")) P.hud.msg(`${m.nguoi || "?"} mời bạn gia nhập bang hội ${m.ten || ""}`); // điện thoại: không có ô tin hệ thống
   }
   moiBhCho = [{ id: bhMoiSo, tu: m.nguoi || "?", bh: m.ten || "", bhId: m.id }];
   veMoi();
@@ -4846,7 +4227,7 @@ function bhLuat() {
 function bangHoiNpc(n) {
   if (!NPCD || !hero) return;
   const noi = (t) => richText(t, hero.name, n.name);
-  NPCD.choose("msgsel", "InfoText", noi("Muốn gia nhập bang hội không? Nói một câu thôi."), [
+  NPCD.choose("msgsel", "InfoText", noi("Vị thiếu hiệp này có muốn gia nhập bang hội không?"), [
     ["Xem tin tức hỗ trợ bang hội", () => bhTroGiup(n, 32)],
     ["Mở giao diện chiêu mộ bang hội", () => GW && GW.moBangPhai(bhMinhCur ? "zhaomu" : "otherzhaomu")],
     ...(bhMinhCur ? [["Tế Đàn bang hội", () => teDanMo()], ["Tổng quản Lễ phẩm phường", () => leVatMo()]] : []), // đợt 2 (Q20 — chưa có khu vực bang): thành viên
@@ -4861,12 +4242,12 @@ const bhTenNpc = (s) => String(s ?? "").replace(/[<>]/g, ""); // tên người c
 let bhXemLuc = -1e9; // lúc nhận BangXem gần nhất (bhNhan) — khung lời dùng lại nếu mới hơn 15 giây, cũ hơn thì tải lại (điểm danh / hồng bao còn lại thay đổi theo người khác)
 function bhCanXem(f) {
   if (!hero || !NPCD) return;
-  if (!bhMinhCur) return NPCD.talk(["Ngươi chưa thuộc bang hội nào cả!"], 0, null);
+  if (!bhMinhCur) return NPCD.talk(["Bạn hiện giờ không thuộc bang hội nào!"], 0, null);
   if (bhXem && String(bhXem.id) === String(bhMinhCur.id) && performance.now() - bhXemLuc < 15000) return f(bhXem);
   bhLam({ viec: "xem" }, { im: true }).then((j) => {
     if (j && j.bh) f(j.bh);
-    else if (j && "bh" in j) NPCD.talk(["Ngươi chưa thuộc bang hội nào cả!"], 0, null); // vừa rời / bị đuổi (nhịp chưa kịp báo)
-    else if (j && !j.boQua) NPCD.talk([j.loi || "Không tải được thông tin bang hội — thử lại sau đi."], 0, null);
+    else if (j && "bh" in j) NPCD.talk(["Bạn hiện giờ không thuộc bang hội nào!"], 0, null); // vừa rời / bị đuổi (nhịp chưa kịp báo)
+    else if (j && !j.boQua) NPCD.talk([j.loi || "Không tải được thông tin bang hội — thử lại sau"], 0, null);
   });
 }
 // việc của khung lời: lỗi / câu máy chủ (tin, msg) -> lời NPC (ten: tên người nói) -> lai() (mở lại khung)
@@ -4885,7 +4266,7 @@ function teDanMo() {
     const t = B.toi || {}, quan = t.cv === "chu" || (t.cv === "lao" && !!(B.quyen || {})["2005"]), lam = (b) => bhViecNpc(b, ten, lai);
     const HB = { so: 3, cong: 200, congMin: 1000, ngay: 7, ...(L.hoBang || {}) }, RB = { ngay: 7, hetNgay: 14, cong: 300, congMoi: 300, kt: 200, congCan: 300, ...(L.ruBan || {}) };
     const xem = (s) => NPCD.talk([noi(`${ten}: ${s}`)], 0, lai);
-    const doKho = () => NPCD.choose("msgsel", "InfoText", noi(`${ten}: Mức độ khó mục tiêu tuần của bang hội là cấp <color=yellow>${T.doKhoSau || 1}<color>, Thiết lập độ khó mục tiêu tuần bây giờ thì có tác dụng từ tuần sau. Muốn đổi thì nói, không thì lui.`),
+    const doKho = () => NPCD.choose("msgsel", "InfoText", noi(`${ten}: Mức độ khó mục tiêu tuần của bang hội là cấp <color=yellow>${T.doKhoSau || 1}<color>, Thiết lập độ khó mục tiêu tuần hiện tại sẽ có tác dụng vào tuần sau, muốn thiết lập lại độ khó của mục tiêu tuần không?`),
       [["Độ khó cấp 1", () => lam({ viec: "mtDoKho", doKho: 1 })], ["Độ khó cấp 2", () => lam({ viec: "mtDoKho", doKho: 2 })], ["Không cần đâu", lai]]);
     const hoBang = () => xem(Array.isArray(T.hoBang) && T.hoBang.length ? `Hộ Bang tuần trước của bổn bang: ${T.hoBang.map((x) => `<color=yellow>${bhTenNpc(x.ten)}<color> (${fmtSo(x.ct || 0)} điểm)`).join(", ")} — mỗi người nhận ${fmtSo(HB.cong)} điểm cống hiến và danh hiệu (Hộ Bang) ${HB.ngay} ngày.`
       : `Tuần trước bổn bang chưa có Hộ Bang. Mỗi thứ Hai, ${HB.so} thành viên có điểm cống hiến từ hoạt động trong tuần cao nhất (ít nhất ${fmtSo(HB.congMin)} điểm) được chọn: nhận ${fmtSo(HB.cong)} điểm cống hiến và danh hiệu (Hộ Bang) ${HB.ngay} ngày.`);
@@ -4893,7 +4274,7 @@ function teDanMo() {
       (Array.isArray(T.ruBan) && T.ruBan.length ? `Đang chờ: ${T.ruBan.map((x) => `<color=yellow>${bhTenNpc(x.ten)}<color> (còn ${x.con | 0} ngày)`).join(", ")}` : "Hiện chưa có người mới nào đang chờ."));
     const duaCap = () => { const d = T.duaCap || {}, ds = (c) => (Array.isArray(d[c]) && d[c].length ? d[c].map((x) => `<color=yellow>${bhTenNpc(x)}<color>`).join(", ") : "chưa có"); return xem(`Ba bang hội đầu tiên lên đẳng cấp kiến thiết 2 và 4 được ghi danh (phần thưởng lệnh gọi Boss mở ở đợt sau).<enter>Cấp 2: ${ds("2")}<enter>Cấp 4: ${ds("4")}`); };
     const dd = T.dd ? "<color=green>Hôm nay đã nhận thưởng điểm danh.<color>" : T.ly ? `<color=red>${bhTenNpc(T.ly)}<color>` : `Hôm nay chưa nhận thưởng: <color=yellow>${fmtSo(T.cong)}<color> điểm cống hiến.`;
-    NPCD.choose("msgsel", "InfoText", noi(`${ten}: Tìm ta có việc gì? Nói mau.<enter>${dd}<enter>Cống hiến cá nhân: <color=yellow>${fmtSo(t.cong || 0)}<color>`), [
+    NPCD.choose("msgsel", "InfoText", noi(`${ten}: Ngươi tìm ta có việc gì?<enter>${dd}<enter>Cống hiến cá nhân: <color=yellow>${fmtSo(t.cong || 0)}<color>`), [
       ["Nhận phần thưởng điểm cống hiến mỗi ngày", () => lam({ viec: "diemDanh" })],
       ["Phần thưởng mục tiêu tuần cá nhân", () => lam({ viec: "mtLinh" })],
       ...(quan ? [["Thiết lập độ khó mục tiêu tuần", doKho], ["Phần thưởng mục tiêu tuần bang hội", () => lam({ viec: "mtBang" })]] : []),
@@ -4907,13 +4288,13 @@ function leVatMo() {
   bhCanXem((B) => {
     const ten = "Tổng quản Lễ phẩm phường", noi = (t) => richText(t, hero.name, ten), lai = () => leVatMo(), LV = B.leVat, x = (B.tp || {}).leVat;
     if (!B.tp) return NPCD.talk([noi(`${ten}: Đợt sau mới mở`)], 0, null); // máy chủ đợt 1
-    if (!LV || !x) return NPCD.talk([noi(`${ten}: Bổn bang chưa lập Khu Lễ vật`)], 0, null);
-    if (!x.mo) return NPCD.talk([noi(`${ten}: Bang hội chưa xây tác phường này — muốn dùng thì tìm bang chủ hoặc trưởng lão mà khai mở.`)], 0, null); // ws SVR_CheckUse (đang đóng cửa)
+    if (!LV || !x) return NPCD.talk([noi(`${ten}: Bổn bang chưa thành lập Khu Lễ vật`)], 0, null);
+    if (!x.mo) return NPCD.talk([noi(`${ten}: Bang hội ta chưa xây dựng tác phường này, muốn sử dụng phải đi tìm bang chủ hoặc trưởng lão khai mở.`)], 0, null); // ws SVR_CheckUse (đang đóng cửa)
     if (B.phi && B.phi.dung) return NPCD.talk([noi(`${ten}: Tác Phường đang tạm ngừng hoạt động.`)], 0, null);
     const hb = LV.hb || {}, lam = (b) => bhViecNpc(b, ten, lai);
     const nhan = () => {
-      if ((hb.con | 0) <= 0) return NPCD.talk([noi(`${ten}: Hôm nay lễ phẩm phát xong rồi. Mai hãy tới.`)], 0, lai);
-      NPCD.choose("msgsel", "InfoText", noi(`${ten}: Đổi 1 hồng bao tốn <color=yellow>${fmtSo(hb.gia || 0)}<color> điểm cống hiến. Đổi không?`), [["Được.", () => lam({ viec: "hongBao" })], ["Không muốn", lai]]);
+      if ((hb.con | 0) <= 0) return NPCD.talk([noi(`${ten}: Thật đáng tiếc, hôm nay lễ phẩm đã phát xong, ngày mai hãy đến vậy!`)], 0, lai);
+      NPCD.choose("msgsel", "InfoText", noi(`${ten}: Cần sử dụng <color=yellow>${fmtSo(hb.gia || 0)}<color> điểm cống hiến để đổi lấy 1 hồng bao`), [["Được.", () => lam({ viec: "hongBao" })], ["Không muốn", lai]]);
     };
     const MOI = 6;
     const tang = (trang = 0) => {
@@ -4951,14 +4332,14 @@ function khuLam(b, im) {
     if (j.nv || j.tui) applyServer(j);
     if ("khu" in j) khuDl = j.khu || null; // thành viên: KhuXem; không phải thành viên: null
     return j;
-  }).catch((e) => { if (e.ma !== "het-phien" && !e.boQua && !im) P.hud.msg(e.message); return { loi: e.message || "Không làm được đâu.", ma: e.ma, boQua: !!e.boQua }; });
+  }).catch((e) => { if (e.ma !== "het-phien" && !e.boQua && !im) P.hud.msg(e.message); return { loi: e.message || "Không làm được", ma: e.ma, boQua: !!e.boQua }; });
 }
 // "Vào bang này" (khung Bang phái) / Trợ Thủ về "nhà" là bãi bang (xeToi): máy chủ xét (thành viên, bang có khu, chỗ đang đứng — HOP-DONG-DOT-4 2.1) rồi trả di
 function khuVao() {
   if (!hero || !world) return;
-  if (zoneLoad) return P.hud.msg("Đang chuyển bản đồ — tải xong rồi bấm lại.");
-  if (world.player.hp <= 0) return P.hud.msg("Đang trọng thương — không đi được đâu. Nằm yên đấy.");
-  if (world.zone.bang) return P.hud.msg("Đang ở khu vực bang hội — muốn rời thì nói chuyện với Xa phu");
+  if (zoneLoad) return P.hud.msg("Đang chuyển bản đồ — tải xong rồi bấm lại");
+  if (world.player.hp <= 0) return P.hud.msg("Đang trọng thương — không đi được");
+  if (world.zone.bang) return P.hud.msg("Đang ở khu vực bang hội — muốn rời hãy nói chuyện với Xa phu");
   return khuLam({ viec: "vao" }).then((j) => {
     if (!j || j.loi) return;
     for (const t of j.tin || []) P.hud.msg(t);
@@ -4997,8 +4378,8 @@ function khuNpc(n) {
   const loai = v.startsWith("tongQuan:") ? v.slice(9) : v.startsWith("nha:") ? v.slice(4) : null; // nhà = Tổng quản cùng loại (client building[] dùng script zongguan)
   if (loai === "lePham") return leVatMo(); // Khu Lễ vật -> Tổng quản Lễ phẩm phường (đợt 2)
   if (loai) return NPCD.talk([noi(KHU_TQ[loai] || n.name, "Tác phường này đợt sau mới mở")], 0, null); // đợt 3 gắn 6 tác phường còn lại
-  if (v === "cot") return NPCD.talk([noi("Cột biểu tượng bang", "Kỹ năng bang hội chưa mở, không dùng được Cột biểu tượng. Báo cho cấp lãnh đạo bang mà khai mở kỹ năng.")], 0, null); // đợt 3: đặc kỹ
-  if (v === "cot:thanh") return NPCD.talk([noi("Cột biểu tượng thành thị", "Bang hội quí bang chưa mở kỹ năng thành thị, không dùng được Cột biểu tượng. Báo cho cấp lãnh đạo bang, tại trang chức năng khai mở kỹ năng thành thị.")], 0, null);
+  if (v === "cot") return NPCD.talk([noi("Cột biểu tượng bang", "Kỹ năng bang hội chưa mở, không thể sử dụng Cột biểu tượng, hãy báo cho cấp lãnh đạo bang khai mở kỹ năng")], 0, null); // đợt 3: đặc kỹ
+  if (v === "cot:thanh") return NPCD.talk([noi("Cột biểu tượng thành thị", "Bang hội quí bang chưa mở kỹ năng thành thị, không thể sử dụng Cột biểu tượng. Hãy thông báo đến cấp lãnh đạo bang, tại trang chức năng có thể khai mở kỹ năng thành thị.")], 0, null);
   NPCD.talk([noi(n.name, "Đợt sau mới mở")], 0, null);
 }
 // Xa phu khu (client tong_chefu.lua): "Những nơi đã đi qua" = bãi luyện công (miễn phí như Xa phu thành — xaPhuFn WayPointFun); "Những thành thị đã đi qua" = Ba Lăng huyện /
@@ -5007,11 +4388,11 @@ function khuXaPhuMo(n) {
   if (!NPCD || !hero) return;
   const noi = (t) => richText(t, hero.name, n.name), X = (khuDl && khuDl.xaPhu) || (luat().khuBang || {}).xaPhu || { gia: 800, den: [] }, gia = X.gia ?? 800;
   const den = (X.den || []).map((d) => (typeof d === "number" ? { z: d, n: (P.maps.zones.find((z) => z.id === d) || {}).n || "" } : d)).filter((d) => d && d.n);
-  NPCD.choose("msgsel", "InfoText", noi("Xa phu: Ngươi muốn đi đâu? Nói mau."), [
+  NPCD.choose("msgsel", "InfoText", noi("Xa phu: Đại hiệp muốn đi đâu?"), [
     ["Những nơi đã đi qua", () => xeHien(xaPhuFn("WayPointFun"), n)],
-    ["Những thành thị đã đi qua", () => NPCD.choose("msgsel", "InfoText", noi("Ngươi muốn đi đâu: "),
-      [...den.map((d) => [gia > 0 ? `${d.n} [${fmtMoney(gia)}]` : d.n, () => khuXaPhu(d.z)]), ["Đâu cũng không đi!", null]])],
-    ["Đâu cũng không đi!", null]]);
+    ["Những thành thị đã đi qua", () => NPCD.choose("msgsel", "InfoText", noi("Đại hiệp muốn đi đâu: "),
+      [...den.map((d) => [gia > 0 ? `${d.n} [${fmtMoney(gia)}]` : d.n, () => khuXaPhu(d.z)]), ["Đâu cũng không muốn đi!", null]])],
+    ["Đâu cũng không muốn đi!", null]]);
 }
 // hiện kết quả xaPhuFn ({ text, opts } | { close } | Promise) ở khung tự dựng (Xa phu khu): lựa chọn dạng chuỗi (vd "BanBai:225") đổi thành hàm — NPCD.show cần NPC đang mở
 function xeHien(r, n) {
@@ -5042,7 +4423,7 @@ function khuChonMau() {
   khuLam({ viec: "xem" }).then((j) => {
     if (!j || j.loi) return;
     const K = j.khu;
-    if (!K) return P.hud.msg(j.ly || "Ngươi chưa thuộc bang hội nào cả!");
+    if (!K) return P.hud.msg(j.ly || "Bạn hiện giờ không thuộc bang hội nào!");
     if (!K.chonDuoc) return GW.bao(K.lyChon || "Chưa chọn được lãnh địa");
     // khung hỏi ngắt dòng giữa chữ (như client) -> tự xuống dòng, mỗi dòng ≤ ~50 ký tự
     const chon = (m) => GW.hoi(`Ngươi xác định muốn chọn <color=yellow>${bhTenNpc(m.ten || m.n)}<color><enter>làm khu vực bang hội của bổn bang?<enter>Chỉ chọn được 1 lần — muốn đổi phải nhờ quản trị.`, "Xác nhận", "Hủy bỏ").then((ok) => {
@@ -5053,7 +4434,7 @@ function khuChonMau() {
         for (const t of x.tin || []) P.hud.msg(t);
       });
     });
-    NPCD.choose("msgsel", "InfoText", richText("Chọn khu vực muốn xây dựng", hero.name), [...(K.mau || []).map((m) => [bhTenNpc(m.ten || m.n), () => chon(m)]), ["Hủy bỏ", null]]);
+    NPCD.choose("msgsel", "InfoText", richText("Hãy lựa chọn khu vực muốn xây dựng", hero.name), [...(K.mau || []).map((m) => [bhTenNpc(m.ten || m.n), () => chon(m)]), ["Hủy bỏ", null]]);
   });
 }
 // "Thiết lập khu vực" (Chức năng → trang 2): xem khu vực của bổn bang — máy chủ này không mở cấm địa / tham quan (chỉ thành viên vào)
@@ -5062,7 +4443,7 @@ function khuThietLap() {
   khuLam({ viec: "xem" }).then((j) => {
     if (!j || j.loi) return;
     const K = j.khu;
-    if (!K) return GW.bao(j.ly || "Ngươi chưa thuộc bang hội nào cả!");
+    if (!K) return GW.bao(j.ly || "Bạn hiện giờ không thuộc bang hội nào!");
     const L = K.lanhDia, Y = (t) => `<color=yellow>${bhTenNpc(t)}<color>`;
     // khung báo ngắt dòng giữa chữ (như client) -> mỗi dòng ≤ ~50 ký tự
     GW.bao([`Khu vực của bổn bang: ${K.z ? Y(K.tenKhu || K.z) : `<color=red>chưa có<color><enter>${bhTenNpc(K.ly || "")}`}`,
@@ -5096,7 +4477,7 @@ function bhTroGiup(n, i) {
       loai: { vuotAi: { ten: "Vượt Ải", can: [1500, 2500], thuong: [400, 720] }, tongKim: { ten: "Tống Kim", can: [300, 500], thuong: [425, 765] }, satThu: { ten: "Sát thủ", can: [150, 250], thuong: [375, 675] }, ...((B0.mucTieu || {}).loai || {}) } } };
   const khao = `${L.khaoNgay} ngày phải có ${L.khaoNguoi ? `ít nhất <color=yellow>${L.khaoNguoi}<color>` : "đủ số"} người chơi khác nhau gia nhập (khác chủ tài khoản${L.khaoIp ? ", khác mạng" : ""} — nhiều nhân vật của một người chỉ tính một)`; // khaoIp 0: máy chủ không gộp theo IP
   const TRANG = {
-    33: "Đủ các điều kiện bên dưới thì tới gặp ta (ở Ba Lăng huyện hoặc Biện Kinh) mà lập bang hội." + [`Không thuộc bang hội nào (rời bang phải chờ đủ ${L.cho} giờ)`,
+    33: "Sau khi hội đủ các điều kiện bên dưới, ngươi có thể đến gặp ta (ở Ba Lăng huyện hoặc Biện Kinh) để thành lập bang hội." + [`Không thuộc bang hội nào (rời bang phải chờ đủ ${L.cho} giờ)`,
       `Đẳng cấp <color=yellow>${L.capLap}<color> trở lên`,
       L.tsLap ? `Lực thống soái <color=yellow>${L.tsLap}<color> trở lên (lên khi làm đội trưởng dẫn đội có người chơi khác cùng đánh quái)` : L.tsLap === 0 ? "" : "Lực thống soái đạt yêu cầu của máy chủ (nếu có)",
       "Tín vật bang chủ — chiến lợi phẩm Tống Kim: Nhạc Vương Kiếm (100 Nhạc Vương Hồn Thạch đổi được 1 thanh ở Quân Nhu quan Tống Kim; hoặc mua Nhạc Vương Kiếm lễ bao ở Kỳ Trân Các mở ra để nhận)",
@@ -5110,12 +4491,12 @@ function bhTroGiup(n, i) {
       `<enter>4. <color=yellow>Cống hiến dự trữ<color>: ${Math.round(D2.chia.duTru * 100)}% giá trị hoạt động của thành viên; bang chủ / trưởng lão được giao quyền phát cho thành viên (mỗi người tối đa ${fmtSo(D2.phatDu.nguoiTuan)} điểm mỗi tuần).`,
     37: `Ngươi có thể thông qua phương thức tiền thưởng để phân chia quỹ cho các thành viên bang hội: bang chủ (hoặc trưởng lão được giao quyền Ngân quỹ) phát ngân quỹ cho 3 cấp bậc trưởng lão, đội trưởng và bang chúng — mỗi người mỗi lần tối đa ${fmtSo(D2.phatQuy.moiNguoi)} vạn, mỗi người nhận tối đa ${fmtSo(D2.phatQuy.nguoiTuan)} vạn mỗi tuần, cả bang phát tối đa ${fmtSo(D2.phatQuy.tuan)} vạn mỗi tuần. Người nhận phải vào bang đủ ${D2.phatQuy.vaoNgay} ngày và là người khác với người phát. Cần mật khẩu cấp 2.` +
       `<enter>Cống hiến dự trữ cũng phát được cho thành viên đang trên mạng theo chức vụ, hoặc cho từng người (mỗi lần tối đa ${fmtSo(D2.phatDu.toiDaLan)} điểm, không phát cho chính mình).`,
-    38: "Muốn liên minh thì liên kết với các bang hội khác mà lập liên minh: mỗi liên minh cần một bang hội minh chủ, ít nhất một bang hội thành viên, không vượt quá 7 bang hội thành viên." + sau,
+    38: "Ngươi cũng có thể liên kết với các bang hội khác lập thành liên minh bang hội, trong mỗi liên minh cần phải có một bang hội minh chủ, có ít nhất một bang hội thành viên, và không vượt quá 7 bang hội thành viên." + sau,
     39: `Mục tiêu bang hội hàng tuần: mỗi thứ Hai, bang hội đã qua khảo nghiệm nhận 1 mục tiêu ngẫu nhiên. Điểm cống hiến thành viên kiếm từ đúng hoạt động đó được cộng vào mục tiêu; cả bang đạt khi tổng ≥ ${Math.round(D2.mucTieu.phanBang * 100)}% × số người × mức mỗi người. Tuần sau tới Tế Đàn lĩnh thưởng: mỗi người đủ phần mình (vào bang trước tuần đó) nhận điểm cống hiến + kinh nghiệm; bang chủ / trưởng lão được giao quyền lĩnh ngân sách chiến bị cho bang. Độ khó cấp 1 / 2 đặt ở Tế Đàn, có tác dụng từ tuần sau.` +
       D2.mucTieu.ds.map((k) => { const x = D2.mucTieu.loai[k]; return x ? `<enter>${x.ten}: mỗi người ${(x.can || []).map(fmtSo).join(" / ")} điểm — thưởng ${(x.thuong || []).map(fmtSo).join(" / ")} điểm cống hiến` : ""; }).join(""),
-    40: !L.coKhao ? "Máy chủ này không có kỳ khảo nghiệm — lập xong là bang hội chính thức. Bang chủ chỉ tự giải tán được khi bang chỉ còn mình bang chủ (không trả Nhạc Vương Kiếm, tiền lập bang không trả); giải tán xong 30 phút sau mới lập / vào bang khác." : `Bang hội mới lập sẽ vào kỳ khảo nghiệm: trong ${khao}. Hết hạn mà chưa đủ thì bang hội giải tán, Nhạc Vương Kiếm trả lại cho người lập (tiền lập bang không trả lại). Anh em trong bang phải đoàn kết với nhau.`,
+    40: !L.coKhao ? "Máy chủ này không có kỳ khảo nghiệm — lập xong là bang hội chính thức. Bang chủ chỉ tự giải tán được khi bang chỉ còn mình bang chủ (không trả Nhạc Vương Kiếm, tiền lập bang không trả); giải tán xong 30 phút sau mới lập / vào bang khác." : `Bang hội mới lập sẽ vào kỳ khảo nghiệm: trong ${khao}. Hết hạn mà chưa đủ thì bang hội giải tán, Nhạc Vương Kiếm trả lại cho người lập (tiền lập bang không trả lại). Hãy tạo tình đoàn kết giữa các anh em trong bang.`,
   };
-  if (i === 32) return NPCD.choose("msgsel", "InfoText", noi("Ân oán giang hồ ngươi trải qua cũng nhiều rồi. Có một đám huynh đệ tỷ muội đồng cam cộng khổ chưa? Muốn lãnh đạo họ, lập môn phái Vạn Thế Bất Diệt, đoạt bảy thành trì, cùng nhau hưởng vinh hoa phú quý không? Vậy thì lập bang hội riêng đi, viết ân oán tình thù của ngươi vào đó."),
+  if (i === 32) return NPCD.choose("msgsel", "InfoText", noi("Đã trải qua biết bao nhiêu ân oán giang hồ, ngươi có phải là đã có một đám huynh đệ tỷ muội đồng cam cộng khổ? Ngươi có muốn lãnh đạo họ, cùng nhau tạo ra một môn võ công Vạn Thế Bất Diệt, cướp đoạt quyền sở hữu bảy thành trì, để cho họ có thể cùng nhau hưởng vinh hoa phú quý. Vậy thì hãy lập ra bang hội riêng cho mình, viết vào đó các ân oán tình thù, nhi nữ tình trường, cướp thuyền, đoạt thành, cướp boss~"),
     [["Thành lập bang hội", 33], ["Khu vực bang hội", 34], ["kết cấu tổ chức", 35], ["quỹ của bang hội", 36], ["lợi nhuận của bang hội", 37], ["Liên minh bang hội", 38], ["Mục tiêu bang hội hàng tuần", 39], ["bang hội giải tán", 40]]
       .map(([t, k]) => [t, () => bhTroGiup(n, k)]).concat([["Kết thúc đối thoại", null]]));
   NPCD.choose("msgsel", "InfoText", noi(TRANG[i] || ""), [["Trở về", () => bhTroGiup(n, 32)], ["Kết thúc đối thoại", null]]);
@@ -5126,7 +4507,7 @@ function bhTroGiup(n, i) {
 // kiểm lại: bang-hoi.js lap); thuong = đi đường của người chơi
 function bhLapNpc(n, thuong) {
   const noi = (t) => richText(t, hero.name, n.name), L = bhLuat();
-  if (bhMinhCur) return NPCD.talk([noi("Đã ở bang hội rồi thì đừng hòng lập thêm bang khác! Muốn lập bang mới thì rời bang trước (bang chủ phải chuyển vị trước).")], 0, null);
+  if (bhMinhCur) return NPCD.talk([noi("Thành viên bang hội không thể lập thêm một bang hội khác! Muốn lập bang mới thì phải rời bang trước (bang chủ phải chuyển vị trước).")], 0, null);
   if (!thuong && Net.me && Net.me.admin) return NPCD.choose("msgsel", "InfoText", noi("Quản trị có thể lập bang hội <color=yellow>không cần điều kiện<color>: không cần cấp, thống soái, Nhạc Vương Kiếm, tiền — không nộp gì; bang chính thức thành lập ngay, không có thời kỳ khảo nghiệm."), [
     ["Lập bang hội (quản trị)", () => (KAT ? KAT.dam("Lập bang hội không cần điều kiện cần mở khóa an toàn") : Promise.resolve(true)).then((ok) => { if (ok && GW) GW.moTaoBang((j) => bhChucMung(n, j), 1); })],
     ["Lập như người chơi", () => bhLapNpc(n, 1)],
@@ -5135,30 +4516,30 @@ function bhLapNpc(n, thuong) {
     : `trong ${L.khaoNgay} ngày phải tìm ${L.khaoNguoi ? `ít nhất ${L.khaoNguoi}` : "đủ"} người cùng chí hướng gia nhập, nếu không cũng chẳng có cách nào. ${L.khaoNgay} ngày đó có thể gọi là 'Thời kỳ khảo nghiệm'.`;
   const duNguoi = !L.coKhao ? "" : `Sau khi bang hội của ngươi được ${L.khaoNguoi ? `ít nhất ${L.khaoNguoi}` : "đủ"} người chơi khác nhau, trên giang hồ sẽ thừa nhận bang hội này. Nếu sau ${L.khaoNgay} ngày vẫn chưa đủ thì bang hội sẽ giải tán, Nhạc Vương kiếm trả lại cho ngươi.`;
   if (!(hero.bag || []).some((x) => x && x.k === "qk:195")) {
-    const veLap = () => NPCD.talk(["Hỏi lập bang hội cần điều kiện gì à? Nghe cho kỹ đây!",
+    const veLap = () => NPCD.talk(["Ngươi hỏi lập bang hội cần có những điều kiện gì? Để từ từ ta giải thích cho nghe!",
       `Phải là người không ở trong bất cứ bang hội nào, đẳng cấp ${L.capLap} trở lên${L.tsLap ? `, lực thống soái thấp nhất ${L.tsLap} điểm` : ""}!`,
-      "Đủ yêu cầu rồi thì ra chiến trường Tống Kim mà lấy Nhạc Vương kiếm (100 Nhạc Vương Hồn Thạch đổi ở Quân Nhu quan, hoặc mở Nhạc Vương Kiếm lễ bao mua ở Kỳ Trân Các) làm tín vật bang chủ, rồi tới gặp ta mà lập bang.",
+      "Sau khi hội đủ những yêu cầu trên, ngươi có thể tham gia chiến trường Tống Kim lấy được cây Nhạc Vương kiếm (100 Nhạc Vương Hồn Thạch đổi ở Quân Nhu quan, hoặc mở Nhạc Vương Kiếm lễ bao mua ở Kỳ Trân Các) để làm tín vật bang chủ, sau đó đến gặp ta để lập bang hội",
       "Trước tiên ngươi phải có năng lực, " + khao, duNguoi,
-      `Cuối cùng: lập bang phái cần số vốn lớn — ${L.tien} vạn lượng. Không đủ tiền thì đừng tới.`].filter(Boolean).map(noi), 0, null);
-    return NPCD.choose("msgsel", "InfoText", noi("Có chuyện gì? Nói mau."), [["Hỏi về việc thành lập bang hội", veLap], ["Không có việc gì", null]]);
+      `Cuối cùng! Để lập được bang phái thì cần phải có số vốn lớn — ${L.tien} vạn lượng. Hãy nỗ lực đạt được mục tiêu nhé!`].filter(Boolean).map(noi), 0, null);
+    return NPCD.choose("msgsel", "InfoText", noi("Ngươi có chuyện gì không vậy?"), [["Hỏi về việc thành lập bang hội", veLap], ["Không có việc gì", null]]);
   }
   NPCD.talk(["Cho hỏi ta làm sao có thể giống như ngài, lập bang phái và làm bang chủ?", "Trước tiên ngươi phải có năng lực, " + khao, duNguoi,
     "Sau khi ngươi có đủ năng lực lãnh đạo và uy tín giang hồ, thì tìm một vật phẩm đặc biệt để làm tín vật của chưởng môn. Ví dụ như tham gia Tống Kim lấy được Nhạc Vương kiếm",
-    "Nhạc Vương kiếm? Ngài nói là cây kiếm này phải không?", "Có nó thật à! Không sai! Tuổi trẻ mà khá đấy!"].filter(Boolean).map(noi), 0, () => {
+    "Nhạc Vương kiếm? Ngài nói là cây kiếm này phải không?", "Hoá ra ngươi đã có nó! Không sai! Quả là tuổi trẻ tài cao!"].filter(Boolean).map(noi), 0, () => {
     NPCD.choose("msgsel", "InfoText", noi(`Bây giờ chỉ cần ngươi có thêm số vốn lớn là được, có thể là ${L.tien} vạn lượng`), [
       [`Không thành vấn đề, ta đã có đủ ${L.tien} vạn lượng rồi.`, () => {
-        if (L.coTien && (hero.gold || 0) < L.tien * 10000) return NPCD.talk([noi("Tiền còn chưa đủ mà đòi lập bang? Đủ tiền rồi hãy tới tìm ta.")], 0, null);
+        if (L.coTien && (hero.gold || 0) < L.tien * 10000) return NPCD.talk([noi("Dường như ngươi không có đủ tiền, như thế không ổn, đợi khi ngươi có đủ tiền thì đến tìm ta.")], 0, null);
         if (GW) GW.moTaoBang((j) => bhChucMung(n, j));
       }],
-      ["Sao nhiều thế? ít lại một chút được không?", () => NPCD.talk([noi("Duy trì bang hội tốn nhiều tiền lắm. Còn đứng đây trả giá thì đừng hòng lập được bang.")], 0, null)]]);
+      ["Sao nhiều thế? ít lại một chút được không?", () => NPCD.talk([noi("Để duy trì bang hội hoạt động bình thường thì mất rất nhiều tiền, nếu ngươi còn ở đây trả giá thì ta e bang hội sẽ khó thành lập")], 0, null)]]);
   });
 }
 // lập xong (after_tong.lua — 3 câu chúc mừng; số người khảo nghiệm lấy ở bang vừa lập)
 function bhChucMung(n, j) {
   if (!NPCD || !hero) return;
   const L = bhLuat(), k = j && j.bh && j.bh.khao, can = (k && k.can) || L.khaoNguoi, noi = (t) => richText(t, hero.name, n.name);
-  NPCD.talk(["Lập bang hội xong rồi. Hoài bão của ngươi thì tự mà thực hiện đi!",
-    !k ? "Bổn bang đã được giang hồ thừa nhận — mau chiêu mộ huynh đệ cùng chí hướng đi!" : `Nhưng cũng cần nhắc thêm một chút: Ngươi phải có năng lực lãnh đạo và uy tín giang hồ. Trong vòng ${L.khaoNgay} ngày phải tìm được ${can ? can + " người" : "đủ người"} cùng chí hướng giúp đỡ. Nếu không trên giang hồ sẽ không thừa nhận bang hội của ngươi. Thời hạn ${L.khaoNgay} ngày có thể xem là 'Thời kỳ khảo nghiệm'`,
+  NPCD.talk(["Chúc mừng hiệp khách thành lập bang hội, hãy thực hiện hoài bão của bản thân đi!",
+    !k ? "Bổn bang đã được giang hồ thừa nhận — hãy mau chiêu mộ huynh đệ cùng chí hướng!" : `Nhưng cũng cần nhắc thêm một chút: Ngươi phải có năng lực lãnh đạo và uy tín giang hồ. Trong vòng ${L.khaoNgay} ngày phải tìm được ${can ? can + " người" : "đủ người"} cùng chí hướng giúp đỡ. Nếu không trên giang hồ sẽ không thừa nhận bang hội của ngươi. Thời hạn ${L.khaoNgay} ngày có thể xem là 'Thời kỳ khảo nghiệm'`,
     "Mở khung Bang phái (nút Bang phái ở thanh dưới) để viết tin chiêu mộ, duyệt đơn xin gia nhập; mời người vào bang: Ctrl + chuột phải vào người chơi (điện thoại: giữ lâu) → Mời vào bang."].map(noi), 0, null);
 }
 // xem trang bị người chơi ở gần (anh 03/11 "thêm tính năng xem trang bị người ở gần" — may-chu/api.js xemDo: cùng bãi + cùng bản): khung Trang bị
@@ -5171,10 +4552,10 @@ function xemTrangBi(ten) {
   Net.xemDo(hero.slot | 0, ten).then((j) => GW.soiDo(j.nv, them)).catch((e) => { if (e.ma !== "het-phien") P.hud.msg(e.message); });
 }
 // ---------- chợ trời (anh 02/11 — may-chu/cho-troi.js, src/game/chotroi.js: sạp Rao bán kiểu client + bảng Chợ Trời) ----------
-// Sạp đang mở ở bãi (nhịp gửi khi đổi — choV): chủ sạp đứng đúng chỗ sạp (≤ SAP_GAN) -> bảng hiệu trên đầu chủ (World.bangHieu); chủ vắng (đi luyện
-// công, thoát game, đứng dậy đi chỗ khác) -> NPC trông sạp ở chỗ đó, bảng hiệu trên đầu NPC — không bao giờ 2 người giống nhau. Hình NPC: 1 trong 2
-// hình bán hàng ĐỨNG của client (máy chủ bốc s.hinh lúc mở sạp, mọi máy cùng 1 hình; hinh=2 cũ — hình ngồi chiếu — map về hình đứng, 01/12/2026)
-const SAP_HINH = ["passerby063_3", "passerby072_2", "passerby072_2"]; // thảm hàng · bàn hàng · (hinh 2 cũ: ngồi chiếu -> bàn hàng)
+// Sạp đang mở ở bãi (nhịp gửi khi đổi — choV): chủ sạp ngồi đúng chỗ sạp (≤ SAP_GAN) -> bảng hiệu trên đầu chủ (World.bangHieu); chủ vắng (đi luyện
+// công, thoát game, đứng dậy đi chỗ khác) -> NPC trông sạp ở chỗ đó, bảng hiệu trên đầu NPC — không bao giờ 2 người giống nhau. Hình NPC: 1 trong 3
+// hình bán hàng của client (anh: "1-2-3 random, không nhất thiết giống nhau" — máy chủ bốc s.hinh lúc mở sạp, mọi máy cùng 1 hình)
+const SAP_HINH = ["passerby063_3", "passerby072_2", "passerby074_4"]; // thảm hàng · bàn hàng · ngồi chiếu
 // câu báo người bán (lúc vắng mặt, máy chủ giữ trong nhân vật — nhịp đầu tiên sau khi vào game có thể tới trước khi khung chat dựng xong): chờ khung chat
 function baoChoTin(t, lan = 0) { if (P.hud.el) P.hud.msg(t, MAU_TIN.tien); else if (lan < 60) setTimeout(() => baoChoTin(t, lan + 1), 500); }
 const SAP_GAN = 40;
@@ -5191,11 +4572,11 @@ function choLam(b) {
 // nút Rao bán (ô đánh dấu của Hành trang): mở sạp ở chỗ đang đứng rồi ngồi xuống / đóng sạp. Như client: đang cưỡi ngựa không bày bán được
 function moSap(on) {
   const w = world; if (!w || !hero) return Promise.resolve(null);
-  if (on && w.riding()) { P.hud.msg("Đang cưỡi ngựa hoặc đang giao dịch với tổ đội thì đừng bày bán!"); return Promise.resolve(null); }
-  if (on && w.zone.bang) { P.hud.msg("Khu vực bang hội cấm bày bán — tới thôn / thành mà bán."); return Promise.resolve(null); } // đợt 4: sạp theo mã bãi — chung mọi bản bang
-  if (on && laLd(w.zone)) { P.hud.msg("Trong lôi đài cấm bày bán — tới thôn / thành mà bán."); return Promise.resolve(null); } // lôi đài (anh 15/11)
+  if (on && w.riding()) { P.hud.msg("Trong lúc cỡi ngựa hoặc đang giao dịch với tổ đội không thể sắp đặt!"); return Promise.resolve(null); }
+  if (on && w.zone.bang) { P.hud.msg("Khu vực bang hội không được bày bán — hãy tới thôn / thành"); return Promise.resolve(null); } // đợt 4: sạp theo mã bãi — chung mọi bản bang
+  if (on && laLd(w.zone)) { P.hud.msg("Trong lôi đài không được bày bán — hãy tới thôn / thành"); return Promise.resolve(null); } // lôi đài (anh 15/11)
   const p = w.player;
-  if (on && npcSat(w, p.x, p.y, SAP_CACH).length) { P.hud.msg("Chỗ này sát NPC quá — dời ra xa một chút rồi bày bán."); return Promise.resolve(null); }
+  if (on && npcSat(w, p.x, p.y, SAP_CACH).length) { P.hud.msg("Chỗ này sát NPC — dời ra xa một chút rồi bày bán"); return Promise.resolve(null); }
   return choLam({ viec: "mo", on: on ? 1 : 0, bai: w.zone.id, x: Math.round(p.x), y: Math.round(p.y) }).then((j) => {
     if (j && on && world === w) { p.path = null; p.goal = null; w.sit(true); }
     if (j) { choV.v = 0; sapLuc = 0; } // danh sách sạp của bãi: hỏi lại ở nhịp kế tiếp
@@ -5241,8 +4622,7 @@ function sapDat(w, x, y) {
   }
   return [x, y];
 }
-// chủ sạp đang ngồi HOẶC ĐỨNG đúng chỗ sạp: bảng hiệu trên đầu chủ, không có NPC trông sạp
-// (A4, mục 2: bot đứng trông sạp — act "stand" cũng tính là chủ đang trông sạp)
+// chủ sạp đang ngồi đúng chỗ sạp: bảng hiệu trên đầu chủ, không có NPC trông sạp
 function sapTick(ngay) {
   const w = world, t = performance.now();
   if (!w || !w.sapDs || (!ngay && t - sapLuc < 300)) return;
@@ -5250,7 +4630,7 @@ function sapTick(ngay) {
   const bang = new Map(), giu = new Set();
   for (const s of w.sapDs) {
     const minh = s.ten === hero.name, chu = minh ? w.player : w.others.get(s.ten);
-    if (chu && (minh ? chu.sit : (chu.act === "sit" || chu.act === "stand")) && ldist(chu.x, chu.y, s.x, s.y) <= SAP_GAN) { bang.set(s.ten, s.qc); continue; }
+    if (chu && (minh ? chu.sit : chu.act === "sit") && ldist(chu.x, chu.y, s.x, s.y) <= SAP_GAN) { bang.set(s.ten, s.qc); continue; }
     giu.add(s.k);
     let n = w.npcs.find((q) => q.sap === s.k);
     if (!n) { n = { t: Math.random() * 2, dir: 4, kind: "npc", role: "talk", sap: s.k, type: SAP_HINH[(s.hinh | 0) % SAP_HINH.length], x: s.x, y: s.y }; w.npcs.push(n); P.npc.ensure(n.type, "stand1").catch(() => {}); }
@@ -5303,7 +4683,7 @@ const dev = new DevTool({
   // đổi phái thử võ công: danh sách chiêu đang hiện + làm mới / mở bảng Võ công (cửa sổ dựng khi vào game)
   skillList: () => (GW ? GW._skillList(hero) : []), refreshWin: () => GW && GW.refresh(true), openSkills: () => GW && (P.win.get("skills").show(), GW.refresh(true)),
   // ủy thác (thẻ Ủy thác): b = { gio, bai, boCap } -> máy chủ cày thay ngay (bảng tổng kết như lúc vào lại game); { xem: 1 } = trạng thái
-  uyThac: (b) => Net.devUyThac(hero.slot | 0, b).then((j) => { applyServer(j); if (j.uyThac) baoUyThac(j.uyThac); else if (!b.xem) P.hud.msg("Không ủy thác được (bãi không còn / chưa đủ cấp / hết giờ trong ngày)."); return j.trangThai; }),
+  uyThac: (b) => Net.devUyThac(hero.slot | 0, b).then((j) => { applyServer(j); if (j.uyThac) baoUyThac(j.uyThac); else if (!b.xem) P.hud.msg("Không ủy thác được (bãi không còn / chưa đủ cấp / hết giờ trong ngày)"); return j.trangThai; }),
   farmZones: () => P.maps.zones.filter((z) => FARM_KINDS.has(z.kind) && !z.chiThuyen),
   // thẻ Phong Lăng Độ / Dã Tẩu (anh 27/10): hd "pld" | "dt" -> máy chủ (tài khoản quản trị) rồi xử lý như hội thoại NPC; trả trạng thái (dev)
   hoatDong: (hd, b) => Net.devHoatDong(hero.slot | 0, { hd, ...b }).then((j) => (hd === "dt" ? xuLyDaTau(j) : hd === "st" ? xuLySatThu(j) : hd === "va" ? xuLyVa(j) : hd === "vd" ? (ViemDe.xuLy(j), j)
@@ -5340,7 +4720,6 @@ const qt = new QuanTri({
   khoa: (viec) => (KAT ? KAT.dam(viec) : Promise.resolve(true)), doiMk1: () => KAT && KAT.doiMk1(),
   khoaLai: (ma) => KAT && KAT.capNhat({ co: ma === "can-mk2" ? 1 : 0, mo: 0 }), // bảng gọi ngầm gặp can-mk2 (máy chủ khởi động lại / Khóa lại): trang đã khóa
   hoi: (html, ok, huy) => (GW ? GW.hoi(html, ok, huy) : Promise.resolve(false)),
-  devHd: (o, b) => Net.devHoatDong(o, b), slot: () => (typeof hero !== "undefined" && hero ? hero.slot | 0 : 0), // mở thử Phong Lăng Độ: chuyến riêng của nhân vật đang chơi
   factions: () => P.factions || [], skill: (id) => (P.skillDb || {})[id] || null, // skill: tên chiêu cho thẻ Cấu hình → Kỹ năng phái
   facName: (fac, series) => (fac == null ? `Vô Môn Phái (${["Kim", "Mộc", "Thủy", "Hỏa", "Thổ"][series | 0]})` : (P.factions.find((x) => x.id === fac) || {}).n || String(fac)),
   soiDo: (nv) => GW && GW.soiDo(nv),
@@ -5357,7 +4736,7 @@ const OPEN_VI = { battlereport: "Chiến báo", battlestart: "Chiến trường"
   Skill: "Xem võ công người khác", Talk: "Mật đàm", Attack: "Tấn công người chơi", Follow: "Đi theo", Call: "Gọi", Select: "Chọn người chơi", BossFightReport: "Chiến báo trùm" };
 const SWITCH_BTN = { horse: "Horse", sit: "Sit", trade: "Exchange", pk: "PK" };
 const ZOOMS = [1, 1.25, 1.5, 1.75, 2];
-let keys = null, zoom = 1, lastTodo = {}, TDE = null, TH = null, CH = null; // TDE: camera thượng đế + ghi hình (chỉ test1); TH: tàng hình (chỉ test1/test2); CH: chỉ huy tổ đội Tống Kim (chỉ test1/test2)
+let keys = null, zoom = 1, lastTodo = {};
 const todoMsg = (k, t) => { const now = performance.now(); if (now - (lastTodo[k] || 0) > 3000) { lastTodo[k] = now; P.hud.msg(t); } };
 // F1 / Esc → Giúp đỡ (anh 29/10 "bấm vào khá rối, thiết kế lại cho thân thiện"): khung HỖ TRỢ của client (windows.js openGiupDo, nội dung
 // src/game/giupdo.js) — bản trước in 4 dòng phím tắt vào khung chat
@@ -5390,14 +4769,13 @@ const keyAct = {
   },
   focusChat: () => $("#jxhud .jx-input").focus(),
   clearChat: () => P.hud.clearChat(),
-  skill(i) { const q = quick()[i]; if (q && q.s) return quickSkill(q.s, true); if (!q) P.hud.msg(`Ô ${i + 1} trống — kéo chiêu từ bảng Võ công (F5) vào`); return false; }, // ShortcutSkill (Q W E A S D Z X C): đúng bản gốc — phím chữ chỉ dùng chiêu, không đụng thuốc/vật phẩm (phím 1–9 giữ nguyên như cũ)
+  skill() {}, // ShortcutSkill (Q W E…): anh bỏ 25/10 — chiêu đặt vào thanh dùng nhanh 1–9
   useItem: (i) => quickUse(i, false, true),
   phrase(i) { const t = (P.hud.M.phrases || [])[i]; if (t) P.hud.chat(P.hud.channel, hero.name, t, true); },
   // số khóa: đi 1 đoạn theo hướng (client MoveTo: 8 hướng, 0 = xuống, theo chiều kim đồng hồ như src/dir.js)
   move(d) { const p = world.player, a = (d * Math.PI) / 4, R = 160; world.clickGround(p.x - Math.sin(a) * R, p.y + (Math.cos(a) * R) / 2); },
   turn(s) { const p = world.player; if (p.act === "stand" || p.act === "sit") p.dir = (p.dir + s + 8) % 8; },
-  zoom(s) { if (TDE && TDE.doiZoom(s)) return; const i = Math.max(0, Math.min(ZOOMS.length - 1, ZOOMS.indexOf(zoom) + s)); if (ZOOMS[i] !== zoom) { zoom = ZOOMS[i]; snapCam(); P.hud.msg(`Phóng cảnh ×${zoom}`); } },
-  replay(a, key) { if (TDE) return TDE.xuLyReplay(a, key); return todoMsg(key, `${key}: Ghi hình — chưa mở, đừng bấm nữa`); }, // Ctrl+R/S/P của client (Replay) — chỉ test1
+  zoom(s) { const i = Math.max(0, Math.min(ZOOMS.length - 1, ZOOMS.indexOf(zoom) + s)); if (ZOOMS[i] !== zoom) { zoom = ZOOMS[i]; snapCam(); P.hud.msg(`Phóng cảnh ×${zoom}`); } },
   exit: () => leaveGame(),
   // client chụp cả màn hình; game lưu cảnh (canvas) — giao diện là lớp trang web riêng, không nằm trong ảnh
   screenshot() {
@@ -5409,8 +4787,8 @@ const keyAct = {
 // khongDi === true: bật từ mã (Trợ Thủ, tự làm nhiệm vụ) đã tự lo đường đi; người chơi bấm Space / nút Tự đánh: trong thành thì tự về bãi (tuVeBai)
 function toggleAuto(khongDi) {
   // lôi đài (anh 15/11 D9 "Trợ Thủ mất tác dụng trong sân: đánh tay 100%"): không bật được (Space, nút Tự đánh, Ủy thác, Trợ Thủ…); đang bật thì vẫn cho tắt
-  if (world && laLd(world.zone) && !world.auto) { P.hud.setAuto(false); return P.hud.canh("Lôi đài: Trợ Thủ không hoạt động trong sân — đánh tay đi."); }
-  if (world && laDn(world.zone) && !world.auto) { P.hud.setAuto(false); return P.hud.canh("Đường đua: Trợ Thủ không hoạt động — tự chạy bằng chuột / bản đồ nhỏ."); } // đua ngựa (anh 16/11)
+  if (world && laLd(world.zone) && !world.auto) { P.hud.setAuto(false); return P.hud.canh("Lôi đài: Trợ Thủ không hoạt động trong sân — đánh tay"); }
+  if (world && laDn(world.zone) && !world.auto) { P.hud.setAuto(false); return P.hud.canh("Đường đua: Trợ Thủ không hoạt động — tự chạy bằng chuột / bản đồ nhỏ"); } // đua ngựa (anh 16/11)
   world.auto = !world.auto;
   if (world.auto) { world.neo = [world.player.x, world.player.y]; world.tamDung = false; }
   P.hud.setAuto(world.auto); P.hud.msg("Tự đánh: " + (world.auto ? "Bật" : "Tắt")); P.audio.ui("click");
@@ -5421,19 +4799,10 @@ function toggleAuto(khongDi) {
 // Trợ Thủ treo máy đang bật -> như nút Bắt đầu treo máy (bán / mua rồi đi); không thì tới Xa phu về bãi vừa đánh, chưa có bãi thì bãi vào được cao nhất (người mới cấp 1: Dược Vương
 // Cốc). Giữ nguyên: đang có việc dở (Trợ Thủ về thành, đi xe, đi boss, tự làm nhiệm vụ), boss thế giới / nhím đứng gần, đứng ngay chỗ mộc nhân (bấm tự đánh để thử chiêu — vùng hiện bảng đo sát thương của mocnhan.js)
 const MOC_GAN = 220;
-// Ba Lăng giờ có bãi quái quanh thành (zone 53, quái cấp 1–10): thôn/thành có quái THẬT còn sống gần người chơi
-// (trong tầm spawn 2100 ldist) thì tự đánh đánh tại chỗ — không tạm dừng (loadZone), không kéo ra Xa phu (tuVeBai).
-// Mộc nhân (dummy) không tính. Ủy thác (boMoc=true) là chủ động muốn ra bãi nên không chặn.
-function coQuaiThatGan(w) {
-  const p = w.player; if (!p || !w.mobs) return false;
-  return w.mobs.some((m) => m.alive && !m.dummy && ldist(p.x, p.y, m.x, m.y) < 2100);
-}
 function tuVeBai(boMoc) { // boMoc: đi luôn dù đứng cạnh mộc nhân (Ủy thác → Ra bãi rồi tự ủy thác — utRaBai)
   const w = world, p = w.player;
-  if (w.tv) return; // tỷ võ (40-tyvo-cham-do): đang đấu thì không kéo đi Xa phu — ở lại đánh đối thủ, hết trận mới đi tiếp
   if (!TOWN_KINDS.has(w.zone.kind) || w.zone.id === TK_BD.z || !xaPhuNpc(w) || zoneLoad || p.hp <= 0 || thanh || diXe || bossDi || TuLam.dang || w.bossGan(false) || w.nhimGan(false)) return; // điểm báo danh Tống Kim: không kéo người đang chờ trận đi
-  if (!boMoc && coQuaiThatGan(w)) return; // có quái thật gần: ở lại đánh, không ra Xa phu
-  if (!boMoc && w.mobs.some((m) => m.dummy && !m.coc && Math.hypot(m.x - p.x, m.y - p.y) < MOC_GAN)) return P.hud.msg("Đang đứng cạnh mộc nhân: đánh mộc nhân để thử chiêu, không có kinh nghiệm đâu.");
+  if (!boMoc && w.mobs.some((m) => m.dummy && !m.coc && Math.hypot(m.x - p.x, m.y - p.y) < MOC_GAN)) return P.hud.msg("Đang đứng cạnh mộc nhân: đánh mộc nhân để thử chiêu, không có kinh nghiệm");
   const T = hero.auto.treo, zt = T.on && T.bai != null && P.maps.zones.find((x) => x.id === T.bai);
   if (zt && moBai(zt)) return treoStart();
   const b = baiTreo(), z = b && P.maps.zones.find((x) => x.id === b.z);
@@ -5453,8 +4822,6 @@ addEventListener("keydown", (e) => {
   if (e.code === "Backquote" && plain && devOn()) { e.preventDefault(); return dev.toggle(); }
   if (e.code === "F10" && plain && Net.me && Net.me.admin) { e.preventDefault(); return qt.toggle(); } // bảng quản trị (F9 = PK như client)
   if (e.code === "KeyK" && plain && TT) { e.preventDefault(); return TT.toggle(); } // Trợ Thủ (game thêm — phím K client để trống)
-  if ((e.code === "Digit0" || e.code === "Numpad0") && plain && TDE) { e.preventDefault(); return TDE.bamPhim(); } // góc thượng đế — chỉ test1 (TDE tự chặn acc thường)
-  if (e.code === "KeyH" && plain && TH) { e.preventDefault(); return TH.bamPhim(); } // tàng hình — chỉ test1/test2 (TH tự chặn acc thường)
   if (e.code === "Escape" && plain && GW) { e.preventDefault(); return GW.esc(); } // client Open([[system]]): đóng cửa sổ trên cùng, không còn thì bảng hệ thống
   if (e.code === "PrintScreen") return; // Windows chỉ gửi keyup cho PrintScreen
   keys.handle(e);
@@ -5472,7 +4839,7 @@ let vw = 0, vh = 0, dpr = 1;
 // Anh 06/11 lần 3 ("vẫn bị giảm và hình ảnh bị mờ nữa"): hạ nét không cứu được FPS (game chỉ tốn ~9 ms / khung, trình duyệt vẫn chỉ cho 18 lần / giây — chậm
 // ngoài game) mà lại mờ -> TẮT (RS_MIN = 1: không bao giờ hạ); giữ mã để bật lại nếu cần
 const RS_NAC = 0.15, RS_MIN = 1, RS_THAP = 30;
-let rs = 1, rsXau = 0, rsCho = null, clXau = 0, clTot = 0; // P4: đếm mẫu xấu/tốt cho mức chất lượng tự thích ứng (world.mucChatLuong)
+let rs = 1, rsXau = 0, rsCho = null;
 function resize() {
   dpr = Math.min(2, window.devicePixelRatio || 1); vw = innerWidth; vh = innerHeight;
   cv.width = Math.round(vw * dpr * rs); cv.height = Math.round(vh * dpr * rs);
@@ -5489,35 +4856,18 @@ addEventListener("resize", resize); resize();
 // khung nhìn theo px bản đồ: phóng cảnh (phím + / -) thì khung nhỏ lại. Khóa theo nhân vật như client, tính từ vị trí đã làm tròn
 // và làm tròn tới điểm ảnh (người / quái / ô nền cũng vẽ ở điểm tròn) — trước là camera đuổi dần (10 % mỗi khung): dừng lại thì bản
 // đồ còn trôi ~1 s và nhích từng điểm thưa dần (anh thấy khó chịu 23/10)
-// cuối map (anh 29/11): KHÔNG kẹp camera ở biên nữa — camera vẫn lia theo để nhân vật luôn ở giữa màn hình kể cả khi đứng
-// cuối map; vùng ngoài biên do map.drawBg lót mép ảnh nền cho kín khung nhìn, không còn nền đen. Chỉ khi bản đồ nhỏ hơn khung
-// nhìn thì vẫn căn giữa bản đồ như cũ.
 function camTarget() {
   const p = world.player, m = world.map, W = vw / zoom, H = vh / zoom, px = Math.round(p.x), py = Math.round(p.y);
-  const cx = m.w <= W ? (m.w - W) / 2 : px - W / 2;
-  const cy = m.h <= H ? (m.h - H) / 2 : py - H * (DT ? DT.neoY() : 0.55); // điện thoại dọc: giữa phần cảnh còn thấy
+  const cx = m.w <= W ? (m.w - W) / 2 : Math.max(0, Math.min(m.w - W, px - W / 2));
+  const cy = m.h <= H ? (m.h - H) / 2 : Math.max(0, Math.min(m.h - H, py - H * (DT ? DT.neoY() : 0.55))); // điện thoại dọc: giữa phần cảnh còn thấy
   return [Math.round(cx), Math.round(cy)];
 }
 function snapCam() { [cam.x, cam.y] = camTarget(); }
 
 // chuột trên cảnh theo bảng client: LButton Mouse_Action (đi / đánh), RButton + Shift+L/R Mouse_Force (đánh quái dưới chuột — võ công
-// tay phải / trái làm ở M3); Ctrl + chuột phải Mouse_Menu = menu người chơi (giao dịch, tổ đội — anh 30/10); chuột phải TRƠN vào người chơi
-// khác trong thành cũng mở menu người chơi (33-tyvo-webmobi: trước đây chỉ Ctrl + chuột phải mới vào được menu, chuột thường không có lối
-// vào tỷ võ) — ngoài thành / đang đấu / dưới chuột có quái thì chiêu tay phải như cũ. Ctrl + chuột trái / Alt + chuột (mật
+// tay phải / trái làm ở M3); Ctrl + chuột phải Mouse_Menu = menu người chơi (giao dịch, tổ đội — anh 30/10); Ctrl + chuột trái / Alt + chuột (mật
 // đàm, đồng hành, biểu cảm) -> báo chưa có
 const mouseAt = (e) => [e.clientX / zoom + cam.x, e.clientY / zoom + cam.y];
-// Chuột phải trơn vào người chơi khác trong thành -> mở menu người chơi (có dòng Tỷ võ) thay vì ra chiêu tay phải (33-tyvo-webmobi).
-// Chỉ khi: chuột thật, không phím bổ trợ, dưới chuột không có quái/NPC/vật (m), đúng người chơi mà tvCoTheMoi cho mời. Mọi trường hợp
-// khác trả false để nhánh Mouse_Force1 chạy như cũ; Ctrl + chuột phải (Mouse_Menu) không qua đây.
-function menuTyVoChuottPhai(e, x, y, m) {
-  if (m) return false;
-  if (e.pointerType && e.pointerType !== "mouse") return false;
-  if (e.ctrlKey || e.shiftKey || e.altKey) return false;
-  const k = world.otherAt(x, y) || world.botAt(x, y);
-  if (!k || !tvCoTheMoi(k)) return false;
-  menuNguoi(k, e.clientX, e.clientY);
-  return true;
-}
 // sạp chợ trời dưới chuột (anh 11/11 "trên pc treo bán như này bấm vào hay nhầm lắm, e đổi thành ctrl + chuột trái mới click xem sạp"): NPC trông sạp
 // (chủ vắng — sapTick) -> { npc }; người đang ngồi bày bán (bảng hiệu trên đầu — World.bangHieu) -> { k }; không có -> null
 function sapDuoi(x, y) {
@@ -5551,7 +4901,7 @@ function mouseAct(e) {
     const [sx, sy] = mouseAt(e), s = sapDuoi(sx, sy);
     if (s) { if (s.npc) world.clickNpc(s.npc); else GW.cho.xemSap(s.k); return; }
   }
-  const [x, y] = mouseAt(e), n = chamDt ? null : world.npcAt(x, y, false), m = n ? null : (world.mobAt(x, y) || world.npcChoiAt(x, y) || (world.tvDoiThuTai ? world.tvDoiThuTai(x, y) : null)), d = n || m || chamDt ? null : world.dropAt(x, y); // tỷ võ (mảnh 7): bấm vào đối thủ = đánh (như bấm quái), kể cả trong vùng an toàn
+  const [x, y] = mouseAt(e), n = chamDt ? null : world.npcAt(x, y, false), m = n ? null : world.mobAt(x, y), d = n || m || chamDt ? null : world.dropAt(x, y);
   // chạm giữ người chơi / bot Tống Kim -> menu người chơi (anh 06/11: bot xem được như người); bot phe kia là "quái" (m): chạm nhanh vẫn đánh (chamNguoiXong)
   const tay = DT && DT.on && e.pointerType === "touch" && e.button === 0 && !d && /^Mouse_Action/.test(cmd);
   // anh 12/11 ("iOS đè vô người chơi xem thông tin không được"): ở bãi người chơi đứng lẫn trong quái — trước có quái dưới ngón là bỏ qua người chơi (chạm
@@ -5568,8 +4918,8 @@ function mouseAct(e) {
   }
   // chợ trời: bấm thường vào sạp (người ngồi bày bán / NPC trông sạp) = bấm đất (anh 11/11 — trước mở sạp ngay, hay bấm nhầm); lần đầu nhắc Ctrl + chuột trái
   if (!sapNhac && !chamDt && e.pointerType === "mouse" && /^Mouse_Action/.test(cmd) && !n && !m && !d && sapDuoi(x, y)) { sapNhac = true; P.hud.msg("Xem sạp: giữ Ctrl rồi bấm chuột trái vào sạp"); }
-  if (/^Mouse_Action/.test(cmd)) { avAn(); if (n) world.clickNpc(n); else if (m) world.clickMob(m); else if (d) world.clickDrop(d); else { if (!world.clickGround(x, y, true)) P.hud.msg("Không tới được chỗ đó"); world.clickFx = { x, y, at: world.time }; holdStart(e); } }
-  else if (/^Mouse_Force1/.test(cmd)) { if (menuTyVoChuottPhai(e, x, y, m)) return; if (!world.useRight(m, x, y) && m) world.clickMob(m); } // chiêu tay phải (bùa: lên mình; đánh: quái dưới chuột / điểm) — chuột phải trơn vào người chơi trong thành thì mở menu (33), xem menuTyVoChuottPhai
+  if (/^Mouse_Action/.test(cmd)) { if (n) world.clickNpc(n); else if (m) world.clickMob(m); else if (d) world.clickDrop(d); else { world.clickGround(x, y); world.clickFx = { x, y, at: world.time }; holdStart(e); } }
+  else if (/^Mouse_Force1/.test(cmd)) { if (!world.useRight(m, x, y) && m) world.clickMob(m); } // chiêu tay phải (bùa: lên mình; đánh: quái dưới chuột / điểm)
   else if (/^Mouse_Force0/.test(cmd)) world.useLeft(m, x, y); // Shift + chuột trái: chiêu tay trái vào quái dưới chuột / khoảng không chỗ trỏ
   else if (/^Mouse_Force/.test(cmd)) { if (m) world.clickMob(m); }
   else if (/^Mouse_Menu/.test(cmd)) { const k = world.otherAt(x, y) || world.botAt(x, y); if (k) menuNguoi(k, e.clientX, e.clientY); } // + bot Tống Kim (anh 06/11)
@@ -5583,11 +4933,8 @@ function chamNguoiXong(e, keo) {
   if (e.type === "pointercancel") return true;
   if (c.danh && !keo) return true; // đã đánh lúc chạm (bot đó chết trước lúc nhả tay thì thôi, không chạy tới chỗ chạm — soát lần 2 06/11)
   if (c.o.tkb && c.o.alive && world.mobs.includes(c.o) && !keo) { world.clickMob(c.o); return true; } // bot phe kia: chạm nhanh = đánh như quái
-  if (tvTrang && c.o && c.o.name === tvTrang.doiThu && !keo) { world.clickMob(c.o); return true; } // tỷ võ (mảnh 7): chạm nhanh vào đối thủ = đánh, không chạy tới
-  if (keo) { avAn(); world.clickGround(c.x, c.y, true); world.clickFx = { x: c.x, y: c.y, at: world.time }; holdStart({ button: 0, pointerId: c.id, clientX: e.clientX, clientY: e.clientY }); return true; }
-  // nhả sớm (< CHAM_GIU): chạm 1 lần = chọn người đó, hiện thẻ avatar ở trên — KHÔNG đi tới nữa
-  // (mảnh 5, cổng G6: chạm 1 lần = chọn + hiện thẻ; chạm giữ 450 ms vẫn mở thẳng menu cũ)
-  avHien(c.o);
+  world.clickGround(c.x, c.y); world.clickFx = { x: c.x, y: c.y, at: world.time };
+  if (keo) holdStart({ button: 0, pointerId: c.id, clientX: e.clientX, clientY: e.clientY });
   return true;
 }
 cv.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -5655,14 +5002,9 @@ cv.addEventListener("lostpointercapture", (e) => { if (hold && e.pointerId === h
 addEventListener("blur", holdEnd);
 // con trỏ: trên NPC -> nói chuyện (CursorList 2), trên quái -> tấn công (1), trên đồ / tiền nằm đất -> nhặt đồ (3 拣物品), còn lại thường (0)
 let curMob = null, mouseC = null; // mouseC: chỗ con trỏ trên cảnh lần cuối (tọa độ màn hình) — phím ô dùng nhanh ra chiêu theo đó
-// CHAN1: gộp pointermove theo khung — chỉ giữ sự kiện mới nhất, xử lý trong rAF; mouseC (chỗ trỏ cho phím/phím tắt) vẫn cập nhật ngay.
-// pointerup / pointercancel / lostpointercapture xử lý ngay như cũ, không qua hàng chờ. Ảnh chụp sự kiện giữ đủ trường mà
-// chamNguoiXong / mouseAct / holdStart / datConTro đọc (type, clientX/Y, ctrl/alt/shift, pointerType/Id, buttons/button).
-let pmCho = null, pmLich = false;
-function pmXuLy() {
-  pmLich = false;
-  const e = pmCho; pmCho = null;
-  if (!e || !world) return;
+cv.addEventListener("pointermove", (e) => {
+  mouseC = [e.clientX, e.clientY];
+  if (!world) return;
   if (chamNguoi && chamNguoiXong(e, true)) return;
   if (hold && e.pointerId === hold.id) {
     hold.cx = e.clientX; hold.cy = e.clientY;
@@ -5670,12 +5012,6 @@ function pmXuLy() {
     if (!(e.buttons & 1)) holdEnd(); // nhả chuột trái mà chuột phải còn giữ: pointerup chỉ tới khi nhả hết nút
   }
   datConTro(e.clientX, e.clientY, e.ctrlKey, e.pointerType === "touch");
-}
-cv.addEventListener("pointermove", (e) => {
-  mouseC = [e.clientX, e.clientY];
-  if (!world) return;
-  pmCho = { type: e.type, clientX: e.clientX, clientY: e.clientY, ctrlKey: e.ctrlKey, altKey: e.altKey, shiftKey: e.shiftKey, pointerType: e.pointerType, pointerId: e.pointerId, buttons: e.buttons, button: e.button };
-  if (!pmLich) { pmLich = true; requestAnimationFrame(pmXuLy); }
 });
 // con trỏ ở chỗ (cx, cy) màn hình. Sạp chợ trời (anh 11/11): chỉ khi giữ Ctrl mới thành con trỏ xem sạp 摆摊察看 (CursorList 9); không giữ Ctrl sạp như
 // đất (bấm thường = đi tới). Nhấn / nhả Ctrl lúc chuột đứng yên trên sạp: tính lại (keydown / keyup bên dưới)
@@ -5696,7 +5032,7 @@ addEventListener("blur", () => { if (mouseC) datConTro(mouseC[0], mouseC[1], fal
 // ~1 lần / giây, ẩn lâu > 5 phút thì ~1 lần / phút), mỗi lần bù đủ thời gian đã trôi, tối đa CATCHUP giây. Trình duyệt cho trang
 // ngủ hẳn (tiết kiệm pin / bộ nhớ, máy ngủ…) quá vangGiay (90 giây — máy chủ không nhận nhịp): máy chủ đã ủy thác thay khoảng đó
 // (may-chu/do.js) nên không tua lại nữa — bản trước tua thêm tới 120 giây, tính 2 lần (27/10).
-const STEP = 1 / 30, CATCHUP = 120, SIM_BUOC_TOI_DA = 3; // tối đa 3 bước logic / 1 lần simulate (~100 ms thời gian game): khung chậm > 100 ms thì thời gian game giãn ra thay vì dồn bước gây đóng băng; simAt đã = now nên phần thừa không tích lũy
+const STEP = 1 / 30, CATCHUP = 120;
 let simAt = 0, rafAt = 0, simDen = 0; // simDen: lúc game tính bước gần nhất — mốc vị trí mang đúng lúc này (anh 14/11 nhảy cóc)
 function simulate(now) {
   if (!simAt) simAt = now;
@@ -5705,9 +5041,8 @@ function simulate(now) {
   simAt = now;
   // bù quãng dài (tab ngủ, điện thoại tắt màn hình — anh 01/11 "nhân vật tự chết"): tự uống thuốc giữa chừng mỗi 0,25 giây như lúc đang chơi —
   // trước chỉ uống 1 lần sau khi đã bù xong cả quãng
-  let uong = 0, buoc = 0;
-  while (el > 1e-6 && buoc < SIM_BUOC_TOI_DA) { const d = Math.min(STEP, el); world.update(d); el -= d; buoc++; if (hudMounted && (uong += d) >= 0.25) { uong = 0; autoDrink(); } }
-  // el còn thừa (nếu có) thì bỏ: simAt đã đặt = now ở trên, nợ không dồn sang lần simulate sau — lúc quá tải thời gian game chỉ giãn ra.
+  let uong = 0;
+  while (el > 1e-6) { const d = Math.min(STEP, el); world.update(d); el -= d; if (hudMounted && (uong += d) >= 0.25) { uong = 0; autoDrink(); } }
   simDen = now;
 }
 let looping = false, veLuc = 0;
@@ -5727,111 +5062,49 @@ const khungNenNay = () => (!coFocus && khungNen && !(DT && DT.on && !DT.mt) ? kh
 let rafDem = 0, rafMoc = 0, rafHz = 0;
 function loop(now) {
   if (!world) { looping = false; return; }
-  TN.batDauKhung(); // mốc gap: cuối callback trước -> đầu callback này
   rafDem++;
   if (now - rafMoc >= 1000) { if (now - rafMoc < 2000) rafHz = Math.round((rafDem * 1000) / (now - rafMoc)); rafDem = 0; rafMoc = now; }
   // điện thoại: vẽ tối đa DT.khung khung / giây (anh 30/10 lần 2: "black shark hao pin, nóng máy" — màn 90–144 Hz thì trình duyệt gọi vẽ bấy nhiêu
   // lần mỗi giây; mặc định 60, Trợ Thủ → Khác chọn 30 / không giới hạn — DT.khung 0). Trận đấu vẫn theo thời gian thật (simulate bù phần đã trôi)
   const kDt = DT && DT.on && DT.khung ? DT.khung : 0, kNen = khungNenNay(), kh = kNen && (!kDt || kNen < kDt) ? kNen : kDt; // + cửa sổ không dùng
-  if (kh && now - veLuc < 1000 / kh - 3) { TN.ketKhungBo(); requestAnimationFrame(loop); return; }
+  if (kh && now - veLuc < 1000 / kh - 3) { requestAnimationFrame(loop); return; }
   veLuc = now;
   rafAt = now;
   holdTick(now);
   const tL = performance.now();
   simulate(now);
-  const msLogic = performance.now() - tL; fps.logic += msLogic; // logic (não bot, quân, đạn…) — dòng FPS (anh 06/11 Tống Kim "giật 3–9 fps": cần biết chậm ở logic hay vẽ)
+  fps.logic += performance.now() - tL; // logic (não bot, quân, đạn…) — dòng FPS (anh 06/11 Tống Kim "giật 3–9 fps": cần biết chậm ở logic hay vẽ)
   snapCam();
   if (rsCho != null) { rs = rsCho; rsCho = null; resize(); } // tỉ lệ vẽ mới (rsTick): đổi cỡ canvas rồi vẽ ngay trong cùng khung
   ctx.setTransform(dpr * rs * zoom, 0, 0, dpr * rs * zoom, 0, 0);
-  ctx.imageSmoothingEnabled = zoom <= 1; // phóng cảnh (+): vẽ điểm ảnh gần nhất cho nhân vật/ô không bị mờ; zoom 1 giữ nguyên như cũ
-  // FIXES (muc 2): che do bong thi KHONG ap anh chup — world/net nhan null va
-  // dung hanh vi B0 (TN_SNAP_B0 / xu ly WS ngay). Anh chup chi ap khi cheDo
-  // "tac-dong" (sau hieu chuan). Anh chup doc 1 lan/khung, dong bang cho ca
-  // khung ve (S5.2); xa hang cho chum WS (K7) truoc draw de trang thai moi vao
-  // dung khung nay.
-  const _snapTN = TN.cheDo === "bong" ? null : TN.anhChup();
-  world._tnSnap = _snapTN;
-  world._tnBac = TN.bac; // chặng A (H2): chỉ đọc bậc TN đo được (chế độ bóng) — không áp núm nào của TN
-  Net._tnSnap = _snapTN;
-  Net.xaHangWs();
   const t0 = performance.now();
   world.draw(ctx, cam, vw / zoom, vh / zoom);
-  const msVe = performance.now() - t0; fpsTick(now, msVe);
-  const t1 = performance.now(); // P4: đo phần còn lại của khung ngoài world.draw
+  fpsTick(now, performance.now() - t0);
   hud();
-  // FIXES (muc 5): domMs that — ms khung TE NHAT cua cot "khac"
-  // (hud()+drawMinimap()+DT.tick(), bao gom chat + Chien Bao qua TongKim.tick()
-  // trong hud()) trong cua so. Ghi nhan o fpsTick (cua so 500 ms).
   const p = world.player;
-  // FIXES (muc 6 — sua spec cho khop code): K5 CHI cong tickInfo (text phu) o
-  // hud() ben tren; drawMinimap() VAN GOI DU MOI KHUNG — nhip cham vi tri
-  // khong doi theo bac trong v1 (quyet H3, BAO-CAO-THICH-NGHI.md S3.4). Cum tu
-  // "khoi hud()/drawMinimap" o S3.4 duoc sua thanh: K5 noi khoi hud() qua
-  // tickInfo; drawMinimap khong thuoc K5. Cong drawMinimap can quyet H3 rieng.
-  P.hud.drawMinimap({ player: p, mobs: world.mobs, npcs: world.npcs.filter((n) => n.name && n.role !== "dummy" && !(P.settings.anSap && n.sap) && (n.key || n.ld || n.tk || n.bh || n.viec || n.sat || n.pq || n.bc || n.vd || n.mc || n.dn || n.pld || n.tay || n.ldRa || (typeof n.script === "string" && /(路人_礼官|驿站车夫对话)\.lua$/.test(n.script)))), others: [...world.others.values()].filter((e) => !e.an || world.thayAn(e)), /* ẩn thân: không hiện chấm (anh 12/11) */ tv: world.tv ? world.tv.doiThu : null, /* tỷ võ (40-tyvo-cham-do): tên đối thủ — bản đồ nhỏ vẽ chấm đỏ như quái, hết trận world.tv null nên tự hết */ path: p.path, dong: world.dongMinh, tk: TongKim.laTo() && TongKim.st ? { phe: TongKim.st.phe, pheNguoi: TongKim.pheNguoi } : LoiDai.mm(), diem: DuaNgua.mm() }); // Tống Kim: màu chấm theo phe (hud.js); lôi đài: tuyển thủ còn sống — bên kia đỏ, bên mình xanh lá (loidai.js mm); đường đua: hộp vàng, đích xanh lá (duangua.js mm)
+  P.hud.drawMinimap({ player: p, mobs: world.mobs, others: [...world.others.values()].filter((e) => !e.an || world.thayAn(e)), /* ẩn thân: không hiện chấm (anh 12/11) */ path: p.path, dong: world.dongMinh, tk: TongKim.laTo() && TongKim.st ? { phe: TongKim.st.phe, pheNguoi: TongKim.pheNguoi } : LoiDai.mm(), diem: DuaNgua.mm() }); // Tống Kim: màu chấm theo phe (hud.js); lôi đài: tuyển thủ còn sống — bên kia đỏ, bên mình xanh lá (loidai.js mm); đường đua: hộp vàng, đích xanh lá (duangua.js mm)
   if (DT) DT.tick();
-  const _tMm1 = performance.now();
-  const msKhac = _tMm1 - t1; fps.khac += msKhac; // P4
-  _domMsToiDa = Math.max(_domMsToiDa, _tMm1 - t1);
-  TN.ketKhung({ logic: msLogic, ve: msVe, khac: msKhac }); // mẫu khung cho bộ điều khiển bóng
   requestAnimationFrame(loop);
 }
-let _domMsToiDa = 0; // FIXES (muc 5): domMs khung te nhat trong cua so hien tai, fpsTick doc + reset
 // bộ đo FPS góc trái trên (anh muốn 23/10): khung hình / giây, thời gian 1 khung, thời gian vẽ cảnh, số quái đang sống
 const fpsEl = document.createElement("div");
 fpsEl.id = "fps";
 document.body.appendChild(fpsEl);
-const fps = { n: 0, at: 0, draw: 0, logic: 0, khac: 0 }; // khac: hud + bản đồ nhỏ + DT.tick sau world.draw (đo 30/11/2026, P4 — ngoài cột "vẽ")
+const fps = { n: 0, at: 0, draw: 0, logic: 0 };
 let fpsLast = 0;
-// Bo dieu khien tu thich nghi — FIXES (muc 2): MAC DINH CHE DO BONG cho toi khi
-// hieu chuan S0-S5 + A/B >=3 lan khoa nguong/K1a (review bo sung S4.2). Che do
-// bong chi do + tinh bac + ghi log, khong tac dong num nao. Huy duyet huong
-// 14:18 + H8 18:35 ngay 02/12/2026 van giu cho che do tac-dong KHI hieu chuan
-// dat; drill bat tac-dong tam trong trang bang __TN.cheDo = "tac-dong".
-// Bac doi chi co hieu luc tu khung sau (anh chup dong bang dau khung).
-const TN = new ThichNghi({ cheDo: "bong" });
-addEventListener("resize", () => { TN.baoResize(); });
-document.addEventListener("visibilitychange", () => { if (document.hidden) TN.baoAn(); else TN.baoHien(); });
 function fpsTick(now, drawMs) {
   fps.n++; fps.draw += drawMs;
   if (!fps.at) fps.at = now;
   if (now - fps.at < 500) return;
   const f = (fps.n * 1000) / (now - fps.at);
   fpsLast = Math.round(f); // điện thoại: dòng FPS + mạng dưới thanh nhân vật (dienthoai.js _mang)
-  const _wsMsTN = Net._wsMsCuaSo || 0; Net._wsMsCuaSo = 0; // ms xử lý WS dồn trong cửa sổ (K7) -> tín hiệu GAP_WORK
-  const _domMsTN = _domMsToiDa; _domMsToiDa = 0; // FIXES (muc 5): domMs that, khung te nhat trong cua so
-  // FIXES (muc 3): hangDoiRong THAT — hang cho WS rong VA khong con luot ve lai
-  // lop sang nao bi doi (K1b) o khung ve gan nhat; khong con luon true nhu truoc.
-  const _hangDoiRongTN = (Net._wsHang || []).length === 0 && !(world && (world._tnK1bDoiSo || 0) > 0);
-  TN.danhGiaCuaSo({ rafHz, soThucThe: world ? world.mobs.length + world.others.size : 0, wsMs: _wsMsTN, domMs: _domMsTN, hangDoiRong: _hangDoiRongTN }); // đánh giá cửa sổ: tính bậc + ghi log + (3b) nối núm qua ảnh chụp
   // + vì sao ít khung (anh 03/11): cửa sổ không dùng (khungNen) / trình duyệt chỉ gọi vẽ ít lần (rafHz — Edge / Windows hãm, không phải game)
-  // P4 — chất lượng tự thích ứng (chỉ giảm HIỆU ỨNG, CẤM hạ độ phân giải): 3 mức 0/1/2 trên
-  // world.mucChatLuong. Chỉ đổi trong trận Tống Kim (như rsTick); ngoài trận về 0. Xuống mức
-  // sau 6 mẫu xấu liên tiếp (~3 s, mẫu xấu: khung trung bình > 24 ms); lên mức sau 12 mẫu tốt
-  // liên tiếp (~6 s, mẫu tốt: < 14 ms). Ngưỡng + thời gian giữ khác nhau, chống nhấp nháy mức.
-  // Cửa sổ nền thì đóng băng mức (không đếm), tránh tụt mức oan vì rAF thưa.
-  if (world) {
-    if (!TongKim.laTo()) { clXau = 0; clTot = 0; if (world.mucChatLuong) world.mucChatLuong = 0; }
-    else if (!khungNenNay()) {
-      const msKhung = 1000 / f;
-      if (msKhung > 24) { clXau++; clTot = 0; }
-      else if (msKhung < 14) { clTot++; clXau = 0; }
-      else { clXau = 0; clTot = 0; }
-      const mucCu = world.mucChatLuong | 0;
-      let mucMoi = mucCu;
-      if (clXau >= 6 && mucCu < 2) { mucMoi = mucCu + 1; clXau = 0; clTot = 0; }
-      else if (clTot >= 12 && mucCu > 0) { mucMoi = mucCu - 1; clTot = 0; clXau = 0; }
-      if (mucMoi !== mucCu) { world.mucChatLuong = mucMoi; console.log("[CL] mucChatLuong " + mucCu + " -> " + mucMoi); }
-      else if (world.mucChatLuong == null) world.mucChatLuong = 0;
-    }
-  }
   rsTick(f, (fps.logic + fps.draw) / fps.n);
-  fpsEl.textContent = `FPS ${Math.round(f)} · ${(1000 / f).toFixed(1)} ms · logic ${(fps.logic / fps.n).toFixed(1)} ms · vẽ ${(fps.draw / fps.n).toFixed(1)} ms · khác ${(fps.khac / fps.n).toFixed(1)} ms · quái ${world.mobs.filter((m) => m.alive).length}`
+  fpsEl.textContent = `FPS ${Math.round(f)} · ${(1000 / f).toFixed(1)} ms · logic ${(fps.logic / fps.n).toFixed(1)} ms · vẽ ${(fps.draw / fps.n).toFixed(1)} ms · quái ${world.mobs.filter((m) => m.alive).length}`
     + (rs < 1 ? ` · nét ${Math.round(rs * 100)}%` : "")
-    + (khungNenNay() ? ` · cửa sổ không dùng: tối đa ${khungNen}` : "") + (rafHz && rafHz < 30 ? ` · trình duyệt chỉ cho ${rafHz} lần / giây` : "") + TN.hauToFps();
-  const _ct = world._chon; if (_ct && _ct.an > 0) fpsEl.textContent += ` · hiện ${_ct.hien}/${_ct.tong} ẩn ${_ct.an}`; // chặng A: bộ đếm vượt trần, luôn hiện khi vượt trần
+    + (khungNenNay() ? ` · cửa sổ không dùng: tối đa ${khungNen}` : "") + (rafHz && rafHz < 30 ? ` · trình duyệt chỉ cho ${rafHz} lần / giây` : "");
   fpsEl.classList.toggle("low", f < 30);
-  fps.n = 0; fps.draw = 0; fps.logic = 0; fps.khac = 0; fps.at = now;
+  fps.n = 0; fps.draw = 0; fps.logic = 0; fps.at = now;
   datFps();
 }
 // dải trên rộng 1024 nằm giữa màn hình: cửa sổ không phóng to (anh 29/10 — rộng chừng 1100–1600 px) thì đầu dải lấn vào chỗ bộ đo, chữ
@@ -5853,17 +5126,10 @@ henGio(() => {
 }, 250);
 
 let mocNhan = null;
-let _hudDemK5 = 0; // GOP-3B/K5: đếm lần gọi hud() để nhịp text phụ theo bậc
 function hud() {
   if (!hudMounted) return; // vào game: bãi đã chạy (world có) mà thanh giao diện chưa dựng xong
-  avHetHan(); // thẻ avatar mảnh 5: ẩn khi người được chọn rời bãi / đổi map / tắt giao diện điện thoại
   if (GW) GW.refresh();
-  // GOP-3B/K5: text phụ (dải thông tin xoay) cập nhật mỗi N khung ở bậc 2–3
-  // (B2: 2, B3: 3, sàn 100 ms — tickInfo tự hãm 500 ms nên cổng này chỉ là
-  // điểm nối đúng bảng; thanh máu/chỉ số chính (P.hud.update) KHÔNG đổi nhịp).
-  _hudDemK5++;
-  const _k5 = (world && world._tnSnap && world._tnSnap.K5) || 1;
-  if (_k5 <= 1 || _hudDemK5 % _k5 === 0) P.hud.tickInfo(performance.now());
+  P.hud.tickInfo(performance.now());
   // nút Ngồi theo trạng thái nhân vật (đi / đánh / bị đánh thì tự đứng dậy)
   if (!!P.hud.toggles.Sit !== !!world.player.sit) P.hud.setToggle("Sit", !!world.player.sit);
   const riding = world.riding(); // tự dưỡng sức ở thành thì tự xuống ngựa (World.updateHero)
@@ -5897,9 +5163,9 @@ function boCuc(viec) {
   if (!hero || !hero.auto) return;
   if (viec === "bat") H.keoBang(true);
   else if (viec === "tat") return H.boCucDoi() ? GW.hoi("Lưu bố cục các bảng vừa kéo?", "Lưu", "Không lưu").then((ok) => boCuc(ok ? "luu" : "huy")) : boCuc("huy");
-  else if (viec === "luu") { hero.auto.boCuc = H.boCucNay(); save(); H.datBoCuc(hero.auto.boCuc); H.keoBang(false); H.msg("Đã lưu bố cục màn hình — lần sau vào lại nhân vật này vẫn giữ nguyên."); }
+  else if (viec === "luu") { hero.auto.boCuc = H.boCucNay(); save(); H.datBoCuc(hero.auto.boCuc); H.keoBang(false); H.msg("Đã lưu bố cục màn hình — lần sau vào lại nhân vật này vẫn giữ"); }
   else if (viec === "huy") { H.datBoCuc(hero.auto.boCuc); H.keoBang(false); }
-  else if (viec === "macDinh") { H.boCucMacDinh(); if (!H.dangKeo) { hero.auto.boCuc = {}; save(); H.datBoCuc({}); H.msg("Đã trả bố cục màn hình về mặc định."); } }
+  else if (viec === "macDinh") { H.boCucMacDinh(); if (!H.dangKeo) { hero.auto.boCuc = {}; save(); H.datBoCuc({}); H.msg("Đã trả bố cục màn hình về mặc định"); } }
   if (TT && TT.w.visible) TT.render();
 }
 // lưu kèm chỗ đứng (vào game lại đứng đúng bãi + chỗ đó — enterGame)
@@ -5930,51 +5196,10 @@ function fixLooks(h) {
 
 // trang kiểm / trình duyệt điều khiển đọc trạng thái khi chạy ở máy dev
 DoCongCu.batDau(); // dò công cụ tự động bên ngoài (anh 13/11 — chỉ báo về máy chủ)
-if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) window.VL = { P, bdas: { fn: (id) => bdasFn(id, null), get tt() { return bdTtCu; }, cc: () => ccCong(hero) }, baoUyThac: (k) => baoUyThac(k), tkChetBox: () => tkChetBox(), get world() { return world; }, get hero() { return hero; }, get cam() { return cam; }, get zoom() { return zoom; }, get npcd() { return NPCD; }, get gw() { return GW; }, get dev() { return dev; }, get dt() { return DT; }, get thuongDe() { return TDE; }, get tangHinh() { return TH; }, get tt() { return TT; }, get qa() { return QA; }, get bc() { return BC; }, get pt() { return PT; }, get uh() { return UH; }, get va() { return VaDoi; }, get vdd() { return VdDoi; }, get vde() { return ViemDe; }, get sn() { return SanNhim; }, get net() { return Net; }, get tl() { return TuLam; }, get bt() { return BossTG; }, get bd() { return { bossDi, bossTheo, bossVe, bossDaDi, thanh, diXe }; }, satThu: (b) => satThu(b), tayTuy: (b) => tayTuy(b), doi: (b) => doiLam(b), get ph() { return PhongHoa; }, get tk() { return TongKim; }, get ld() { return LoiDai; }, get dn() { return DuaNgua; }, ldChetBox: () => ldChetBox(), ldVe: (ve) => ldVe(ve), phVao: () => phVao(), phongHoaVe: (n) => phongHoaVe(n), phVeThanh: () => phVeThanh(), diBai: (id, at, chung) => gotoZone(P.maps.zones.find((z) => z.id === id), { at, ...(chung ? { chung: true } : {}) }),
+if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) window.VL = { P, bdas: { fn: (id) => bdasFn(id, null), get tt() { return bdTtCu; }, cc: () => ccCong(hero) }, baoUyThac: (k) => baoUyThac(k), tkChetBox: () => tkChetBox(), get world() { return world; }, get hero() { return hero; }, get cam() { return cam; }, get zoom() { return zoom; }, get npcd() { return NPCD; }, get gw() { return GW; }, get dev() { return dev; }, get dt() { return DT; }, get tt() { return TT; }, get bc() { return BC; }, get pt() { return PT; }, get uh() { return UH; }, get va() { return VaDoi; }, get vdd() { return VdDoi; }, get vde() { return ViemDe; }, get sn() { return SanNhim; }, get net() { return Net; }, get tl() { return TuLam; }, get bt() { return BossTG; }, get bd() { return { bossDi, bossTheo, bossVe, bossDaDi, thanh, diXe }; }, satThu: (b) => satThu(b), tayTuy: (b) => tayTuy(b), doi: (b) => doiLam(b), get ph() { return PhongHoa; }, get tk() { return TongKim; }, get ld() { return LoiDai; }, get dn() { return DuaNgua; }, ldChetBox: () => ldChetBox(), ldVe: (ve) => ldVe(ve), phVao: () => phVao(), phongHoaVe: (n) => phongHoaVe(n), phVeThanh: () => phVeThanh(), diBai: (id, at, chung) => gotoZone(P.maps.zones.find((z) => z.id === id), { at, ...(chung ? { chung: true } : {}) }),
   // khu vực bang (đợt 4 — bài thử máy thử): KhuXem đang có, vào khu, hội thoại NPC khu, Xa phu khu, việc /api/khu-bang
   kb: { get dl() { return khuDl; }, vao: () => khuVao(), npc: (n) => khuNpc(n), xaPhu: (z) => khuXaPhu(z), lam: (b, im) => khuLam(b, im), chon: () => khuChonMau(), thietLap: () => khuThietLap() },
   // bang hội (anh 14/11 — công cụ thử / bài thử máy thử): áp tin nhịp giả, hội thoại NPC, gọi việc bang
   bh: { minh: (m) => bhMinhApply(m), moi: (m) => bhMoiApply(m), cc: (c) => bhCcApply(c), npc: (n) => bangHoiNpc(n || { name: "Người hướng dẫn bang hội" }), lam: (b) => bhLam(b), menu: (ten, x, y) => { const o = world && world.others.get(ten); if (o) menuNguoi(o, x || 400, y || 300); return !!o; }, get qt() { return qt; }, get minhNay() { return bhMinhCur; } } }; // chung: bản quái chung (công cụ thử)
-
-// ---------- lo log loi client (PA-6, chang 1) ----------
-// Gom loi JS + loi tai trong 1 hang doi, gui ve /api/nhat-ky-loi theo lo moi 30 giay; loi nang (man hinh loi fail()) gui ngay 1 lan.
-// Payload chi co: ban client + ten trinh duyet + tung loi (loai, tep, dong, cau). KHONG kem tai khoan, mat khau, cookie, localStorage.
-const LOI_HANG_DOI = [];
-let LOI_HEN_GUI = 0, LOI_DANG_GUI = false;
-function tenTrinhDuyet() {
-  try {
-    const u = navigator.userAgent || "";
-    if (/Edg\//.test(u)) return "Edge"; if (/OPR\//.test(u)) return "Opera"; if (/Firefox\//.test(u)) return "Firefox";
-    if (/Chrome\//.test(u)) return "Chrome"; if (/Safari\//.test(u)) return "Safari"; return "Khac";
-  } catch { return "Khac"; }
-}
-function xepLoi(loai, tin, tep, dong, cot) {
-  try {
-    if (LOI_HANG_DOI.length >= 50) LOI_HANG_DOI.shift();
-    const o = { loai: String(loai || "js"), tin: String(tin || "Lỗi").slice(0, 300) };
-    if (tep) o.tep = String(tep).slice(-200); if (dong) o.d = dong | 0; if (cot) o.c = cot | 0;
-    LOI_HANG_DOI.push(o);
-    if (!LOI_HEN_GUI) LOI_HEN_GUI = setTimeout(guiLo, 30000);
-  } catch {}
-}
-async function guiLo() {
-  try { clearTimeout(LOI_HEN_GUI); } catch {}
-  LOI_HEN_GUI = 0;
-  if (LOI_DANG_GUI || !LOI_HANG_DOI.length) return;
-  LOI_DANG_GUI = true;
-  const ds = LOI_HANG_DOI.splice(0, LOI_HANG_DOI.length);
-  try {
-    const d = await CapNhat.napCapNhat().catch(() => null);
-    await fetch("api/nhat-ky-loi", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ban: (d && d.ban) || "khong-ro", td: tenTrinhDuyet(), ds }), keepalive: true });
-  } catch { /* mang hong: bo lo nay, khong xep lai de khoi day */ }
-  LOI_DANG_GUI = false;
-}
-function guiLoGap() { try { if (LOI_HANG_DOI.length) guiLo(); } catch {} }
-try {
-  window.addEventListener("error", (e) => { try { xepLoi("js", (e && e.message) || "Lỗi", (e && e.filename) || "", (e && e.lineno) || 0, (e && e.colno) || 0); } catch {} });
-  window.addEventListener("unhandledrejection", (e) => { try { const r = e && e.reason; xepLoi("promise", (r && r.message) || String(r || "Promise lỗi"), "", 0, 0); } catch {} });
-} catch {}
-try { if (window.VL) window.VL.loiCho = () => LOI_HANG_DOI.slice(); } catch {} // chi may dev (localhost): doc hang doi cho drill
-try { if (window.VL) window.VL.trangThaiTai = () => LOADING.trangThai; } catch {} // PA-2: chi may dev (localhost): doc trang thai tai cho drill
 
 boot();

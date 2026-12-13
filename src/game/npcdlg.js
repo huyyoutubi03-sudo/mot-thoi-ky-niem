@@ -4,7 +4,7 @@
 //   Describe -> describe (npc描述界面.ini).
 // Lời giữ thẻ màu client <color=…>…<color>, <enter> = xuống dòng; {TEN} / %s = tên nhân vật.
 //   const D = new NpcDialog(W, dialogs, api); D.open(npc)   // npc = { key (khóa phái), name }
-//   api = { hero(), factions(), msg(t), chat(kênh, tên, lời), join(khóa phái), setCamp(phe), setRank(bậc), travel(mã bản đồ, [x, y]), click(),
+//   api = { hero(), factions(), msg(t), chat(kênh, tên, lời), join(khóa phái), setCamp(phe), setRank(bậc), travel(mã bản đồ), click(),
 //           sale(mã cửa hàng) -> false nếu game chưa có hàng của cửa hàng đó, fn(tên hàm, npc) -> hàm script game tự làm | null }
 
 import { asfPx, shadow } from "./uiwin.js";
@@ -187,7 +187,7 @@ export class NpcDialog {
     // lựa chọn chỉ để đi bản đồ khác (vd "Nhờ sư huynh đưa ta về núi!"): game chưa có bản đồ đó -> báo, nhân vật ở lại. Nhập phái cũng
     // có NewWorld (về phái) — bỏ qua như anh chốt (nhân vật vẫn ở bản đồ đó).
     const go = (node.acts || []).find((a) => a[0] === "NewWorld");
-    if (go && !node.acts.some((a) => a[0] === "SetFaction")) this.api.travel(+go[1], [go[2], go[3]]);
+    if (go && !node.acts.some((a) => a[0] === "SetFaction")) this.api.travel(+go[1]);
     const name = this.api.hero().name, txt = (node.text || []).map((t) => richText(t, name, c.npc.name));
     if (node.t === "act") return node.next ? this.show(node.next) : this.close();
     if (node.t === "talk") return this.talk(txt, 0, node.next);
@@ -317,7 +317,7 @@ export class NpcDialog {
     else if (a === "SetCamp") api.setCamp(+p[0]);
     else if (a === "SetRank") api.setRank(+p[0]);
     else if (a === "Msg2Player") api.msg(fill(p[0]).replace(/<color(=[^>]*)?>/gi, ""));
-    else if (a === "Sale") { if (!api.sale(+p[0])) api.msg(`${this.cur ? this.cur.npc.name : "Cửa hàng"}: chưa bày hàng — quay lại sau, đừng đứng đây chờ.`); } // Dược điếm: thuốc (25/10); TẠM thợ rèn, tạp hóa
+    else if (a === "Sale") { if (!api.sale(+p[0])) api.msg(`${this.cur ? this.cur.npc.name : "Cửa hàng"}: chưa bày hàng`); } // Dược điếm: thuốc (25/10); TẠM thợ rèn, tạp hóa
     else if (a === "Msg2Faction") api.chat("CH_FACTION", name, fill(this.series(p[0]) >= 0 ? p[1] : p[0]).replace(/<color(=[^>]*)?>/gi, ""));
     // AddNote (sổ nhiệm vụ), SetRevPos (điểm hồi sinh ở phái), learn (add_xx — chiêu tự hiện theo cấp, xem windows.js): chưa cần
   }

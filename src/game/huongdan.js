@@ -28,12 +28,12 @@ const NGAY = [
   ["online", "Online nhận thưởng", "Nút Nhận thưởng", "online"], ["laHan", "Thiết La Hán", "Dùng trong túi", "thiết la hán"],
   ["uyThac", "Ủy thác", "Tự đánh rồi thoát game", "ủy thác"], ["dangNhap", "Đăng nhập nhận thưởng", "Nút Nhận thưởng", "đăng nhập"],
 ];
-const THE = ["Lịch trình hoạt động", "Tra cứu", "Phần thưởng", "Tin cập nhật"], THE_X = [18, 123, 229, 334]; // Ngũ hành dời sang panel cạnh khung Nhân vật (anh 01/12 — trước ở đây từ 08/11)
+const THE = ["Lịch trình hoạt động", "Tra cứu", "Phần thưởng", "Tin cập nhật", "Ngũ hành"], THE_X = [18, 123, 229, 334, 439]; // Ngũ hành: anh 08/11 (trước ở Trợ Thủ → Tiện ích)
 
 export class HuongDan {
   constructor(W, api) {
     this.W = W; this.api = api; this.tab = 0; this.chon = null; this.L = null; this.lech = 0; this.TC = null; this.tcv = ""; this.tim = "";
-    this.muc = { 1: null, 2: null }; this.taiTc = null;
+    this.muc = { 1: null, 2: null }; this.dtMuc = null; this.taiTc = null;
     const B = "img/";
     W.M.huongdan = {
       n: "Hướng dẫn hoạt động", ini: "(game — khung client uiactivityguide\\activityguide.ini)", order: ["Main", ...THE.map((_, i) => "Tab" + i), "Close"],
@@ -52,31 +52,38 @@ export class HuongDan {
     this.trang.addEventListener("click", (e) => this._bam(e));
     this.trang.addEventListener("input", (e) => { if (e.target.classList.contains("hd-o-tim")) { this.tim = e.target.value; this._veIdx(); } });
     w.cb.show = () => { this.api.dangMo(true); this.ve(); this.taiLich(); if (this.tab) this.layTc(); };
-    w.cb.hide = () => this.api.dangMo(false);
+    w.cb.hide = () => this.api.dangMo(!!(this.dt && this.dt.isConnected));
     // nhịp: đếm ngược mỗi 15 giây, tải lại lịch mỗi 60 giây (cả lúc đóng khung — chấm đỏ của nút khi có hoạt động đang diễn ra)
     this._nhip = setInterval(() => { if (this.moi()) this._veGio(); }, 15000);
     this._tai = setInterval(() => this.taiLich(), 60000);
+    // xoay điện thoại: dọc -> lớp hết màn, ngang -> khung client
+    addEventListener("resize", () => {
+      if (this.dt && this.dt.isConnected && !this.doc()) { this.dongDt(); this.open(this.tab); }
+      else if (this.w.visible && this.doc()) { this.w.hide(); this.moDt(); }
+    });
   }
   now() { return Date.now() + this.lech; }
-  moi() { return this.w.visible; }
+  doc() { const b = document.body.classList; return b.contains("dt") && !b.contains("dt-ngang"); } // điện thoại dựng dọc
+  moi() { return this.w.visible || !!(this.dt && this.dt.isConnected); }
   datThe(i) { this.tab = i; THE.forEach((_, k) => this.w.check("Tab" + k, k === i)); }
   open(tab, muc) {
     if (tab != null) this.tab = tab;
-    if (muc) { this.muc[this.tab === 2 ? 2 : 1] = muc; this.canThe(); }
+    if (muc) { this.muc[this.tab === 2 ? 2 : 1] = muc; this.dtMuc = muc; this.canThe(); }
+    if (this.doc()) return this.moDt();
     const M = this.W.M.huongdan.sec.Main;
     if (!this.w.visible) Object.assign(this.w.el.style, { left: Math.round((1024 - M.w) / 2) + "px", top: Math.round((768 - M.h) / 2) + "px" });
     this.datThe(this.tab); this.w.show(); this.ve();
     if (this.tab) this.layTc();
   }
-  toggle() { if (this.moi()) this.w.hide(); else this.open(); }
+  toggle() { if (this.moi()) { this.w.hide(); this.dongDt(); } else this.open(); }
   // mục đang chờ mở thuộc nhóm Phần thưởng mà đang ở thẻ Tra cứu (hoặc ngược lại) -> sang đúng thẻ (dữ liệu chưa tải: làm lại khi tải xong)
   canThe() {
     if (!this.TC || (this.tab !== 1 && this.tab !== 2)) return;
-    const id = this.muc[this.tab], [g] = id ? this.timMuc(id) : [null]; if (!g) return;
+    const id = this.muc[this.tab] || this.dtMuc, [g] = id ? this.timMuc(id) : [null]; if (!g) return;
     const can = g.id === "thuong" ? 2 : 1; if (can === this.tab) return;
     this.muc[can] = id; this.muc[this.tab] = null; this.datThe(can);
   }
-  dong() { this.w.hide(); }
+  dong() { this.w.hide(); this.dongDt(); }
 
   // ---------- dữ liệu ----------
   async taiLich() {
@@ -179,20 +186,35 @@ export class HuongDan {
     if (m && Array.isArray(m.ct)) h += m.ct.map(([k, v]) => `<p><span class="hd-y">${esc(k)}:</span> ${md(v)}</p>`).join("");
     else if (!this.TC) h += `<p class="hd-mo">${this.loiTc ? "Không tải được chi tiết: " + esc(this.loiTc) : "Đang tải chi tiết…"}</p>`;
     if (m) h += `<p class="hd-xem" data-muc="${esc(m.id)}">› Xem đầy đủ trong Tra cứu</p>`;
-    // Nút Mở thử Tống Kim (Huy 30/11/2026 — khỏi cần F10): CHỈ acc quản trị thấy, gọi đúng đường Mở thử của bảng F10
-    // (Net.quanTri lich-hd/moThu); máy chủ chặn sẵn acc thường + khóa an toàn + trận đang chạy, không mở lỗ hổng mới.
-    if (x && x.id === "tongKim" && this.api.net.me && this.api.net.me.admin)
-      h += `<p><button class="hd-mo-thu" data-mo-thu="tongKim" title="Mở phiên thử Tống Kim (chỉ quản trị)">Mở thử Tống Kim</button></p>`;
     return [ten, h];
   }
 
   // ---------- vẽ (máy tính / điện thoại ngang: khung client) ----------
+  // thẻ Ngũ hành (TroThu.nguHanhDom): cách mặc đồ ngũ hành theo hệ vũ khí — bấm đổi hệ thì vẽ lại
+  _veNh(el) {
+    const h = this.api.hero(); if (!h || !h.auto) return;
+    const N = this.api.nguHanh(h, () => this.ve()), o = document.createElement("div"); o.className = "hd-nh"; // bố cục: anh 09/11 chọn mẫu C — khung trang bị + danh sách theo hệ
+    if (this.dt && this.dt.isConnected) { // điện thoại (anh 09/11 "làm theo phần nhân vật ấy, size = cái đó"): nút chọn hệ + khung trang bị đúng cỡ khung Nhân vật (dienthoai.js _xepCuaSo: to nhất × 1,3, vừa bề ngang)
+      const K = Math.min(1.3, (innerWidth - 8) / 318), rong = Math.round(314 * K), k2 = rong / 296, cao = Math.round((parseFloat(N.bang.style.height) || 238) * k2);
+      Object.assign(N.bang.style, { position: "absolute", left: 0, top: 0, margin: 0, transformOrigin: "0 0", transform: `scale(${k2})` });
+      const hop = document.createElement("div"); Object.assign(hop.style, { position: "relative", width: rong + "px", height: cao + "px" }); hop.append(N.bang);
+      o.style.width = rong + "px"; o.append(N.hang, hop); if (N.ghi) { N.ghi.className = "hd-nh-ghi"; o.append(N.ghi); }
+      el.replaceChildren(o); return;
+    }
+    const bang = document.createElement("div"); bang.className = "hd-nh-bang"; bang.append(N.bang);
+    const ds = document.createElement("div"); ds.className = "hd-nh-ds";
+    ds.innerHTML = `<div class="hd-nh-tieu">Mặc đồ theo hệ</div>` + N.nhom.map((x) => `<div class="hd-nh-o" style="border-left-color:${x.mau}"><b style="color:${x.mau}">${esc(x.ten.toUpperCase())}</b><div>${x.o.map(esc).join(" · ")}</div></div>`).join("");
+    if (N.ghi) { N.ghi.className = "hd-nh-ghi"; ds.append(N.ghi); }
+    o.append(N.hang, bang, ds);
+    el.replaceChildren(o);
+  }
   ve() {
+    if (this.dt && this.dt.isConnected) return this.veDt();
     if (!this.w.visible) return;
     const now = this.now(), d = vnD(now);
     this.ngayEl.textContent = `${THU[d.getUTCDay()]} ${p2(d.getUTCDate())}/${p2(d.getUTCMonth() + 1)} · ${hmCua(now)}`;
     this.trang.className = "hd-trang hd-t" + this.tab;
-    if (this.tab === 0) this._veLich(); else this._veTc();
+    if (this.tab === 0) this._veLich(); else if (this.tab === 4) this._veNh(this.trang); else this._veTc();
   }
   _veLich() {
     if (!this.L) this.taiLich();
@@ -213,6 +235,7 @@ export class HuongDan {
   }
   // chỉ cập nhật chữ giờ (nhịp 15 giây) — vẽ lại cả trang nhưng giữ chỗ cuộn
   _veGio() {
+    if (this.dt && this.dt.isConnected) { if (this.tab !== 0) return; const k = this.dt.querySelector(".hd-dt-noi"), y = k ? k.scrollTop : 0; this.veDt(); const k2 = this.dt.querySelector(".hd-dt-noi"); if (k2) k2.scrollTop = y; return; }
     if (!this.w.visible || this.tab !== 0) { if (this.w.visible) this.ngayEl.textContent = this.ngayEl.textContent.replace(/\d\d:\d\d$/, hmCua(this.now())); return; }
     const cu = [...this.trang.querySelectorAll(".hd-ds, .hd-ct")].map((e) => e.scrollTop);
     this.ve();
@@ -225,7 +248,7 @@ export class HuongDan {
     if (cu && cu.value !== this.tim) cu.value = this.tim;
     if (!cu || this.trang.dataset.tc !== String(this.tab)) {
       this.trang.dataset.tc = String(this.tab);
-      this.trang.innerHTML = `<div class="hd-ten" style="left:6px;top:9px">${n ? "Phần thưởng" : "Tra cứu"}</div><input class="hd-o-tim" maxlength="40" spellcheck="false" placeholder="Gõ tên món, rương, hoạt động…" value="${esc(this.tim)}">` +
+      this.trang.innerHTML = `<div class="hd-ten" style="left:6px;top:9px">${n ? "Phần thưởng" : "Tra cứu"}</div><input class="hd-o-tim" maxlength="40" spellcheck="false" placeholder="Tìm món, rương, hoạt động…" value="${esc(this.tim)}">` +
         `<div class="hd-ds hd-idx"></div><div class="hd-noi"></div>`;
     }
     this._veIdx();
@@ -239,7 +262,7 @@ export class HuongDan {
     const D = this.dsTc(), k = this.tab === 2 ? 2 : 1, tat = D.flatMap(([, m]) => m);
     if (!tat.find((m) => m.id === this.muc[k])) this.muc[k] = tat[0] ? tat[0].id : null;
     idx.innerHTML = D.length ? D.map(([g, ds]) => `<div class="hd-r n">${esc(g.ten)}</div>` + ds.map((m) => `<div class="hd-r${m.id === this.muc[k] ? " on" : ""}" data-muc="${esc(m.id)}">· ${esc(m.ten)}</div>`).join("")).join("")
-      : `<div class="hd-mo">Không tìm ra mục nào khớp "${esc(this.tim)}"</div>`;
+      : `<div class="hd-mo">Không thấy mục nào khớp "${esc(this.tim)}"</div>`;
     const [, m] = this.timMuc(this.muc[k]);
     noi.innerHTML = m ? this.noiHtml(m) : "";
     noi.scrollTop = 0;
@@ -261,25 +284,7 @@ export class HuongDan {
     };
     return `<div class="hd-noi-ten">${m.ic ? `<img src="assets/web/icon/${esc(m.ic)}" alt="">` : ""}${esc(m.ten)}</div>${m.tom ? `<div class="hd-tom">${md(m.tom)}</div>` : ""}${(m.noi || []).map(khoi).join("")}`;
   }
-  // Mở thử Tống Kim từ khung Lịch (nút chỉ quản trị): hỏi xác nhận như F10, gọi đúng Net.quanTri lich-hd/moThu.
-  // Chặn: chốt quyền thứ 2 ở đây (kẻ gian sửa DOM hiện nút cũng không qua được máy chủ: api.js 403 acc thường,
-  // khóa an toàn can-mk2 hỏi mở khóa rồi gửi lại — đúng luồng Net.call); chống bấm đôi; lỗi hiện câu báo như F10.
-  async _moThu(id) {
-    if (id !== "tongKim") return;
-    if (!(this.api.net.me && this.api.net.me.admin)) return;
-    if (this._dangMoThu) return;
-    this._dangMoThu = true;
-    try {
-      if (!(await this.api.hoi(`Mở thử <color=yellow>Tống Kim</color> ngay bây giờ?<enter>Phiên thử tách biệt: không đổi lịch thật, không tính số lần/ngày, không có thưởng. Tới giờ thật thì phiên thử tự cắt để mở lượt thật.`, "Mở thử", "Hủy bỏ"))) return;
-      await this.api.net.quanTri("lich-hd", { viec: "moThu", id });
-      this.api.msg("Đã mở thử Tống Kim — không thưởng, không tính số lần.");
-      this.taiLich();
-    } catch (e) { if (e && e.ma !== "het-phien") this.api.msg(e.message || "Không mở thử được."); }
-    finally { this._dangMoThu = false; }
-  }
   _bam(e) {
-    const b = e.target.closest("[data-mo-thu]");
-    if (b) { this.api.P.audio.ui("click"); this._moThu(b.dataset.moThu); return; }
     const t = e.target.closest("[data-lich],[data-muc]"); if (!t) return;
     this.api.P.audio.ui("click");
     // anh 17/11 "bấm xong nó lại quay về cái khác, cái cần thì nó tụt xuống dưới": chọn dòng thì giữ chỗ cuộn của 2 danh sách (chi tiết bên phải về đầu);
@@ -295,5 +300,84 @@ export class HuongDan {
     const id = t.dataset.muc, [g] = this.timMuc(id);
     if (this.tab === 0 || (g && (g.id === "thuong") !== (this.tab === 2))) { this.tim = ""; this.datThe(g && g.id === "thuong" ? 2 : 1); this.muc[this.tab] = id; this.ve(); return; }
     this.muc[this.tab === 2 ? 2 : 1] = id; this._veIdx();
+  }
+
+  // ---------- điện thoại dọc: lớp hết màn, chữ 16 px ----------
+  moDt() {
+    if (!this.dt) {
+      const d = (this.dt = document.createElement("div")); d.id = "hd-dt";
+      d.addEventListener("click", (e) => this._bamDt(e));
+      d.addEventListener("input", (e) => { if (e.target.classList.contains("hd-o-tim")) { this.tim = e.target.value; this._veDsDt(); } });
+    }
+    if (!this.dt.isConnected) {
+      const jw = document.getElementById("jxwin"); document.body.insertBefore(this.dt, jw || null); this.api.dangMo(true);
+      for (const w of this.W.open()) if (!w.sticky) w.hide(); // cửa sổ client cùng lớp nằm trên: đóng (vd mở từ Trợ Thủ → Tiện ích → Tra cứu)
+      // máy tính cửa sổ hẹp (giao diện điện thoại): Esc đóng lớp này
+      this._esc = this._esc || ((e) => { if (e.key === "Escape" && this.dt && this.dt.isConnected) { e.stopPropagation(); e.preventDefault(); this.dongDt(); } });
+      addEventListener("keydown", this._esc, true);
+    }
+    if (this.tab === 3) this.tab = 0;
+    this.taiLich(); if (this.tab) this.layTc();
+    this.veDt();
+  }
+  dongDt() { if (this._esc) removeEventListener("keydown", this._esc, true); if (this.dt && this.dt.isConnected) { this.dt.remove(); this.api.dangMo(this.w.visible); } }
+  veDt() {
+    const d = this.dt; if (!d) return;
+    d.innerHTML = `<div class="hd-dt-dau">Hướng dẫn hoạt động<b class="hd-dt-x" data-dt="x">✕</b></div><div class="hd-dt-the">${[["Lịch trình", 0], ["Tra cứu", 1], ["Phần thưởng", 2], ["Ngũ hành", 4]].map(([t, i]) => `<span data-dt="t${i}"${i === this.tab ? ' class="on"' : ""}>${t}</span>`).join("")}</div>` +
+      `<div class="hd-dt-noi">${this.tab === 0 ? this._dtLich() : this.tab === 4 ? "" : this._dtTc()}</div>`;
+    if (this.tab === 4) this._veNh(d.querySelector(".hd-dt-noi"));
+    else if (this.tab !== 0) this._veDsDt();
+  }
+  _dtLich() {
+    if (!this.TC) this.layTc();
+    const now = this.now(), G = this.dsGio(), d = vnD(now), [a, b] = this.tienDo();
+    if (this.chon == null) this.chon = (G[0] && G[0].id) || "phongHoa";
+    const [ten, ct] = this.chon ? this.chiTiet(this.chon) : ["", ""], ctHtml = this.chon ? `<div class="hd-dt-ct"><div class="hd-dt-ten">${esc(ten)}</div>${ct}</div>` : "";
+    let h = `<div class="hd-dt-nh">Hoạt động theo giờ · ${THU[d.getUTCDay()]} ${p2(d.getUTCDate())}/${p2(d.getUTCMonth() + 1)} · ${hmCua(now)}</div>`;
+    if (!this.L) h += `<div class="hd-mo">Đang tải lịch…</div>`;
+    let daCt = false;
+    for (const x of G) {
+      const [t, c] = this.tt(x, now);
+      h += `<div class="hd-dt-r${this.chon === x.id ? " on" : ""}" data-lich="${x.id}"><span>${esc(x.ten)}</span><span class="hd-sap">${esc(this.gio(x, now))}</span><span class="hd-${c}">${esc(t)}</span></div>`;
+      if (this.chon === x.id) { h += ctHtml; daCt = true; }
+    }
+    h += `<div class="hd-dt-nh">Hoạt động hằng ngày · đã làm ${a}/${b}</div>`;
+    for (const [id, tn] of NGAY) {
+      const [t, c] = this.chuNgay(id);
+      h += `<div class="hd-dt-r${this.chon === id ? " on" : ""}" data-lich="${id}"><span>${esc(tn)}</span><span></span><span${c ? ` class="hd-${c}"` : ""}>${esc(t)}</span></div>`;
+      if (this.chon === id && !daCt) h += ctHtml;
+    }
+    return h;
+  }
+  _dtTc() {
+    if (!this.TC) { this.layTc(); return `<div class="hd-mo">${this.loiTc ? "Không tải được Tra cứu: " + esc(this.loiTc) : "Đang tải Tra cứu…"}</div>`; }
+    const [g, m] = this.dtMuc ? this.timMuc(this.dtMuc) : [null, null];
+    if (m && (g.id === "thuong") === (this.tab === 2)) return `<div class="hd-dt-lui" data-dt="lui">‹ ${esc(g.ten)}</div><div class="hd-dt-ct2">${this.noiHtml(m)}</div>`;
+    const L = ((this.TC && this.TC.nhom) || []).filter((x) => (this.tab === 2 ? x.id === "thuong" : x.id !== "thuong"));
+    if (!this.dtNhom || !L.find((x) => x.id === this.dtNhom)) this.dtNhom = L[0] ? L[0].id : null;
+    return `<div class="hd-dt-tim"><input class="hd-o-tim" maxlength="40" spellcheck="false" placeholder="Tìm: rương, món, hoạt động…" value="${esc(this.tim)}"></div>` +
+      (L.length > 1 ? `<div class="hd-dt-chip">${L.map((x) => `<span data-dt="n${esc(x.id)}"${x.id === this.dtNhom ? ' class="on"' : ""}>${esc(x.ten)}</span>`).join("")}</div>` : "") + `<div class="hd-dt-ds"></div>`;
+  }
+  _veDsDt() {
+    const k = this.dt && this.dt.querySelector(".hd-dt-ds"); if (!k) return;
+    const L = ((this.TC && this.TC.nhom) || []).filter((x) => (this.tab === 2 ? x.id === "thuong" : x.id !== "thuong"));
+    const ds = this.tim.trim() ? L.flatMap((g) => this.loc(g.muc)) : this.loc((L.find((x) => x.id === this.dtNhom) || { muc: [] }).muc);
+    k.innerHTML = ds.length ? ds.map((m) => `<div class="hd-dt-m" data-muc="${esc(m.id)}"><div><b>${esc(m.ten)}</b>${m.tom ? `<em>${md(m.tom)}</em>` : ""}</div><i>›</i></div>`).join("")
+      : `<div class="hd-mo">Không thấy mục nào khớp "${esc(this.tim)}"</div>`;
+    const chip = this.dt.querySelector(".hd-dt-chip"); if (chip) chip.style.display = this.tim.trim() ? "none" : "";
+  }
+  _bamDt(e) {
+    const t = e.target.closest("[data-dt],[data-lich],[data-muc]"); if (!t) return;
+    this.api.P.audio.ui("click");
+    const k = t.dataset.dt, noi = () => this.dt.querySelector(".hd-dt-noi");
+    if (k === "x") return this.dongDt();
+    if (k && k[0] === "t") { this.tab = +k[1]; this.dtMuc = null; this.veDt(); if (this.tab) this.layTc(); return; }
+    if (k && k[0] === "n") { this.dtNhom = k.slice(1); this.veDt(); return; }
+    if (k === "lui") { this.dtMuc = null; this.veDt(); return; }
+    if (t.dataset.lich) { this.chon = this.chon === t.dataset.lich ? "" : t.dataset.lich; const y = noi().scrollTop; this.veDt(); noi().scrollTop = y; return; }
+    if (t.dataset.muc) {
+      const [g] = this.timMuc(t.dataset.muc); if (!g) return;
+      this.tab = g.id === "thuong" ? 2 : 1; this.dtMuc = t.dataset.muc; this.veDt(); noi().scrollTop = 0;
+    }
   }
 }

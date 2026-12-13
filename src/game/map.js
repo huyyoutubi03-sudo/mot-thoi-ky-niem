@@ -46,30 +46,25 @@ export class GameMap {
   // onp(daTai, tong): tiến độ tải ảnh bản đồ theo byte (thanh tải màn chờ — src/game/loading.js)
   static async load(meta, key, base = "assets/web/map/", onp = null) {
     const m = meta.maps[key];
-    if (!m) throw new Error(`Không có bản đồ ${key}. Quay lại đi, đừng đứng đây.`);
+    if (!m) throw new Error(`Không có bản đồ ${key}`);
     if (m.tiles) {
       const map = new GameMap(key, m, m.jmo ? meta.jmo[m.jmo] : null, null, meta, base);
       if (m.objects) {
-        const j = await thuLai(async () => { const { r, keo } = await layCoHan(base + m.objects); try { if (!r.ok) throw new Error("Tải không nổi lớp vật " + m.objects); return await r.json(); } finally { keo(true); } });
+        const j = await thuLai(async () => { const { r, keo } = await layCoHan(base + m.objects); try { if (!r.ok) throw new Error("Không tải được lớp vật " + m.objects); return await r.json(); } finally { keo(true); } });
         map.setObjects(j, base + m.tiles.dir);
       }
       if (onp) onp(1); // ô ảnh: tải theo khung nhìn (warm)
       return map;
     }
     const img = new Image(), url = base + "z/" + m.img;
-    // tải bằng fetch để đếm byte (máy chủ gửi Content-Length); trình duyệt không đọc được dòng byte thì gán thẳng như cũ.
-    // Thử lại (Giai đoạn 1, mục 2): lỗi TẢI (mạng / mã HTTP / khựng) thì thử lại CÙNG URL trước — giữ được bản
-    // cất, không phá cache; CHỈ khi đã tải xong mà ảnh đọc/giải mã không nổi (lỗi thật của dữ liệu đã cất/tải về)
-    // thì lần sau mới phá cache: đổi URL (?l=), no-store, xóa bản đã cất trong kho service worker. Giữ 5 lần thử.
-    let phaCache = false;
+    // tải bằng fetch để đếm byte (máy chủ gửi Content-Length); trình duyệt không đọc được dòng byte thì gán thẳng như cũ. Cả tải lẫn đọc ảnh đều được thử lại; từ lần 2 đi thẳng máy chủ
+    // (service worker không đụng file có "?", no-store bỏ qua đệm trình duyệt) và xóa bản đã cất — bản lưu trong máy hỏng thì lần sau không vấp lại. Thông báo ghi mã HTTP / "không đọc được" để biết lỗi ở đâu
     await thuLai(async (lan) => {
-      const bust = phaCache;
-      if (bust && self.caches) caches.open("vl-tn-1").then((c) => c.delete(new URL(url, location.href).pathname)).catch(() => {}); // KHO của src/sw.js
-      const u = bust ? `${url}?l=${Date.now()}` : url;
-      let blob = null;
-      blob = onp ? await layCoHan(u, bust ? "no-store" : "").then(async ({ r, keo }) => {
+      if (lan === 1 && self.caches) caches.open("vl-tn-1").then((c) => c.delete(new URL(url, location.href).pathname)).catch(() => {}); // KHO của src/sw.js
+      const u = lan ? `${url}?l=${Date.now()}` : url;
+      const blob = onp ? await layCoHan(u, lan ? "no-store" : "").then(async ({ r, keo }) => {
         try {
-          if (!r.ok) throw new Error(`Tải không nổi ảnh bản đồ ${m.img} (mã ${r.status}) — mạng của ngươi có vấn đề, thử lại đi.`);
+          if (!r.ok) throw new Error(`Không tải được ảnh bản đồ ${m.img} (mã ${r.status})`);
           const tot = +r.headers.get("content-length") || 0;
           if (!r.body || !tot) return await r.blob();
           const rd = r.body.getReader(), parts = []; let got = 0;
@@ -79,12 +74,9 @@ export class GameMap {
       }) : null;
       const src = blob ? URL.createObjectURL(blob) : u;
       try {
-        await new Promise((ok, bad) => { img.onload = ok; img.onerror = () => bad(new Error(`Đọc không nổi ảnh bản đồ ${m.img} — thử lại đi.`)); img.src = src; });
+        await new Promise((ok, bad) => { img.onload = ok; img.onerror = () => bad(new Error(`Không đọc được ảnh bản đồ ${m.img}`)); img.src = src; });
         // giải mã trước để khung đầu không giật; decode() có lúc không bao giờ trả về (gặp khi nạp trang) -> chờ tối đa 2 giây
         await Promise.race([img.decode().catch(() => {}), new Promise((r) => setTimeout(r, 2000))]);
-      } catch (e) {
-        if (blob) phaCache = true; // đã tải xong mà đọc không nổi: dữ liệu hỏng thật -> lần sau phá cache
-        throw e;
       } finally { if (blob) URL.revokeObjectURL(src); } // ảnh đã nạp xong, giữ trong thẻ img
     });
     return new GameMap(key, m, m.jmo ? meta.jmo[m.jmo] : null, img, meta);
@@ -202,68 +194,7 @@ export class GameMap {
   drawObj(ctx, o) {
     const I = this.oImgs[o.i];
     if (!I.im) { I.im = new Image(); I.im.src = I.src; }
-    // Bóng tiếp đất (nền liền mạch 29/11/2026): ellipse mềm tại chân vật, vẽ TRƯỚC
-    // sprite để vật "đứng" trên đất thay vì dán lên. Chỉ vật điểm rộng >= 48px;
-    // vật đoạn thẳng (tường/rào) bỏ qua. Cache theo cỡ bóng, chạy được cả Node (guard document).
-    // Giảm nhẹ lag 29/11/2026: cỡ + vị trí bóng tính 1 lần rồi giữ trên vật (o._bong);
-    // sprite bóng vẽ ở nửa phân giải (ellipse mềm sẵn, mắt thường không phân biệt) rồi phóng lên đúng cỡ.
-    if (!o.line && o.w >= 48 && typeof document !== "undefined") {
-      let s = o._bong;
-      if (!s) {
-        const sw = Math.min(260, Math.round(o.w * 0.8)), sh = Math.max(6, Math.round(sw * 0.28));
-        s = o._bong = { key: sw + "x" + sh, dx: Math.round(o.ax - sw / 2), dy: Math.round(o.ay - sh / 2), w: sw, h: sh };
-      }
-      this._bongCache = this._bongCache || {};
-      let b = this._bongCache[s.key];
-      if (!b) {
-        const w2 = Math.max(2, s.w >> 1), h2 = Math.max(2, s.h >> 1);
-        b = document.createElement("canvas"); b.width = w2; b.height = h2;
-        const c = b.getContext("2d");
-        c.save(); c.translate(w2 / 2, h2 / 2); c.scale(1, h2 / w2);
-        const g = c.createRadialGradient(0, 0, 0, 0, 0, w2 / 2);
-        g.addColorStop(0, "rgba(0,0,0,0.45)"); g.addColorStop(0.7, "rgba(0,0,0,0.18)"); g.addColorStop(1, "rgba(0,0,0,0)");
-        c.fillStyle = g; c.beginPath(); c.arc(0, 0, w2 / 2, 0, Math.PI * 2); c.fill(); c.restore();
-        this._bongCache[s.key] = b;
-      }
-      ctx.drawImage(b, s.dx, s.dy, s.w, s.h);
-    }
     if (I.im.complete && I.im.naturalWidth) ctx.drawImage(I.im, o.x, o.y);
-  }
-
-  // Lót ngoài biên map: SOI GƯƠNG toàn ảnh lót ra 4 phía (lát gạch gương xen kẽ) rồi PHAI
-  // dần sang tối ở rìa ngoài, không còn vệt sọc của cách kéo dãn 1px cũ. Camera không còn
-  // kẹp ở biên nên khung nhìn có thể thò ra ngoài biên map.
-  lotBien(ctx, img, iw, ih, cam, vw, vh) {
-    const w = +this.w, h = +this.h;
-    if (!w || !h || !iw || !ih) return;
-    const x0 = Math.round(-cam.x), y0 = Math.round(-cam.y), x1 = x0 + w, y1 = y0 + h;
-    if (x0 >= 0 && y0 >= 0 && x1 <= vw && y1 <= vh) return; // khung nhìn nằm gọn trong map
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, 0, vw, vh);
-    ctx.rect(x0, y0, w, h);
-    ctx.clip("evenodd"); // chỉ vẽ phần ngoài biên map, không đè lên vùng map
-    // Ô (0,0) là map; ô kề mép lật 1 trục, ô xa hơn xen kẽ — mép giáp map luôn nối liền.
-    const i0 = Math.floor((0 - x0) / w), i1 = Math.floor((vw - x0) / w);
-    const j0 = Math.floor((0 - y0) / h), j1 = Math.floor((vh - y0) / h);
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-      if (!i && !j) continue;
-      const dx = x0 + i * w, dy = y0 + j * h;
-      const fx = (Math.abs(i) % 2 === 1), fy = (Math.abs(j) % 2 === 1);
-      ctx.save();
-      ctx.translate(fx ? dx + w : dx, fy ? dy + h : dy);
-      ctx.scale(fx ? -1 : 1, fy ? -1 : 1);
-      ctx.drawImage(img, 0, 0, iw, ih, 0, 0, w, h);
-      ctx.restore();
-    }
-    // Phai dần sang tối: trong suốt ở mép map -> màu lót tối ở rìa khung nhìn.
-    const TOI = "#0b0d0e";
-    const grad = (xA, yA, xB, yB) => { const g = ctx.createLinearGradient(xA, yA, xB, yB); g.addColorStop(0, "rgba(11,13,14,0)"); g.addColorStop(1, TOI); return g; };
-    ctx.fillStyle = grad(x0, 0, 0, 0); ctx.fillRect(0, 0, x0, vh); // trái
-    ctx.fillStyle = grad(x1, 0, vw, 0); ctx.fillRect(x1, 0, vw - x1, vh); // phải
-    ctx.fillStyle = grad(0, y0, 0, 0); ctx.fillRect(0, 0, vw, y0); // trên
-    ctx.fillStyle = grad(0, y1, 0, vh); ctx.fillRect(0, y1, vw, vh - y1); // dưới
-    ctx.restore();
   }
 
   // nền trong khung nhìn (cam = góc trên-trái, vw × vh px bản đồ)
@@ -271,8 +202,6 @@ export class GameMap {
     if (!this.tiles) {
       const sx = Math.max(0, cam.x), sy = Math.max(0, cam.y), sw = Math.min(vw, this.w - sx), sh = Math.min(vh, this.h - sy);
       if (sw > 0 && sh > 0) ctx.drawImage(this.img, sx, sy, sw, sh, sx - cam.x, sy - cam.y, sw, sh);
-      const im = this.img;
-      if (im.complete && im.naturalWidth) this.lotBien(ctx, im, im.naturalWidth, im.naturalHeight, cam, vw, vh);
       return;
     }
     const T = this.tiles, S = T.size, C = T.cache;
@@ -284,17 +213,6 @@ export class GameMap {
       C.set(k, im); // dùng gần đây nhất đứng cuối
       return im;
     };
-    // mini.jpg (bản đồ thu nhỏ, cùng tỉ lệ khung): vẽ lót dưới các ô — ô chưa tải kịp thì thấy hình bản đồ thay vì nền đen (trận 28/11/2026: nền đen thui khi ô chưa về, HUD vẫn hiện); ô đã tải thì đè kín lên trên, không đổi hình
-    // Độ mượt 30/11/2026 (P1): khung nhìn nằm gọn trong bản đồ mà mọi ô trong khung đều đã tải đủ thì mini không còn điểm ảnh nào lộ ra — khỏi vẽ
-    // (tiết kiệm 1 lần tô toàn màn hình đã phóng to mỗi khung); ô thiếu / khung thò ra ngoài biên thì vẫn vẽ lót như cũ. Chỉ xem trộm bộ đệm, không đụng thứ tự LRU.
-    let duO = cam.x >= 0 && cam.y >= 0 && cam.x + vw <= this.w && cam.y + vh <= this.h;
-    if (duO) for (let ty = ty0; ty <= ty1 && duO; ty++) for (let tx = tx0; tx <= tx1; tx++) { const im = C.get(tx + "_" + ty); if (!im || !im.complete || !im.naturalWidth) { duO = false; break; } }
-    const mini = duO ? null : this.info && this.info.mini;
-    if (mini) {
-      let im = this._miniIm;
-      if (!im) { im = new Image(); im.src = T.base + mini.file; this._miniIm = im; }
-      if (im.complete && im.naturalWidth) { ctx.drawImage(im, 0, 0, im.naturalWidth, im.naturalHeight, Math.round(-cam.x), Math.round(-cam.y), this.w, this.h); this.lotBien(ctx, im, im.naturalWidth, im.naturalHeight, cam, vw, vh); }
-    }
     for (let ty = ty0 - 1; ty <= ty1 + 1; ty++) for (let tx = tx0 - 1; tx <= tx1 + 1; tx++) {
       const im = get(tx, ty);
       if (im && tx >= tx0 && tx <= tx1 && ty >= ty0 && ty <= ty1 && im.complete && im.naturalWidth) ctx.drawImage(im, Math.round(tx * S - cam.x), Math.round(ty * S - cam.y));
@@ -302,25 +220,6 @@ export class GameMap {
     // giữ vừa đủ ô quanh khung nhìn (+ vòng kề + 4 ô dư) — bộ nhớ theo cỡ màn hình (1024×768: ~20 ô × 2,25 MB đã giải)
     const keep = (tx1 - tx0 + 3) * (ty1 - ty0 + 3) + 4;
     while (C.size > keep) C.delete(C.keys().next().value);
-  }
-
-  // Nen co phu kin khung nhin khong (do muot dot 2 — H1): neu drawBg ve xong thi moi diem anh trong khung deu da co nen
-  // (o anh / anh don / mini + lot mep) thi lop nen toi to truoc do bi de kin hoan toan — khoi to. Chi xem trom trang thai
-  // tai, KHONG dung thu tu LRU cua o anh, KHONG tao Image moi. Tra false thi draw() van to nen nhu cu.
-  bgKin(cam, vw, vh) {
-    if (!this.tiles) {
-      const im = this.img;
-      return !!(im && im.complete && im.naturalWidth); // anh don + lotBien phu kin ca phan khung tho ra ngoai bien
-    }
-    const T = this.tiles, S = T.size, C = T.cache;
-    if (this.info && this.info.mini) {
-      const mi = this._miniIm;
-      if (mi && mi.complete && mi.naturalWidth) return true; // mini + lotBien phu kin, o thieu cung khong lo nen
-    }
-    if (!(cam.x >= 0 && cam.y >= 0 && cam.x + vw <= this.w && cam.y + vh <= this.h)) return false;
-    const tx0 = Math.floor(cam.x / S), ty0 = Math.floor(cam.y / S), tx1 = Math.floor((cam.x + vw) / S), ty1 = Math.floor((cam.y + vh) / S);
-    for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) { const im = C.get(tx + "_" + ty); if (!im || !im.complete || !im.naturalWidth || im.naturalWidth < S || im.naturalHeight < S) return false; }
-    return true;
   }
 
   cellOf(x, y) {

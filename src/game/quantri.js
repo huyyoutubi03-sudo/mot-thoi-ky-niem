@@ -31,8 +31,6 @@ import { fmtMoney } from "./money.js";
 import { CauHinhQt } from "./qt-cauhinh.js"; // thẻ Cấu hình: sửa thông số máy chủ, khởi động lại an toàn, bắt F5 (anh 11/11)
 import { HoatDongQt, HD_NHOM } from "./qt-hoatdong.js"; // Người chơi → Xem hoạt động: sổ riêng từng tài khoản (anh 11/11)
 import { TimMonQt } from "./qt-timmon.js"; // thẻ Tìm món: quét trang bị mọi tài khoản + nguồn gốc + món trùng mã (anh 18/11 tối)
-import { BotDieuKhienQt } from "./bot-dieu-khien.js"; // thẻ Bot điều khiển: bảng 170 bot + lệnh Dã Tẩu ngay (khảo sát bang-dieu-khien-bot, 28/11)
-import { BotTrainQt } from "./qt-bot-train.js"; // thẻ Bot train: cài đặt chia map/xoay tua/trần thành, lưu bền (Huy 09:26 03/12/2026)
 
 // anh 11/11 (máy chủ lag lúc ~130 người, ~530 tài khoản): mỗi lần tải danh sách máy chủ đọc lại toàn bộ tệp tài khoản (cả máy chủ đứng 0,1–0,6 giây),
 // nhật ký đọc lại cả ngày -> bảng mở thì 30 giây / 15 giây 1 lần (trước 10 / 5)
@@ -98,7 +96,7 @@ export class QuanTri {
     this.nk = { ngay: "", loai: "", tk: "", q: "", ds: null, ngays: [], tong: 0, tu: 1 }; // tu: tự cập nhật (ngày mới nhất)
     this.tb = null;                       // thông báo đã gửi hôm nay
     this.maDs = null; this.maMo = new Set(); // thẻ Mã quà: danh sách mã (máy chủ) + mã đang mở danh sách người đã dùng
-    this.maForm = { o: -1, mon: [], tien: 0, xu: 0, exp: 0, loi: "", tim: "", kq: [] }; // quà của mã đang tạo (dùng chỗ this.qua khi ở thẻ Mã quà)
+    this.maForm = { o: -1, mon: [], tien: 0, xu: 0, loi: "", tim: "", kq: [] }; // quà của mã đang tạo (dùng chỗ this.qua khi ở thẻ Mã quà)
     this.maSua = null;                    // mã đang sửa { ma, toiDa, daDung, het } — thẻ Mã quà dùng khung tạo mã để sửa | null
     this.taoTk = false;
     this.hen = 0; this.timHen = 0; this.henNk = 0;
@@ -125,7 +123,7 @@ export class QuanTri {
     el.className = "dv qt";
     // tiêu đề + ✕ 1 dòng, các thẻ ở lưới đều bên dưới (soát 17/11 — anh "xem lại bố cục kích thước các tab … tránh vỡ form": trước thẻ xuống hàng tự do, dòng dưới lẻ
     // 2 thẻ + ✕; game.css .qt-tabs: 6 cột, khung hẹp / điện thoại 4 cột)
-    el.innerHTML = `<div class="dv-head"><b>Quản trị máy chủ</b><button data-act="dong" title="Đóng (F10)">✕</button><div class="qt-tabs">${[["nguoi", "Người chơi"], ["nk", "Nhật ký"], ["tb", "Thông báo"], ["ma", "Quà & mã"], ["lich", "Lịch hoạt động"], ["dk", "Điều khiển"], ["bot", "Bot mẫu"], ["botdk", "Bot điều khiển"], ["bottrain", "Bot train"], ["timmon", "Tìm món"], ["cauhinh", "Cấu hình"]]
+    el.innerHTML = `<div class="dv-head"><b>Quản trị máy chủ</b><button data-act="dong" title="Đóng (F10)">✕</button><div class="qt-tabs">${[["nguoi", "Người chơi"], ["nk", "Nhật ký"], ["tb", "Thông báo"], ["ma", "Quà & mã"], ["lich", "Lịch hoạt động"], ["bot", "Bot mẫu"], ["timmon", "Tìm món"], ["cauhinh", "Cấu hình"]]
       .map(([k, n]) => `<button class="dv-tab" data-tab="${k}">${n}</button>`).join("")}</div></div>
       <div class="qt-may dv-note"></div><div class="qt-bao"></div><div class="dv-body"></div>`;
     // ngay trước lớp cửa sổ client (#jxwin, cùng z-index): bảng nằm trên HUD nhưng dưới khung hỏi xác nhận / cửa sổ client
@@ -177,11 +175,8 @@ export class QuanTri {
     else if (this.tab === "nk") { body.innerHTML = this.tabNk(); this.veNk(); if (!this.nk.ds) this.xemNk(); }
     else if (this.tab === "ma") { body.innerHTML = this.tabMa(); this.veMa(); this.taiMa(); }
     else if (this.tab === "lich") { body.innerHTML = `<div class="dv-note">Đổi giờ áp dụng ngay, không cần khởi động lại máy chủ — khung Hướng dẫn hoạt động, chữ trong game và lệnh khởi động lại máy chủ đều theo lịch mới. Hoạt động đang diễn ra giữ giờ kết thúc cũ (lịch mới tính từ lần sau). Phú Quý: giờ quay / hạn nhận mới áp dụng từ ngày mai. Lịch lưu trên máy chủ (du-lieu/lich-hd.json) — gửi mã lên VPS không ghi đè.</div><div class="r"><button data-act="lhTai">Tải lại</button></div><div class="qt-lich">Đang tải…</div>`; this.taiLich(); }
-    else if (this.tab === "dk") { body.innerHTML = `<div class="qt-dc">Đang tải…</div><div class="dv-note">Bấm Bật ngay thì hoạt động chạy thật ngay, có thưởng như lượt theo lịch, không cần đúng giờ. Lượt ép chạy là lượt thêm, lịch thường không đổi. Nếu lượt ép còn chạy tới đúng giờ lịch thì lượt lịch đó có thể mất — xem cảnh báo sau khi bấm. Hoạt động đang tắt thì không bật ngay được (bật ở tab Lịch hoạt động trước). Bầu Cua, Đua Ngựa chưa có chức năng trong game nên không có ở đây. Bấm "Chi tiết" xem luật, điều kiện, thưởng từng mốc, lịch cứng và lịch sử từng sự kiện; "Test lịch cứng" chỉ kiểm tra khô theo giờ cố định trong code, không chạy hoạt động.</div><div class="r"><button data-act="dkTai">Tải lại</button></div><div class="qt-dk">Đang tải…</div>`; this.taiLich(); this.taiDc(); }
     else if (this.tab === "cauhinh") { if (!this.ch) this.ch = new CauHinhQt(this); this.ch.render(body); }
     else if (this.tab === "timmon") { if (!this.tm) this.tm = new TimMonQt(this); this.tm.render(body); } // anh 18/11 tối — src/game/qt-timmon.js
-    else if (this.tab === "botdk") { if (!this.bdk) this.bdk = new BotDieuKhienQt(this); this.bdk.render(body); } // thẻ Bot điều khiển — src/game/bot-dieu-khien.js (khóa "botdk", không đụng tab "bot" Bot mẫu)
-    else if (this.tab === "bottrain") { if (!this.btt) this.btt = new BotTrainQt(this); this.btt.render(body); } // thẻ Bot train — src/game/qt-bot-train.js (Huy 09:26 03/12/2026)
     else if (this.tab === "bot") { body.innerHTML = `<div class="dv-note">Bot Tống Kim mặc đồ và đánh theo nhân vật mẫu. Thêm mẫu: thẻ Người chơi → chọn tài khoản → nút Làm mẫu bot ở nhân vật đó (chụp đồ, kỹ năng lúc bấm; bấm lại để cập nhật). Mỗi phái tối đa 3 mẫu, bot phái đó bốc ngẫu nhiên. Phái chưa có mẫu thì bot tự sinh như cũ. Áp dụng từ trận sau.</div><div class="qt-mau"></div>`; this.taiMau(); }
     else { body.innerHTML = this.tabTb(); this.xemTb(); }
     this.veMay();
@@ -221,83 +216,7 @@ export class QuanTri {
       <div class="qt-ds"></div><div class="qt-ct"></div>`;
   }
   // ---------- Lịch hoạt động (anh 05/11: "thêm vào trong quản lý server để anh tuỳ ý chỉnh thời gian của các hoạt động, GM chỉnh xong thì theo lịch đó")
-  async taiLich() { const j = await this.goi("lich-hd", { viec: "xem" }); if (j) { this.lich = j; this.dkCt = {}; this.veLich(); if (this.tab === "dk") this.veDk(); } }
-  // ---------- Bảng điều khiển hoạt động (tab Điều khiển): bật ngay 1 lượt thật ngoài lịch, có thưởng ----------
-  veDk() {
-    const box = this.el && this.el.querySelector(".qt-dk"); if (!box || !this.lich) return;
-    const now = this.lich.gio || Date.now();
-    const hm = (t) => { const d = new Date(t + 7 * 3600e3); return `${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())} ${p2(d.getUTCDate())}/${p2(d.getUTCMonth() + 1)}`; };
-    const con = (t) => { const p = Math.max(0, Math.ceil((t - now) / 60000)); return p >= 60 ? `${Math.floor(p / 60)} giờ ${p % 60} phút` : `${p} phút`; };
-    const tt = (x) => { const t = x.tt || {}; if (t.dang) return `<i class="qt-xanh">Đang diễn ra</i> — ${esc(t.chu || "")}${t.den ? ` (tới ${hm(t.den).slice(0, 5)})` : ""}`;
-      if (!x.bat) return `<i class="qt-do">Đang tạm dừng</i>`; return `${t.nghi ? `<i class="qt-do">Hôm nay nghỉ</i> · ` : ""}${t.toi ? `Lần tới: <b class="qt-vang">${hm(t.toi)}</b> (còn ${con(t.toi)})` : "—"}${t.chu && !t.dang ? " · " + esc(t.chu) : ""}`; };
-    box.innerHTML = (this.lich.ds || []).map((x) => {
-      const t = x.tt || {};
-      const ep = x.ep && x.ep.luc ? `<span class="dv-note qt-vang">Lượt ép chạy bởi ${esc(x.ep.ai)} lúc ${hm(x.ep.luc).slice(0, 5)}</span>` : "";
-      // rương cộng dồn + Phú Quý (máy chủ báo nếu đợt đã quay) luôn bấm được khi đang bật; còn lại đang diễn ra / đang tắt thì vô hiệu
-      const dang = !!t.dang && x.id !== "ruongTb" && x.id !== "phuQuy";
-      const nut = !x.bat ? `<button data-act="dkBat" data-id="${x.id}" disabled>Đang tắt</button>`
-        : dang ? `<button data-act="dkBat" data-id="${x.id}" disabled>Đang diễn ra</button>`
-        : `<button data-act="dkBat" data-id="${x.id}">Bật ngay</button>`;
-      const dai = t.dai ? `<span class="dv-note">chạy khoảng ${t.dai} phút</span>` : "";
-      const mo = !!(this.dkMo && this.dkMo.has(x.id));
-      const c = mo && this.dkCt ? this.dkCt[x.id] : null;
-      const ts = this.dkTest ? this.dkTest[x.id] : null;
-      const nutCt = `<button data-act="dkCt" data-id="${x.id}">${mo ? "Thu gọn" : "Chi tiết"}</button>`;
-      const nutTs = `<button data-act="dkTest" data-id="${x.id}" title="Chỉ kiểm tra khô theo lịch cứng: không chạy hoạt động, không thưởng, không thông báo">Test lịch cứng</button>`;
-      return `<div class="qt-lich-o${x.bat ? "" : " tat"}" data-id="${x.id}"><div class="r"><b class="qt-vang">${esc(x.ten)}</b><span>${tt(x)}</span>${ep}</div>` +
-        `<div class="r">${nut}${nutCt}${nutTs}${dai}</div>` +
-        (c ? this.veDkCt(x, c, hm) : "") + (ts ? this.veDkTest(x, ts, hm) : "") + `</div>`;
-    }).join("");
-  }
-  // ---------- Dàn cảnh test (29/11/2026): tập hợp dàn bot về Ba Lăng đứng yên / chạy vòng để coi độ lắc ----------
-  async taiDc() { const j = await this.goi("dan-canh", { viec: "xem" }); if (j) { this.dc = j; if (this.tab === "dk") this.veDc(); } }
-  veDc() {
-    const box = this.el && this.el.querySelector(".qt-dc"); if (!box) return;
-    const d = this.dc || {};
-    const hm = (t) => { const dd = new Date(t + 7 * 3600e3); return `${p2(dd.getUTCHours())}:${p2(dd.getUTCMinutes())}`; };
-    const tt = !d.cheDo ? `<i class="qt-do">Chưa dàn cảnh</i> — bot chạy AI thường`
-      : d.cheDo === "giu" ? `<i class="qt-xanh">Đang đứng yên ở Ba Lăng</i>`
-      : d.cheDo === "danh" ? `<i class="qt-xanh">Đang đánh quái quanh Ba Lăng</i>`
-      : `<i class="qt-xanh">Đang chạy vòng ở Ba Lăng</i>`;
-    const luc = d.luc && d.aiBam ? ` · ${esc(d.aiBam)} lúc ${hm(d.luc)}` : "";
-    const dem = d.soBot != null ? `${d.oBaLang}/${d.soBot} bot ở Ba Lăng` : "";
-    box.innerHTML = `<div class="r"><b class="qt-vang">Dàn cảnh test</b><span>${tt}</span><span class="dv-note">${dem}${luc}</span></div>` +
-      `<div class="r"><button data-act="dcTapHop"${d.cheDo === "giu" ? " disabled" : ""}>Tập hợp + đứng yên</button><button data-act="dcChay"${d.cheDo === "chay" ? " disabled" : ""}>Chạy vòng Ba Lăng</button><button data-act="dcDanh"${d.cheDo === "danh" ? " disabled" : ""}>Đánh quái quanh Ba Lăng</button><button data-act="dcThoi"${!d.cheDo ? " disabled" : ""}>Thôi, về bình thường</button><button data-act="dcTai">Tải lại</button></div>` +
-      `<div class="dv-note">Đang dàn cảnh thì bot không train, không bày sạp, không vào hoạt động — bấm "Thôi" trước giờ Tống Kim (10:50 / 12:50 / 16:50 / 22:00). Bấm theo thứ tự: Tập hợp + đứng yên trước, rồi Chạy vòng / Đánh quái.</div>`;
-  }
-  // Chi tiết đầy đủ một sự kiện (bổ sung 28/11/2026): luật, điều kiện, thưởng từng mốc, lịch cứng/đang chạy, lịch sử.
-  veDkCt(x, c, hm) {
-    const dong = (L) => (L || []).map((s) => `<div>• ${esc(s)}</div>`).join("");
-    const thuTen = (th) => !th ? "mọi ngày" : th.map((i) => ["Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"][+i] || i).join(", ");
-    const lichDong = (L, nhan) => `<div>${nhan}: <b>${esc(L.gio || "")}</b>${c.kieu === "pq" ? ` · hết nhận: <b>${esc(L.hetNhan || "")}</b>` : ""} · ngày: ${esc(thuTen(L.thu))}</div>`;
-    const khac = (c.khac || []).map((k) => { const ten = { gio: "giờ", quay: "giờ quay số", hetNhan: "hết nhận thưởng", thu: "ngày trong tuần" }[k.khoa] || k.khoa; return `<div><span class="qt-do">Khác lịch cứng</span> — ${ten}: ${esc(k.cung)} → ${esc(k.hien)}</div>`; }).join("");
-    const LS = c.lichSu || { ep: [], ketQua: [], suaLich: [], test: [] };
-    const ls = (L, ten) => `<div><b>${ten}:</b></div>` + (L.length ? L.map((o) => `<div>• ${hm(o.t)} — ${esc(o.tk || "")}${o.nv ? ` (${esc(o.nv)})` : ""}: ${esc(o.m)}</div>`).join("") : `<div class="dv-note">Chưa có.</div>`);
-    const tg = c.thamGia ? `<div>Đang tham gia lúc này: <b>${c.thamGia.n}</b> ${esc(c.thamGia.chu)}.</div>` : `<div class="dv-note">Số người tham gia lúc này: không ghi.</div>`;
-    return `<div style="padding:4px 0 2px 8px">` +
-      `<div><b class="qt-vang">Luật chơi</b></div>${dong(c.luat)}` +
-      `<div><b class="qt-vang">Điều kiện tham gia</b></div>${dong(c.dieuKien)}` +
-      `<div><b class="qt-vang">Thưởng</b></div>${dong(c.thuong)}` +
-      `<div><b class="qt-vang">Lịch</b></div>${lichDong(c.lichCung, "Lịch cứng")}${lichDong(c.lichHien, "Lịch đang chạy")}` +
-      (khac || `<div><span class="qt-xanh">Đúng lịch cứng.</span></div>`) +
-      `<div>Thời lượng lượt: ${c.dai > 0 ? c.dai + " phút" : "—"} · Trạng thái: ${c.tt && c.tt.dang ? "đang diễn ra" : "chờ lượt"}${c.tt && c.tt.chu ? " — " + esc(c.tt.chu) : ""}.</div>${tg}` +
-      `<div>Sửa lần cuối: ${c.sua ? `${esc(c.sua.ai)} lúc ${hm(c.sua.luc)}${c.sua.cung ? " (về lịch cứng)" : ""}` : "chưa sửa."}</div>` +
-      (c.testGanNhat ? `<div>Test lịch cứng gần nhất: ${esc(c.testGanNhat.ai)} lúc ${hm(c.testGanNhat.luc)} — ${c.testGanNhat.dat ? "ĐẠT" : "CHƯA ĐẠT"}.</div>` : "") +
-      `<div><b class="qt-vang">Lịch sử (7 ngày gần đây)</b></div>` +
-      ls(LS.ep, "Lượt ép chạy") + ls(LS.ketQua, "Kết quả đã ghi") + ls(LS.suaLich, "Sửa lịch") + ls(LS.test, "Test lịch cứng") +
-      (c.khac && c.khac.length ? `<div class="r"><button data-act="dkCung" data-id="${x.id}">Về lịch cứng</button></div>` : "") +
-      `</div>`;
-  }
-  // Kết quả test lịch cứng của một sự kiện (kiểm tra khô — không đổi trạng thái game).
-  veDkTest(x, ts, hm) {
-    const kiem = (ts.kiem || []).map((k) => `<div>${k.ok ? "✓" : "✗"} <b>${esc(k.ten)}</b> — ${esc(k.chiTiet)}</div>`).join("");
-    return `<div style="padding:4px 0 2px 8px">` +
-      `<div><b class="qt-vang">Kết quả test lịch cứng</b> — ${hm(ts.luc)} bởi ${esc(ts.ai)}: <span class="${ts.dat ? "qt-xanh" : "qt-do"}"><b>${ts.dat ? "ĐẠT" : "CHƯA ĐẠT"}</b></span> (kiểm tra khô, không đổi trạng thái).</div>` +
-      `<div>Lượt kế tiếp theo lịch cứng: <b>${ts.toiCung ? hm(ts.toiCung) : "không có"}</b>${ts.dangCung ? " (đang trong cửa sổ lịch cứng)" : ""} · theo lịch đang chạy: <b>${ts.toiHien ? hm(ts.toiHien) : "không có"}</b>.</div>` +
-      kiem +
-      (ts.khac && ts.khac.length ? `<div class="dv-note">Lịch đang chạy khác lịch cứng — mở Chi tiết để xem chênh lệch và đưa về lịch cứng.</div>` : "") +
-      `</div>`;
-  }
+  async taiLich() { const j = await this.goi("lich-hd", { viec: "xem" }); if (j) { this.lich = j; this.veLich(); } }
   veLich() {
     const box = this.el && this.el.querySelector(".qt-lich"); if (!box || !this.lich) return;
     const THU = [[1, "T2"], [2, "T3"], [3, "T4"], [4, "T5"], [5, "T6"], [6, "T7"], [0, "CN"]], now = this.lich.gio || Date.now();
@@ -315,7 +234,7 @@ export class QuanTri {
       const sua = x.sua ? ` · sửa lần cuối: ${esc(x.sua.ai)} lúc ${hm(x.sua.luc)}${x.sua.mac ? " (về mặc định)" : ""}` : "";
       return `<div class="qt-lich-o${x.bat ? "" : " tat"}" data-id="${x.id}"><div class="r"><b class="qt-vang">${esc(x.ten)}</b><label class="qt-thu"><input type="checkbox" data-lh="bat"${x.bat ? " checked" : ""}>Bật</label><span>${tt(x)}</span></div>` +
         `<div class="r">${gio}</div>${thu}${so}${x.cho ? `<div class="dv-note qt-vang">Chờ áp dụng từ ${x.cho.tu.slice(8, 10)}/${x.cho.tu.slice(5, 7)}: quay ${esc(x.cho.quay)}, nhận tới ${esc(x.cho.hetNhan)}</div>` : ""}` +
-        `<div class="r"><button data-act="lhLuu" data-id="${x.id}">Lưu</button>${x.daSua || x.cho ? `<button data-act="lhMac" data-id="${x.id}">Về mặc định</button>` : ""}${x.thuDang ? `<button data-act="lhDongThu" data-id="${x.id}">Đóng thử</button>` : `<button data-act="lhThu" data-id="${x.id}">Mở thử</button>`}<span class="dv-note">Mặc định: ${esc(mac)}${sua}</span>${x.thuDang ? `<span class="dv-note qt-vang">Đang mở thử</span>` : ""}</div></div>`;
+        `<div class="r"><button data-act="lhLuu" data-id="${x.id}">Lưu</button>${x.daSua || x.cho ? `<button data-act="lhMac" data-id="${x.id}">Về mặc định</button>` : ""}<span class="dv-note">Mặc định: ${esc(mac)}${sua}</span></div></div>`;
     }).join("");
   }
   // thẻ Bot mẫu (anh 09/11): nhân vật mẫu cho bot Tống Kim, gom theo phái
@@ -512,7 +431,6 @@ export class QuanTri {
     const q = this.qua;
     return `<div class="r"><span class="k">Ngân lượng</span><input data-in="qTien" type="number" min="0" value="${q.tien || ""}" placeholder="0" style="width:120px"><span class="dv-note qt-qtien">${q.tien ? fmtMoney(q.tien) : ""}</span></div>
       <div class="r"><span class="k">Xu</span><input data-in="qXu" type="number" min="0" value="${q.xu || ""}" placeholder="0" style="width:120px"></div>
-      <div class="r"><span class="k">Kinh nghiệm</span><input data-in="qExp" type="number" min="0" value="${q.exp || ""}" placeholder="0 (chỉ mã kích hoạt)" style="width:120px"></div>
       <div class="r"><span class="k">Vật phẩm</span><input data-in="qTim" placeholder="gõ tên món — không dấu cũng được" value="${esc(q.tim || "")}" style="flex:1" autocomplete="off"></div>
       <div class="dv-list qt-kq">${this.veKq()}</div>
       <div class="qt-chon">${this.veChon()}</div>
@@ -542,7 +460,7 @@ export class QuanTri {
     return [["giu", `Giữ nguyên (${S.het ? `${con ? "đến" : "đã hết"} ${luc(S.het)}` : "không hạn"})`],
       ...MA_HAN.filter(([v]) => v).map(([v]) => [v, `${con ? "Thêm" : "Dùng được"} ${v} ngày, đến ${luc(goc + v * 864e5)}`]), [0, "Không hạn"]];
   }
-  boSua() { this.maSua = null; this.maForm = { o: -1, mon: [], tien: 0, xu: 0, exp: 0, loi: "", tim: "", kq: [] }; this.render(); }
+  boSua() { this.maSua = null; this.maForm = { o: -1, mon: [], tien: 0, xu: 0, loi: "", tim: "", kq: [] }; this.render(); }
   veMa() {
     const box = this.el && this.el.querySelector(".qt-ma-ds"), L = this.maDs;
     if (!box) return;
@@ -642,7 +560,7 @@ export class QuanTri {
     if (viec === "xoa") {
       const coNv = L.filter((t) => t.nv.length), dang = L.filter((t) => t.dang || t.mo).length;
       const cao = coNv.flatMap((t) => t.nv.map((h) => ({ ...h, tk: t.ten }))).sort((x, y) => (y.lvl | 0) - (x.lvl | 0))[0];
-      if (!(await api.hoi(`<color=red>XÓA ${n} tài khoản<color> cùng toàn bộ nhân vật?<enter>${coNv.length ? `<color=yellow>${coNv.length}<color> tài khoản CÓ nhân vật${cao ? ` (cao nhất ${rt(cao.name)} cấp ${cao.lvl | 0} — ${rt(cao.tk)})` : ""}` : "Không tài khoản nào có nhân vật"}.${dang ? `<enter>${dang} tài khoản đang chơi thì bỏ qua.` : ""}<enter>Tệp chuyển sang thư mục da-xoa. Xóa nhầm vẫn cứu được.`, "Xóa", "Hủy bỏ"))) return;
+      if (!(await api.hoi(`<color=red>XÓA ${n} tài khoản<color> cùng toàn bộ nhân vật?<enter>${coNv.length ? `<color=yellow>${coNv.length}<color> tài khoản CÓ nhân vật${cao ? ` (cao nhất ${rt(cao.name)} cấp ${cao.lvl | 0} — ${rt(cao.tk)})` : ""}` : "Không tài khoản nào có nhân vật"}.${dang ? `<enter>${dang} tài khoản đang chơi sẽ được bỏ qua.` : ""}<enter>Tệp chuyển sang thư mục da-xoa (xóa nhầm vẫn cứu được).`, "Xóa", "Hủy bỏ"))) return;
     } else if (!(await api.hoi(`${viec === "duyet" ? "Duyệt vào game" : "Bỏ duyệt"} <color=yellow>${n}<color> tài khoản đã chọn?${viec === "boDuyet" && this.dy && this.dy.bat ? "<enter>Chế độ duyệt đang bật: các tài khoản này không vào game được nữa." : ""}`, viec === "duyet" ? "Duyệt" : "Bỏ duyệt", "Hủy bỏ"))) return;
     const j = await this.goi("loat", { viec, ds: ten, lyDo: this.val("lyDo") || undefined });
     if (!j) return;
@@ -719,7 +637,6 @@ export class QuanTri {
     const q = this.qua; if (!q) return;
     if (k === "qTien") { q.tien = Math.max(0, Math.floor(+v || 0)); const n = this.el.querySelector(".qt-qtien"); if (n) n.textContent = q.tien ? fmtMoney(q.tien) : ""; }
     else if (k === "qXu") q.xu = Math.max(0, Math.floor(+v || 0));
-    else if (k === "qExp") q.exp = Math.max(0, Math.floor(+v || 0));
     else if (k === "qLoi") q.loi = v;
     else if (k === "qTim") { q.tim = v.trim(); this.timMon(); }
     else if (k === "qSo" || k === "qDong" || k === "qHe") {
@@ -741,7 +658,7 @@ export class QuanTri {
       case "duyet": this.dyForm = !this.dyForm; this.dyKet = null; this.render(); if (this.dyForm) { await this.taiDy(); this.render(); } return;
       case "dyBat": case "dyTat": {
         const n = (this.dy && this.dy.n) | 0;
-        if (a === "dyBat" && !(await api.hoi(`Bật duyệt vào game?<enter>Chỉ tài khoản quản trị + <color=yellow>${n}<color> tài khoản đã duyệt được chơi. Người khác đang chơi thì bị đưa về màn đăng nhập.`, "Bật duyệt", "Hủy bỏ"))) return;
+        if (a === "dyBat" && !(await api.hoi(`Bật duyệt vào game?<enter>Chỉ tài khoản quản trị + <color=yellow>${n}<color> tài khoản đã duyệt đăng nhập / chơi được — người khác đang chơi bị đưa về màn đăng nhập.`, "Bật duyệt", "Hủy bỏ"))) return;
         const j = await this.goi("duyet", { viec: a === "dyBat" ? "bat" : "tat" }); if (!j) return;
         this.dy = j.duyet; this.bao(j.msg); api.msg(`Quản trị: ${j.msg}`); return this.taiDs().then(() => this.render());
       }
@@ -756,71 +673,11 @@ export class QuanTri {
       }
       case "dyBo": {
         const ten = t.dataset.ten; if (!ten) return;
-        if (!(await api.hoi(`Bỏ duyệt <color=yellow>${rt(ten)}<color>?${this.dy && this.dy.bat ? "<enter>Chế độ duyệt đang bật thì tài khoản này không vào game được nữa. Đang chơi thì bị đưa về màn đăng nhập." : ""}`, "Bỏ duyệt", "Hủy bỏ"))) return;
+        if (!(await api.hoi(`Bỏ duyệt <color=yellow>${rt(ten)}<color>?${this.dy && this.dy.bat ? "<enter>Chế độ duyệt đang bật: tài khoản này không vào game được nữa (đang chơi thì bị đưa về màn đăng nhập)." : ""}`, "Bỏ duyệt", "Hủy bỏ"))) return;
         const j = await this.goi("duyet", { viec: "bo", ten }); if (!j) return;
         this.dy = j.duyet; this.bao(j.msg); await this.taiDs(); if (ct && ct.ten === ten) await this.taiCt(ten); return this.render();
       }
       case "lhTai": this.bao(""); return this.taiLich();
-      case "dkTai": this.bao(""); return this.taiLich();
-      case "dcTai": this.bao(""); return this.taiDc();
-      case "dcTapHop": {
-        if (!(await api.hoi(`Tập hợp cả dàn bot về Ba Lăng, đứng yên?<enter>Bot đang làm hoạt động sẽ thoát sạch (không mất tiến độ ngày); bot đang trong Tống Kim thì bỏ qua.`, "Tập hợp", "Hủy bỏ"))) return;
-        const j = await this.goi("dan-canh", { viec: "tap-hop" }); if (!j) return;
-        this.dc = j; if (this.tab === "dk") this.veDc();
-        return this.bao(j.msg || "Đã tập hợp.");
-      }
-      case "dcChay": {
-        if (!(await api.hoi(`Cho cả dàn bot chạy vòng ở Ba Lăng?<enter>Bot ở map khác sẽ được tập hợp về Ba Lăng trước; bot đang trong Tống Kim thì bỏ qua.`, "Chạy vòng", "Hủy bỏ"))) return;
-        const j = await this.goi("dan-canh", { viec: "chay" }); if (!j) return;
-        this.dc = j; if (this.tab === "dk") this.veDc();
-        return this.bao(j.msg || "Đang chạy vòng.");
-      }
-      case "dcDanh": {
-        if (!(await api.hoi(`Cho cả dàn bot đánh quái quanh Ba Lăng?<enter>Bot sẽ đánh quái thật ở vùng quái quanh thành bằng đúng đường train thường (di chuyển, ra chiêu, nhặt, về thành); bot đang trong Tống Kim thì bỏ qua.`, "Đánh quái", "Hủy bỏ"))) return;
-        const j = await this.goi("dan-canh", { viec: "danh" }); if (!j) return;
-        this.dc = j; if (this.tab === "dk") this.veDc();
-        return this.bao(j.msg || "Đang đánh quái.");
-      }
-      case "dcThoi": {
-        if (!(await api.hoi(`Thôi dàn cảnh, bot về AI thường?<enter>Bot train sẽ về đúng bãi train; tiến độ ngày không mất.`, "Thôi", "Hủy bỏ"))) return;
-        const j = await this.goi("dan-canh", { viec: "thoi" }); if (!j) return;
-        this.dc = j; if (this.tab === "dk") this.veDc();
-        return this.bao(j.msg || "Đã thôi dàn cảnh.");
-      }
-      case "dkBat": {
-        const id = t.dataset.id, x = this.lich && this.lich.ds.find((d) => d.id === id); if (!x) return;
-        if (!(await api.hoi(`Bật ngay <color=yellow>${esc(x.ten)}<color> bây giờ?<enter>Lượt chạy thật, có thưởng như lượt theo lịch. Lịch thường không đổi.`, "Bật ngay", "Hủy bỏ"))) return;
-        const j = await this.goi("lich-hd", { viec: "batNgay", id }); if (!j) return;
-        this.lich = j; if (this.dkCt) delete this.dkCt[id]; if (this.tab === "dk") this.veDk();
-        return this.bao(`Đã bật ngay ${x.ten}.` + (j.batOk && j.batOk.canhBao ? " " + j.batOk.canhBao : ""));
-      }
-      case "dkCt": {
-        const id = t.dataset.id; if (!id) return;
-        this.dkMo = this.dkMo || new Set();
-        if (this.dkMo.has(id)) { this.dkMo.delete(id); if (this.tab === "dk") this.veDk(); return; }
-        const j = await this.goi("lich-hd", { viec: "chiTiet", id }); if (!j || j.id !== id) return;
-        this.dkCt = this.dkCt || {}; this.dkCt[id] = j; this.dkMo.add(id);
-        if (this.tab === "dk") this.veDk();
-        return;
-      }
-      case "dkTest": {
-        const id = t.dataset.id, x = this.lich && this.lich.ds.find((d) => d.id === id); if (!x) return;
-        const j = await this.goi("lich-hd", { viec: "testLich", id }); if (!j || !j.testOk) return;
-        this.lich = j;
-        this.dkTest = this.dkTest || {}; this.dkTest[id] = j.testOk;
-        if (this.tab === "dk") this.veDk();
-        return this.bao(`Test lịch cứng ${x.ten}: ${j.testOk.dat ? "ĐẠT" : "CHƯA ĐẠT"} — xem kết quả chi tiết dưới hàng.`);
-      }
-      case "dkCung": {
-        const id = t.dataset.id, x = this.lich && this.lich.ds.find((d) => d.id === id); if (!x) return;
-        if (!(await api.hoi(`Đưa lịch <color=yellow>${esc(x.ten)}<color> về đúng giờ cố định trong code (lịch cứng)?<enter>Chỉ đổi giờ/ngày chạy, không ép chạy hoạt động, các số khác giữ nguyên.`, "Về lịch cứng", "Hủy bỏ"))) return;
-        const j = await this.goi("lich-hd", { viec: "veLichCung", id }); if (!j) return;
-        this.lich = j;
-        if (this.dkCt) delete this.dkCt[id];
-        if (this.dkMo) this.dkMo.delete(id);
-        if (this.tab === "dk") this.veDk();
-        return this.bao(j.cungOk && j.cungOk.doi ? `Đã đưa lịch ${x.ten} về lịch cứng.` : `Lịch ${x.ten} đã đúng lịch cứng rồi.`);
-      }
       case "lhLuu": case "lhMac": {
         const id = t.dataset.id, x = this.lich && this.lich.ds.find((d) => d.id === id); if (!x) return;
         if (a === "lhMac") {
@@ -834,21 +691,6 @@ export class QuanTri {
         const j = await this.goi("lich-hd", { viec: "luu", ...b }); if (!j) return;
         this.lich = j; this.veLich(); this.bao(`Đã lưu lịch ${x.ten}`); return api.msg(`Quản trị: đã lưu lịch ${x.ten}`);
       }
-      case "lhThu": case "lhDongThu": { // mở thử / đóng thử (Huy 22:18 27/11/2026): phiên thử tách biệt, không thưởng, không tính số lần
-        const id = t.dataset.id, x = this.lich && this.lich.ds.find((d) => d.id === id); if (!x) return;
-        if (a === "lhThu") {
-          if (!(await api.hoi(`Mở thử <color=yellow>${esc(x.ten)}<color> ngay bây giờ?<enter>Phiên thử tách biệt: không đổi lịch thật, không tính số lần/ngày, không có thưởng. Tới giờ thật thì phiên thử tự cắt để mở lượt thật.`, "Mở thử", "Hủy bỏ"))) return;
-          if (id === "pld") { // Phong Lăng Độ: chuyến riêng của nhân vật đang chơi (đường công cụ thử sẵn có, không qua lịch)
-            const j = await this.api.devHd(this.api.slot(), { hd: "pld", viec: "len", ben: 1, phut: 10 }); if (!j) return;
-            return this.bao(j.msg || "Đã lên thuyền thử Phong Lăng Độ (chuyến riêng, không tính cống hiến, không quà sự kiện).");
-          }
-          const j = await this.goi("lich-hd", { viec: "moThu", id }); if (!j) return;
-          this.lich = j; this.veLich(); return this.bao(`Đã mở thử ${x.ten} — không thưởng, không tính số lần.`);
-        }
-        if (!(await api.hoi(`Đóng phiên thử <color=yellow>${esc(x.ten)}<color>?`, "Đóng thử", "Hủy bỏ"))) return;
-        const j = await this.goi("lich-hd", { viec: "dongThu", id }); if (!j) return;
-        this.lich = j; this.veLich(); return this.bao(`Đã đóng phiên thử ${x.ten}`);
-      }
       case "btBat": case "btTat": {
         if (a === "btTat") {
           if (!(await api.hoi("Tắt bảo trì — mở máy chủ cho mọi người vào ngay?", "Xác nhận", "Hủy bỏ"))) return;
@@ -859,7 +701,7 @@ export class QuanTri {
         if (!g || !d || +g[1] > 23 || +g[2] > 59) return this.bao("Giờ dạng 13:00, ngày dạng 01/11", true);
         const nam = new Date(Date.now() + 7 * 3600e3).getUTCFullYear(), den = Date.UTC(nam, +d[2] - 1, +d[1], +g[1] - 7, +g[2]);
         if (!(den > Date.now())) return this.bao("Giờ mở đã qua — chọn giờ sau bây giờ", true);
-        if (!(await api.hoi(`Bật bảo trì tới <color=yellow>${p2(+g[1])}:${g[2]} ngày ${p2(+d[1])}/${p2(+d[2])}<color> (giờ Việt Nam)?<enter>Chỉ tài khoản quản trị vào được. Người đang chơi thì bị đưa về màn đăng nhập.`, "Xác nhận", "Hủy bỏ"))) return;
+        if (!(await api.hoi(`Bật bảo trì tới <color=yellow>${p2(+g[1])}:${g[2]} ngày ${p2(+d[1])}/${p2(+d[2])}<color> (giờ Việt Nam)?<enter>Chỉ tài khoản quản trị vào được game; người đang chơi bị đưa về màn đăng nhập.`, "Xác nhận", "Hủy bỏ"))) return;
         const j = await this.goi("bao-tri", { bat: true, den, loi: this.val("btLoi") }); if (!j) return;
         this.bao(`Đã bật bảo trì — ${j.baoTri ? j.baoTri.cau : ""}`); api.msg("Quản trị: đã bật bảo trì"); this.btForm = false; return this.taiDs().then(() => this.render());
       }
@@ -887,7 +729,7 @@ export class QuanTri {
       // chủ cũ lag; cờ ×2 trở lên và cờ của bộ dò mới (nghi thật) giữ lại để xem từng người (lọc Nghi tăng tốc) — may-chu/quan-tri.js bo-hack-het
       case "boHackHet": {
         const co = (this.ds || []).filter((t) => t.hack), nhe = co.filter((t) => !t.hack.v && !(+t.hack.x >= 2)).length, giu = co.length - nhe;
-        const cau = this.ds ? `Xóa cờ nghi tăng tốc của <color=yellow>${nhe} tài khoản<color> do bộ dò cũ đặt, hệ số dưới ×2. Phần lớn là báo nhầm lúc máy chủ cũ lag.${giu ? `<enter>Giữ lại ${giu} cờ ×2 trở lên hoặc do bộ dò mới bắt, để xem từng người.` : ""}<enter>Nhật ký vẫn giữ các lần đã ghi.`
+        const cau = this.ds ? `Xóa cờ nghi tăng tốc của <color=yellow>${nhe} tài khoản<color> do bộ dò cũ đặt, hệ số dưới ×2 — phần lớn là báo nhầm lúc máy chủ cũ lag?${giu ? `<enter>Giữ lại ${giu} cờ ×2 trở lên hoặc do bộ dò mới bắt, để xem từng người.` : ""}<enter>Nhật ký vẫn giữ các lần đã ghi.`
           : `Xóa cờ nghi tăng tốc cũ hệ số dưới ×2? Cờ nặng và cờ của bộ dò mới giữ lại.<enter>Nhật ký vẫn giữ các lần đã ghi.`;
         if (this.ds && !nhe) return this.bao(giu ? `Còn ${giu} cờ cần xem từng người (×2 trở lên hoặc do bộ dò mới bắt)` : "Không có cờ nào", true);
         if (!(await api.hoi(cau, "Xóa cờ", "Hủy bỏ"))) return;
@@ -900,7 +742,7 @@ export class QuanTri {
       case "mkToi": return api.doiMk1 && api.doiMk1(); // máy chủ bỏ đường cũ doi-mk-minh (rà soát 10/11) — luôn khung khóa an toàn
       // xóa mật khẩu cấp 2 của người chơi quên (lựa chọn 3a: chỉ quản trị xóa — xác minh qua Zalo / điện thoại trước)
       case "xoaMk2": {
-        if (!ct || !(await api.hoi(`Xóa mật khẩu cấp 2 của <color=yellow>${rt(ct.ten)}<color>?<enter>Xác minh đúng chủ tài khoản rồi mới làm. Lần tới giao dịch / bày bán / vứt / hủy đồ, người chơi phải đặt mật khẩu mới.`, "Xác nhận", "Hủy bỏ"))) return;
+        if (!ct || !(await api.hoi(`Xóa mật khẩu cấp 2 của <color=yellow>${rt(ct.ten)}<color>?<enter>Chỉ làm khi đã xác minh đúng chủ tài khoản. Lần tới cần giao dịch / bày bán / vứt / hủy đồ, người chơi sẽ được hỏi đặt mật khẩu mới.`, "Xác nhận", "Hủy bỏ"))) return;
         const j = await this.goi("xu-ly", { viec: "xoa-mk2", ten: ct.ten }); if (!j) return;
         this.bao(j.msg); api.msg(`Quản trị: ${j.msg}`); this.taiDs(); return this.taiCt(ct.ten);
       }
@@ -983,7 +825,7 @@ export class QuanTri {
         if (a === "doiMk" && mk.length < 4) return this.bao("Mật khẩu mới cần ít nhất 4 ký tự", true);
         const han = (KHOA_GIO.find(([v]) => v === gio) || [0, "vĩnh viễn"])[1].toLowerCase();
         const cau = { da: `Đưa <color=yellow>${rt(ct.ten)}<color> ra khỏi game?`, khoa: `Khóa tài khoản <color=yellow>${rt(ct.ten)}<color> ${rt(han)}?`,
-          moKhoa: `Mở khóa tài khoản <color=yellow>${rt(ct.ten)}<color>?`, doiMk: `Đặt lại mật khẩu tài khoản <color=yellow>${rt(ct.ten)}<color>? Tài khoản đó bị đăng xuất. Lần đăng nhập tới, người chơi phải tự đổi mật khẩu. Mật khẩu cấp 2 giữ nguyên.` }[a];
+          moKhoa: `Mở khóa tài khoản <color=yellow>${rt(ct.ten)}<color>?`, doiMk: `Đặt lại mật khẩu tài khoản <color=yellow>${rt(ct.ten)}<color>? Tài khoản đó sẽ bị đăng xuất; lần đăng nhập tới người chơi phải tự đổi mật khẩu mới vào game được. Mật khẩu cấp 2 giữ nguyên.` }[a];
         if (!(await api.hoi(cau + (lyDo && (a === "da" || a === "khoa") ? `<enter>Lý do: ${rt(lyDo)}` : ""), "Xác nhận", "Hủy bỏ"))) return;
         const j = await this.goi("xu-ly", { viec: { da: "da", khoa: "khoa", moKhoa: "mo-khoa", doiMk: "doi-mk" }[a], ten: ct.ten, lyDo, gio, mk });
         if (!j) return;
@@ -993,7 +835,7 @@ export class QuanTri {
       case "xemDo": { const o = t.dataset.o | 0; if (this.xemDo.has(o)) this.xemDo.delete(o); else this.xemDo.add(o); return this.veCt(); }
       // nút bỏ chọn (blur): Esc tới game -> đóng khung soi đồ (nằm trên bảng) thay vì đóng bảng (keydown của bảng)
       case "soiDo": { const j = ct && (await this.goi("soi", { ten: ct.ten, o: t.dataset.o | 0 })); if (j) { t.blur(); api.soiDo(j.nv); } return; }
-      case "moQua": { const o = t.dataset.o | 0; this.qua = this.qua && this.qua.o === o ? null : { o, mon: [], tien: 0, xu: 0, exp: 0, loi: "", tim: "", kq: [] }; return this.veCt(); }
+      case "moQua": { const o = t.dataset.o | 0; this.qua = this.qua && this.qua.o === o ? null : { o, mon: [], tien: 0, xu: 0, loi: "", tim: "", kq: [] }; return this.veCt(); }
       case "dongQua": this.qua = null; return this.veCt();
       case "themMon": {
         const q = this.qua, m = q && (q.kq || []).find((x) => x.k === t.dataset.k);
@@ -1019,15 +861,15 @@ export class QuanTri {
       case "taoMa": {
         const q = this.maForm, ma = this.val("maTen"), toiDa = Math.max(0, Math.floor(+this.val("maLuot") || 0)), ngay = +this.val("maNgay") || 0;
         const ds = [...q.mon.map((m) => `${m.so} ${m.n}${m.loai === "do" ? ` (${m.dong ? `${m.dong} dòng` : "trắng"}${m.he >= 0 ? `, ${HE[m.he]}` : ""})` : ""}`),
-          ...(q.tien ? [fmtMoney(q.tien)] : []), ...(q.xu ? [`${so(q.xu)} Xu`] : []), ...(q.exp ? [`${so(q.exp)} kinh nghiệm`] : [])];
+          ...(q.tien ? [fmtMoney(q.tien)] : []), ...(q.xu ? [`${so(q.xu)} Xu`] : [])];
         if (!ds.length) return this.bao("Chưa chọn quà cho mã", true);
         const han = (MA_HAN.find(([v]) => v === ngay) || [0, "không hạn"])[1].toLowerCase();
         // luôn ghi trạng thái khóa (soát 11/11: bảng có 2 ô "Khóa vĩnh viễn" — tích nhầm ô của Gửi thẳng thì khung xác nhận cho thấy ngay)
         if (!(await api.hoi(`Tạo mã kích hoạt <color=yellow>${ma ? rt(ma.toUpperCase()) : "(tự sinh)"}<color>${q.maKhoa ? " — <color=yellow>món khóa vĩnh viễn<color>" : " — món không khóa"}:<enter>${ds.map(rt).join(", ")}<enter>${toiDa ? `${toiDa} lượt` : "Không giới hạn lượt"} · ${rt(han)}`, "Tạo mã", "Hủy bỏ"))) return;
-        const j = await this.goi("ma-qua", { viec: "tao", ma, toiDa, ngay, tien: q.tien, xu: q.xu, exp: q.exp, loi: q.loi, ...(q.maKhoa ? { khoa: 1 } : {}), mon: q.mon.map((m) => ({ k: m.k, n: m.so, ...(m.loai === "do" ? { dong: m.dong, he: m.he } : {}) })) });
+        const j = await this.goi("ma-qua", { viec: "tao", ma, toiDa, ngay, tien: q.tien, xu: q.xu, loi: q.loi, ...(q.maKhoa ? { khoa: 1 } : {}), mon: q.mon.map((m) => ({ k: m.k, n: m.so, ...(m.loai === "do" ? { dong: m.dong, he: m.he } : {}) })) });
         if (!j) return;
-        this.bao(`${j.msg} — đưa mã này cho người chơi. Nhập ở Lễ quan.`); api.msg(`Quản trị: ${j.msg}`);
-        this.maForm = { o: -1, mon: [], tien: 0, xu: 0, exp: 0, loi: "", tim: "", kq: [] };
+        this.bao(`${j.msg} — đưa mã này cho người chơi nhập ở Lễ quan`); api.msg(`Quản trị: ${j.msg}`);
+        this.maForm = { o: -1, mon: [], tien: 0, xu: 0, loi: "", tim: "", kq: [] };
         return this.render();
       }
       // quà toàn máy chủ (anh 04/11): dùng các dòng chọn quà của thẻ (this.maForm) — vào thẳng nhân vật (may-chu/quan-tri.js quaTat)
@@ -1040,7 +882,7 @@ export class QuanTri {
         const j = await this.goi("qua-tat", { ai, tien: q.tien, xu: q.xu, loi: q.loi, ...(cao ? { cao: 1 } : {}), ...(khoa ? { khoa: 1 } : {}), mon: q.mon.map((m) => ({ k: m.k, n: m.so, ...(m.loai === "do" ? { dong: m.dong, he: m.he } : {}) })) });
         if (!j) return;
         this.bao(`${j.msg}: ${j.ds.join(", ")}`); api.msg(`Quản trị: ${j.msg}`);
-        this.maForm = { o: -1, mon: [], tien: 0, xu: 0, exp: 0, loi: "", tim: "", kq: [] };
+        this.maForm = { o: -1, mon: [], tien: 0, xu: 0, loi: "", tim: "", kq: [] };
         return this.render();
       }
       // đổi giới tính (anh 14/11 — may-chu/quan-tri.js doiGioi): máy chủ kiểm trước (xem: phái chỉ nhận 1 giới, hệ không phái nào nhận, hành trang thiếu chỗ cất đồ chỉ
@@ -1062,7 +904,7 @@ export class QuanTri {
         const o = t.dataset.o | 0, h = ct && ct.nv.find((x) => x.o === o);
         if (!h) return;
         let b = { ten: ct.ten, o }, cau = "";
-        if (a === "giaiKet") { b.viec = "giai-ket"; cau = `Đưa <color=yellow>${rt(h.name)}<color> về Ba Lăng huyện?<enter>Đang chơi thì chuyển ngay. Không chơi thì lần vào sau đứng ở Ba Lăng.`; }
+        if (a === "giaiKet") { b.viec = "giai-ket"; cau = `Đưa <color=yellow>${rt(h.name)}<color> về Ba Lăng huyện?<enter>Đang chơi thì chuyển ngay; không chơi thì lần vào game sau đứng ở Ba Lăng.`; }
         else if (a === "tangCap") {
           const lv = Math.floor(+this.val("qlLv" + o) || 0);
           if (!(lv > h.lvl)) return this.bao(`Nhập cấp mới lớn hơn cấp hiện tại (${h.lvl})`, true);
@@ -1072,7 +914,7 @@ export class QuanTri {
           const v = this.val("qlFac" + o), F = (this.api.factions ? this.api.factions() : []).find((f) => String(f.id) === v);
           if (!F) return this.bao("Chọn môn phái cần chuyển", true);
           b = { ...b, viec: "phai", fac: F.id };
-          cau = `Chuyển <color=yellow>${rt(h.name)}<color> sang <color=yellow>${rt(F.n)}<color> (hệ ${HE[F.series]})?<enter>Võ công phái cũ và sách 90 / 120 đã học thì bỏ. Điểm kỹ năng trả lại để cộng lại.${ct.dang ? "<enter>Người này đang chơi — sẽ bị đưa ra màn đăng nhập." : ""}`;
+          cau = `Chuyển <color=yellow>${rt(h.name)}<color> sang <color=yellow>${rt(F.n)}<color> (hệ ${HE[F.series]})?<enter>Võ công phái cũ và sách 90 / 120 đã học bị bỏ, điểm kỹ năng trả lại để cộng lại.${ct.dang ? "<enter>Người này đang chơi — sẽ bị đưa ra màn đăng nhập." : ""}`;
         }
         if (!(await api.hoi(cau, "Xác nhận", "Hủy bỏ"))) return;
         const j = await this.goi("xu-ly", b);
@@ -1086,7 +928,7 @@ export class QuanTri {
         const j = await this.goi("ma-qua", { viec: "lay", ma: t.dataset.ma });
         if (!j) return;
         this.maSua = { ma: j.ma, toiDa: j.toiDa, daDung: j.daDung, het: j.het };
-        this.maForm = { o: -1, mon: j.mon, tien: j.tien, xu: j.xu, exp: j.exp || 0, loi: j.loi, tim: "", kq: [], maKhoa: !!j.khoa };
+        this.maForm = { o: -1, mon: j.mon, tien: j.tien, xu: j.xu, loi: j.loi, tim: "", kq: [], maKhoa: !!j.khoa };
         this.render();
         const b = this.el.querySelector(".dv-body"); if (b) b.scrollTop = 0;
         return this.bao(`Đang sửa mã ${j.ma} ở đầu thẻ`);
@@ -1096,11 +938,11 @@ export class QuanTri {
         const S = this.maSua, q = this.maForm; if (!S) return;
         const toiDa = Math.max(0, Math.floor(+this.val("maLuot") || 0)), v = this.val("maNgay"), ngay = v === "giu" ? "giu" : +v || 0;
         const ds = [...q.mon.map((m) => `${m.so} ${m.n}${m.loai === "do" ? ` (${m.dong ? `${m.dong} dòng` : "trắng"}${m.he >= 0 ? `, ${HE[m.he]}` : ""})` : ""}`),
-          ...(q.tien ? [fmtMoney(q.tien)] : []), ...(q.xu ? [`${so(q.xu)} Xu`] : []), ...(q.exp ? [`${so(q.exp)} kinh nghiệm`] : [])];
+          ...(q.tien ? [fmtMoney(q.tien)] : []), ...(q.xu ? [`${so(q.xu)} Xu`] : [])];
         if (!ds.length) return this.bao("Chưa chọn quà cho mã", true);
         const han = (this.hanSua(S).find(([x]) => String(x) === v) || [0, ""])[1];
         if (!(await api.hoi(`Lưu thay đổi mã <color=yellow>${rt(S.ma)}<color>${q.maKhoa ? " — <color=yellow>món khóa vĩnh viễn<color>" : " — món không khóa"}:<enter>${ds.map(rt).join(", ")}<enter>${toiDa ? `${toiDa} lượt` : "Không giới hạn lượt"} · ${rt(han)}`, "Lưu", "Hủy bỏ"))) return;
-        const j = await this.goi("ma-qua", { viec: "sua", ma: S.ma, toiDa, ngay, tien: q.tien, xu: q.xu, exp: q.exp, loi: q.loi, khoa: q.maKhoa ? 1 : 0, mon: q.mon.map((m) => ({ k: m.k, n: m.so, ...(m.loai === "do" ? { dong: m.dong, he: m.he } : {}) })) });
+        const j = await this.goi("ma-qua", { viec: "sua", ma: S.ma, toiDa, ngay, tien: q.tien, xu: q.xu, loi: q.loi, khoa: q.maKhoa ? 1 : 0, mon: q.mon.map((m) => ({ k: m.k, n: m.so, ...(m.loai === "do" ? { dong: m.dong, he: m.he } : {}) })) });
         if (!j) return;
         this.bao(j.msg); api.msg(`Quản trị: ${j.msg}`);
         return this.boSua();

@@ -15,16 +15,18 @@
 //   await Net.quanTri(việc, dữ liệu)   bảng quản trị (src/game/quantri.js — may-chu/quan-tri.js): ds | tk | xu-ly | qua | mon | thong-bao | nhat-ky
 
 import { kyChuan, voKy } from "./an-ky.js"; // ấn ký bản gốc (anh 11/11): đăng nhập soát chữ ký
-import { KNOB } from "./thich-nghi.js"; // FIXES (J8/muc 7): gioi han K7 lay tu KNOB — mot nguon su that, khong chuoi lap + so cung
-const K7_HAN = (k7) => { const m = /^dot<=(\d+)\/khung$/.exec(k7 || ""); return m ? +m[1] : Infinity; }; // "ngay" -> Infinity (xa het)
-const K7_LA_DOT = (k7) => k7 === KNOB.K7[2] || k7 === KNOB.K7[3];
 const SAVE_DELAY = 1500;
 const MAT_PHIEN = new Set(["het-phien", "bi-da", "bi-khoa", "bao-tri", "chua-duyet"]); // bao-tri: máy chủ bảo trì, chỉ tài khoản quản trị (may-chu/bao-tri.js); chua-duyet: chế độ duyệt, tài khoản chưa được duyệt (may-chu/duyet.js — anh 11/11 khuya)
 // Khóa an toàn (may-chu/bao-mat.js — anh 10/11): mỗi lần tải trang 1 mã ngẫu nhiên gửi kèm mọi yêu cầu (đầu x-trang) — mở khóa mật khẩu cấp 2 chỉ
 // có hiệu lực cho đúng trang này (tải lại / đóng trang là khóa lại). Máy chủ trả 403 ma "can-mk2" (cần mở khóa) / "can-dat-mk2" (chưa có mật khẩu
 // cấp 2): Net.onBaoMat(ma, câu) hỏi người chơi (src/game/baomat.js) -> true thì gửi lại đúng yêu cầu đó 1 lần
 // chống sao chép (anh 10/11): chỉ gọi máy chủ khi trang đang ở tên miền của máy chủ (so mã băm FNV — như main.js mienDung) / máy thử / mạng LAN
-const mienMay = () => true; // chủ server: go khoa ten mien ban goc
+const mienMay = (h) => {
+  let x = 2166136261; const s = String(h).toLowerCase();
+  for (let i = 0; i < s.length; i++) x = Math.imul(x ^ s.charCodeAt(i), 16777619) >>> 0;
+  // mã băm: s343clgt.duckdns.org (S2), chanlong.duckdns.org (S1 — anh 12/11)
+  return true; // ngoại lệ vận hành: gỡ khóa tên miền gốc
+};
 const TRANG = (() => {
   const a = new Uint8Array(18); crypto.getRandomValues(a);
   return btoa(String.fromCharCode(...a)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -35,16 +37,7 @@ export const Net = {
   // kênh tức thời WebSocket (may-chu/ws.js — anh 31/10, boss thế giới máu chung): wsMo({ t: "vao", o, zone }) lúc vào game / đổi bãi (tự nối
   // lại, chờ 1 → 30 giây), wsGui(obj) -> đã gửi chưa (chưa mở thì false — người gọi gửi kèm nhịp), wsNghe(loại, fn(tin)), wsDong() lúc thoát
   ws: null, wsOk: false, _wsVao: null, _wsLan: 0, _wsNghe: new Map(),
-  // GOP-3B/K7: hàng chờ chùm tin WS (chỉ khi bậc 2–3). _tnSnap do main.js gán mỗi
-  // khung từ ảnh chụp núm; không có snapshot thì xử lý ngay như cũ (B0/B1).
-  _wsHang: [], _tnSnap: null, _wsMsCuaSo: 0,
   wsMo(vao) {
-    // FIXES/F6a (muc 7): KHONG BO tin dang cho khi vao/doi bai — XA HET theo
-    // FIFO truoc khi mo socket moi. Trong hang co tin mot lan (gd/tt/tkk,
-    // chieu...) ma nhip khong gui lai; bo hang la rot tin. Trang thai cu se bi
-    // tin moi nhat ghi de ngay sau do (capNhat), nen xa het la an toan.
-    this.xaHangWs(Infinity);
-    this._wsHang.length = 0; // xa het xong hang da rong; giu dong nay lam bao ve
     this._wsVao = vao;
     if (this.ws && this.ws.readyState <= 1) { if (this.wsOk) this.ws.send(JSON.stringify(vao)); return; }
     const u = new URL("api/ws", location.href);
@@ -53,65 +46,32 @@ export const Net = {
     try { ws = new WebSocket(u); } catch { return; }
     this.ws = ws;
     ws.onopen = () => { this.wsOk = true; this._wsLan = 0; if (this._wsVao) ws.send(JSON.stringify(this._wsVao)); };
-    ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } const fn = m && this._wsNghe.get(m.t); if (!fn) return;
-      // GOP-3B/K7: bậc 2–3 thì chùm tin xếp hàng FIFO, main.js xả mỗi khung
-      // (xaHangWs); bậc 0–1 xử lý ngay như cũ, không qua hàng chờ.
-      const _k7 = this._tnSnap && this._tnSnap.K7;
-      if (K7_LA_DOT(_k7)) { this._wsHang.push({ m, doi: 0 }); return; }
-      fn(m); };
+    ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } const fn = m && this._wsNghe.get(m.t); if (fn) fn(m); };
     ws.onclose = () => {
       if (this.ws === ws) { this.ws = null; this.wsOk = false; }
       if (this._wsVao && this.me && !this.ws) setTimeout(() => { if (this._wsVao && !this.ws) this.wsMo(this._wsVao); }, Math.min(30000, 1000 * 2 ** this._wsLan++));
     };
   },
-  // GOP-3B/K7: xả hàng chờ chùm WS, main.js gọi 1 lần/khung (trước draw).
-  // FIFO giữ thứ tự; mỗi lần xả tối đa N tin (B2: 8, B3: 4; bậc 0–1: xả hết);
-  // tin chờ quá 3 lần xả thì xả hết không kể hạn (sàn 3 khung). Mỗi handler bọc
-  // try/catch riêng: handler ném lỗi không được làm gãy vòng loop (draw/rAF).
-  // Cộng dồn ms xử lý WS vào _wsMsCuaSo để fpsTick báo cho bộ điều khiển.
-  // hanEp: gioi han ep buoc (wsMo truyen Infinity de xa het, khong rot tin).
-  xaHangWs(hanEp) {
-    const q = this._wsHang; if (!q.length) return;
-    const _k7 = this._tnSnap && this._tnSnap.K7;
-    const han = hanEp != null ? hanEp : K7_HAN(_k7);
-    const t0 = typeof performance !== "undefined" ? performance.now() : 0;
-    // doi = số lần xả đã trôi qua kể từ khi xếp hàng: tăng cho MỌI tin đang chờ
-    // mỗi lần xả (không chỉ tin ở đầu hàng — nếu không, tin ở sâu trong hàng dài
-    // không bao giờ đủ 3 lần chờ và sàn chống đói bên dưới thành mã chết).
-    for (const it of q) it.doi++;
-    let n = 0;
-    while (q.length) {
-      const it = q[0];
-      if (n >= han && it.doi <= 3) break;
-      q.shift();
-      const fn = this._wsNghe.get(it.m.t);
-      if (fn) { try { fn(it.m); } catch (e) { try { console.error("[K7] handler tin WS loi:", it.m && it.m.t, e); } catch {} } }
-      n++;
-    }
-    this._wsMsCuaSo += (typeof performance !== "undefined" ? performance.now() : 0) - t0;
-  },
   wsGui(obj) { if (this.wsOk && this.ws && this.ws.readyState === 1) { this.ws.send(JSON.stringify(obj)); return true; } return false; },
   wsNghe(loai, fn) { this._wsNghe.set(loai, fn); },
-  // Thoat game: bo hang cho la dung — khong handler nao duoc goi sau khi thoat;
-  // trang thai dong bo lai tu dau khi vao lai qua nhip + socket moi (khac wsMo).
-  wsDong() { this._wsVao = null; this._wsHang.length = 0; const ws = this.ws; this.ws = null; this.wsOk = false; if (ws) try { ws.close(); } catch {} },
+  wsDong() { this._wsVao = null; const ws = this.ws; this.ws = null; this.wsOk = false; if (ws) try { ws.close(); } catch {} },
   me: null, online: 0, ping: null, onLost: null, onWarn: null, onBaoMat: null, onBatDoiMk: null, trang: TRANG,
   tinId: null, // mã tin chat cuối đã nhận (null: lần nhịp đầu nhận các tin gần nhất)
   _dirty: new Set(), _busy: false, _again: false, _timer: 0, _warnAt: 0,
 
   async call(method, url, body, opt = {}) {
     let r;
-    if (!mienMay(location.hostname)) throw Object.assign(new Error("Không nối được máy chủ. Kiểm tra mạng rồi vào lại."), { net: true }); // chống sao chép (anh 10/11)
+    if (!mienMay(location.hostname)) throw Object.assign(new Error("Không kết nối được máy chủ"), { net: true }); // chống sao chép (anh 10/11)
     // opt.timeout (ms): quá thì bỏ yêu cầu (khung khóa an toàn — mạng điện thoại chập chờn không treo cả màn hình)
     const ab = opt.timeout ? new AbortController() : null, hen = ab ? setTimeout(() => ab.abort(), opt.timeout) : 0;
     try {
       r = await fetch("api/" + url, { method, credentials: "same-origin", cache: "no-store", keepalive: !!opt.keepalive, ...(ab ? { signal: ab.signal } : {}),
         headers: { "x-trang": TRANG, ...(body ? { "Content-Type": "application/json" } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
-    } catch { throw Object.assign(new Error("Không nối được máy chủ. Kiểm tra mạng rồi vào lại."), { net: true }); }
+    } catch { throw Object.assign(new Error("Không kết nối được máy chủ"), { net: true }); }
     finally { if (hen) clearTimeout(hen); }
     const j = await r.json().catch(() => ({}));
     if (!r.ok) {
-      const e = Object.assign(new Error(j.loi || `Máy chủ báo lỗi ${r.status} — thử lại sau.`), { status: r.status, ma: j.ma });
+      const e = Object.assign(new Error(j.loi || `Máy chủ báo lỗi ${r.status}`), { status: r.status, ma: j.ma });
       if (MAT_PHIEN.has(e.ma) && this.me) { this.me = null; this._dirty.clear(); if (this.onLost) this.onLost(e.message); }
       if (MAT_PHIEN.has(e.ma)) e.ma = "het-phien"; // nơi gọi chỉ cần biết "mất phiên" (câu báo đã qua onLost)
       // quản trị bắt đổi mật khẩu lúc đang chơi (dòng lệnh bat-doi-mk — rà soát 10/11): thôi lưu, sang màn Đổi mật khẩu (main.js onBatDoiMk)
@@ -134,7 +94,7 @@ export const Net = {
   quanTri(viec, b = {}, opt) { return this.call("POST", "quan-tri/" + viec, b, opt); },
   // khóa an toàn (may-chu/bao-mat.js): { viec: "xem" | "dat" (mk1, moi) | "mo" (mk) | "khoa" | "doi" (cu, moi) | "doiMk1" (cu?, moi) } -> { co, mo, batDoiMk, msg? }
   baoMat(b) { return this.call("POST", "bao-mat", b, { daHoi: true, timeout: 15000 }); },
-  async login(ten, mk) { this.me = await this.call("POST", "dang-nhap", { ten, mk }); return this.me; }, // đã gỡ cửa ấn ký ở đăng nhập (kyChuan đổi theo tên mới nên luôn sai)
+  async login(ten, mk) { this.me = await this.call("POST", "dang-nhap", { ten, mk }); return this.me; }, // ấn ký (an-ky.js)
   async logout() { await this.flush(); try { await this.call("POST", "dang-xuat"); } catch {} this.me = null; },
   async create(o, hero) { const j = await this.call("POST", "nv/" + o, { hero }); this.me.nv[o] = j.hero; return j.hero; },
   async remove(o) { await this.call("DELETE", "nv/" + o); this.me.nv[o] = null; this._dirty.delete(o); },
@@ -147,11 +107,11 @@ export const Net = {
     return j;
   },
   leave(o, keepalive, extra) { return this.me ? this.call("POST", "nhip", { o, s: null, tin: this.tinId, ...extra }, { keepalive }).catch(() => null) : Promise.resolve(null); },
-  chat(o, ch, t, us, toi) { const a = Array.isArray(us) ? us : (us != null ? [us] : []); return this.call("POST", "chat", { o, ch, t, ...(a.length ? { us: a } : {}), ...(toi ? { toi } : {}) }); }, // toi: tên người nhận tin mật (anh 13/11) // us: mã các món khoe, tối đa 2 (link chat 28/11/2026 — main.js khoeDo)
+  chat(o, ch, t, u, toi) { return this.call("POST", "chat", { o, ch, t, ...(u != null ? { u } : {}), ...(toi ? { toi } : {}) }); }, // toi: tên người nhận tin mật (anh 13/11) // u: mã món khoe (main.js khoeDo)
   doItem(o, b) { return this.call("POST", "do", { o, ...b }); },
   devSync(o, hero) { return this.call("POST", "quan-tri/nv", { o, hero }); },
   thuongDN(o, b) { return this.call("POST", "thuong-dn", { o, ...b }); }, // đăng nhập nhận thưởng: {} xem | { nhan, chon? } nhận
-  maQua(o, ma, he) { return this.call("POST", "ma-qua", he == null ? { o, ma } : { o, ma, he }); },
+  maQua(o, ma) { return this.call("POST", "ma-qua", { o, ma }); },
   doiPhai(o, b) { return this.call("POST", "doi-phai", { o, ...b }); }, // đổi môn phái — NPC môn phái Ba Lăng (may-chu/doi-phai.js): b = { viec: roi | nhap, phai?, chon? } // mã kích hoạt — Lễ quan (may-chu/ma-qua.js): -> { ds, loi, nv, tui }
   xepHang() { return this.call("GET", "xep-hang"); },
   ungHo() { return this.call("GET", "ung-ho"); }, // danh sách ủng hộ tác giả (may-chu/ung-ho.js — anh 12/11) // bảng xếp hạng (may-chu/xep-hang.js)
@@ -171,14 +131,13 @@ export const Net = {
   async traCuu() {
     let r;
     try { r = await fetch("api/tra-cuu", { credentials: "same-origin", cache: "no-store", headers: this._tcv && this._tc ? { "If-None-Match": this._tcv } : {} }); }
-    catch { throw Object.assign(new Error("Không nối được máy chủ. Kiểm tra mạng rồi vào lại."), { net: true }); }
+    catch { throw Object.assign(new Error("Không kết nối được máy chủ"), { net: true }); }
     if (r.status === 304 && this._tc) return this._tc;
-    if (!r.ok) { const j = await r.json().catch(() => ({})); throw Object.assign(new Error(j.loi || `Máy chủ báo lỗi ${r.status} — thử lại sau.`), { status: r.status, ma: j.ma }); }
+    if (!r.ok) { const j = await r.json().catch(() => ({})); throw Object.assign(new Error(j.loi || `Máy chủ báo lỗi ${r.status}`), { status: r.status, ma: j.ma }); }
     this._tc = await r.json(); this._tcv = r.headers.get("ETag") || this._tc.v; return this._tc;
   },
   phongHoaQt(b) { return this.call("POST", "phong-hoa-qt", b); }, // Phong Hỏa Liên Thành — quản trị thử: { viec: "mo" (baoDanh?, danh?, chuSoai?) | "huy" | "ket" | "xem" } // Trợ Thủ tự làm nhiệm vụ ngày (may-chu/tu-lam.js): { viec: "mo" (+ loai) | "dt" | "st", … }
-  tongKimQt(b) { return this.call("POST", "tong-kim-qt", b); }, // Tống Kim bãi thử (chỉ quản trị — may-chu/tong-kim.js quanTri): { viec: "mo" (bai, trai, tri, cap, hs, moi) | "huy" | "xem" | "phe" | "tri" | "hs" } + trận thật (đợt 2): "moTran" (baoDanh, danh, soai1, soai2 — phút) | "ketTran" | "huyTran"
-  chiHuy(b) { return this.call("POST", "chi-huy-tk", b); }, // Bảng chỉ huy tổ đội Tống Kim (chỉ test1/test2 — may-chu/chi-huy-tk.js): { viec: "xem" | "lenh" (phe, doi, lenh, neo) | "tuDong" | "chiaLai" }
+  tongKimQt(b) { return this.call("POST", "tong-kim-qt", b); }, // Tống Kim bãi thử (chỉ quản trị — may-chu/tong-kim.js quanTri): { viec: "mo" (bai, trai, soBot, tri, cap, hs, moi) | "huy" | "xem" | "phe" | "soBot" | "tri" | "hs" } + trận thật (đợt 2): "moTran" (baoDanh, danh, soai1, soai2 — phút) | "ketTran" | "huyTran"
   // Tống Kim trận thật (anh 06/11 — may-chu/tong-kim.js lam): Mộ binh quan / Quân Nhu quan Biện Kinh: { viec: "mo" | "phe" (x = 0 Tống | 1 Kim) | "vao" | "luat" |
   // "qn" | "shop" | "duc" | "ducOk" } -> { say?: { text, opts: [[nhãn, việc, x?]] }, talk?: { text }, vao?: { zone, at }, shop?: { hang: [[k, giá]], diem }, tin?, nv?, tui? }
   tongKim(o, b) { return this.call("POST", "tong-kim", { o, ...b }); },
@@ -241,7 +200,7 @@ export const Net = {
           if (e.ma === "het-phien") return;
           if (e.net) this._dirty.add(o); // mất mạng: giữ lại, lần lưu sau gửi tiếp
           const t = Date.now();
-          if (this.onWarn && t - this._warnAt > 30000) { this._warnAt = t; this.onWarn("Lưu lên máy chủ chưa xong: " + e.message); }
+          if (this.onWarn && t - this._warnAt > 30000) { this._warnAt = t; this.onWarn("Chưa lưu được lên máy chủ: " + e.message); }
         }
       }
     } finally {

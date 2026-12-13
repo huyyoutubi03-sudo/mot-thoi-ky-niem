@@ -37,15 +37,7 @@ import { kyChuan, voKy } from "./an-ky.js"; // ấn ký bản gốc (anh 11/11):
 
 const BASE = "assets/ui/hud/";
 const css = (o) => Object.entries(o).map(([k, v]) => `${k}:${typeof v === "number" ? v + "px" : v}`).join(";");
-// Màu có thể là mảng [r, g, b] (chuẩn) hoặc chuỗi CSS ("#ffd54a", "red"...):
-// chuỗi từng làm tvKetThuc vỡ giữa chừng (c.join của chuỗi -> TypeError),
-// bên thua nằm luôn không hồi sinh (thấy 01/12/2026). Chuỗi thì dùng nguyên
-// (CSS hợp lệ sẵn); thiếu/không phải mảng hay chuỗi thì trắng cho khỏi vỡ nhịp.
-const rgb = (c) => {
-  if (Array.isArray(c)) return `rgb(${c.join(",")})`;
-  if (typeof c === "string" && c) return c;
-  return "rgb(255,255,255)";
-};
+const rgb = (c) => `rgb(${c.join(",")})`;
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 // viền chữ 1 điểm (client: TextBorderColor / DrawFontWithBorder). Kênh không ghi màu viền (CH_SYSTEM — tin báo cả máy chủ: nhặt đồ 6 dòng,
 // qua Vượt Ải) thì không viền — bản trước rgb(null) lỗi giữa nhịp, mất luôn kết quả giết quái của nhịp đó (thấy 28/10)
@@ -63,20 +55,18 @@ const THONG_BAO = new Set(["TIN", "CH_SYSTEM"]);
 const MAU_HE_THONG = [243, 194, 90];
 const TAB_FILTER = {
   "Tất cả": (m) => !m.nhan,
-  "Thế giới": (m) => m.ch === "CH_WORLD",
   "Mật": (m) => m.ch === "PRIVATE",
   "Đội ngũ": (m) => m.ch === "CH_TEAM",
   "Phòng": (m) => m.ch === "CH_CHATROOM",
   "Bang hội": (m) => m.ch === "CH_TONG" || m.ch === "CH_TONGUNION",
   "Môn phái": (m) => m.ch === "CH_FACTION",
-  "Hệ thống": (m) => m.ch === "CH_SYSTEM",
   "Khác": (m) => THONG_BAO.has(m.ch),
 };
 
 export class Hud {
   static async load() {
     const r = await fetch(BASE + "hud.json");
-    if (!r.ok) throw new Error("Đọc không nổi hud.json");
+    if (!r.ok) throw new Error("Không đọc được hud.json");
     const meta = await r.json();
     // thẻ "Đội ngũ" sau thẻ Mật (anh 01/11 — client không có thẻ này); mỗi thẻ giữ bề rộng của client (60) — bản đầu thu hẹp cho cả dãy dài như cũ
     // thì chữ các thẻ lệch, khoảng cách không đều (anh 01/11 "bố cục text các kênh lệch")
@@ -94,9 +84,7 @@ export class Hud {
   constructor(meta) {
     this.M = meta; this.el = null; this.toggles = {};
     this.msgs = []; this.tab = "Tất cả"; this.channel = "CH_NEARBY"; this.lastSend = {}; this.matToi = null; // matToi: người nhận tin mật (datMat)
-    this.mmImg = null; this.mmMap = null; this.mmBig = false; this.mmAn = false; // mmAn: ô bản đồ nhỏ đang tắt (Esc — Huy lệnh 23:15/30/11)
-    this._tg = null; this._tgImgs = new Map(); this._panel = null; this._sCuoi = null; // bản đồ lớn: thế giới + sơn động (xem _moPanel)
-    this._chatMidCuoi = 0; this._chatCanAppend = true; this._chatLich = false; this._chatTheHe = 0; // CHAN1-K6: watermark tin da ve / append duoc / lich flush / the he dung lai
+    this.mmImg = null; this.mmMap = null; this.mmBig = false;
   }
 
   mount(parent, cb = {}) {
@@ -110,7 +98,7 @@ export class Hud {
     // ---- dải trên + bản đồ nhỏ ----
     const top = document.createElement("div");
     top.className = "jx-top";
-    top.style.cssText = css({ width: F.w, height: M.top.h }); // DEMO-HUD: nền dải trên vẽ bằng CSS (thủy mặc + vàng gold), không dùng ảnh dải gốc
+    top.style.cssText = css({ width: F.w, height: M.top.h, "background-image": `url(${BASE}${M.top.file})` });
     top.innerHTML =
       at({ x: M.logo.x, y: M.logo.y, w: M.level.x - M.logo.x - 50, h: 13 }, "jx-logo", M.logo.text) +
       at(M.level, "jx-lv") +
@@ -119,7 +107,7 @@ export class Hud {
     top.querySelectorAll(".jx-bar").forEach((el, i) => (el.title = M.bars[i].n));
     top.querySelector(".jx-lv").title = "Cấp";
     // ô Hạng: thứ tự cấp trong máy chủ (nhịp — may-chu/xep-hang.js); bấm: khung xếp hạng của client (排名.ini — anh 27/10, bước 7)
-    const rk = top.querySelector(".jx-rank"); rk.title = "Hạng cấp trong máy chủ — bấm là thấy bảng xếp hạng, đừng hỏi."; rk.onclick = () => cb.onButton && cb.onButton("XepHang");
+    const rk = top.querySelector(".jx-rank"); rk.title = "Hạng cấp trong máy chủ — bấm: bảng xếp hạng"; rk.onclick = () => cb.onButton && cb.onButton("XepHang");
 
     // ---- bản đồ nhỏ: khối riêng dán góc phải trên của trình duyệt (anh muốn 23/10); cách mép phải giữ như client ở 1024 px ----
     // ảnh + chấm vẽ trên canvas; dải tối mờ sau tên; tên bãi (bấm: chọn bãi); tọa độ (bấm: gõ tọa độ để đi tới); 4 nút
@@ -144,12 +132,12 @@ export class Hud {
       at(XM(MM.pos), "jx-mm-pos", "", { color: rgb(MM.pos.color) }) +
       `<input class="jx-mm-input" maxlength="16" spellcheck="false" style="${css({ left: MM.pos.x - X0, top: MM.pos.y, width: MM.pos.w, height: MM.pos.h })}">` +
       Object.entries(MM.buttons).map(([k, b]) => `<div class="jx-btn jx-mmbtn" data-k="${k}" title="${esc(b.tip)}" style="${css({ left: b.x - X0, top: b.y, width: b.w, height: b.h, ...img(b, b.up) })}"></div>`).join("") +
-      `<div class="jx-auto" style="${css({ left: MM.x - X0, top: MM.y + MM.h + 1, width: MM.w })}" title="Tự đánh (phím Space)"></div>`;
+      `<div class="jx-auto" style="${css({ left: MM.x - X0, top: MM.y + MM.h + 1, width: MM.w })}" title="Tự đánh (phím Z)"></div>`;
     mm.insertAdjacentHTML("beforeend", `<div class="jx-btn jx-lpbtn" title="Đăng nhập nhận thưởng" style="${css({ left: LP.x - X0, top: LP.y, width: LP.w, height: LP.h, "background-image": `url(${BASE}btn/nhanthuong.png)`, "background-position": "0 0" })}"></div>`);
     // nút Trợ Thủ (game thêm): icon "Chủ động công kích" của thanh đồng hành client trong ô cột icon
-    mm.insertAdjacentHTML("beforeend", `<div class="jx-btn jx-ttbtn" title="Trợ Thủ — bấm mở / đóng (phím K) · chuột phải bật / tắt tự đánh, đừng bấm bừa" style="${css({ left: TT.x - X0, top: TT.y, width: TT.w, height: TT.h, "background-image": `url(${BASE}btn/trothu_cot.png)`, "background-position": "0 0" })}"></div>`);
-    mm.insertAdjacentHTML("beforeend", `<div class="jx-btn jx-hdbtn" title="Hướng dẫn hoạt động — lịch, giờ, yêu cầu, tra cứu rơi đồ và rương. Đọc cho kỹ vào" style="${css({ left: HD.x - X0, top: HD.y, width: HD.w, height: HD.h, "background-image": `url(${BASE}btn/huongdan.png)`, "background-position": "0 0" })}"></div>`);
-    mm.insertAdjacentHTML("beforeend", `<div class="jx-btn jx-ptbtn" title="Phân Thân — thuê cao thủ khác theo đánh quái, hỗ trợ ngươi" style="${css({ left: PTB.x - X0, top: PTB.y, width: PTB.w, height: PTB.h, "background-image": `url(${BASE}btn/phanthan.png)`, "background-position": "0 0" })}"></div>`);
+    mm.insertAdjacentHTML("beforeend", `<div class="jx-btn jx-ttbtn" title="Trợ Thủ — bấm: mở / đóng (phím K) · chuột phải: bật / tắt tự đánh" style="${css({ left: TT.x - X0, top: TT.y, width: TT.w, height: TT.h, "background-image": `url(${BASE}btn/trothu_cot.png)`, "background-position": "0 0" })}"></div>`);
+    mm.insertAdjacentHTML("beforeend", `<div class="jx-btn jx-hdbtn" title="Hướng dẫn hoạt động — lịch, giờ, yêu cầu, tra cứu rơi đồ và rương" style="${css({ left: HD.x - X0, top: HD.y, width: HD.w, height: HD.h, "background-image": `url(${BASE}btn/huongdan.png)`, "background-position": "0 0" })}"></div>`);
+    mm.insertAdjacentHTML("beforeend", `<div class="jx-btn jx-ptbtn" title="Phân Thân — thuê phân thân của cao thủ khác đi theo hỗ trợ, đánh quái" style="${css({ left: PTB.x - X0, top: PTB.y, width: PTB.w, height: PTB.h, "background-image": `url(${BASE}btn/phanthan.png)`, "background-position": "0 0" })}"></div>`);
     mm.insertAdjacentHTML("beforeend", `<div class="jx-btn jx-zlbtn" style="${css({ left: ZL.x - X0, top: ZL.y, width: ZL.w, height: ZL.h, "background-image": `url(${BASE}btn/zalo.png)`, "background-size": "100% 100%" })}"></div>`);
     mm.insertAdjacentHTML("beforeend", `<div class="jx-bcbtn" style="${css({ left: BCB.x - X0, top: BCB.y, width: BCB.w, height: BCB.h })}">${XUC_XAC}</div><div class="jx-bcchu" style="${css({ left: BCB.x - X0 - 4, top: BCB.y + 2 })}"></div>`);
     // ổ khóa an toàn (anh 10/11 — mật khẩu cấp 2, src/game/khoaantoan.js): đúng chỗ client — securitylock_icon.ini Left 650 Top 20 ở màn 800 × 600 =
@@ -168,7 +156,7 @@ export class Hud {
     let ch = "";
     // thanh cuộn trái của khung chat: đỉnh, ruột lặp, nút bóng nền, đáy; nút khung tin hệ thống
     if (S.mid) ch += at(YC({ x: S.mid.x, y: S.mid.y, w: S.mid.w, h: S.shadow.y - S.mid.y }), "jx-strip", "", { "background-image": `url(${BASE}${S.mid.file})`, "background-repeat": "repeat-y" }, ' data-s="mid"');
-    for (const k of ["top", "bottom"]) if (S[k]) ch += at(YC(S[k]), "jx-strip", "", img(S[k]), ` data-s="${k}"${k === "top" ? ' title="Kéo lên / xuống là đổi chiều cao khung chat"' : ""}`);
+    for (const k of ["top", "bottom"]) if (S[k]) ch += at(YC(S[k]), "jx-strip", "", img(S[k]), ` data-s="${k}"${k === "top" ? ' title="Kéo lên / xuống: đổi chiều cao khung chat"' : ""}`);
     for (const k of ["shadow", "sysUp", "sysDown", "sysOpen"]) if (S[k]) ch += at(YC(S[k]), "jx-btn jx-cbtn", "", img(S[k], S[k].up), ` data-c="${k}" title="${esc(S[k].tip)}"`);
     ch += at(YC(C.list), "jx-chat");
     ch += at(YC(C.sys), "jx-sys", "", { color: rgb(C.sys.color) });
@@ -180,11 +168,11 @@ export class Hud {
     const y0 = Math.min(M.bot.y, ...btns.map(([, b]) => b.y));
     const bot = document.createElement("div");
     bot.className = "jx-bot";
-    bot.style.cssText = css({ width: F.w, height: F.h - y0, "background-image": `url(${BASE}${M.bot.file})`, "background-position": `0 ${M.bot.y - y0}px` }); // DEMO-HUD v5: TRẢ LẠI ảnh khung gốc bot.png (khung chiêu gốc VNG) — vòng 1–4 vẽ nền dải dưới bằng CSS đã gỡ
+    bot.style.cssText = css({ width: F.w, height: F.h - y0, "background-image": `url(${BASE}${M.bot.file})`, "background-position": `0 ${M.bot.y - y0}px` });
     const Y = (r) => ({ ...r, y: r.y - y0 });
     const ib = B.InputBack, inp = M.input;
     let html = "";
-    html += `<div class="jx-inback" style="${css({ left: ib.x, top: ib.y - y0, width: ib.w, height: ib.h })}"></div>` +
+    html += `<div class="jx-inback" style="${css({ left: ib.x, top: ib.y - y0, width: ib.w, height: ib.h, "background-image": `url(${BASE}${ib.file})` })}"></div>` +
       `<input class="jx-input" maxlength="${inp.max || 80}" spellcheck="false" style="${css({ left: inp.x, top: inp.y - y0, width: inp.w, height: inp.h, color: `rgb(${inp.color})` })}">` +
       at(Y({ ...M.channel, w: 20, h: 20 }), "jx-chbtn", "");
     M.items.forEach((r, i) => (html += at(Y(r), "jx-slot", "", {}, ` data-slot="${i}"`)));
@@ -194,7 +182,7 @@ export class Hud {
     // chiều "cái icon này bỏ góc này đi em", mũi tên trong ảnh: từ cuối dòng ô tin hệ thống sang góc phải dưới, ngay trên nút Bảo vật): biểu tượng
     // 组队 (moiDoi) + bảng dòng lời mời bên trái biểu tượng, đáy ngang đáy biểu tượng (bấm biểu tượng: hiện / ẩn — moiIcon)
     const MK = B.Market, TIN = { x: MK ? Math.round(MK.x + MK.w / 2 - 12) : 902, y: MK ? MK.y - 30 : 650, w: 24, h: 24 };
-    html += at(Y(TIN), "jx-tinic", "<b></b>", { "background-image": `url(${BASE}btn/tin_doi.png)` }, ' title="Lời mời tổ đội / bang hội — bấm mà xem, trả lời ngay"');
+    html += at(Y(TIN), "jx-tinic", "<b></b>", { "background-image": `url(${BASE}btn/tin_doi.png)` }, ' title="Lời mời tổ đội / bang hội — bấm để xem, trả lời"');
     html += `<div class="jx-moip" style="${css({ right: F.w - TIN.x - 4, bottom: F.h - TIN.y - TIN.h })}"></div>`;
     bot.innerHTML = html;
     // ---- hàng biểu tượng trạng thái: dán góc trái trên (ảnh client anh gửi 27/10: sát mép trái, ngay dưới dải trên) ----
@@ -264,24 +252,15 @@ export class Hud {
     bot.querySelector(".jx-chbtn").onclick = () => this._channelMenu();
     chat.querySelector(".jx-chat").onwheel = (e) => { e.currentTarget.scrollTop += e.deltaY; };
     // khoe đồ (anh 12/11 — main.js khoeDo): rê chuột (máy tính) / chạm (điện thoại — khung chat dienthoai.js cũng vẽ bằng chatHtml) chữ <tên đồ>
-    // của tin -> ô xem món (cb.onKhoe); rời chữ -> ẩn. Link N món (28/11/2026): mỗi <…> có mã riêng, tra trong _khoeByKid (chatHtml dựng lại
-    // mỗi lần vẽ — mã ổn định theo tin, không đổi khi vẽ lại)
+    // của tin -> ô xem món (cb.onKhoe); rời chữ -> ẩn
     let khoeDang = null;
     const khoeXem = (e, cham) => {
-      const s = e.target && e.target.closest ? e.target.closest(".jx-khoe") : null, it = s ? this._khoeByKid.get(+s.dataset.kid) : null;
-      if (s && it) { khoeDang = s; if (this.cb.onKhoe) this.cb.onKhoe(it, e); if (cham) e.stopPropagation(); }
+      const s = e.target && e.target.closest ? e.target.closest(".jx-khoe") : null, m = s && this.msgs.find((x) => x.kid === +s.dataset.kid);
+      if (m && m.it) { khoeDang = s; if (this.cb.onKhoe) this.cb.onKhoe(m.it, e); if (cham) e.stopPropagation(); }
       else if (khoeDang && !cham) { khoeDang = null; if (this.cb.onKhoe) this.cb.onKhoe(null); }
     };
     addEventListener("mousemove", (e) => khoeXem(e, false), true);
     addEventListener("click", (e) => khoeXem(e, true), true);
-    // link tọa độ trong chat (Huy lệnh 21:35 27/11/2026): bấm (X/Y) / tọa độ -> cb.onToaDo (main.js diToaDoMo); cả trong dải tin nổi .dt-tin (28/11/2026)
-    addEventListener("click", (e) => {
-      const s = e.target && e.target.closest ? e.target.closest(".jx-toa") : null; if (!s) return;
-      const [z, x, y] = String(s.dataset.toa || "").split(":").map(Number);
-      if (!Number.isFinite(z) || !Number.isFinite(x) || !Number.isFinite(y)) return;
-      e.stopPropagation(); e.preventDefault();
-      if (this.cb.onToaDo) this.cb.onToaDo(z, x, y);
-    }, true);
     // nhắn tin mật (anh 13/11 "ctrl + click vào tên người đang rao để nhắn tin với họ"): Ctrl + bấm tên người nói ở khung chat; điện thoại (không có Ctrl):
     // chạm tên ở khung chat
     addEventListener("click", (e) => {
@@ -303,7 +282,7 @@ export class Hud {
     // bấm tên bãi: bản đồ lớn / nhỏ như phím Tab (anh 26/10: bỏ menu chọn bãi — đi bãi bằng Xa phu)
     const nameEl = mm.querySelector(".jx-mm-name");
     nameEl.onclick = () => this._mmButton("SwitchBtn");
-    nameEl.title = "Bấm là bản đồ lớn / nhỏ (Tab)";
+    nameEl.title = "Bấm: bản đồ lớn / nhỏ (Tab)";
     // giữ chuột phải kéo: xem chỗ khác của bản đồ như client (Ba Lăng rộng) — khung đứng yên ở chỗ đã kéo; bấm chuột phải không kéo, phím
     // Tab hoặc đổi bản đồ thì về lại theo nhân vật. Bấm chuột trái vẫn là chạy tới chỗ bấm
     this.mmCv.oncontextmenu = (e) => e.preventDefault();
@@ -324,14 +303,7 @@ export class Hud {
     posEl.onclick = () => { posIn.style.display = "block"; posIn.value = ""; posIn.placeholder = posEl.textContent; posIn.focus(); };
     posIn.onkeydown = (e) => {
       e.stopPropagation();
-      if (e.key === "Enter") {
-        // Q4 (mặc định 28/11/2026, chờ Huy chốt): "200/200" = bãi đang đứng; "tên bãi 200/200" / "mã bãi 200/200" = bãi khác (thần hành)
-        const m = /^(?:(.+?)\s+)?(\d+)\s*[\/ ,.]\s*(\d+)\s*$/.exec(posIn.value);
-        if (m && m[1] && cb.onGotoMap) cb.onGotoMap(m[1].trim(), +m[2], +m[3]);
-        else if (m && cb.onGoto) cb.onGoto(+m[2], +m[3]);
-        else if (posIn.value.trim()) this.msg("Tọa độ ghi dạng 200/200, ghi sai thì tự chịu.");
-        hidePos();
-      }
+      if (e.key === "Enter") { const m = /^\s*(\d+)\s*[\/ ,.]\s*(\d+)\s*$/.exec(posIn.value); if (m && cb.onGoto) cb.onGoto(+m[1], +m[2]); else if (posIn.value.trim()) this.msg("Tọa độ ghi dạng 200/200"); hidePos(); }
       if (e.key === "Escape") hidePos();
     };
     // ẩn ngay (không đợi mất focus — trang ẩn / chưa focus được thì sự kiện blur không tới)
@@ -371,15 +343,14 @@ export class Hud {
     return this;
   }
 
-  // 9 ô của dải dưới: ô chiêu dùng phím chữ Q W E A S D Z X C (client ShortcutSkill), ô món dùng phím số 1–9 (client ShortcutUseItem), ô trống hiện chữ cái
+  // 9 ô đồ của dải dưới (phím 1–9, client ShortcutUseItem): q = { ic, n, tu } | null
   setQuick(list) {
     const sig = JSON.stringify(list);
     if (!this.bot || sig === this._qSig) return;
     this._qSig = sig;
     this.bot.querySelectorAll(".jx-slot[data-slot]").forEach((el) => {
       const q = list[+el.dataset.slot];
-      const K = q && !q.skill ? String(+el.dataset.slot + 1) : "QWEASDZXC"[+el.dataset.slot] || "";
-      el.innerHTML = (q ? `<img class="jx-qi" src="assets/web/icon/${esc(q.ic)}" alt="" draggable="false">${q.skill ? "" : `<b class="jx-qn">${q.n}</b>`}${q.tu ? `<i class="jx-qa">${q.tu}%</i>` : ""}` : "") + `<i class="jx-qk">${K}</i>`;
+      el.innerHTML = q ? `<img class="jx-qi" src="assets/web/icon/${esc(q.ic)}" alt="" draggable="false">${q.skill ? "" : `<b class="jx-qn">${q.n}</b>`}${q.tu ? `<i class="jx-qa">${q.tu}%</i>` : ""}` : "";
       el.classList.toggle("empty", !!q && !q.skill && !q.n);
       el.classList.toggle("ky", !!(q && q.skill)); // ô đang là võ công (điện thoại ngang: hình cắt tròn — game.css)
     });
@@ -446,7 +417,7 @@ export class Hud {
       ...(s.ky ? [[s.ky, L.color]] : []), // chữ ký bản gốc (anh 11/11 — an-ky.js KY_NGAN)
     ];
     const [t, c] = items[this.infoI % items.length], el = this.top.querySelector(".jx-logo");
-    if (force && (!s.ky || ((kyChuan() ^ 0x5a5a1234) >>> 0) !== 1321097240)) voKy("dải trên"); // số theo chữ ký mới (thương hiệu đổi 01/12/2026)
+    if (force && (!s.ky || ((kyChuan() ^ 0x5a5a1234) >>> 0) !== 1475302667)) voKy("dải trên");
     if (el.textContent !== t) el.textContent = t;
     el.style.color = rgb(this.infoOver ? L.over : c);
   }
@@ -474,7 +445,7 @@ export class Hud {
     try { gon = localStorage.getItem("vl_nvGon") === "1"; } catch {}
     const nut = nv.querySelector(".jx-nv-nut"), dau = nv.querySelector(".jx-nv-dau");
     const ve = (f) => { nut.style.backgroundImage = `url(${BASE}btn/${this.nvGon ? "sys_down" : "sys_up"}.png)`; nut.style.backgroundPosition = `${-15 * f}px 0`; };
-    const dat = (g) => { this.nvGon = g; nv.classList.toggle("gon", g); dau.dataset.tip = g ? "Bấm là mở rộng bảng nhiệm vụ" : "Bấm là thu gọn bảng nhiệm vụ"; ve(0); try { localStorage.setItem("vl_nvGon", g ? "1" : "0"); } catch {} this._nvCao(); };
+    const dat = (g) => { this.nvGon = g; nv.classList.toggle("gon", g); dau.dataset.tip = g ? "Bấm: mở rộng bảng nhiệm vụ" : "Bấm: thu gọn bảng nhiệm vụ"; ve(0); try { localStorage.setItem("vl_nvGon", g ? "1" : "0"); } catch {} this._nvCao(); };
     dau.onmouseenter = () => ve(2); dau.onmouseleave = () => ve(0);
     dau.onmousedown = (e) => { e.preventDefault(); ve(1); };
     dau.onclick = () => dat(!this.nvGon);
@@ -491,9 +462,9 @@ export class Hud {
     const nv = this.nvBang; if (!nv || !this.chatBox) return;
     const s = this._tiLe(), bc = this.bc || {}, mn = document.querySelector(".mn"), d = this.doiBang;
     const dat = (el, c, top) => { if (c) return this._dat(el, c, s); el.style.left = ""; el.style.top = top; };
-    dat(this.stBar, bc.st, 30 + (this.lech || 0) + "px"); // DEMO-HUD v2: dải trên cao 24 -> hàng trạng thái lùi xuống 30
+    dat(this.stBar, bc.st, 28 + (this.lech || 0) + "px");
     if (mn) dat(mn, bc.mn, "");
-    let y = 30 + (this.lech || 0) + (bc.st ? 4 : 76 * s);
+    let y = 28 + (this.lech || 0) + (bc.st ? 4 : 76 * s);
     if (mn && !bc.mn && (mn.classList.contains("on") || mn.classList.contains("bc-keo"))) y = Math.max(y, mn.getBoundingClientRect().bottom + 6);
     // bảng đội ngũ (có đội) nằm ngay dưới, bảng nhiệm vụ xuống dưới nó
     if (d) { dat(d, bc.doi, Math.round(y) + "px"); if (!bc.doi && (d.classList.contains("on") || d.classList.contains("bc-keo"))) y += d.offsetHeight * s + 4; }
@@ -510,7 +481,7 @@ export class Hud {
     this.nvBang.querySelector(".jx-nv-than").innerHTML = nhom.length ? nhom.map((g) => `<div class="jx-nv-nhom">${esc(g.ten)}</div>` + g.muc.map((m) =>
       `<div class="jx-nv-muc"><div class="jx-nv-ten">${esc(m.ten)}${m.phu ? ` <span>${esc(m.phu)}</span>` : ""}</div>` +
       m.dong.map((d) => `<div class="jx-nv-dong">${d.map(doan).join("")}</div>`).join("") + "</div>").join("")).join("")
-      : `<div class="jx-nv-dong trong">Chưa nhận nhiệm vụ nào — đi mà nhận, đừng đứng đây.</div>`;
+      : `<div class="jx-nv-dong trong">Chưa nhận nhiệm vụ nào</div>`;
     this._nvCao();
   }
   setTroThu(open) { this.ttOpen = !!open; if (this.ttBtn) this.ttBtn.style.backgroundPosition = open ? "-23px 0" : "0 0"; }
@@ -530,8 +501,8 @@ export class Hud {
     const dong = !!(tt.co && !tt.mo);
     b.style.backgroundImage = `url(${BASE}btn/${dong ? "khoa_dong" : "khoa_mo"}.png)`;
     b.classList.toggle("co-moi", !tt.co);
-    b.title = !tt.co ? "Khóa an toàn — chưa đặt mật khẩu cấp 2\nBấm để đặt: giữ giao dịch, bày bán / mua ở Chợ Trời, vứt đồ, hủy vật phẩm, xóa nhân vật cho chắc."
-      : dong ? "Khóa an toàn — đang khóa\nMuốn mở thì mở khóa hoặc đổi mật khẩu đi." : "Khóa an toàn — đang mở (tới khi thoát game hoặc tải lại trang)\nKhóa lại hoặc đổi mật khẩu thì bấm, đừng để mở toang.";
+    b.title = !tt.co ? "Khóa an toàn — chưa đặt mật khẩu cấp 2\nBấm để đặt: bảo vệ giao dịch, bày bán / mua ở Chợ Trời, vứt đồ, hủy vật phẩm, xóa nhân vật"
+      : dong ? "Khóa an toàn — đang khóa\nBấm để mở khóa hoặc đổi mật khẩu" : "Khóa an toàn — đang mở (tới khi thoát game hoặc tải lại trang)\nBấm để khóa lại hoặc đổi mật khẩu";
   }
   // dòng đếm giờ trên thuyền Phong Lăng Độ (main.js pldTick — anh 27/10): giữa phía trên màn hình như dòng tin chạy của client
   // (新闻消息来了.ini: rộng 400, chữ cỡ 14 màu 255,253,122, nền bóng đen độ trong 80); text null = ẩn
@@ -550,7 +521,7 @@ export class Hud {
     let s = b.querySelector(".jx-ntso");
     if (!s) { s = document.createElement("b"); s.className = "jx-ntso"; b.appendChild(s); }
     s.textContent = n > 0 ? String(n) : ""; s.style.display = n > 0 ? "" : "none";
-    b.title = n > 0 ? `Nhận thưởng đi — ${n} phần thưởng chưa nhận` : "Đăng nhập nhận thưởng";
+    b.title = n > 0 ? `Nhận thưởng — ${n} phần thưởng chưa nhận` : "Đăng nhập nhận thưởng";
   }
   setAuto(on) { const el = this.mm.querySelector(".jx-auto"); el.textContent = "Tự đánh: " + (on ? "Bật" : "Tắt"); el.classList.toggle("off", !on); }
 
@@ -572,7 +543,7 @@ export class Hud {
     if (!on) { d.innerHTML = ""; return this._nvCao(); }
     if (this.doiGon == null) { try { this.doiGon = localStorage.getItem("vl_doiGon") === "1"; } catch { this.doiGon = false; } }
     d.classList.toggle("gon", this.doiGon); d.classList.toggle("hai", rows.length > 4);
-    d.innerHTML = `<div class="jx-nv-dau jx-doi-dau" data-tip="${this.doiGon ? "Bấm là mở bảng đội ngũ" : "Bấm là thu gọn bảng đội ngũ"}"><span>Đội ngũ ${rows.length}${toiDa ? " / " + toiDa : ""}</span><i class="jx-nv-nut"></i></div>
+    d.innerHTML = `<div class="jx-nv-dau jx-doi-dau" data-tip="${this.doiGon ? "Bấm: mở bảng đội ngũ" : "Bấm: thu gọn bảng đội ngũ"}"><span>Đội ngũ ${rows.length}${toiDa ? " / " + toiDa : ""}</span><i class="jx-nv-nut"></i></div>
       <div class="jx-doi-ds">${rows.map((r) => `<div class="jx-doi-tv${r.toi ? " toi" : ""}${r.xa ? " xa" : ""}" data-tip="${esc(r.tip)}">
       <div class="jx-doi-ten">${r.truong ? '<b class="jx-doi-truong">★</b> ' : ""}${esc(r.ten)}</div>${r.xa ? "" : `<div class="jx-doi-hp"><i style="width:${r.hp}%"></i></div><div class="jx-doi-mp"><i style="width:${r.mp}%"></i></div>`}</div>`).join("")}</div>`;
     const dau = d.querySelector(".jx-doi-dau"), nut = dau.querySelector(".jx-nv-nut");
@@ -618,7 +589,7 @@ export class Hud {
     if (on) {
       const bar = (this.bcBar = document.createElement("div"));
       bar.className = "jx-bcbar";
-      bar.innerHTML = `<span>Giữ chuột trái, kéo các bảng khung vàng tới chỗ mới</span><b data-k="luu">Lưu bố cục</b><b data-k="macDinh">Mặc định</b><b data-k="huy">Hủy</b>`;
+      bar.innerHTML = `<span>Giữ chuột trái kéo các bảng có khung vàng tới chỗ mới</span><b data-k="luu">Lưu bố cục</b><b data-k="macDinh">Mặc định</b><b data-k="huy">Hủy</b>`;
       bar.onclick = (e) => { const b = e.target.closest("[data-k]"); if (b && this.cb.onBoCuc) this.cb.onBoCuc(b.dataset.k); };
       this.el.appendChild(bar);
       // khung kéo nằm trong bảng; bảng vẽ lại ruột (setDoi / setStates thay innerHTML) thì gắn lại
@@ -675,7 +646,7 @@ export class Hud {
     this.top.querySelectorAll(".jx-bar").forEach((el, i) => {
       const k = M.bars[i].key, [v, mx] = vals[k], r = mx > 0 ? Math.max(0, Math.min(1, v / mx)) : 0;
       el.firstChild.style.width = Math.round(r * M.bars[i].w) + "px";
-      el.lastChild.textContent = k === "exp" ? (r * 100).toFixed(2) + "%" : `${Math.ceil(v)}/${mx} · ${Math.round(r * 100)}%`; // DEMO-HUD: thanh máu/mana/thể lực hiện thêm %
+      el.lastChild.textContent = k === "exp" ? (r * 100).toFixed(2) + "%" : `${Math.ceil(v)}/${mx}`;
     });
   }
 
@@ -725,8 +696,8 @@ export class Hud {
     if (!g) { if (el) el.remove(); L.style.paddingTop = ""; return; }
     if (!el) { el = document.createElement("div"); el.className = "jx-ghim"; el.addEventListener("click", (e) => { if (e.target.closest(".x")) this.anGhim(el.dataset.bh === "1"); }); box.appendChild(el); }
     el.dataset.bh = g.bh ? "1" : "";
-    el.innerHTML = g.bh ? `<b>[Công cáo]</b> ${esc(this.ghimChu(g))}<span class="x" title="Ẩn công cáo bang hội (đổi công cáo thì hiện lại, đừng hỏi)">×</span>`
-      : `<b>[Ghim]</b> ${esc(g.t)}<span class="x" title="Ẩn dòng ghim (ghim mới tới thì hiện lại)">×</span>`;
+    el.innerHTML = g.bh ? `<b>[Công cáo]</b> ${esc(this.ghimChu(g))}<span class="x" title="Ẩn công cáo bang hội (công cáo đổi thì hiện lại)">×</span>`
+      : `<b>[Ghim]</b> ${esc(g.t)}<span class="x" title="Ẩn dòng ghim (có ghim mới thì hiện lại)">×</span>`;
     Object.assign(el.style, { left: L.style.left, top: L.style.top, width: L.style.width });
     L.style.paddingTop = el.offsetHeight + "px";
   }
@@ -764,7 +735,7 @@ export class Hud {
   }
   // 1 dòng lời mời: tên + câu client + 3 chữ bấm (ô tin hệ thống và bảng cạnh biểu tượng dùng chung). Lời mời vào bang (m.bh = tên bang — anh 14/11, client không có câu
   // này: theo mẫu câu mời tổ đội client.txt:212)
-  _chuMoi(m) { return `<div class="moi" data-id="${m.id}">${esc(m.tu)} ${m.bh != null ? `mời bạn gia nhập bang hội <span class="bh">${esc(m.bh)}</span>` : "mời ngươi vào nhóm của họ"} <a data-v="nhan">Đồng ý</a> <a data-v="tuChoi">Cự tuyệt</a> <a data-v="an">Xem nhẹ</a></div>`; }
+  _chuMoi(m) { return `<div class="moi" data-id="${m.id}">${esc(m.tu)} ${m.bh != null ? `mời bạn gia nhập bang hội <span class="bh">${esc(m.bh)}</span>` : "mời bạn gia nhập nhóm của họ"} <a data-v="nhan">Đồng ý</a> <a data-v="tuChoi">Cự tuyệt</a> <a data-v="an">Xem nhẹ</a></div>`; }
   _dongMoi(m) {
     const box = this.chatBox.querySelector(".jx-sys");
     box.insertAdjacentHTML("beforeend", this._chuMoi(m));
@@ -830,15 +801,15 @@ export class Hud {
     });
   }
   // Tin chat theo kênh (CH_NEARBY, CH_TEAM, CH_WORLD, …, PRIVATE): biểu tượng kênh + tên + chữ, màu / viền của kênh
-  chat(ch, name, text, self = false, them = null) { // them: { parts, mau, nhan } của thông báo (msg); { it, itMau } của tin khoe đồ; { its, toas } của link chat
+  chat(ch, name, text, self = false, them = null) { // them: { parts, mau, nhan } của thông báo (msg); { it, itMau } của tin khoe đồ
     const moi = { ch, name, text, self, ...(them || {}) };
-    moi._mid = (this._midSeq = (this._midSeq || 0) + 1); // mã ổn định của tin — link món trong tin tra theo mã này, vẽ lại vẫn đúng
+    if (moi.it) moi.kid = this._kid = (this._kid || 0) + 1; // tin khoe đồ: mã để chữ <tên đồ> tìm lại món (mount — khoeXem)
     this.msgs.push(moi);
     // tin chat, thông báo (TIN) và dòng nhận kinh nghiệm / tiền (TIN nhan) giữ riêng mỗi loại tối đa list.max dòng — dòng nhận dồn dập khi đánh
     // quái không đẩy mất thông báo nhặt đồ / tin chat
     const loai = (m) => (m.ch === "TIN" ? (m.nhan ? 2 : 1) : 0), cung = this.msgs.filter((m) => loai(m) === loai(moi));
-    if (cung.length > this.M.chat.list.max) { this.msgs.splice(this.msgs.indexOf(cung[0]), 1); this._chatCanAppend = false; } // cắt tin cũ: lần flush tới phải dựng lại toàn bộ để không sót nút đã cắt trong DOM
-    this._chatChoDong(); // CHAN1-K6: gộp các tin trong 1 khung -> 1 lần dựng, append dòng mới
+    if (cung.length > this.M.chat.list.max) this.msgs.splice(this.msgs.indexOf(cung[0]), 1);
+    this._renderChat();
   }
   send() {
     const input = this.bot.querySelector(".jx-input"), t = input.value.trim();
@@ -846,7 +817,7 @@ export class Hud {
     const c = this.M.chat.channels[this.channel] || { menu: "Mật", interval: 0, num: 0 }, now = performance.now(), last = this.lastSend[this.channel] || []; // PRIVATE (tin mật) không có trong bảng kênh
     // giới hạn gửi của kênh (SendMsgInterval ms cho SendMsgNum tin) như client
     const recent = last.filter((x) => now - x < (c.interval || 0));
-    if (c.num && recent.length >= c.num) { this.canh(`${c.menu}: Gửi nhanh quá — chờ ${Math.ceil(((c.interval || 0) - (now - recent[0])) / 1000)} giây rồi hãy gửi lại`); return; }
+    if (c.num && recent.length >= c.num) { this.canh(`${c.menu}: gửi quá nhanh, chờ ${Math.ceil(((c.interval || 0) - (now - recent[0])) / 1000)} giây`); return; }
     this.lastSend[this.channel] = [...recent, now];
     input.value = "";
     this.cb.onSend && this.cb.onSend(this.channel, t);
@@ -865,7 +836,7 @@ export class Hud {
   datMat(ten) {
     ten = String(ten || "").trim(); if (!ten) return;
     this.matToi = ten; this._setChannel("PRIVATE");
-    this.msg(`Nhắn tin mật với ${ten} — gõ rồi Enter. Muốn thôi thì chọn kênh khác.`);
+    this.msg(`Nhắn tin mật với ${ten} — gõ rồi Enter. Chọn kênh khác để thôi.`);
     const a = document.querySelector("body.dt .dt-cgo") || this.bot.querySelector(".jx-input"); if (a) a.focus();
   }
   _channelMenu() {
@@ -882,130 +853,45 @@ export class Hud {
     else if (k === "sysOpen") this.chatBox.querySelector(".jx-sys").style.visibility = on ? "visible" : "hidden";
     else if (k === "sysUp" || k === "sysDown") this.chatBox.querySelector(".jx-sys").scrollTop += k === "sysUp" ? -15 : 15;
   }
-  _capNhatTabChat() { // mau/vien the tab + co tin moi — dung chung cho dung lai toan bo va flush append
-    const C = this.M.chat;
+  _renderChat() {
+    const C = this.M.chat, box = this.chatBox.querySelector(".jx-chat");
     this.chatBox.querySelectorAll(".jx-tab").forEach((el) => {
       if (el.dataset.t === "Khác" && this.tab === "Khác") this.tinMoi = false;
       const on = el.dataset.t === this.tab, moi = el.dataset.t === "Khác" && this.tinMoi && !on, c = on ? C.tabs.sel : moi ? C.tabs.special : C.tabs.color, b = on ? C.tabs.selBorder : C.tabs.border;
       el.style.cssText = el.style.cssText.replace(/;?color:[^;]*|;?text-shadow:[^;]*/g, "") + `;color:${rgb(c)};${border(b)}`;
     });
-  }
-  _renderChat() {
-    this._chatTheHe = (this._chatTheHe || 0) + 1; this._chatLich = false;
-    this._capNhatTabChat();
-    const box = this.chatBox.querySelector(".jx-chat");
     const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 4;
     box.innerHTML = this.chatHtml(this.tab);
-    if (atBottom || !this._chatInit) box.scrollTop = box.scrollHeight;
-    this._chatInit = true;
-    let mx = 0; for (const m of this.msgs) if (m._mid > mx) mx = m._mid; this._chatMidCuoi = mx; this._chatCanAppend = true;
-  }
-  // CHAN1-K6: hen flush gop trong 1 khung (rAF; tab an thi rAF khong chay nen dung setTimeout du phong). Tin khong cham qua 1 khung.
-  _chatChoDong() {
-    if (this._chatLich) return; this._chatLich = true;
-    const th = this._chatTheHe || 0;
-    const chay = () => {
-      if (!this._chatLich) return; this._chatLich = false;
-      if ((this._chatTheHe || 0) !== th) return; // đã có dựng lại toàn bộ (đổi tab / xóa): tin đã trong DOM
-      this._chatFlush();
-    };
-    if (typeof document !== "undefined" && document.hidden) setTimeout(chay, 16);
-    else if (typeof requestAnimationFrame === "function") requestAnimationFrame(chay);
-    else setTimeout(chay, 0);
-  }
-  _chatFlush() {
-    const box = this.chatBox && this.chatBox.querySelector(".jx-chat");
-    if (!box) return;
-    this._capNhatTabChat();
-    if (!this._chatCanAppend) { this._renderChat(); return; }
-    const f = TAB_FILTER[this.tab] || TAB_FILTER["Tất cả"], C = this.M.chat, cuoi = this._chatMidCuoi || 0;
-    let html = "", mx = cuoi;
-    for (const m of this.msgs) { if (m._mid > mx) mx = m._mid; if (m._mid > cuoi && f(m)) html += this._chatDongHtml(m, C); }
-    this._chatMidCuoi = mx;
-    if (!html) return;
-    const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 4;
-    box.insertAdjacentHTML("beforeend", html); // append: khong thay innerHTML nen giu nguyen focus + vi tri cuon khi dang xem tin cu
     if (atBottom || !this._chatInit) box.scrollTop = box.scrollHeight;
     this._chatInit = true;
   }
   // các dòng tin của thẻ lọc tab: khung chat máy tính + khung chat của giao diện điện thoại dọc (dienthoai.js)
   chatHtml(tab) {
     const C = this.M.chat, f = TAB_FILTER[tab] || TAB_FILTER["Tất cả"];
-    this._khoeByKid = new Map(); // mã link món -> món (dựng lại mỗi lần vẽ — mã ổn định theo _mid của tin)
-    return this.msgs.filter(f).map((m) => this._chatDongHtml(m, C)).join("");
-  }
-  // 1 dòng tin -> HTML, dùng chung cho dựng lại toàn bộ và append (link/khoe/toa độ giống hệt nhau qua _linkHtml/_khoeByKid)
-  _chatDongHtml(m, C) {
-    if (!this._khoeByKid) this._khoeByKid = new Map();
+    return this.msgs.filter(f).map((m) => {
       if (m.ch === "TIN") return `<div style="color:${rgb(m.mau || C.sys.color)};${border([0, 0, 0])}">${m.parts ? m.parts.map(([t, c]) => (c ? `<span style="color:${rgb(c)}">${esc(t)}</span>` : esc(t))).join("") : esc(m.text)}</div>`;
       const c = m.ch === "PRIVATE" ? (m.self ? C.self : C.stranger) : C.channels[m.ch] || C.channels.CH_NEARBY;
       const ic = m.ch === "PRIVATE" ? c.img : m.self && C.self.img && m.ch === "CH_NEARBY" ? C.self.img : c.textImg;
       // chữ chat: mã biểu cảm (":)", "(kl)"…) thành hình động như client (bieucam.js)
       // tin hệ thống: thẻ màu (tên người, phần thưởng — anh 13/11); tin của bang không tên người nói (vào / rời, bổ nhiệm, khảo nghiệm, công cáo — anh 14/11) cũng vậy
-      // link chat (Huy lệnh 21:35 27/11/2026): tên món + tọa độ thành link — _linkHtml
-    return `<div style="color:${rgb(m.ch === "CH_SYSTEM" ? MAU_HE_THONG : c.color)};${border(c.border)}">${ic ? `<i style="${css({ "background-image": `url(${BASE}${ic.file})`, width: ic.w, height: ic.h })}"></i>` : ""}${this._dauTin(m)}${this._linkHtml(m)}</div>`;
+      return `<div style="color:${rgb(m.ch === "CH_SYSTEM" ? MAU_HE_THONG : c.color)};${border(c.border)}">${ic ? `<i style="${css({ "background-image": `url(${BASE}${ic.file})`, width: ic.w, height: ic.h })}"></i>` : ""}${this._dauTin(m)}${m.it ? this._khoeHtml(m) : m.ch === "CH_SYSTEM" || (m.ch === "CH_TONG" && !m.name) ? chuMau(m.text) : BieuCam.html(m.text)}</div>`;
+    }).join("");
   }
   // đầu dòng tin: tên người nói — Ctrl + bấm (điện thoại: chạm) để nhắn tin mật (anh 13/11); tin mật: "Bạn nói với X: " / "X nói với bạn: " (GM giữ "GM: ")
   _dauTin(m) {
     const ten = (n) => `<span class="jx-ten" data-ten="${esc(n)}">${esc(n)}</span>`;
-    if (m.ch === "PRIVATE" && m.name !== "GM") return m.self ? `Ngươi nói với ${m.toi ? ten(m.toi) : "?"}: ` : `${ten(m.name)} nói với ngươi: `;
+    if (m.ch === "PRIVATE" && m.name !== "GM") return m.self ? `Bạn nói với ${m.toi ? ten(m.toi) : "?"}: ` : `${ten(m.name)} nói với bạn: `;
     return m.name ? `${m.self || m.name === "GM" ? esc(m.name) : ten(m.name)}: ` : "";
   }
-  // link trong tin chat (Huy lệnh 21:35 + 21:36 27/11/2026, màu #2E6BF0 chốt 21:55): đoạn <tên đồ> theo thứ tự gắn với
-  // món máy chủ đính kèm (its/it — không có món đính kèm thì chỉ là chữ thường, không tự bịa link); đoạn (X/Y) theo thứ tự gắn với
-  // tọa độ máy chủ đính kèm (toas — tọa độ LOGIC). Tin hệ thống chỉ link bằng toas (không đoán tọa độ); tin người chơi gõ tay mà
-  // không có toas thì (X/Y) là tọa độ bãi đang đứng (Q2 — Huy quyết parse text gõ tay). Đoạn thường: tin hệ thống qua chuMau (giữ thẻ
-  // màu), tin người chơi qua BieuCam.html (giữ biểu cảm). Thẻ màu <color> ôm qua đoạn link thì đoạn sau mất màu tới thẻ màu kế — chấp
-  // nhận (tin boss/nhím/sát thủ đặt tọa độ ngoài thẻ màu tên người).
-  _linkHtml(m) {
-    const heThong = m.ch === "CH_SYSTEM" || (m.ch === "CH_TONG" && !m.name);
-    const items = m.its && m.its.length ? m.its.map((w) => w.it || w) : m.it ? [m.it] : [];
-    const toas = Array.isArray(m.toas) ? m.toas.slice(0, 8) : [];
-    let ii = 0, ti = 0;
-    const thuong = (s) => (heThong ? chuMau(s) : BieuCam.html(s));
-    const out = [];
-    const re = /<[^<>]{1,80}>|\(\s*\d{1,4}\s*\/\s*\d{1,4}\s*\)/g, t = String(m.text ?? "");
-    let i = 0;
-    for (const mt of t.matchAll(re)) {
-      if (mt.index > i) out.push(thuong(t.slice(i, mt.index)));
-      const s = mt[0];
-      if (s[0] === "<") {
-        if (ii >= items.length) { out.push(thuong(s)); i = mt.index + s.length; continue; } // <…> không có món đính kèm: chữ thường, không link
-        const kid = (m._mid || 0) * 100 + ii;
-        this._khoeByKid.set(kid, items[ii++]);
-        out.push(`<span class="jx-khoe" data-kid="${kid}" style="color:#2E6BF0">${esc(s)}</span>`);
-        i = mt.index + s.length;
-        continue;
-      }
-      const mm = /\(\s*(\d{1,4})\s*\/\s*(\d{1,4})\s*\)/.exec(s);
-      let z = null, x = null, y = null;
-      const toa = ti < toas.length ? toas[ti++] : null;
-      if (toa && Number.isFinite(+toa.z) && Number.isFinite(+toa.x) && Number.isFinite(+toa.y)) { z = +toa.z; x = Math.round(+toa.x); y = Math.round(+toa.y); }
-      else if (!heThong && this.mmMap && this.mmMap.zone != null && this.mmMap.fromClient) { z = this.mmMap.zone; [x, y] = this.mmMap.fromClient(+mm[1], +mm[2]); x = Math.round(x); y = Math.round(y); }
-      if (z == null) { out.push(thuong(s)); }
-      else out.push(`<span class="jx-toa" data-toa="${z}:${x}:${y}" style="color:#2E6BF0">${esc(s)}</span>`);
-      i = mt.index + s.length;
-    }
-    if (i < t.length) out.push(thuong(t.slice(i)));
-    // tọa độ đính kèm mà text không có đoạn (X/Y) (tin boss / nhím / rao bán — máy chủ chỉ gửi tọa độ logic, không bịa text): hiện thêm link ở cuối
-    while (ti < toas.length) {
-      const toa = toas[ti++];
-      if (!toa || !Number.isFinite(+toa.z) || !Number.isFinite(+toa.x) || !Number.isFinite(+toa.y)) continue;
-      const z = +toa.z, x = Math.round(+toa.x), y = Math.round(+toa.y);
-      const lab = this.cb && this.cb.toaClient ? this.cb.toaClient(z, x, y) : null;
-      out.push(`${out.length ? " " : ""}<span class="jx-toa" data-toa="${z}:${x}:${y}" style="color:#2E6BF0">(${lab ? `${lab[0]}/${lab[1]}` : `${x}/${y}`})</span>`);
-    }
-    return out.join("");
+  // tin khoe đồ: chữ <…> đầu tiên = chỗ rê / chạm xem món (màu theo món — main.js khoeThem)
+  _khoeHtml(m) {
+    const t = m.text, r = /<[^<>]{1,80}>/.exec(t); if (!r) return BieuCam.html(t);
+    return BieuCam.html(t.slice(0, r.index)) + `<span class="jx-khoe" data-kid="${m.kid}" style="color:${rgb(m.itMau || [100, 180, 255])}">${esc(r[0])}</span>` + BieuCam.html(t.slice(r.index + r[0].length));
   }
-  // chèn "<tên đồ>" vào ô chat đang dùng (điện thoại dọc: ô gõ của khung chat — dienthoai.js) — tối đa 2 món/tin (link chat
-  // 28/11/2026): đã có 2 đoạn <…> thì bỏ đoạn cũ nhất, giữ đoạn còn lại + đoạn mới; trùng tên thì không chèn thêm; quá dài -> false
+  // chèn "<tên đồ>" vào ô chat đang dùng (điện thoại dọc: ô gõ của khung chat — dienthoai.js) — mỗi tin 1 món: bỏ <…> đã chèn trước; quá dài -> false
   chenKhoe(ten) {
     const dt = document.querySelector("body.dt .dt-cgo"), a = dt || this.bot.querySelector(".jx-input"); if (!a) return false;
-    const the = `<${ten}>`;
-    if (a.value.includes(the)) { a.focus(); return true; }
-    let v = a.value;
-    if ((v.match(/<[^<>]*>/g) || []).length >= 2) v = v.replace(/<[^<>]*>/, "");
-    const gon = v.replace(/\s{2,}/g, " ").trim(), moi = gon ? `${gon} ${the}` : the;
+    const the = `<${ten}>`, cu = a.value.replace(/<[^<>]*>/g, "").replace(/\s{2,}/g, " ").trim(), moi = cu ? `${cu} ${the}` : the;
     if (a.maxLength > 0 && moi.length > a.maxLength) return false;
     a.value = moi; a.focus(); a.setSelectionRange(moi.length, moi.length);
     return true;
@@ -1019,15 +905,7 @@ export class Hud {
     if (info) { const im = new Image(); im.onload = () => (this.mmImg = im); im.src = BASE + info.file; }
     this.mm.querySelector(".jx-mm-name").textContent = m.name;
   }
-  // Tắt / hiện ô bản đồ nhỏ (Huy lệnh 23:15/30/11: Esc tắt được ô bản đồ; Tab / nút phóng to hiện lại). Vẽ thì bỏ qua
-  // khi đang tắt (drawMinimap); dữ liệu bản đồ (setMap) vẫn cập nhật để hiện lại là đúng ngay.
-  anBanDo(an) {
-    an = !!an; if (!!this.mmAn === an || !this.mm) return;
-    this.mmAn = an; this.mm.style.display = an ? "none" : "";
-  }
-  dongBang() { if (!this._panel) return false; this._dongPanel(); return true; } // bản đồ lớn đang mở: đóng, báo đã đóng (Esc)
   _mmButton(k) {
-    if (k === "SwitchBtn" && this.mmAn) { this.anBanDo(false); return; } // đang tắt: Tab / nút phóng to = hiện lại (giữ cỡ cũ)
     if (k === "SwitchBtn") {
       this.mmBig = !this.mmBig; this.mmFree = null;
       const cv = this.mmCv, R = this.M.minimap.rect;
@@ -1046,152 +924,12 @@ export class Hud {
       set(".jx-katbtn", () => ({ left: R.x - dx - 21 - X0 })); // ổ khóa an toàn: vẫn sát trái bản đồ nhỏ
       return;
     }
-    if (k === "WorldMapBtn") return this.moTheGioi();
-    if (k === "CaveMapBtn") return this.moHang();
-    if (k === "BtnFlag") this.msg("Cắm cờ: bấm lên bản đồ nhỏ là chạy tới chỗ đó, đừng bấm lung tung.");
-  }
-  // ---------- bản đồ lớn: thế giới + sơn động (toàn bãi đang đứng) ----------
-  // Dữ liệu do main.js đưa sau khi tải kho: TẤT CẢ bãi (60) — tên, cấp, loại, rect + region gốc của client.
-  // Điểm neo mỗi bãi: region gốc của client, không có thì tâm rect. rect là ô đánh dấu trên tranh
-  // bản đồ gốc. Bãi trùng điểm neo (cùng tọa độ region, hoặc trùng khóa bản đồ) gom thành 1 NHÓM:
-  // vẽ 1 đánh dấu tại ĐÚNG vị trí gốc, bấm nhiều lần để xem hết các bãi trong nhóm — không xòe,
-  // không đẩy, không đặt áng chừng. Vị trí trên khung = chuẩn hóa tuyến tính min-max của điểm neo.
-  setTheGioi(ds) {
-    this._tg = ds || [];
-    const nhom = new Map();
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    for (const z of this._tg) {
-      const ax = z.region ? z.region[0] : (z.rect[0] + z.rect[2]) / 2;
-      const ay = z.region ? z.region[1] : (z.rect[1] + z.rect[3]) / 2;
-      z.ax = ax; z.ay = ay;
-      const k = ax + "," + ay;
-      if (!nhom.has(k)) nhom.set(k, { ax, ay, zones: [] });
-      nhom.get(k).zones.push(z);
-      x0 = Math.min(x0, ax); y0 = Math.min(y0, ay); x1 = Math.max(x1, ax); y1 = Math.max(y1, ay);
-    }
-    this._tgNhom = [...nhom.values()];
-    this._tgGioi = { x0, y0, x1, y1 };
-  }
-  moTheGioi() {
-    if (this._panel && this._panel.loai === "tg") return this._dongPanel();
-    if (!this._tg || !this._tg.length) return this.msg("Chưa có dữ liệu bản đồ thế giới.");
-    this._moPanel("tg", "Bản đồ thế giới");
-  }
-  moHang() {
-    if (this._panel && this._panel.loai === "hang") return this._dongPanel();
-    this._moPanel("hang", "");
-  }
-  _dongPanel() { if (this._panel) { this._panel.el.remove(); this._panel = null; } }
-  _moPanel(loai, tieuDe) {
-    this._dongPanel();
-    const el = document.createElement("div");
-    el.className = "jx-bdlon";
-    el.innerHTML = `<div class="jx-bdlon-dau"><b></b><span></span><i>Đóng</i></div><canvas></canvas>`;
-    el.querySelector("i").onclick = () => this._dongPanel();
-    document.body.appendChild(el);
-    const cv = el.querySelector("canvas"), dpr = Math.min(2, devicePixelRatio || 1);
-    let W = 720, H = 280;
-    if (loai === "hang") {
-      const info = this.mmMap && this.M.minimap.maps[this.mmMap.key];
-      W = Math.min(760, el.clientWidth || 760);
-      H = info ? Math.round(W * info.h / info.w) : 360;
-      H = Math.max(200, Math.min(H, 560));
-    }
-    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-    const P = this._panel = { loai, el, cv, dpr, W, H, chonNhom: -1, chonVung: 0, ve: 0, tieuDe, diem: [] };
-    el.querySelector("b").textContent = tieuDe;
-    if (loai === "tg") {
-      el.querySelector("span").textContent = "Chấm trắng là ngươi. Bấm vào chấm mà xem tên bãi — chấm có vòng là nhiều bãi trùng điểm, bấm nhiều lần để xem hết.";
-      cv.onclick = (e) => {
-        const r = cv.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width * W, fy = (e.clientY - r.top) / r.height * H;
-        let best = -1, bd = 144;
-        P.diem.forEach((d, i) => { const dd = (d.x - fx) ** 2 + (d.y - fy) ** 2; if (dd < bd) { bd = dd; best = i; } });
-        if (best >= 0) {
-          // Bấm lại cùng nhóm thì xem bãi kế trong nhóm (trùng điểm neo / trùng khóa bản đồ);
-          // bấm nhóm khác thì xem bãi đầu của nhóm đó.
-          if (P.chonNhom === best) P.chonVung = (P.chonVung + 1) % this._tgNhom[best].zones.length;
-          else { P.chonNhom = best; P.chonVung = 0; }
-          this._vePanel(this._sCuoi, true);
-        }
-      };
-    }
-    this._vePanel(this._sCuoi, true);
-  }
-  _vePanel(s, luon) {
-    const P = this._panel; if (!P) return;
-    const t = performance.now(), doi = P.loai === "tg" ? 400 : 90;
-    if (!luon && t - P.ve < doi) return; P.ve = t;
-    const g = P.cv.getContext("2d");
-    g.setTransform(P.dpr, 0, 0, P.dpr, 0, 0);
-    if (P.loai === "tg") this._veTheGioi(g, P, s); else this._veHang(g, P, s);
-  }
-  // bản đồ thế giới: chấm sơ đồ — MỖI NHÓM bãi trùng điểm neo = 1 đánh dấu tại ĐÚNG vị trí
-  // chuẩn hóa tuyến tính của điểm neo gốc (region của client), không xòe, không đẩy, không lệch.
-  // Ảnh mini từng bãi KHÔNG vẽ: rect gốc là ô đánh dấu trên tranh gốc, các ô đè nhau. Chấm vàng =
-  // bãi, cam vuông = sơn động, trắng = bãi đang đứng / người chơi, vòng trắng = nhóm nhiều bãi
-  // trùng điểm (bấm nhiều lần để xem hết). Tên + cấp chỉ hiện ở đầu khung (bãi đang đứng + bãi
-  // vừa bấm), lấy đúng tên/cấp trong dữ liệu bãi.
-  _veTheGioi(g, P, s) {
-    const { W, H } = P, G = this._tgGioi, pad = 10;
-    const k = Math.min((W - pad * 2) / (G.x1 - G.x0), (H - pad * 2) / (G.y1 - G.y0));
-    const ox = (W - (G.x1 - G.x0) * k) / 2 - G.x0 * k, oy = (H - (G.y1 - G.y0) * k) / 2 - G.y0 * k;
-    const X = (x) => ox + x * k, Y = (y) => oy + y * k;
-    g.fillStyle = "#0a0f0b"; g.fillRect(0, 0, W, H);
-    const cur = this.mmMap && this.mmMap.key;
-    // Vị trí ĐÚNG dữ liệu: mỗi nhóm đúng 1 điểm = điểm neo đã chuẩn hóa, không hiệu chỉnh thêm.
-    P.diem = this._tgNhom.map((nh) => ({ x: X(nh.ax), y: Y(nh.ay) }));
-    this._tgNhom.forEach((nh, i) => {
-      const { x, y } = P.diem[i];
-      const z = nh.zones[i === P.chonNhom ? P.chonVung : 0];
-      const laChoDung = nh.zones.some((v) => v.map === cur);
-      g.fillStyle = "#000"; g.fillRect(x - 3, y - 3, 7, 7);
-      g.fillStyle = laChoDung ? "#ffffff" : z.dong ? "#ff8c42" : "#ffd94e";
-      if (z.dong) g.fillRect(x - 2, y - 2, 5, 5); else { g.beginPath(); g.arc(x, y, 2.5, 0, Math.PI * 2); g.fill(); }
-      // Nhóm nhiều bãi trùng điểm: vòng trắng để biết còn bãi khác ở đúng điểm này.
-      if (nh.zones.length > 1) { g.strokeStyle = "#ffffff"; g.lineWidth = 1; g.beginPath(); g.arc(x, y, 5.5, 0, Math.PI * 2); g.stroke(); }
-    });
-    // Chấm trắng người chơi: đè lên chấm bãi đang đứng, to hơn để thấy.
-    if (cur) {
-      const i = this._tgNhom.findIndex((nh) => nh.zones.some((v) => v.map === cur));
-      if (i >= 0) { const { x, y } = P.diem[i]; g.fillStyle = "#000"; g.fillRect(x - 4, y - 4, 9, 9); g.fillStyle = "#fff"; g.fillRect(x - 3, y - 3, 7, 7); }
-    }
-    const span = P.el.querySelector("span");
-    const tenCap = (z, them) => `${z.n}${z.lo != null ? ` · cấp ${z.lo}–${z.hi}` : ""}${z.dong ? " · sơn động" : ""}${them || ""}`;
-    let txt;
-    if (P.chonNhom >= 0) {
-      const nh = this._tgNhom[P.chonNhom], z = nh.zones[P.chonVung];
-      txt = tenCap(z, nh.zones.length > 1 ? ` (${P.chonVung + 1}/${nh.zones.length} bãi trùng điểm)` : "");
-    } else {
-      const zc = cur && this._tg.find((v) => v.map === cur);
-      txt = zc ? `Đang ở ${zc.n} — chấm trắng là ngươi. Bấm vào chấm mà xem tên bãi.` : "Chấm trắng là ngươi. Bấm vào chấm mà xem tên bãi.";
-    }
-    if (P._spanTxt !== txt) { P._spanTxt = txt; span.textContent = txt; }
-  }
-  // bản đồ sơn động = toàn bãi đang đứng: ảnh mini vừa khung + chấm quái / NPC / người chơi, vẽ lại theo nhịp bản đồ nhỏ
-  _veHang(g, P, s) {
-    const { W, H } = P, im = this.mmImg, sc = this.M.minimap.scale;
-    g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
-    const ten = this.mmMap ? this.mmMap.name : "";
-    const z = this._tg && this.mmMap && this._tg.find((v) => v.map === this.mmMap.key);
-    const td = z && z.dong ? `Bản đồ sơn động — ${ten}` : `Bản đồ — ${ten}`;
-    if (P.tieuDe !== td) { P.tieuDe = td; P.el.querySelector("b").textContent = td; }
-    if (!im) { P.el.querySelector("span").textContent = "Đang tải ảnh bản đồ…"; return; }
-    P.el.querySelector("span").textContent = "Chấm trắng là ngươi · đỏ là quái · vàng là NPC · xanh là người chơi khác";
-    const k = Math.min(W / im.width, H / im.height), ox = (W - im.width * k) / 2, oy = (H - im.height * k) / 2;
-    g.imageSmoothingEnabled = true;
-    g.drawImage(im, ox, oy, im.width * k, im.height * k);
-    if (!s || !s.player) return;
-    const X = (x) => ox + x * sc * k, Y = (y) => oy + y * sc * k;
-    if (s.path && s.path.length) { g.strokeStyle = rgb(this.M.minimap.line); g.lineWidth = 1; g.beginPath(); g.moveTo(X(s.player.x), Y(s.player.y)); for (const [x, y] of s.path) g.lineTo(X(x), Y(y)); g.stroke(); }
-    for (const m of s.mobs || []) { if (!m.alive) continue; const r = m.boss || m.sat ? 2 : 1; g.fillStyle = "#000"; g.fillRect(Math.round(X(m.x)) - r - 1, Math.round(Y(m.y)) - r - 1, 2 * r + 3, 2 * r + 3); g.fillStyle = m.boss || m.sat ? "#ffb000" : "#ff3030"; g.fillRect(Math.round(X(m.x)) - r, Math.round(Y(m.y)) - r, 2 * r + 1, 2 * r + 1); }
-    for (const o of s.others || []) { const laDoiThu = s.tv && o.name === s.tv, ox2 = Math.round(X(o.x)), oy2 = Math.round(Y(o.y)); g.fillStyle = "#000"; g.fillRect(ox2 - 2, oy2 - 2, 5, 5); g.fillStyle = laDoiThu ? "#ff3030" : "#4fc3ff"; g.fillRect(ox2 - 1, oy2 - 1, 3, 3); } // tỷ võ (40-tyvo-cham-do): đối thủ chấm đỏ như quái (đúng kiểu chấm quái của vòng mobs: viền đen + đỏ #ff3030)
-    for (const n of s.npcs || []) { const x = Math.round(X(n.x)), y = Math.round(Y(n.y)); g.fillStyle = "#000"; g.fillRect(x - 2, y - 2, 5, 5); g.fillStyle = "#ffe680"; g.fillRect(x - 1, y - 1, 3, 3); }
-    const hx = Math.round(X(s.player.x)), hy = Math.round(Y(s.player.y));
-    g.fillStyle = "#000"; g.fillRect(hx - 3, hy - 3, 7, 7); g.fillStyle = "#fff"; g.fillRect(hx - 2, hy - 2, 5, 5);
+    const tip = { BtnFlag: "Cắm cờ: bấm lên bản đồ nhỏ để chạy tới chỗ đó", WorldMapBtn: "Bản đồ thế giới — chưa có", CaveMapBtn: "Bản đồ sơn động — chưa có" }[k];
+    if (tip) this.msg(tip);
   }
   // vẽ mỗi khung: ảnh bản đồ nhỏ quanh người chơi + chấm quái / người chơi + đường đang đi; tọa độ client ở dưới
   drawMinimap(s) {
-    if (!this.el || !this.mmMap || this.mmAn) return;
+    if (!this.el || !this.mmMap) return;
     const MM = this.M.minimap, cv = this.mmCv, g = cv.getContext("2d"), k = MM.scale, p = s.player;
     const W = cv.width, H = cv.height, im = this.mmImg, iw = im ? im.width : 0, ih = im ? im.height : 0;
     // khung xem: theo nhân vật, hoặc chỗ đã kéo bằng chuột phải (mmFree — giữ trong ảnh)
@@ -1211,21 +949,16 @@ export class Hud {
     const TK = s.tk, HONG = "#ffb3d1", XANH = "#35e05a";
     for (const m of s.mobs) {
       if (!m.alive) continue;
-      const mx = Math.round(ox + m.x * k), my = Math.round(oy + m.y * k);
-      if (mx < -50 || mx > W + 50 || my < -4 || my > H + 18) continue; // ngoài khung xem bản đồ nhỏ: khỏi vẽ (cùng mẫu vòng npcs bên dưới)
       g.fillStyle = TK && m.tkq ? HONG : m.boss || m.sat ? "#ffb000" : "#ff3030"; // trùm / Boss Sát thủ: chấm cam to
       const r = m.boss || m.sat ? 2 : 1;
-      g.fillRect(mx - r, my - r, r * 2 + 1, r * 2 + 1);
+      g.fillRect(Math.round(ox + m.x * k) - r, Math.round(oy + m.y * k) - r, r * 2 + 1, r * 2 + 1);
     }
-    if (TK) for (const m of s.dong || []) { if (!m.alive) continue; const dx = Math.round(ox + m.x * k), dy = Math.round(oy + m.y * k); if (dx < -50 || dx > W + 50 || dy < -4 || dy > H + 18) continue; g.fillStyle = m.tkq ? HONG : XANH; g.fillRect(dx - 1, dy - 1, 3, 3); }
+    if (TK) for (const m of s.dong || []) { if (!m.alive) continue; g.fillStyle = m.tkq ? HONG : XANH; g.fillRect(Math.round(ox + m.x * k) - 1, Math.round(oy + m.y * k) - 1, 3, 3); }
     // người chơi khác cùng bản đồ (máy chủ chung): chấm xanh dương viền đen (Tống Kim: phe mình xanh lá — phe kia đã vẽ đỏ ở mobs)
     for (const o of s.others || []) {
-      // Tỷ võ (40-tyvo-cham-do): đối thủ thành chấm đỏ như quái — đúng kiểu chấm của vòng mobs (đỏ #ff3030, 3×3, không viền). Chỉ trong trận: s.tv do main.js truyền từ world.tv, hết trận là null nên tự hết.
-      if (s.tv && o.name === s.tv) { const rx = Math.round(ox + o.x * k), ry = Math.round(oy + o.y * k); if (rx < -50 || rx > W + 50 || ry < -4 || ry > H + 18) continue; g.fillStyle = "#ff3030"; g.fillRect(rx - 1, ry - 1, 3, 3); continue; }
       let c = "#4fc3ff";
       if (TK) { const ph = TK.pheNguoi && TK.pheNguoi.get(o.name); if (ph != null && ph !== TK.phe) continue; c = XANH; }
       const x = Math.round(ox + o.x * k), y = Math.round(oy + o.y * k);
-      if (x < -50 || x > W + 50 || y < -4 || y > H + 18) continue; // ngoài khung xem bản đồ nhỏ: khỏi vẽ
       g.fillStyle = "#000"; g.fillRect(x - 2, y - 2, 5, 5);
       g.fillStyle = c; g.fillRect(x - 1, y - 1, 3, 3);
     }
@@ -1239,58 +972,25 @@ export class Hud {
         g.fillStyle = "#fff"; g.fillText(d.ten, x, ty);
       }
     }
-    // tên NPC trên bản đồ nhỏ (Huy 24/11; gọn lại 25/11 cả 3: chỉ khi phóng to + gần người chơi, chữ 9px; chấm vẫn vẽ luôn)
-    for (const n of s.npcs || []) {
-      const x = Math.round(ox + n.x * k), y = Math.round(oy + n.y * k);
-      if (x < -50 || x > W + 50 || y < -4 || y > H + 18) continue; // ngoài khung xem: khỏi vẽ
-      g.fillStyle = "#000"; g.fillRect(x - 2, y - 2, 5, 5);
-      g.fillStyle = "#ffe680"; g.fillRect(x - 1, y - 1, 3, 3);
-      if (!this.mmBig) continue; // khung nhỏ: chỉ chấm, khỏi tên
-      if (Math.hypot(n.x - p.x, (n.y - p.y) * 2) >= 500) continue; // xa người chơi: khỏi tên
-      g.font = `9px "VK Sans Serif 12", "IBM Plex Mono", monospace`; g.textAlign = "center"; g.textBaseline = "top";
-      const ty = y + 3;
-      g.fillStyle = "#000"; for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) g.fillText(n.name, x + a, ty + b);
-      g.fillStyle = "#ffe680"; g.fillText(n.name, x, ty);
-    }
     const hx = Math.round(ox + p.x * k), hy = Math.round(oy + p.y * k);
     g.fillStyle = "#000"; g.fillRect(hx - 2, hy - 2, 5, 5);
     g.fillStyle = "#ffffff"; g.fillRect(hx - 1, hy - 1, 3, 3);
     const [X, Y] = this.mmMap.toClient(p.x, p.y), t = `${X}/${Y}`;
     const pos = this.mm.querySelector(".jx-mm-pos");
     if (pos.textContent !== t) pos.textContent = t;
-    this._sCuoi = s;
-    if (this._panel) this._vePanel(s);
   }
 }
 
-// ruột thanh: sáng ở trên, tối dần xuống dưới (giống thanh client) — v3: hạ chói, khỏi neon
+// ruột thanh: sáng ở trên, tối dần xuống dưới (giống thanh client)
 function grad([r, g, b]) {
   const k = (f) => `rgb(${Math.min(255, Math.round(r * f))},${Math.min(255, Math.round(g * f))},${Math.min(255, Math.round(b * f))})`;
-  return `linear-gradient(${k(1.18)} 0%, ${k(1)} 45%, ${k(0.72)} 100%)`;
+  return `linear-gradient(${k(1.35)} 0%, ${k(1)} 45%, ${k(0.62)} 100%)`;
 }
 
-// Đặt menu bật lên cạnh 1 phần tử ("up": bên trên, "down": bên dưới); bấm ra ngoài thì đóng.
-// Sửa 29/11/2026 (Huy: bấm xếp chiêu dính xuống chỗ chat): bảng không được đè lên ô nhập chat (.dt-go) —
-// đẩy lên trên ô, không đủ chỗ thì thu hẹp + cuộn trong bảng; lúc bảng mở, ô chat không nhận chạm
-// (chạm ngoài chỉ đóng bảng, không focus ô chat mở bàn phím); xoay/đổi cỡ màn thì đóng bảng (neo cũ sai chỗ).
+// Đặt menu bật lên cạnh 1 phần tử ("up": bên trên, "down": bên dưới); bấm ra ngoài thì đóng
 export function popup(m, anchor, dir = "up") {
   document.body.appendChild(m);
   m.style.left = Math.max(4, Math.min(innerWidth - m.offsetWidth - 4, anchor.left)) + "px";
   m.style.top = (dir === "up" ? anchor.top - m.offsetHeight - 4 : anchor.bottom + 4) + "px";
-  const go = document.querySelector("#dt .dt-go");
-  if (go && getComputedStyle(go).display !== "none") {
-    const g = go.getBoundingClientRect(), r = m.getBoundingClientRect();
-    if (r.bottom > g.top && r.top < g.bottom && r.right > g.left && r.left < g.right) {
-      const topMoi = g.top - m.offsetHeight - 4;
-      if (topMoi >= 4) m.style.top = topMoi + "px";
-      else { m.style.top = "4px"; m.style.maxHeight = Math.max(40, g.top - 8) + "px"; m.style.overflowY = "auto"; }
-    }
-  }
-  document.body.classList.add("jx-pick-mo");
-  const mo = new MutationObserver(() => {
-    if (!m.isConnected && !document.querySelector(".jx-skpick")) { document.body.classList.remove("jx-pick-mo"); mo.disconnect(); }
-  });
-  mo.observe(document.body, { childList: true });
-  addEventListener("resize", function rz() { m.remove(); }, { once: true });
   setTimeout(() => addEventListener("pointerdown", function off(e) { if (!m.contains(e.target)) { m.remove(); removeEventListener("pointerdown", off); } }), 0);
 }

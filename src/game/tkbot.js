@@ -33,7 +33,6 @@ const TICK = 1 / 18, SCALE = 0.75;
 // độc người lên người (anh 17/11 — sát thương dồn của Ngũ Độc): kéo dài đủ thời gian chiêu, tối đa DOC_MAX khung (60 giây — như may-chu/tong-kim.js), không theo trần khống chế
 const DOC_MAX = 1080;
 const RUN = 10 * 18 * SCALE;            // px logic / giây (RunSpeed 10 — như world.js)
-const DUR_RUN = 14 * TICK; // 1 vòng chạy (như DUR.run ở world.js) — tChay: pha chạy theo quãng đường, 1 vòng = RUN × DUR_RUN ≈ 105 px
 const HIT_AT = 0.55;                    // ra đòn ở 55 % động tác
 const DMG = /^(physicsenhance_p|physicsdamage_v|colddamage_v|firedamage_v|lightingdamage_v|poisondamage_v|magicdamage_v)$/; // như vocong.js
 const NHIN = 650;                       // bot thấy mục tiêu trong chừng này (logic)
@@ -57,9 +56,6 @@ const NGUA_CHO = 3;                     // lên / xuống ngựa cách nhau ≥ 
 const RANH_NGUA = 4, NGUA_XA = 1000;
 const NGUA_NGHI = 5; // bot đánh trên ngựa được mà xuống ngựa để dùng bùa / hồi máu cấm ngựa: 5 giây sau mới lên lại (soát 06/11: lên xuống mỗi 3 giây)
 const BOT_GIAN_DOANH = 30;              // chỗ đến của bot nằm trong doanh mình: đẩy ra ngoài mép doanh thêm chừng này (trong doanh không đánh được)
-// Ra quân so le đầu trận Tống Kim (30/11/2026 — cổng A, bot mẫu; cổng B ở máy chủ may-chu/npc-choi.js tkBayRa dùng cùng lưới sóng, hằng số ghi riêng vì 2 file không chung nhau):
-// 1 sóng = 3 giây; đội công ra sóng 0–4 (0–12 giây), đội thủ ra sóng 7–8 (21–24 giây); sóng 6 (18 giây) là khoảng trống đệm, không ai ra.
-const RA_QUAN_SONG = 3, RA_QUAN_THU_SONG = 7;
 // anh 13/11 (lượt 86 — "bot tống kim mặc định dùng hồi thiên 60 bình 1 rương"): mỗi lần ra trận / về doanh mua lại mang 1 rương = 60 bình Hồi Thiên Tái Tạo Đơn
 // (potion:44 của Kỳ Trân Các — hồi 750 sinh lực + 750 nội lực mỗi nửa giây, 8 lần = 6000 như người chơi uống). Trước: 25 bình thuốc 4 % máu tối đa × 10
 const BINH = 60, BINH_NL = 30;          // bình Hồi Thiên / bình nội lực mang theo mỗi lần ra trận (nội lực 30: phái nội công không hết nội lực giữa trận)
@@ -216,8 +212,6 @@ function chonNgua(L, rng) {
 }
 // nhân vật bot phái fac (khóa skills.json), giới sex ("m" | "f"), cấp L — như nhanVatMau nhưng theo hạt giống, có giới, 2–4 dòng / món, kỹ năng ≤ cấp − cấp học + 1
 export function heroBot(P, DX, fac, sex, L, seed) {
-  // fac có thể là id SỐ (dòng bot máy chủ gửi — dongB) hay khóa chữ: chuẩn hóa về khóa chữ, phần dưới vẫn dùng khóa như cũ
-  if (typeof fac === "number") { const F0 = P.factions.find((f) => f.id === fac); if (F0) fac = F0.key; }
   const rng = rngTu(seed), F = P.factions.find((f) => f.key === fac), lo = LO[fac] || LO.shaolin, series = F ? F.series : 0;
   const st = P.chr.start.find((s) => s.series === series && s.sex === (sex === "f" ? 1 : 0)) || P.chr.start[0];
   const h = { name: "", sex: sex === "f" ? "f" : "m", series, start: { ...st }, lvl: L, exp: 0, gold: 0, attr: { str: 0, dex: 0, vit: 0, eng: 0 }, equip: {}, bag: [], looks: {}, uN: 0,
@@ -363,8 +357,7 @@ export function installTkBot(World) {
     // gắn bùa hại của người / bot phe kia lên mình (tin "tkt" st.bua, chiêu phát lại không sát thương): dòng bất lợi theo dữ liệu chiêu (buaAm) — tkThu dùng; Hấp
     // Tinh Yểm_Quyết Chú (poison2decmana_p): mất nội lực theo nhịp (heroMatNoi). Xuất Ứ Bất Nhiễm (giaiXau > 1): miễn
     tkBuaMinh(id, lv) {
-      const p = this.player; if (p.voHinh) return; // tàng hình: không dính bùa hại phe kia
-      if (!this.tk || p.hp <= 0 || this.giaiXau() > 1) return;
+      const p = this.player; if (!this.tk || p.hp <= 0 || this.giaiXau() > 1) return;
       const sd = this.skDef(id); if (!sd) return;
       const A = lvAttrs(sd, lv), neg = buaAm(A), dur = Math.max(0, ...Object.values(A).map((v) => (v[1] > 0 ? v[1] : 0)));
       if (A.poison2decmana_p) this.heroMatNoi(A.poison2decmana_p);
@@ -457,16 +450,7 @@ export function installTkBot(World) {
       const T = this.tk;
       if (!T || !T.chu) { e.ngoai = true; if (this.P.vc && (e.poison || (e.curse && e.curse.length))) this.mobTick(e, dt); this.updateOther(e, dt); return; }
       e.ngoai = false; e.t += dt;
-      const x0 = e.x, y0 = e.y;
       this.tkNao(e, dt);
-      // Pha chạy theo quãng đường THẬT vừa đi (30/11/2026 — cùng công thức updateOther ở
-      // world.js, cùng chuẩn 1 vòng = RUN × DUR_RUN ≈ 105 px): trước đây bot mẫu ở máy chủ
-      // trận không bao giờ có tChay nên drawHeroBody rơi về p.t với DUR.run cố định, chân
-      // quay chậm hơn đất trôi tới ~2,3× (tốc tới 310,5 px/s). Chỉ tích lúc chạy não; máy
-      // khác vẫn tích qua updateOther. Dịch chuyển bẫy (tkDichChuyen, > 600 px/bước) thì pha
-      // về 0 như mốc mới sau reset ở updateOther, khỏi nhảy pha theo quãng đường không hề đi.
-      const dChay = ldist(x0, y0, e.x, e.y);
-      e.tChay = dChay > 600 ? 0 : (((e.tChay || 0) + dChay / RUN) % DUR_RUN + DUR_RUN) % DUR_RUN;
     },
 
     // ---------- não bot (máy chủ trận) ----------
@@ -475,7 +459,7 @@ export function installTkBot(World) {
       if (this.P.vc && this.mobTick(e, dt)) { if (e.act === "attack") { e.don = null; this.setAct(e, "stand"); } return; } // độc / bùa hút máu / choáng
       if (this.P.vc && (this.mobMod(e, "randmove") > 0 || (e.hlUntil || 0) > this.time)) { e.path = null; if (e.act !== "hurt" && e.act !== "attack") this.setAct(e, "stand"); return; } // hoảng loạn
       // trận thật đang báo danh / đã xong (T.hoa): đứng yên, không nhắm ai
-      if (T.hoa) { T.raQuanLuc = null; e.raQuanXong = false; e.path = null; e.fight = false; e.don = null; B.muc = null; B.buoc = null; if (e.act !== "die") this.setAct(e, "stand"); return; } // báo danh/xong: xóa mốc + cờ ra quân so le, trận sau neo lại từ đầu
+      if (T.hoa) { e.path = null; e.fight = false; e.don = null; B.muc = null; B.buoc = null; if (e.act !== "die") this.setAct(e, "stand"); return; }
       this.tkThuocBot(e, dt);
       if (e.act === "attack") {
         if (!e.hitDone && e.t >= e.hitAt) { e.hitDone = true; const f = e.don; e.don = null; if (f) f(); }
@@ -490,7 +474,7 @@ export function installTkBot(World) {
       if (B.che === "mua") { this.setAct(e, "stand"); if (t >= B.muaT) { B.binh = BINH; B.binhNl = BINH_NL; B.che = "di"; B.hoanT = t + 180; e.toc = this.tkTocBot(e); } return; }
       if (B.hoanT && t > B.hoanT) { B.hoanT = 0; e.toc = this.tkTocBot(e); } // hết Phi Tốc hoàn
       if (tri >= 2 && this.tkTranh(e)) return this.tkDiBuoc(e, dt); // đứng trong vùng lửa / vùng nổ của phe kia: bước ra
-      if (tri >= 2 && this.tkLui(e, dt)) return; // TẮT 29/11/2026 (đánh tới chết): tkLui luôn trả false, bot đánh tiếp
+      if (tri >= 2 && this.tkLui(e, dt)) return; // máu thấp còn thuốc: chạy hẳn về phía doanh tới khi đủ máu
       if (this.tkBua(e)) return;
       if (T.tran && B.che === "di" && this.tkTrongHau(e)) return this.tkRaHau(e, dt); // trận thật: ở hậu doanh (ra trận / hồi sinh / mua thuốc xong) -> ra cổng
       if (this.tkHoTro(e)) return;
@@ -517,20 +501,12 @@ export function installTkBot(World) {
     // bot / quân e đang đứng trong hậu doanh phe mình (trận thật)
     tkTrongHau(e) { const T = this.tk; return !!(T && T.tran && T.hau && T.hau(e.tkPhe, e.x, e.y)); },
     tkDichCua(phe) {
-      const T = this.tk; if (T.hoa) return [];
-      // Bot nhẹ 13/12/2026: cache danh sách địch theo phe 0,2s (mẫu tkDemDuoi đã cache 0,25s).
-      // Trước: mỗi bot nghĩ (0,18–0,32s) dựng mảng mới + quét toàn bộ bot/người/quân (~450 lần/giây ở 128 bot).
-      // Người gọi chỉ đọc (for..of/.some), không sửa mảng nên dùng chung an toàn; địch chết/ẩn trễ tối đa 0,2s
-      // vẫn bị các cổng alive/hp ở nơi chọn mục tiêu lọc lại.
-      const cache = T._dichCache || (T._dichCache = {}), hit = cache[phe];
-      if (hit && this.time - hit.t < 0.2) return hit.L;
-      const L = [];
+      const T = this.tk, L = []; if (T.hoa) return L;
       for (const b of T.bots.values()) if (b.alive && b.tkPhe !== phe && !this.tkAnToan(b, b.tkPhe)) L.push(b);
       const p = this.player;
       if (T.phe !== phe && p.hp > 0 && !(p.hideUntil > this.time) && !T.xem && !this.tkAnToan(p, T.phe)) L.push(p); // T.xem: mình là người xem trận thử lôi đài (loidai.js — anh 16/11), Tống Kim không có
       for (const n of T.nguoi.values()) if (n.alive && !n.an && n.tkPhe !== phe && !this.tkAnToan(n, n.tkPhe)) L.push(n); // n.an: đang ẩn thân — không chọn làm mục tiêu
       if (T.binh) for (const b of T.binh.values()) if (b.alive && b.tkPhe !== phe) L.push(b); // quân NPC: không bao giờ ở hậu doanh
-      cache[phe] = { t: this.time, L };
       return L;
     },
     // Nguyên soái phe ph còn sống vừa bị đánh (≤ SOAI_NGUY giây — tongkim.js datMau / tkHit ghi T.soaiNguy) | null
@@ -545,9 +521,7 @@ export function installTkBot(World) {
       const B = e.B, T = this.tk, tri = T.tri || 3, t = this.time;
       if (B.che === "ve" || B.che === "mua" || B.luiDen) return;
       if (T.tran && this.tkTrongHau(e)) { if (B.muc) { B.muc = null; T._demT = -1; } return; } // trận thật ở hậu doanh: ra cổng trước (tkRaHau)
-      // 29/11/2026 (Huy lệnh "đánh tới chết, không rút lui"): hết thuốc + máu
-      // thấp cũng KHÔNG về doanh mua thuốc nữa — đánh tiếp tới khi chết, hồi
-      // sinh lại đủ thuốc (tkNaoMoi). Dòng cũ: B.che = "ve" (về doanh).
+      if (e.hp < e.hpMax * 0.3 && B.binh <= 0) { B.che = "ve"; B.muc = null; e.path = null; return; } // hết thuốc, máu thấp: về doanh
       if (B.boQua.size > 30) for (const [k, het] of B.boQua) if (het <= t) B.boQua.delete(k);
       const dem = this.tkDemDuoi(), cu = B.muc, soai = T.tran ? this.tkSoaiNguy(e.tkPhe) : null;
       let best = null, bs = -Infinity, sCu = null, duPhong = null, dpD = Infinity;
@@ -804,12 +778,11 @@ export function installTkBot(World) {
       }
       return false;
     },
-    // lui về hồi máu — TẮT từ 29/11/2026 (Huy lệnh "đánh tới chết, không rút
-    // lui"): bot uống thuốc tại chỗ (tkThuocBot) rồi đánh tiếp tới khi chết;
-    // chết thì hồi sinh với đủ thuốc (tkNaoMoi) rồi ra đánh lại. Giữ nguyên
-    // hàm + chỗ gọi để bật lại chỉ cần xóa dòng return false dưới đây.
+    // lui về hồi máu (anh 06/11 "vèo cái chết sạch"): đang đánh, máu dưới LUI_MAU, còn thuốc -> chạy ~200 điểm về phía doanh mình (thuốc đang uống —
+    // tkThuocBot uống cả 2 bình dưới 35 %) rồi quay lại đánh; tối đa 1 lần / LUI_CACH giây. Trả true khi đang lui (tkDiBuoc)
+    // Anh 06/11 lần 2: 1 lần lui rõ ràng — chạy về phía doanh tới khi đủ LUI_DU máu (thuốc đang uống) hoặc hết LUI_GIU giây, không đánh, không nhắm ai;
+    // tới gần doanh thì đứng chờ. Trả true khi đang lui (tự chạy)
     tkLui(e, dt) {
-      return false;
       const B = e.B, t = this.time, T = this.tk, c = T.trai && T.trai[e.tkPhe];
       if (B.luiDen) {
         if (c && t < B.luiDen && e.hp < e.hpMax * LUI_DU) {
@@ -825,7 +798,6 @@ export function installTkBot(World) {
     },
     // về doanh mua thuốc: chạy về điểm doanh phe mình, đứng 2,5 giây ở Quân y rồi ra lại. Trận thật: tới bẫy đại doanh -> hậu doanh gần nhất (ve.bay —
     // dịch chuyển tới ve.toi), chạy tới Quân y đứng 2,5 giây, xong thì tkRaHau ra cổng hậu doanh
-    // GHI CHÚ 29/11/2026 (đánh tới chết): hiện không còn chỗ nào đặt che = "ve" nên hàm này tạm không chạy tới; giữ nguyên để bật lại khi cần.
     tkVe(e, dt) {
       const T = this.tk, B = e.B;
       if (T.tran && T.D) {
@@ -924,22 +896,8 @@ export function installTkBot(World) {
     // ---------- trận thật: bẫy, lưới điểm ----------
     // bot ở hậu doanh phe mình: chạy tới điểm bẫy cổng hậu doanh gần nhất (ra.bay), tới nơi (≤ bayR) thì dịch chuyển tới 1 điểm ra đại doanh (ra.toi) — như
     // người chơi (tongkim.js bay); bot chỉ dùng bẫy khi cố ý đi tới (không vô tình giẫm bẫy)
-    // Ra quân so le (30/11/2026): chỉ chặn LẦN RA ĐẦU sau khai chiến; ra lại sau hồi sinh / mua thuốc xong không chờ (e.raQuanXong).
-    // Mốc trận neo ở khung đầu tiên T.hoa tắt (client không có D.kc — nhánh T.hoa ở tkNao xóa mốc mỗi khung báo danh/xong).
-    // Vai trò bot mẫu là ánh xạ MỚI, tất định theo mã: cứ 4 mã liên tiếp thì 3 công + 1 thủ (tkb % 4 === 3 là thủ) — bot mẫu không có lenCho.
-    // Sóng công theo nhóm 4 mã, sóng thủ 21/24 giây. Phi Tốc hoàn 180 giây KHÔNG bù trễ: trễ ăn vào cửa sổ buff, tốc độ không đổi.
-    // Đang chờ thì đứng yên như nhánh "không có bẫy" sẵn có; tkBua/tkNghi đã chạy trước ở tkNao nên không bị chặn theo.
-    tkRaQuanCho(e) {
-      if (e.raQuanXong) return false;
-      const T = this.tk; if (T.raQuanLuc == null) T.raQuanLuc = this.time;
-      const tkb = e.tkb | 0, thu = tkb % 4 === 3;
-      const song = thu ? RA_QUAN_THU_SONG + ((tkb >> 2) % 2) : ((tkb >> 2) % 5);
-      if (this.time - T.raQuanLuc < song * RA_QUAN_SONG) { e.path = null; this.setAct(e, "stand"); return true; }
-      e.raQuanXong = true; return false;
-    },
     tkRaHau(e, dt) {
       const T = this.tk, P = T.D && T.D.phe[e.tkPhe ? 1 : 0]; e.fight = false;
-      if (this.tkRaQuanCho(e)) return;
       const c = P && ganNhatDs(P.ra.bay, e.x, e.y); if (!c) { e.path = null; this.setAct(e, "stand"); return; }
       if (ldist(e.x, e.y, c[0], c[1]) <= (T.D.bayR || 24) + 16) { this.tkDichChuyen(e, P.ra.toi); return; } // + 16: điểm bẫy sát ô chặn — đường dừng ở tâm ô đi được gần nhất
       this.tkChay(e, c[0], c[1], dt);
@@ -1027,13 +985,7 @@ export function installTkBot(World) {
       if (!m.alive) { m.deadT += dt; m.t += dt; if (m.act !== "die") this.setAct(m, "die"); return; }
       if (!T || !T.chu) { m.ngoai = true; if (this.P.vc && (m.poison || (m.curse && m.curse.length))) this.mobTick(m, dt); this.updateOther(m, dt); return; }
       m.ngoai = false;
-      const x0 = m.x, y0 = m.y;
       this.tkNaoBinh(m, dt);
-      // Pha chạy của quân như bot mẫu (30/11/2026 — cùng công thức, cùng chuẩn 105 px/vòng):
-      // trước đây quân ở máy chủ trận cũng không có tChay, mobDrawOpt rơi về m.t theo giờ.
-      // Máy khác vẫn tích qua updateOther. Dịch chuyển > 600 px/bước thì pha về 0.
-      const dChay = ldist(x0, y0, m.x, m.y);
-      m.tChay = dChay > 600 ? 0 : (((m.tChay || 0) + dChay / RUN) % DUR_RUN + DUR_RUN) % DUR_RUN;
     },
     tkNaoBinh(m, dt) {
       const T = this.tk, t = this.time;
@@ -1139,7 +1091,6 @@ export function installTkBot(World) {
     // đạn có tkA (vocong.js misHit): đạn của mình / bot (máy chủ trận) trúng bot / người phe kia, hoặc chiêu phát lại của người / bot phe kia trúng mình
     tkTrung(m, e) {
       const T = m.src.tkA, a = m.src.ptA || null; // a: bot / chỉ số người chơi khác (phát lại); null = mình ra chiêu
-      if (!a && this.player.voHinh) return; // tàng hình: đạn của mình không gây gì cho ai (đạn phát lại của người khác vẫn chạy)
       const s = this.skDef(m.src.id); if (!s) return;
       const A = lvAttrs(s, m.src.lv), co = Object.keys(A).some((k) => DMG.test(k));
       // chiêu của mình trúng người phe kia (anh 12/11 "đánh k vào sát thương cho team bạn, k hiện số"): MÁY MÌNH quyết trúng / trật + sát thương theo bản chụp phòng
@@ -1179,8 +1130,7 @@ export function installTkBot(World) {
     // chiêu của người / bot phe kia trúng mình: sát thương theo chỉ số người ra chiêu, trừ kháng / né / giảm của mình; choáng / chậm / độc tối đa
     // hieuUngToiDa nhịp như quái có võ công (anh 01/11 — tránh khống chế liên tục)
     tkTrungMinh(m, s, A, co, a, T) {
-      const p = this.player; if (p.voHinh) return; // tàng hình: chiêu phe kia phát lại không dính gì
-      if (p.hp <= 0 || this.tkAnToan(p, this.tk.phe)) return;
+      const p = this.player; if (p.hp <= 0 || this.tkAnToan(p, this.tk.phe)) return;
       const tinh = (fn) => (a ? this.voiPhanThan(a, fn) : fn()), C = this.quaiVC, cap = (C && C.hieuUngToiDa) ?? 27, ref = T && T.ref != null ? T.ref : null;
       const src = (a && a.p) || { tkRef: ref };
       this.tkGhiDon(ref);
@@ -1206,8 +1156,7 @@ export function installTkBot(World) {
     },
     // đòn đánh thẳng vào mình (tin "tkt" — đòn thường của người / bot phe kia): t = { tu, ref, v, crit, st: { cg, cm, doc: [v, f, e] } }
     tkTrungThang(t) {
-      const p = this.player; if (p.voHinh) return; // tàng hình: đòn thường / bùa phe kia gửi thẳng không dính gì (kể cả choáng / chậm / độc / bùa hại)
-      if (!this.tk || p.hp <= 0 || this.tkAnToan(p, this.tk.phe)) return;
+      const p = this.player; if (!this.tk || p.hp <= 0 || this.tkAnToan(p, this.tk.phe)) return;
       const C = this.quaiVC, cap = (C && C.hieuUngToiDa) ?? 27, d = { v: Math.max(0, t.v | 0), crit: !!t.crit };
       this.tkGhiDon(t.ref || t.tu || "");
       // gói 0 sát thương = chỉ độc / bùa hại (vòng sáng Vô Hình Độc, chiêu độc, bùa — anh 12/11): không hiện "Né"
@@ -1275,13 +1224,13 @@ export function installTkBot(World) {
     // đạn của mình -> bot + người phe kia (người: chỉ hình trúng — họ tự tính). Tính 1 lần / bước mỗi loại
     tkDich(A) {
       const T = this.tk; if (!T) return [];
-      if (A.me) { const p = this.player; return p.hp > 0 && !(p.hideUntil > this.time) && !this.tkAnToan(p, T.phe) ? [p] : []; }
+      if (A.me) { const p = this.player; return p.hp > 0 && !this.tkAnToan(p, T.phe) ? [p] : []; }
       const k = A.ref && A.ref[0] === "#" ? "b" + A.phe : "n" + A.phe, C = T._dich || (T._dich = {});
       if (C.t !== this.time) { T._dich = { t: this.time }; }
       const D = T._dich; if (D[k]) return D[k];
       const L = [];
       for (const b of T.bots.values()) if (b.alive && b.tkPhe !== A.phe && !this.tkAnToan(b, b.tkPhe)) L.push(b);
-      if (k[0] === "b") { const p = this.player; if (T.phe !== A.phe && p.hp > 0 && !(p.hideUntil > this.time) && !this.tkAnToan(p, T.phe)) L.push(p); }
+      if (k[0] === "b") { const p = this.player; if (T.phe !== A.phe && p.hp > 0 && !this.tkAnToan(p, T.phe)) L.push(p); }
       else for (const n of T.nguoi.values()) if (n.alive && n.tkPhe !== A.phe && !this.tkAnToan(n, n.tkPhe)) L.push(n);
       if (T.binh && !T.hoa) for (const b of T.binh.values()) if (b.alive && b.tkPhe !== A.phe) L.push(b); // quân NPC phe kia (trận thật)
       return (D[k] = L);
@@ -1289,7 +1238,6 @@ export function installTkBot(World) {
     // đòn của mình KHÔNG qua đạn tkA trúng người phe kia (vòng sáng đánh địch Vô Hình Độc, cú lướt — vocong.js misHit): máy mình tính sát thương theo
     // phòng thủ của họ (bản chụp), gửi thẳng ("tkn") kèm độc / chậm / choáng — soát 05/11: trước bỏ mất, độc dồn mãi trên bản chọn mục tiêu
     tkTrungNguoi(m, e) {
-      if (this.player.voHinh) return 0; // tàng hình: vòng sáng / cú lướt của mình không trúng người phe kia
       const T = this.tk; if (!T || !e.alive || this.tkAnToan(e, e.tkPhe) || this.tkAnToan(this.player, T.phe)) return 0;
       const s = this.skDef(m.src.id); if (!s) return 0;
       const A = lvAttrs(s, m.src.lv), co = Object.keys(A).some((k) => DMG.test(k)), cap = (this.quaiVC && this.quaiVC.hieuUngToiDa) ?? 27, st = {};

@@ -8,19 +8,19 @@ export class NhomZalo {
     this.W = W; this.api = api;
     const O = W.M.other.sec;
     W.M.nhomzalo = { n: "Nhóm Zalo", ini: "(game — ghép từ khung client)", order: ["Main", "Title", "Close"],
-      sec: { Main: { ...O.Main, x: 350, y: 120 }, Title: { ...O.Title, x: 58, w: 200, text: "Nhóm Zalo" }, Close: O.Close } };
+      sec: { Main: { ...O.Main, x: 350, y: 120 }, Title: { ...O.Title, x: 58, w: 200, text: "Nhóm Zalo VLTK" }, Close: O.Close } };
     const w = (this.w = W.get("nhomzalo"));
     w.item("Title").el.classList.add("jw-drag");
     const box = document.createElement("div");
     box.className = "tt jw-drag zl-qr";
-    box.innerHTML = `<img src="${QR}" alt="Mã QR nhóm Zalo" draggable="false"><p></p><span class="tt-b" data-click="1">Lưu ảnh</span>`;
+    box.innerHTML = `<img src="${QR}" alt="Mã QR nhóm Zalo VLTK" draggable="false"><p></p><span class="tt-b" data-click="1">Lưu ảnh</span>`;
     this.ghi = box.querySelector("p");
     box.querySelector(".tt-b").onclick = () => this.luu();
     w.el.appendChild(box);
   }
   open() {
     const dt = document.body.classList.contains("dt");
-    this.ghi.textContent = dt ? "Lưu ảnh đi, mở Zalo quét mã, chọn đúng ảnh vừa lưu." : "Mở Zalo trên điện thoại, quét mã là vào nhóm.";
+    this.ghi.textContent = dt ? "Bấm Lưu ảnh, mở Zalo, quét mã rồi chọn ảnh vừa lưu" : "Mở Zalo trên điện thoại, quét mã để vào nhóm VLTK";
     if (!dt && !this.w.daKeo) { // giữa màn hình; kéo tay rồi thì giữ chỗ
       const r = this.W.root.getBoundingClientRect(), s = r.width / 1024 || 1, M = this.W.M.nhomzalo.sec.Main;
       this.w.el.style.left = Math.round((innerWidth / 2 - r.left) / s - M.w / 2) + "px";
@@ -33,8 +33,8 @@ export class NhomZalo {
   luu() {
     this.api.P.audio.ui("click");
     const a = document.createElement("a");
-    a.href = QR; a.download = "nhom-zalo.png";
+    a.href = QR; a.download = "nhom-zalo-vltk.png";
     document.body.appendChild(a); a.click(); a.remove();
-    this.api.msg("Đang lưu ảnh mã QR — chờ đấy, đừng bấm bừa.");
+    this.api.msg("Đang lưu ảnh mã QR nhóm Zalo");
   }
 }
