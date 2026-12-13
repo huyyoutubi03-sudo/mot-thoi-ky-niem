@@ -5114,8 +5114,16 @@ function batDau() {
   try { const d = { train: 0, nhiemvu: 0, sanboss: 0, tat: 0 }; for (const b of bots) d[cumVai(b).vai]++; log(`phân cụm: ca ${cumCa()} — train ${d.train}, nhiệm vụ ${d.nhiemvu}, săn boss ${d.sanboss}${d.tat ? `, chưa phân ${d.tat}` : ""} (cụm ${CUM.ban ? "BẬT" : "TẮT"}, chat tám ${CUM.ban && CUM.chatTam ? "BẬT" : "TẮT"})`); } catch (e) { log("phân cụm: đếm lỗi:", e.message); }
   try { if (XOAY.bat) { let mn = 1e9, mx = -1; for (const b of bots) { xoayDongBo(b); if (b.xoayBatDauPhut < mn) mn = b.xoayBatDauPhut; if (b.xoayBatDauPhut > mx) mx = b.xoayBatDauPhut; } log(`xoay tua: BẬT — ${bots.length} bot, bắt đầu ${xoayHM(mn)}–${xoayHM(mx)} (pha party ${XOAY.phaBuoc} phút, tiểu đội ${XOAY.tieuDoiLech} phút, trong nhóm ${XOAY.trongNhomBuoc} phút), kết thúc ${xoayHM(XOAY.ketThucPhut)}`); } } catch (e) { log("xoay tua: đếm lỗi:", e.message); }
   timerBang = setInterval(() => { for (const b of bots) vaoBang(b); }, 60000);
-  // Nhịp chung 1500ms cho tất cả bot (giết quái + trạng thái); hiện diện chia lát theo VL_NPC_CHOI_HIEN.
-  timer = setInterval(() => { tickN++; for (const b of bots) tickBot(b); if (tickN % 4 === 0) tranQuetThanh(); }, 1500);
+  // Bot nhẹ 13/12/2026 (mẫu Unity Capacity1000: chia lát theo ngân sách): tick não chia 3 lát × 500ms
+  // theo idx%3 thay vì dồn toàn bộ bot vào 1 lượt 1500ms (gai CPU/event-loop). Mỗi bot vẫn tick đúng
+  // 1 lần/1500ms, tickN chỉ tăng khi đủ 1 vòng 3 lát nên mọi mốc định kỳ theo tickN giữ nguyên.
+  let latTick = 0;
+  timer = setInterval(() => {
+    const lat = latTick++ % 3;
+    if (lat === 0) tickN++;
+    for (const b of bots) if (b.idx % 3 === lat) tickBot(b);
+    if (lat === 2 && tickN % 4 === 0) tranQuetThanh();
+  }, 500);
   let latN = 0;
   timerHien = setInterval(() => {
     const lat = latN++ % LAT;

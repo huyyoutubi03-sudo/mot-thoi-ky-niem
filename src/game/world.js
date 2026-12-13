@@ -1952,7 +1952,21 @@ export class World {
   // chồng quá nửa thân cũng đẩy (trước con đang đánh không bị đẩy)
   separate() {
     const L = [...this.mobs, ...this.dongMinh].filter((m) => m.alive && !m.dummy && !m.ngoai && !m.tkn); // quái chung vẽ theo chủ bãi (m.ngoai): chủ bãi đã đẩy; người phe kia Tống Kim: chỗ của họ
-    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
+    // Bot nhẹ 13/12/2026 (spatial hash kiểu Unity Capacity1000): trước so mọi cặp O(N²) mỗi khung
+    // (128 bot ≈ 8.128 cặp/khung). Nay băm vào ô lưới cạnh = need lớn nhất, chỉ so cặp trong 9 ô kề;
+    // tọa độ ô dùng (x, 2y) đúng metric ldist nên cặp nào d < need đều nằm trong 9 ô kề — không sót cặp.
+    let cell = BOT_GIAN;
+    for (const m of L) { const r = (m.radius || 0) * 1.6; if (r > cell) cell = r; }
+    const grid = new Map();
+    for (let i = 0; i < L.length; i++) {
+      const k = (Math.floor(L[i].x / cell) + 512) * 8192 + Math.floor((L[i].y * 2) / cell) + 512; // khóa số, tránh chuỗi (đo nhanh hơn)
+      const arr = grid.get(k); if (arr) arr.push(i); else grid.set(k, [i]);
+    }
+    for (let i = 0; i < L.length; i++) {
+      const gx = Math.floor(L[i].x / cell), gy = Math.floor((L[i].y * 2) / cell);
+      for (let ox = -1; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++) {
+        const arr = grid.get((gx + ox + 512) * 8192 + gy + oy + 512); if (!arr) continue;
+        for (const j of arr) { if (j <= i) continue;
       // 2 bot Tống Kim (anh 06/11 "đứng chụm vào hết, vèo cái chết sạch"): giãn tới BOT_GIAN, đẩy nhẹ cả lúc đang đánh (bản trước 22 điểm như quái)
       const a = L[i], b = L[j], bb = !!(a.tkb && b.tkb && a.tkPhe === b.tkPhe), need = bb ? BOT_GIAN : (a.radius + b.radius) * 0.8; // cùng phe (2 phe khác nhau vẫn áp sát đánh nhau được)
       // Bỏ cặp xa ngay bằng khoảng cách bình phương (d² = dx² + (2*dy)², đúng định nghĩa ldist): tránh hypot + góc đẩy + walkable cho cặp không bao giờ chạm nhau.
@@ -1966,6 +1980,8 @@ export class World {
       const day = (m) => (bb ? m.act === "run" : m.act !== "attack" || sat); // 2 bot cùng phe: chỉ con đang chạy
       if (day(a) && this.map.walkable(a.x - dx, a.y - dy)) { a.x -= dx; a.y -= dy; }
       if (day(b) && this.map.walkable(b.x + dx, b.y + dy)) { b.x += dx; b.y += dy; }
+        }
+      }
     }
   }
 

@@ -517,12 +517,20 @@ export function installTkBot(World) {
     // bot / quân e đang đứng trong hậu doanh phe mình (trận thật)
     tkTrongHau(e) { const T = this.tk; return !!(T && T.tran && T.hau && T.hau(e.tkPhe, e.x, e.y)); },
     tkDichCua(phe) {
-      const T = this.tk, L = []; if (T.hoa) return L;
+      const T = this.tk; if (T.hoa) return [];
+      // Bot nhẹ 13/12/2026: cache danh sách địch theo phe 0,2s (mẫu tkDemDuoi đã cache 0,25s).
+      // Trước: mỗi bot nghĩ (0,18–0,32s) dựng mảng mới + quét toàn bộ bot/người/quân (~450 lần/giây ở 128 bot).
+      // Người gọi chỉ đọc (for..of/.some), không sửa mảng nên dùng chung an toàn; địch chết/ẩn trễ tối đa 0,2s
+      // vẫn bị các cổng alive/hp ở nơi chọn mục tiêu lọc lại.
+      const cache = T._dichCache || (T._dichCache = {}), hit = cache[phe];
+      if (hit && this.time - hit.t < 0.2) return hit.L;
+      const L = [];
       for (const b of T.bots.values()) if (b.alive && b.tkPhe !== phe && !this.tkAnToan(b, b.tkPhe)) L.push(b);
       const p = this.player;
       if (T.phe !== phe && p.hp > 0 && !(p.hideUntil > this.time) && !T.xem && !this.tkAnToan(p, T.phe)) L.push(p); // T.xem: mình là người xem trận thử lôi đài (loidai.js — anh 16/11), Tống Kim không có
       for (const n of T.nguoi.values()) if (n.alive && !n.an && n.tkPhe !== phe && !this.tkAnToan(n, n.tkPhe)) L.push(n); // n.an: đang ẩn thân — không chọn làm mục tiêu
       if (T.binh) for (const b of T.binh.values()) if (b.alive && b.tkPhe !== phe) L.push(b); // quân NPC: không bao giờ ở hậu doanh
+      cache[phe] = { t: this.time, L };
       return L;
     },
     // Nguyên soái phe ph còn sống vừa bị đánh (≤ SOAI_NGUY giây — tongkim.js datMau / tkHit ghi T.soaiNguy) | null
