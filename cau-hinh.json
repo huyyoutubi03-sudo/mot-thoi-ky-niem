@@ -1,9 +1,7 @@
 {
   "_ghi_chu": "Cấu hình máy chủ S1 (THIET-KE-S1.md mục 2–4). Sửa xong thì tắt bật lại Chay_Game.bat. Không phát ra ngoài trình duyệt.",
-  "kinhNghiem": 2100,
-  "_kinhNghiem": "hệ số nhân kinh nghiệm quái (bảng client) — ×600 so với bảng gốc (3,5 × 600 = 2100; P1 chuyển sinh 27/11/2026, Huy chốt 2100 ngày 29/11/2026): CHỈ nhân exp giết quái qua motCon(); exp hoạt động (Phú Quý, Dã Tẩu, quà nhiệm vụ, online) KHÔNG nhân đợt 1",
-  "kinhNghiemHoatDong": 1,
-  "_kinhNghiemHoatDong": "GIỮ CHỖ, chưa dùng (P1 chuyển sinh 27/11/2026): hệ số exp hoạt động, mặc định 1 = không nhân; chỉ dùng khi Huy chốt nhân cả exp hoạt động (Q1 đợt 2)",
+  "kinhNghiem": 3.5,
+  "_kinhNghiem": "hệ số nhân kinh nghiệm quái (bảng client) — x3,5: người chơi chăm ~cấp 120 sau 1 tháng",
   "roiDo": {
     "quaiThuong": 0.01,
     "trum": 0.2
@@ -1995,9 +1993,11 @@
   "_muaLai": "Mua lại đồ đã bán cho NPC (anh 13/11 lượt 88 — may-chu/do.js giuMuaLai / act muaLai; nút Mua lại ở khung cửa hàng — src/game/windows.js): món bán ở cửa hàng hoặc Trợ Thủ tự bán ở thành giữ phut phút (5), giá mua lại = số tiền đã nhận × heSo (50), giữ tối đa toiDa món (30, mới nhất trước). Món về túi đúng như lúc bán.",
   "tongKim": {
     "bat": true,
+    "soBot": 10,
+    "soBotMax": 60,
     "tri": 3,
     "lechCap": 10,
-    "hoiSinh": 5,
+    "hoiSinh": 8,
     "hoanGiay": 180,
     "stGiay": 600000,
     "stBot": 300000,
@@ -2227,7 +2227,7 @@
       "mon": "qk:195"
     }
   },
-  "_tongKim": "Tống Kim (may-chu/tong-kim.js; THIET-KE-TONG-KIM.md). TRẬN THEO LỊCH (đợt 2 — anh 06/11): mỗi ngày các giờ gio (giờ Việt Nam; GM đổi ở F10 → Lịch hoạt động, lưu du-lieu/lich-hd.json đè các số ở đây), báo trước baoTruoc phút; báo danh baoDanh phút ở Mộ binh quan Biện Kinh (cấp ≥ cap, ủng hộ phi lượng 1 lần mỗi trận mỗi nhân vật — vào lại không mất phí; 2 phe lệch tối đa 1 người thật; vào muộn tới phút vaoMuon của trận) rồi đánh danh phút ở chiến trường 380 Xung phong — anh 06/11 chọn (bai của assets/data/tong-kim.json). Khai chiến: mỗi phe soBot bot + quân NPC (binh: so Tống binh / Kim binh mỗi phe, chết hoi giây sau ra lại; dot = số Hiệu úy / Thống lĩnh / Phó tướng / Đại tướng mỗi phe ra dần từ phút dotTu tới dotDen, không ra lại; cấp quân = cấp bot của trận + lech + bậc trong [capMin, capMax]; máu / sát thương = quái thường bãi chính cùng cấp × mauHs / stHs theo bậc (Tống binh … Nguyên Soái) — riêng máu Nguyên Soái = máu boss thế giới bossTheGioi.mau (anh 06/11 \"máu nguyên soái để = máu boss thế giới\" — mauHs[5] không dùng), chính xác / né tránh = mẫu client × hệ số cấp so với capGoc; khang = kháng vật lý mẫu client, tối đa khangMax; stBinh = sát thương tối đa mỗi giây 1 con quân). Nguyên Soái: phút soai1 phe ít điểm (bằng điểm: cả 2), phút soai2 phe kia. Phe hạ Nguyên Soái địch trước thắng — trận kết thúc ngay (anh 06/11 \"sau khi kill nguyên soái, có thể kết thúc luôn\"), không ai hạ được thì hết giờ phe nhiều điểm hơn thắng, bằng điểm thì Tống. Điểm hạ quân diemBinh (bậc 0–5); chức theo mốc chuc: sinh lực + chucMau %, phòng thủ + chucThu % (Binh sĩ … Đại tướng). Thưởng cuối trận (thuong — người đã báo danh, còn trong trận hoặc rời chưa quá roiGiu giây, điểm trận ≥ diemMin): điểm Tống Kim = điểm trận + thang / thua; Nhạc Vương Hồn Thạch htMon = ht[thắng, thua] (anh 06/11: thắng 2 / thua 0) + htThem nếu từ htMoc điểm + htSoai cho người đánh Nguyên Soái địch nhiều nhất (khoa 0 = không khóa bảo hiểm); kinh nghiệm = min(knToiDa, điểm trận × (700 + ⌊(cấp − 40) / 5⌋ × 100) × knHs) cộng thẳng; Huân công bài hcMon (thắng, từ hcDiem điểm, tối đa hcNgay cái mỗi ngày, hết hạn 24:00 ngày hôm sau — dùng nhận kinh nghiệm hcKn [số, tỉ lệ]). Thiên Tử (Đêm Rực Rỡ): trận giờ muộn nhất trong ngày vào các ngày thienTu.thu (0 = Chủ nhật) — điểm Tống Kim + kinh nghiệm × heSo. giuKq = giây giữ bảng kết quả, raSau = giây sau khi xong thì đưa người về Biện Kinh (anh 06/11: 30). Quân Nhu quan (Biện Kinh): quanNhu = [[món, giá điểm Tống Kim]] (không bán khi trận đang đánh); duc = đúc can viên Hồn Thạch thành 1 món mon (Nhạc Vương Kiếm). Sửa xong khởi động lại máy chủ. BÃI THỬ (đợt 1 — anh 05/11; quản trị mở ở công cụ Thử Tống Kim — /api/tong-kim-qt, không theo bat): 1 phòng ở bãi quản trị chọn, người thật ở bãi đó tự vào (phe lệch tối đa 1 người), mỗi phe soBot bot. bat = bật lịch trận; soBot = số bot mỗi phe mặc định (quản trị đổi được, tối đa soBotMax — anh 06/11: 60); tri = mức thông minh bot 1–3; cấp bot = cấp cao nhất máy chủ (không tính tài khoản quản trị) ± lechCap; hoiSinh = giây bot bị hạ ra trận lại; stGiay / stBot = sát thương tối đa mỗi giây của 1 người / 1 bot (dồn tối đa 3 giây — chặn gửi bậy); hoiGiay = mỗi giây bot hồi tối đa chừng này phần sinh lực tối đa (thuốc, Nga My); R = bán kính doanh trại mỗi phe; pk = điểm hạ người / bot × hệ số chức (client RANK_PKBONUS: 1 + (chức bị hạ − chức kẻ hạ) / 5); lienTram = [số mạng, điểm thêm] liên trảm (client TAB_SERIESKILL); chuc = mốc điểm Hiệu úy / Thống lĩnh / Phó tướng / Đại tướng; heSoSt = hệ số sát thương PK trong trận — mọi đòn người / bot đánh người / bot nhân hệ số này (client 1; 0,4 cho mỗi mạng đánh vài giây) — mặc định của phòng, quản trị đổi được từng phòng (0,01–2 — anh 06/11 \"hệ số sát thương thêm mức 0.01\"). Anh 13/11 (lượt 86): vaoTuDo = báo danh / vào trận suốt trận tới lúc hết giờ (\"k giới hạn thời gian vào tống kim\" — tắt thì như cũ tới phút vaoMuon); giaThuocCo = giá mỗi bình thuốc mua ở Quân y trong trận (1 lượng — \"máu tống kim giờ mua đồng giá 1 đồng\"; 0 = giá ngoài × giaThuoc); mauSoai = máu Nguyên Soái (20 triệu — boss thế giới lên 50 triệu nên tách riêng; 0 = theo bossTheGioi.mau). HOAN (anh 17/11): hoanGiay = giây tối đa của mọi loại hoàn (hoàn Tống Kim + hoàn Kỳ Trân Các có chỉ số: Phi Tốc, Đại Lực, Kích Công…) khi đang trong trận; trọng thương thì mất hết, phải dùng lại. Chiến cổ / Lệnh Bài giữ nguyên.",
+  "_tongKim": "Tống Kim (may-chu/tong-kim.js; THIET-KE-TONG-KIM.md). TRẬN THEO LỊCH (đợt 2 — anh 06/11): mỗi ngày các giờ gio (giờ Việt Nam; GM đổi ở F10 → Lịch hoạt động, lưu du-lieu/lich-hd.json đè các số ở đây), báo trước baoTruoc phút; báo danh baoDanh phút ở Mộ binh quan Biện Kinh (cấp ≥ cap, ủng hộ phi lượng 1 lần mỗi trận mỗi nhân vật — vào lại không mất phí; 2 phe lệch tối đa 1 người thật; vào muộn tới phút vaoMuon của trận) rồi đánh danh phút ở chiến trường 380 Xung phong — anh 06/11 chọn (bai của assets/data/tong-kim.json). Khai chiến: mỗi phe soBot bot + quân NPC (binh: so Tống binh / Kim binh mỗi phe, chết hoi giây sau ra lại; dot = số Hiệu úy / Thống lĩnh / Phó tướng / Đại tướng mỗi phe ra dần từ phút dotTu tới dotDen, không ra lại; cấp quân = cấp bot của trận + lech + bậc trong [capMin, capMax]; máu / sát thương = quái thường bãi chính cùng cấp × mauHs / stHs theo bậc (Tống binh … Nguyên Soái) — riêng máu Nguyên Soái = máu boss thế giới bossTheGioi.mau (anh 06/11 \"máu nguyên soái để = máu boss thế giới\" — mauHs[5] không dùng), chính xác / né tránh = mẫu client × hệ số cấp so với capGoc; khang = kháng vật lý mẫu client, tối đa khangMax; stBinh = sát thương tối đa mỗi giây 1 con quân). Nguyên Soái: phút soai1 phe ít điểm (bằng điểm: cả 2), phút soai2 phe kia. Phe hạ Nguyên Soái địch trước thắng — trận kết thúc ngay (anh 06/11 \"sau khi kill nguyên soái, có thể kết thúc luôn\"), không ai hạ được thì hết giờ phe nhiều điểm hơn thắng, bằng điểm thì Tống. Điểm hạ quân diemBinh (bậc 0–5); chức theo mốc chuc: sinh lực + chucMau %, phòng thủ + chucThu % (Binh sĩ … Đại tướng). Thưởng cuối trận (thuong — người đã báo danh, còn trong trận hoặc rời chưa quá roiGiu giây, điểm trận ≥ diemMin): điểm Tống Kim = điểm trận + thang / thua; Nhạc Vương Hồn Thạch htMon = ht[thắng, thua] (anh 06/11: thắng 2 / thua 0) + htThem nếu từ htMoc điểm + htSoai cho người đánh Nguyên Soái địch nhiều nhất (khoa 0 = không khóa bảo hiểm); kinh nghiệm = min(knToiDa, điểm trận × (700 + ⌊(cấp − 40) / 5⌋ × 100) × knHs) cộng thẳng; Huân công bài hcMon (thắng, từ hcDiem điểm, tối đa hcNgay cái mỗi ngày, hết hạn 24:00 ngày hôm sau — dùng nhận kinh nghiệm hcKn [số, tỉ lệ]). Thiên Tử (Đêm Huy Hoàng): trận giờ muộn nhất trong ngày vào các ngày thienTu.thu (0 = Chủ nhật) — điểm Tống Kim + kinh nghiệm × heSo. giuKq = giây giữ bảng kết quả, raSau = giây sau khi xong thì đưa người về Biện Kinh (anh 06/11: 30). Quân Nhu quan (Biện Kinh): quanNhu = [[món, giá điểm Tống Kim]] (không bán khi trận đang đánh); duc = đúc can viên Hồn Thạch thành 1 món mon (Nhạc Vương Kiếm). Sửa xong khởi động lại máy chủ. BÃI THỬ (đợt 1 — anh 05/11; quản trị mở ở công cụ Thử Tống Kim — /api/tong-kim-qt, không theo bat): 1 phòng ở bãi quản trị chọn, người thật ở bãi đó tự vào (phe lệch tối đa 1 người), mỗi phe soBot bot. bat = bật lịch trận; soBot = số bot mỗi phe mặc định (quản trị đổi được, tối đa soBotMax — anh 06/11: 60); tri = mức thông minh bot 1–3; cấp bot = cấp cao nhất máy chủ (không tính tài khoản quản trị) ± lechCap; hoiSinh = giây bot bị hạ ra trận lại; stGiay / stBot = sát thương tối đa mỗi giây của 1 người / 1 bot (dồn tối đa 3 giây — chặn gửi bậy); hoiGiay = mỗi giây bot hồi tối đa chừng này phần sinh lực tối đa (thuốc, Nga My); R = bán kính doanh trại mỗi phe; pk = điểm hạ người / bot × hệ số chức (client RANK_PKBONUS: 1 + (chức bị hạ − chức kẻ hạ) / 5); lienTram = [số mạng, điểm thêm] liên trảm (client TAB_SERIESKILL); chuc = mốc điểm Hiệu úy / Thống lĩnh / Phó tướng / Đại tướng; heSoSt = hệ số sát thương PK trong trận — mọi đòn người / bot đánh người / bot nhân hệ số này (client 1; 0,4 cho mỗi mạng đánh vài giây) — mặc định của phòng, quản trị đổi được từng phòng (0,01–2 — anh 06/11 \"hệ số sát thương thêm mức 0.01\"). Anh 13/11 (lượt 86): vaoTuDo = báo danh / vào trận suốt trận tới lúc hết giờ (\"k giới hạn thời gian vào tống kim\" — tắt thì như cũ tới phút vaoMuon); giaThuocCo = giá mỗi bình thuốc mua ở Quân y trong trận (1 lượng — \"máu tống kim giờ mua đồng giá 1 đồng\"; 0 = giá ngoài × giaThuoc); mauSoai = máu Nguyên Soái (20 triệu — boss thế giới lên 50 triệu nên tách riêng; 0 = theo bossTheGioi.mau). HOAN (anh 17/11): hoanGiay = giây tối đa của mọi loại hoàn (hoàn Tống Kim + hoàn Kỳ Trân Các có chỉ số: Phi Tốc, Đại Lực, Kích Công…) khi đang trong trận; trọng thương thì mất hết, phải dùng lại. Chiến cổ / Lệnh Bài giữ nguyên.",
   "choTroi": {
     "thue": 20,
     "thueMua": 10,
@@ -2358,26 +2358,10 @@
       "ms:191": 50,
       "ms:215": 10,
       "ms:216": 10,
-      "ms:217": 10,
-      "potion:1": 999,
-      "potion:2": 999,
-      "potion:3": 999,
-      "potion:4": 999,
-      "potion:5": 999,
-      "potion:6": 999,
-      "potion:7": 999,
-      "potion:8": 999,
-      "potion:9": 999,
-      "potion:10": 999,
-      "potion:11": 999,
-      "potion:12": 999,
-      "potion:13": 999,
-      "potion:14": 999,
-      "potion:15": 999,
-      "potion:44": 999
+      "ms:217": 10
     }
   },
-  "_thuoc": "thuốc (anh chốt 25/10): 1 ô xếp chồng tối đa chongToiDa bình; mỗi lần mua thuốc ở cửa hàng tới chongMax của loại đó (bình máu/mana 999 — sửa 26/11/2026, trước chặn ở muaToiDa); muaToiDa còn chặn mua Kỳ Trân Các / mua bằng điểm; bán lại cho NPC = giá mua × banLai mỗi bình; mang trong túi tối đa mangToiDa bình TỔNG mọi loại (anh 25/10: vd 30 máu + 30 nội lực) — mua / nhặt / Trợ Thủ mua đều không vượt. Giá mua + tác dụng: assets/data/thuoc.json (giá client). chongRieng: món xếp chồng tới số riêng thay cho chongToiDa (anh 02/11: Mật đồ thần bí ms:196 tối đa 9999; khuya: Sát Thủ lệnh ms:399:* / Sát thủ giản ms:400:* tối đa 9999 — khóa kết thúc * = mọi món có khóa bắt đầu như vậy; anh 06/11 Tống Kim như client: Nhạc Vương Hồn Thạch qk:507, các hoàn Tống Kim, Chiến cổ, Lệnh Bài 50, Càn Khôn Tạo Hóa Đan 10). Bình máu / bình mana (potion:1–15, potion:44): mỗi loại xếp chồng + mang tối đa 999 bình (chủ server 25/11/2026 — thay giới hạn tổng 60 bình mọi loại).",
+  "_thuoc": "thuốc (anh chốt 25/10): 1 ô xếp chồng tối đa chongToiDa bình; mỗi lần mua tối đa muaToiDa bình (mọi loại); bán lại cho NPC = giá mua × banLai mỗi bình; mang trong túi tối đa mangToiDa bình TỔNG mọi loại (anh 25/10: vd 30 máu + 30 nội lực) — mua / nhặt / Trợ Thủ mua đều không vượt. Giá mua + tác dụng: assets/data/thuoc.json (giá client). chongRieng: món xếp chồng tới số riêng thay cho chongToiDa (anh 02/11: Mật đồ thần bí ms:196 tối đa 9999; khuya: Sát Thủ lệnh ms:399:* / Sát thủ giản ms:400:* tối đa 9999 — khóa kết thúc * = mọi món có khóa bắt đầu như vậy; anh 06/11 Tống Kim như client: Nhạc Vương Hồn Thạch qk:507, các hoàn Tống Kim, Chiến cổ, Lệnh Bài 50, Càn Khôn Tạo Hóa Đan 10)",
   "trenDat": {
     "giay": 133,
     "toiDa": 100
@@ -2385,12 +2369,6 @@
   "vaoBai": {
     "thieuCap": 0
   },
-  "luatDiChuyen": {
-    "bat": 1,
-    "giaThanHanh": 5,
-    "loaiTru": []
-  },
-  "_luatDiChuyen": "Luật di chuyển (Huy chốt 16:34 28/11/2026): Xa phu chỉ đi liên thành; đi sang map khác bắt buộc dùng Thần Hành Phù. bat: 1 = bật luật (Xa phu không đưa ra bãi, NewWorld đi map bị chặn ở trình duyệt, Thần Hành dựng đích từ ZONES); 0 = về luật cũ (Xa phu ra bãi như trước, Thần Hành chỉ 2 đích Ba Lăng/Biện Kinh). giaThanHanh: giá chung 1 tấm (Xu) — giá bán ở Kỳ Trân Các nằm trong ky-tran-cac.json, đây chỉ để trình duyệt hiện. loaiTru: [mã zone] loại khỏi đích Thần Hành, ngoài các loại đã loại mặc định (thuyền/ải/tongkim/viêm đế/đua ngựa/lôi đài/đảo/chiến, khu bang, điểm báo danh, bờ Bắc, bản gương). Đổi bat cần đăng nhập lại mới có hiệu lực ở trình duyệt (LUAT gửi lúc vào game).",
   "voCong": {
     "moPhai": [
       "*"
@@ -2785,26 +2763,4 @@
       }
     }
   }
-,
-  "bangHoi": {
-    "bat": true,
-    "capLap": 80,
-    "tsLap": null,
-    "khaoNgay": 3,
-    "khaoNguoi": 5,
-    "khaoIp": 1,
-    "phiLap": 1000000,
-    "roiCho": 24
-  },
-  "_bangHoi": "Bang hội đợt 1 (khôi phục tối thiểu 27/11/2026 — may-chu/bang-hoi.js): capLap = cấp tối thiểu để lập bang; tsLap = thống soái tối thiểu (null = không xét); khaoNgay = số ngày khảo nghiệm sau khi lập (0 = thừa nhận ngay); khaoNguoi = số tài khoản khác nhau phải gia nhập trong thời gian khảo nghiệm (khaoIp: 1 tài khoản tính 1 — chưa thi hành, đếm theo tài khoản); phiLap = phí lập bang lượng (null = không thu phí); roiCho = giờ chờ sau khi rời bang mới được lập/vào bang khác.",
-  "tyVo": {
-    "bat": true,
-    "cap": 1,
-    "cho": 30,
-    "thiDau": 300,
-    "giuaLan": 30,
-    "hs": 1,
-    "bao": 0
-  },
-  "_tyVo": "Tỷ võ trong thành (mobi-3011 mảnh 7): bat bật, cap cấp tối thiểu cả 2, cho giây chờ trả lời chiến thư, thiDau giây thi đấu (5 phút — hết giờ thì HỦY, không phân thắng bại), giuaLan giây chờ mời lại sau khi bị từ chối/hết hạn, hs hệ số sát thương PvP, bao báo kênh thế giới. Không dùng sân lôi đài."
 }

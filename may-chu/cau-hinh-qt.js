@@ -13,7 +13,6 @@
 //     giây rồi tự tải lại (main.js — rải thêm ngẫu nhiên tối đa 15 giây cho khỏi dồn), vào lại đúng nhân vật. b = mã bản trình duyệt (băm tên + cỡ +
 //     giờ sửa các tệp src/ + game.html, 30 giây tính lại): đổi (vừa lên VPS) -> trang cũ hiện dòng nhắc "có bản mới" (không bắt).
 "use strict";
-const CO = require("./co-tinh-nang"); // PA-5: 1 nguon co VL_*
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
@@ -28,7 +27,7 @@ const DO = () => require("./do");
 const TC = () => require("./tra-cuu");
 // soát 14/11 (anh: đổi quà mốc 150 xong thử vẫn quà cũ): mục đã chuyển sang đọc LÚC DÙNG — lưu là có hiệu lực ngay; mục còn chép số lúc khởi động — phải
 // Khởi động lại máy chủ; mục có số chạy trên máy người chơi — Bắt cả máy chủ F5. Mục khác chưa soát: lời nhắc chung (khởi động lại cho chắc)
-const SONG = new Set(["thuongCap", "thuongOnline", "dangNhap", "phucDuyen", "bangHoi", "loiDai", "duaNgua", "baoDapAnSu", "khamNam", "tiThi", "tyVo", "baoTriDinhKy", "cuongNo", "nguonSuKien"]); // tiThi: tỉ thí (anh 17/11) — ti-thi.js cf() // tyVo: tỷ võ trong thành (mobi-3011 mảnh 7) — cùng cf(), đọc lúc dùng // khamNam: khảm nạm Thủy tinh (anh 17/11) — kham-nam.js cf() // loiDai: Lôi Đài (anh 15/11) đọc lúc dùng — loi-dai.js cf(); duaNgua: đua ngựa (anh 16/11) — dua-ngua.js cf() (lịch: F10 → Lịch hoạt động); baoDapAnSu: sự kiện Báo Đáp Ân Sư (anh 16/11) — bao-dap-an-su.js cf()
+const SONG = new Set(["thuongCap", "thuongOnline", "dangNhap", "phucDuyen", "bangHoi", "loiDai", "duaNgua", "baoDapAnSu", "khamNam", "tiThi", "baoTriDinhKy", "cuongNo", "nguonSuKien"]); // tiThi: tỉ thí (anh 17/11) — ti-thi.js cf() // khamNam: khảm nạm Thủy tinh (anh 17/11) — kham-nam.js cf() // loiDai: Lôi Đài (anh 15/11) đọc lúc dùng — loi-dai.js cf(); duaNgua: đua ngựa (anh 16/11) — dua-ngua.js cf() (lịch: F10 → Lịch hoạt động); baoDapAnSu: sự kiện Báo Đáp Ân Sư (anh 16/11) — bao-dap-an-su.js cf()
 const LDA = () => require("./loi-dai.js"); // Lôi Đài: sân đang dùng chặn khởi động lại an toàn / bắt F5
 const CAN_KD = new Set(["ruongXanh", "ruongThanBi", "daTau", "bossTheGioi", "vuotAi"]);
 const CAN_F5 = new Set(["tanThu"]);
@@ -204,29 +203,29 @@ function dangBan() {
 function khoiDong(qt, b) {
   if (b.huy) { if (!hen) loi("Không có lần khởi động lại nào đang hẹn"); clearTimeout(hen.t); hen = null; TG().thongBao("Đã hủy khởi động lại máy chủ.", true); NK().ghi("qt", qt.ten, null, "Hủy khởi động lại máy chủ"); return { msg: "Đã hủy", ...xem() }; }
   if (hen) loi("Đã hẹn khởi động lại rồi");
-  const ban = dangBan(); if (ban.length && !b.ep) loi(`Đang có hoạt động: ${ban.join(", ")}. Chờ xong rồi khởi động lại.`);
+  const ban = dangBan(); if (ban.length && !b.ep) loi(`Đang có hoạt động: ${ban.join(", ")} — chờ xong rồi khởi động lại`);
   const giay = Math.max(10, Math.min(300, b.giay | 0 || 60));
-  TG().thongBao(`Máy chủ khởi động lại sau ${giay} giây để cập nhật. Mất vài giây thôi. Xong thì vào lại ngay.`, true);
+  TG().thongBao(`Máy chủ sẽ khởi động lại để cập nhật sau ${giay} giây — chỉ mất vài giây, các hạ chờ chút rồi chơi tiếp.`, true);
   const t = setTimeout(() => { try { TG().thongBao("Máy chủ đang khởi động lại…", true); } catch {} setTimeout(() => { try { NK().xa(); } catch {} console.log("Khởi động lại theo lệnh quản trị", qt.ten); process.exit(0); }, 1500); }, giay * 1000);
   hen = { luc: Date.now() + giay * 1000, ai: qt.ten, t };
   NK().ghi("qt", qt.ten, null, `Hẹn khởi động lại máy chủ sau ${giay} giây`);
-  return { msg: `Máy chủ khởi động lại sau ${giay} giây. Đã báo cả máy chủ. Chạy bằng Chay_Game.bat thì thoát xong tự bật lại tay.`, ...xem() };
+  return { msg: `Máy chủ khởi động lại sau ${giay} giây (đã báo cả máy chủ). Chạy bằng Chay_Game.bat thì thoát xong phải bật lại tay.`, ...xem() };
 }
 function taiLai(qt, b) {
   // Lôi Đài (anh 15/11): bắt F5 giữa trận = mọi tuyển thủ thoát game (bị loại) -> từ chối như khởi động lại an toàn
   let ld = 0; try { ld = LDA().soSanBan(); } catch {}
-  if (ld && !b.ep) loi(`Đang có hoạt động: Lôi đài (${ld} sân đang dùng). Bắt F5 lúc này là loại tuyển thủ. Chờ xong rồi làm.`);
+  if (ld && !b.ep) loi(`Đang có hoạt động: Lôi đài (${ld} sân đang dùng) — bắt F5 lúc này tuyển thủ bị loại, chờ xong rồi làm`);
   // đua ngựa (anh 16/11): bắt F5 giữa lượt = mọi người đua tải lại trang giữa đường — chờ xong
   let dn = false; try { dn = require("./dua-ngua.js").dangCo(); } catch {}
-  if (dn && !b.ep) loi("Đang có hoạt động: Truy Phong Đại Loạn Đấu (đua ngựa). Chờ lượt đua xong rồi làm.");
+  if (dn && !b.ep) loi("Đang có hoạt động: Truy Phong Đại Loạn Đấu (đua ngựa) — chờ lượt đua xong rồi làm");
   TL = { v: (TL.v | 0) + 1, g: Math.max(10, Math.min(120, b.giay | 0 || 30)), luc: Date.now(), ai: qt.ten };
   ghiTep(TEP_TL, TL);
   NK().ghi("qt", qt.ten, null, `Bắt cả máy chủ tải lại trang (F5) — sau ${TL.g} giây`);
-  return { msg: `Đã gửi lệnh tải lại. Mọi người đang chơi thấy đếm ngược ${TL.g} giây rồi tự F5. Vào lại đúng nhân vật.`, ...xem() };
+  return { msg: `Đã gửi lệnh tải lại: mọi người đang chơi thấy đếm ngược ${TL.g} giây rồi tự F5, vào lại đúng nhân vật.`, ...xem() };
 }
 
 // mã bản trình duyệt: băm tên + cỡ + giờ sửa các tệp trang (src/ + game.html) — tính lại mỗi 30 giây (lên VPS không khởi động lại vẫn thấy)
-const TRANG = CO.doc("VL_PHAT") || path.join(__dirname, "..");
+const TRANG = process.env.VL_PHAT || path.join(__dirname, "..");
 let BAN = "";
 function tinhBan() {
   try {

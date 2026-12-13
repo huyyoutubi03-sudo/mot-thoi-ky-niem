@@ -2,10 +2,8 @@
 //   POST   /api/dang-nhap  { ten, mk }  -> { ten, admin, nv, sv } + cookie phiên
 //   POST   /api/dang-xuat
 //   GET    /api/toi                     -> { ten, admin, nv, sv }
-//   GET    /api/co                      -> { co, tho, cfg, nhay } (PA-5 chặng 1: cờ tính năng VL_*, đã đăng nhập mới xem)
 //   GET    /api/trang-thai              -> { online, sv }   (trình duyệt hỏi mỗi 5 giây: đo ping + số người)
 //   GET    /api/anh-cho                 -> { anh: [tên file] }  ảnh màn chờ đổi bản đồ trong assets/ui/loading/ (thả ảnh vào là có)
-//   POST   /api/nhat-ky-loi { ban, td, ds: [{ loai, tin, tep?, d?, c? }] } -> { ok, n }  lô log lỗi client (PA-6 chặng 1): ghi nhật ký chung, không kèm tài khoản
 //   POST   /api/nv/<ô>     { hero }     tạo nhân vật (tên dùng chung cả máy chủ, không trùng)
 //   PUT    /api/nv/<ô>     { hero }     lưu nhân vật
 //   DELETE /api/nv/<ô>                  xóa (chép vào du-lieu/da-xoa/)
@@ -77,7 +75,6 @@
 // Cấp, kinh nghiệm, ngân lượng, xu, túi, đồ mặc (GIU) do máy chủ quyết (25/10): PUT /api/nv không đổi được các trường này; trình duyệt chỉ
 // báo quái đã giết. Phần còn lại của nhân vật (điểm tiềm năng, võ công, phái, bãi…) vẫn do trình duyệt gửi, máy chủ chỉ chặn quá số điểm.
 "use strict";
-const CO = require("./co-tinh-nang"); // PA-5: 1 nguon co VL_*
 const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
@@ -143,16 +140,11 @@ const BD = require("./bao-dap-an-su"); // anh 16/11 — Báo Đáp Ân Sư: /api
 const KN = require("./kham-nam"); // anh 17/11 — khảm nạm Thủy tinh: /api/kham-nam (Thợ rèn Ba Lăng / Biện Kinh, Thương nhân thần bí), LUAT.khamNam (phí, tỉ lệ Tử, mã đá)
 const TT = require("./ti-thi"); // anh 17/11 — tỉ thí: /api/ti-thi (chiến thư, nhận lời -> sân lôi đài 1 vs 1 miễn phí), nhịp ttMoi / ttVao, LUAT.tiThi (câu khịa, giờ)
 Object.defineProperty(DO.LUAT, "tkHoan", { enumerable: true, configurable: true, get: () => TKM.hoanGiay() }); // anh 17/11: giây tối đa của hoàn trong trận Tống Kim — trình duyệt ghi ở ô xem món
-Object.defineProperty(DO.LUAT, "baoDapAnSu", { enumerable: true, configurable: true, get: () => BD.luat() }); // anh 23/11: luật Báo Đáp Ân Sư gửi lúc vào game — client anOpt hiện lựa chọn ở Võ sư / Cung Nữ khi có key này (bản này vỏ rỗng: {dang:false} — lựa chọn hiện, bấm vào hiện câu trung thực)
-Object.defineProperty(DO.LUAT, "khamNam", { enumerable: true, configurable: true, get: () => KN.luat() }); // anh 23/11: luật khảm nạm — client anOpt hiện lựa chọn ở Thợ rèn khi có key này (bản này vỏ rỗng: {bat:false} — lựa chọn hiện, mở khung được, máy chủ báo chưa có khi Khảm)
-Object.defineProperty(DO.LUAT, "bangHoi", { enumerable: true, configurable: true, get: () => BH.CF }); // khôi phục tối thiểu 27/11/2026: luật bang hội gửi lúc vào game — client bhLuat() đọc capLap / khaoNgay / phiLap / roiCho
-Object.defineProperty(DO.LUAT, "tyVo", { enumerable: true, configurable: true, get: () => TT.cf() }); // tỷ võ trong thành (mobi-3011 mảnh 7): luật gửi lúc vào game, client moiTyVo/ttHien đọc
-Object.defineProperty(DO.LUAT, "tiThi", { enumerable: true, configurable: true, get: () => TT.cf() }); // tên cũ (vỏ tỉ thí cũ đọc luat().tiThi) — cùng cấu hình tyVo, không vào sân
 const PACK = require("../assets/server.json");
 
-// name: tên máy chủ hiện ra — VL_TEN_MAY của từng máy (anh 12/11: 2 máy chung mã — S1 Mot Thoi Ky Niem đặt "S1 · Đồ xanh" trong s1.service, S2 Mot Thoi Ky Niem không
+// name: tên máy chủ hiện ra — VL_TEN_MAY của từng máy (anh 12/11: 2 máy chung mã — S1 chanlong đặt "S1 · Đồ xanh" trong s1.service, S2 s343clgt không
 // đặt -> assets/server.json); trình duyệt đổi tên thẻ máy chủ theo (src/game/main.js tenMay)
-const SV = { server: PACK.server, name: String(CO.doc("VL_TEN_MAY") || PACK.name).slice(0, 40), luat: DO.LUAT }; // luat: số bình mỗi chồng / mỗi lần mua, giá bán lại (cau-hinh.json)
+const SV = { server: PACK.server, name: String(process.env.VL_TEN_MAY || PACK.name).slice(0, 40), luat: DO.LUAT }; // luat: số bình mỗi chồng / mỗi lần mua, giá bán lại (cau-hinh.json)
 const COOKIE = "vl_phien", COOKIE_AGE = 30 * 86400;     // giây
 const BODY_MAX = 512 * 1024, NV_MAX = 256 * 1024;       // byte
 const ONLINE_MS = 90 * 1000;                            // hỏi máy chủ trong 90 giây gần nhất = đang trực tuyến
@@ -165,7 +157,7 @@ const GIU = ["lvl", "exp", "gold", "xu", "bag", "equip", "looks", "uN", "locDo",
   "books", "skMin", "kyNangThem", "tiemNangThem", "mt", "tt", "buff", "bch", "sachV", "tuiTM", "tmHet",
   "shxt", "daTau", "pld", "satThu", "dtc", "vuotAi", "va", "viemDe", "vd", "leadExp", "leadLv", "tayTuy", "quaTin", "luyen", "tlh", "onl", "pd", "thuongCap", "sap", "choTin", "sanNhim", "pq", "phiPhong", "mc", "tuLam", "rxCho", "rxDay", "rxMon", "ptChoK", "ptChoKhoa", "quaCho", "qtTin", "qtDi", "pt", "ptCho", "ptTin", "ptDay",
   "diemTk", "tkNgay", "tkTin", "bcTin", "kbhMoTin", "doiPhai", "dpV", "dpLuc", "muaLai",
-  "bhMa", "ldTin", "dnCho", "bdas", "ccKn", "nsk", "mpSo", "ngoaiTrang", "vkSang"]; // reborn/cs/vongKieu/mpSo + chọn mỹ phẩm: máy chủ giữ (khôi phục hunk P2 đã mất — chống bản lưu trình duyệt ghi đè) // bdas / ccKn: Báo Đáp Ân Sư (anh 16/11 — may-chu/bao-dap-an-su.js): số trong ngày + kinh nghiệm hương bao cả sự kiện, cấp kỹ năng Nhất Kỷ / Càn khôn còn hạn. dnCho: đồ thưởng đua ngựa còn giữ (túi đầy lúc về đích — 16/11, may-chu/dua-ngua.js; nhận ở Truy Phong Sứ Giả). ldTin: câu báo hoàn phí Lôi Đài (15/11 — may-chu/loi-dai.js hoan ghi thẳng tệp, nhịp gửi). bhMa: dấu phiếu bang hội đã nhận / đã trừ (14/11 — bang hội đợt 2, may-chu/bang-hoi.js HĐ 8: thiếu ở đây thì trình duyệt lưu nhân vật làm mất dấu -> giao lại / hoàn nhầm). doiPhai: chờ bái nhập phái mới (chiêu 90 / 120 mang sang), dpV: lần đổi phái, dpLuc: lúc chuyển phái — mỗi tuần 1 lần (11/11 — may-chu/doi-phai.js). kbhMoTin: món khóa có hạn vừa mở khóa, chờ nhịp báo (11/11 — do.js chuan; soát: thiếu ở đây thì trình duyệt lưu nhân vật làm câu báo lặp mãi / mất). bcTin: câu báo tiền thắng Bầu Cua (10/11). Trường của nhân vật do máy chủ quyết (pt*: Phân Thân — 05/11; diemTk / tkNgay / tkTin: Tống Kim — điểm Tống Kim, Huân công bài trong ngày, câu báo thưởng cuối trận — 06/11) (dòng 2: sách / điểm / trạng thái từ Kỳ Trân Các — 27/10; dòng 3: hoạt động — mảnh Sơn Hà Xã Tắc, Dã Tẩu, Phong Lăng Độ, Boss Sát thủ, Vượt Ải; thống soái — tổ đội 28/10; quà quản trị chưa báo — 28/10; Thiết La Hán, Online nhận thưởng — 31/10; sạp chợ trời — 02/11; số con Săn Nhím Béo Phì trong ngày, số đã chọn Phú Quý Cẩm Hạp, Phi Phong đã khoác, nhiệm vụ Võ Lâm Minh Chủ, Trợ Thủ tự làm nhiệm vụ đã mở khóa — 03/11)
+  "bhMa", "ldTin", "dnCho", "bdas", "ccKn", "nsk"]; // bdas / ccKn: Báo Đáp Ân Sư (anh 16/11 — may-chu/bao-dap-an-su.js): số trong ngày + kinh nghiệm hương bao cả sự kiện, cấp kỹ năng Nhất Kỷ / Càn khôn còn hạn. dnCho: đồ thưởng đua ngựa còn giữ (túi đầy lúc về đích — 16/11, may-chu/dua-ngua.js; nhận ở Truy Phong Sứ Giả). ldTin: câu báo hoàn phí Lôi Đài (15/11 — may-chu/loi-dai.js hoan ghi thẳng tệp, nhịp gửi). bhMa: dấu phiếu bang hội đã nhận / đã trừ (14/11 — bang hội đợt 2, may-chu/bang-hoi.js HĐ 8: thiếu ở đây thì trình duyệt lưu nhân vật làm mất dấu -> giao lại / hoàn nhầm). doiPhai: chờ bái nhập phái mới (chiêu 90 / 120 mang sang), dpV: lần đổi phái, dpLuc: lúc chuyển phái — mỗi tuần 1 lần (11/11 — may-chu/doi-phai.js). kbhMoTin: món khóa có hạn vừa mở khóa, chờ nhịp báo (11/11 — do.js chuan; soát: thiếu ở đây thì trình duyệt lưu nhân vật làm câu báo lặp mãi / mất). bcTin: câu báo tiền thắng Bầu Cua (10/11). Trường của nhân vật do máy chủ quyết (pt*: Phân Thân — 05/11; diemTk / tkNgay / tkTin: Tống Kim — điểm Tống Kim, Huân công bài trong ngày, câu báo thưởng cuối trận — 06/11) (dòng 2: sách / điểm / trạng thái từ Kỳ Trân Các — 27/10; dòng 3: hoạt động — mảnh Sơn Hà Xã Tắc, Dã Tẩu, Phong Lăng Độ, Boss Sát thủ, Vượt Ải; thống soái — tổ đội 28/10; quà quản trị chưa báo — 28/10; Thiết La Hán, Online nhận thưởng — 31/10; sạp chợ trời — 02/11; số con Săn Nhím Béo Phì trong ngày, số đã chọn Phú Quý Cẩm Hạp, Phi Phong đã khoác, nhiệm vụ Võ Lâm Minh Chủ, Trợ Thủ tự làm nhiệm vụ đã mở khóa — 03/11)
 const ATTR = ["str", "dex", "vit", "eng"];
 
 // ảnh màn chờ: đọc thư mục mỗi lần hỏi (ít, nhẹ) -> anh thả thêm ảnh không cần tắt bật máy chủ
@@ -182,32 +174,13 @@ function guiJson(res, code, obj, head = {}) {
 }
 const loi = (res, code, msg, ma) => guiJson(res, code, ma ? { loi: msg, ma } : { loi: msg });
 
-// PA-6 (chặng 1): lô log lỗi client — ghi vào nhật ký chung (nhat-ky.js, loại "loi"), KHÔNG kèm tài khoản. Luôn trả số dòng đã ghi, không ném lỗi.
-function ghiLoClient(body) {
-  try {
-    const ds = body && Array.isArray(body.ds) ? body.ds : [];
-    const ban = String((body && body.ban) || "khong-ro").slice(0, 40);
-    const td = String((body && body.td) || "").slice(0, 40);
-    let n = 0;
-    for (const e of ds.slice(0, 50)) {
-      const tin = e && typeof e.tin === "string" ? e.tin.slice(0, 300) : "";
-      if (!tin) continue;
-      const loai = ["js", "promise", "tai"].includes(e.loai) ? e.loai : "js";
-      const m = `[${loai}]${e.tep ? " " + String(e.tep).slice(-120) : ""}${e.d ? ":" + (e.d | 0) : ""} ${tin}`;
-      NK.ghi("loi", null, null, m, { ban, td });
-      n++;
-    }
-    return n;
-  } catch { return 0; }
-}
-
 function docBody(req) {
   return new Promise((ok, no) => {
     const parts = []; let n = 0;
     req.on("data", (c) => { n += c.length; if (n <= BODY_MAX) parts.push(c); });
     req.on("end", () => {
-      if (n > BODY_MAX) return no(Object.assign(new Error("Gửi lên nhiều quá. Gửi ít lại đi."), { code: 413 }));
-      try { ok(n ? JSON.parse(Buffer.concat(parts).toString("utf8")) : {}); } catch { no(Object.assign(new Error("Dữ liệu gửi lên hỏng rồi. Gửi lại đi."), { code: 400 })); }
+      if (n > BODY_MAX) return no(Object.assign(new Error("Dữ liệu gửi lên quá lớn"), { code: 413 }));
+      try { ok(n ? JSON.parse(Buffer.concat(parts).toString("utf8")) : {}); } catch { no(Object.assign(new Error("Dữ liệu gửi lên bị hỏng"), { code: 400 })); }
     });
     req.on("error", no);
   });
@@ -253,11 +226,11 @@ const tuiCua = (h) => ({ muaLai: DO.muaLaiGui(h), mlGio: Date.now(), bag: h.bag,
 const nvGui = (h) => { if (!h || !h.mkRuong) return h; const { mkRuong, ...r } = h; return { ...r, coMk: 1 }; };
 // shxt = mảnh Sơn Hà Xã Tắc, dt = nhiệm vụ Dã Tẩu đang làm (1 dòng — khung Nhiệm vụ / tin hệ thống), mc = nhiệm vụ Võ Lâm Minh Chủ hôm nay (may-chu/minh-chu.js tomTat),
 // diemTk = điểm Tống Kim (Quân Nhu quan — may-chu/tong-kim.js)
-const nvCua = (h) => ({ lvl: h.lvl, exp: h.exp, gold: h.gold, xu: h.xu | 0, leadLv: h.leadLv || 1, leadExp: h.leadExp || 0, bch: h.bch | 0, shxt: h.shxt | 0, dt: DTau.tomTat(h, h.daTau), dtc: DTau.chiTiet(h), pld: PLD.tomTat(h), satThu: SAT.tomTat(h), va: VAI.tomTat(h), vd: VDE.tomTat(h), tayTuy: TTY.tomTat(h), pd: PD.tomTat(h), mc: MC.tomTat(h), tl: TLAM.tomTat(h), diemTk: h.diemTk | 0, ccKn: BD.ccCon(h), nsk: NSK.tomTat(h) }); // reborn/cs: chuyển sinh (khôi phục hunk P2 đã mất) // nsk: nhiệm vụ ngày lễ (anh 18/11 — nguon-su-kien.js) // ccKn: +cấp kỹ năng còn hạn (anh 16/11 — Báo Đáp Ân Sư)
+const nvCua = (h) => ({ lvl: h.lvl, exp: h.exp, gold: h.gold, xu: h.xu | 0, leadLv: h.leadLv || 1, leadExp: h.leadExp || 0, bch: h.bch | 0, shxt: h.shxt | 0, dt: DTau.tomTat(h, h.daTau), dtc: DTau.chiTiet(h), pld: PLD.tomTat(h), satThu: SAT.tomTat(h), va: VAI.tomTat(h), vd: VDE.tomTat(h), tayTuy: TTY.tomTat(h), pd: PD.tomTat(h), mc: MC.tomTat(h), tl: TLAM.tomTat(h), diemTk: h.diemTk | 0, ccKn: BD.ccCon(h), nsk: NSK.tomTat(h) }); // nsk: nhiệm vụ ngày lễ (anh 18/11 — nguon-su-kien.js) // ccKn: +cấp kỹ năng còn hạn (anh 16/11 — Báo Đáp Ân Sư)
 // sách / điểm thêm của nhân vật (vừa dùng món Kỳ Trân Các): trình duyệt nhận books, điểm thêm, skMin (cấp tối thiểu từ sách / Đại Thành) và
 // nâng hero.skills tới skMin — không ghi đè các điểm kỹ năng trình duyệt vừa cộng mà chưa lưu
 const knCua = (h) => ({ books: h.books || [], skMin: h.skMin || {}, kyNangThem: h.kyNangThem | 0, tiemNangThem: h.tiemNangThem | 0, mt: h.mt | 0, tt: h.tt | 0 });
-const oCua = (tk, b) => { const o = b.o | 0, h = o >= 0 && o < D.SLOT_N && tk.nv[o]; if (!h) throw Object.assign(new Error("Ô này trống. Không có nhân vật nào cả."), { code: 404 }); return h; };
+const oCua = (tk, b) => { const o = b.o | 0, h = o >= 0 && o < D.SLOT_N && tk.nv[o]; if (!h) throw Object.assign(new Error("Ô này không có nhân vật"), { code: 404 }); return h; };
 
 // batDoiMk: phải đổi mật khẩu đăng nhập trước khi vào game (tài khoản quản trị tạo / đặt lại — may-chu/bao-mat.js); truoc: lần đăng nhập trước { luc, ip }
 // (vào game hiện 1 dòng để người chơi tự thấy có ai vào lén); co2: đã có mật khẩu cấp 2
@@ -265,8 +238,6 @@ const thongTin = (tk) => ({ ten: tk.ten, admin: !!tk.admin, nv: tk.nv.map(nvGui)
 function soOnline() {
   const t = Date.now(); let n = 0;
   for (const [k, at] of online) if (t - at < ONLINE_MS) n++; else online.delete(k);
-  // Bot như người chơi thật (Huy chốt 16:21 28/11/2026: tính bot luôn): cộng dàn bot đang chạy (0 khi bot tắt).
-  try { const NC = require("./npc-choi"); if (NC && NC.soBot) n += NC.soBot() | 0; } catch {}
   return n;
 }
 // tên nhân vật cấm (anh 10/11: "cấm ng chơi đặt tên nv có chữ GM, ADMIN, cấm đặt từ tục tiễu: Địt, đụ, lồn, cặc, địt mẹ, đụ mẹ, vv") — danh sách ở
@@ -296,12 +267,12 @@ function tenNv(s) {
 
 function dangNhap(req, res, b) {
   const k = diaChi(req) + "|" + D.tenTk(b.ten), s = sai.get(k), t = Date.now();
-  if (s && s.n >= SAI_MAX && t < s.den) return loi(res, 429, `Sai quá ${SAI_MAX} lần rồi. Chờ ${Math.ceil((s.den - t) / 60000)} phút nữa rồi hãy gõ lại.`);
+  if (s && s.n >= SAI_MAX && t < s.den) return loi(res, 429, `Sai quá ${SAI_MAX} lần — thử lại sau ${Math.ceil((s.den - t) / 60000)} phút`);
   const tk = D.docTk(b.ten), ip = diaChi(req);
   if (!tk || !D.dungMk(tk, b.mk)) {
     sai.set(k, { n: s && t < s.den ? s.n + 1 : 1, den: t + SAI_KHOA });
     NK.ghi("sai-mk", tk ? tk.ten : D.tenTk(b.ten).slice(0, 20) || "?", null, tk ? "Sai mật khẩu" : "Đăng nhập tài khoản không có", { ip });
-    return loi(res, 401, "Tên tài khoản hoặc mật khẩu sai. Gõ cho cẩn thận vào.");
+    return loi(res, 401, "Sai tên tài khoản hoặc mật khẩu");
   }
   sai.delete(k);
   const khoa = QT.khoaCon(tk); // quản trị khóa (bảng quản trị)
@@ -321,26 +292,26 @@ function dangNhap(req, res, b) {
 }
 
 function taoNv(res, tk, o, b, trang) {
-  if (tk.nv[o]) return loi(res, 409, "Ô này đã có nhân vật rồi. Chọn ô khác đi.");
-  const h = b.hero; if (!h || typeof h !== "object" || Array.isArray(h)) return loi(res, 400, "Không thấy nhân vật. Gửi lại đi.");
-  const name = tenNv(h.name); if (!name) return loi(res, 400, "Tên nhân vật chỉ 2–14 ký tự, cấm < > & \" ' ` \\ và ký tự ẩn / ký tự điều khiển. Đặt lại cho đúng.");
-  if (!(tk.admin && BM.daMo(tk, trang)) && tenCam(name)) return loi(res, 400, "Tên này cấm dùng chữ GM, ADMIN hay từ thô tục. Đổi tên khác đi."); // quản trị: phải mở khóa an toàn
-  if (D.tenDaCo(name)) return loi(res, 409, `Tên "${name}" đã có người lấy rồi. Đổi tên khác đi.`);
+  if (tk.nv[o]) return loi(res, 409, "Ô này đã có nhân vật");
+  const h = b.hero; if (!h || typeof h !== "object" || Array.isArray(h)) return loi(res, 400, "Thiếu nhân vật");
+  const name = tenNv(h.name); if (!name) return loi(res, 400, "Tên nhân vật 2–14 ký tự, không dùng < > & \" ' ` \\ hay ký tự ẩn / ký tự điều khiển");
+  if (!(tk.admin && BM.daMo(tk, trang)) && tenCam(name)) return loi(res, 400, "Tên nhân vật không được có chữ GM, ADMIN hay từ ngữ thô tục — chọn tên khác"); // quản trị: phải mở khóa an toàn
+  if (D.tenDaCo(name)) return loi(res, 409, `Tên "${name}" đã có người dùng — chọn tên khác`);
   const t = Date.now();
   // trường máy chủ giữ (GIU) không nhận từ trình duyệt lúc tạo (soát 05/11: trước nhận nguyên -> gieo được rương / tiền công phân thân… = đúc vật phẩm)
   const goc = { ...h }; for (const k of GIU) delete goc[k];
   const hero = { ...goc, v: 1, slot: o, name, server: SV.server, lvl: 1, exp: 0, gold: 0, xu: 0, bag: [], equip: {}, uN: 0, locDo: 0, created: t, last: t };
   DO.chuan(hero);
-  if (JSON.stringify(hero).length > NV_MAX) return loi(res, 413, "Nhân vật quá lớn rồi. Bớt lại đi.");
+  if (JSON.stringify(hero).length > NV_MAX) return loi(res, 413, "Nhân vật quá lớn");
   tk.nv[o] = hero; D.ghiTk(tk);
   NK.ghi("nv", tk.ten, name, "Tạo nhân vật");
   guiJson(res, 200, { hero });
 }
 
 function luuNv(res, tk, o, b) {
-  const cu = tk.nv[o]; if (!cu) return loi(res, 404, "Ô này trống. Không có nhân vật nào cả.");
-  const h = b.hero; if (!h || typeof h !== "object" || Array.isArray(h)) return loi(res, 400, "Không thấy nhân vật. Gửi lại đi.");
-  if (h.name !== cu.name) return loi(res, 409, "Nhân vật không khớp ô lưu. Tải lại trang đi rồi làm lại.");
+  const cu = tk.nv[o]; if (!cu) return loi(res, 404, "Ô này không có nhân vật");
+  const h = b.hero; if (!h || typeof h !== "object" || Array.isArray(h)) return loi(res, 400, "Thiếu nhân vật");
+  if (h.name !== cu.name) return loi(res, 409, "Nhân vật không khớp ô lưu — hãy tải lại trang");
   const hero = { ...h, v: 1, slot: o, name: cu.name, server: cu.server, created: cu.created, last: Date.now() };
   const dpCu = (h.dpV | 0) !== (cu.dpV | 0); // bản lưu gửi trước lần đổi môn phái gần nhất (may-chu/doi-phai.js): phái / hệ / võ công theo bản máy chủ
   for (const k of GIU) if (k in cu) hero[k] = cu[k]; else delete hero[k];
@@ -363,12 +334,11 @@ function luuNv(res, tk, o, b) {
   // điểm kỹ năng (29/10): được (cấp − 1) + Võ Lâm Mật Tịch, đã dùng = phần trên cấp cho không (skMin) của chiêu không luyện; quá thì trả lại hết
   if (DO.diemDaDung(hero) > (hero.lvl || 1) - 1 + (hero.mt | 0)) for (const id of Object.keys(hero.skills)) if (!DO.laLuyen(id)) delete hero.skills[id];
   for (const [id, m] of Object.entries(hero.skMin || {})) if ((hero.skills[id] | 0) < m) hero.skills[id] = m;
-  // chiêu sách / chiêu tier không thuộc phái đang ở: bỏ (anh 10/11 "đường môn đánh mà có hiệu ứng chiêu 12x của ngũ độc" — đổi phái bằng công cụ thử F10 chỉ xóa ở trình duyệt, cấp chiêu luyện /
-  // skMin của phái cũ do máy chủ giữ nên 2 dòng trên trả lại, chiêu tự phát Hấp Tinh Yểm vẫn chạy trên tài khoản đã sang Đường Môn; anh 22/11: chiêu tier
-  // sai phái cũng phải bỏ — PUT gán chiêu tier của phái khác vẫn qua, chỉ trình duyệt chặn. Chiêu trung lập (không thuộc phái nào) giữ nguyên)
-  for (const id of Object.keys(hero.skills)) if ((DO.CHIEU_SACH.has(+id) && !DO.sachPhai(hero.fac, id)) || (!DO.CHIEU_SACH.has(+id) && !DO.thuocPhai(hero.fac, id))) delete hero.skills[id];
+  // chiêu sách không thuộc phái đang ở: bỏ (anh 10/11 "đường môn đánh mà có hiệu ứng chiêu 12x của ngũ độc" — đổi phái bằng công cụ thử F10 chỉ xóa ở trình duyệt, cấp chiêu luyện /
+  // skMin của phái cũ do máy chủ giữ nên 2 dòng trên trả lại, chiêu tự phát Hấp Tinh Yểm vẫn chạy trên tài khoản đã sang Đường Môn)
+  for (const id of Object.keys(hero.skills)) if (DO.CHIEU_SACH.has(+id) && !DO.sachPhai(hero.fac, id)) delete hero.skills[id];
   DO.hamChieu(hero); // từng chiêu ≤ cấp nhân vật − cấp yêu cầu + 1 (anh 29/10 — như engine)
-  if (JSON.stringify(hero).length > NV_MAX) return loi(res, 413, "Nhân vật quá lớn rồi. Bớt lại đi.");
+  if (JSON.stringify(hero).length > NV_MAX) return loi(res, 413, "Nhân vật quá lớn");
   tk.nv[o] = hero; D.ghiTk(tk);
   guiJson(res, 200, { ok: 1, online: soOnline() });
 }
@@ -439,7 +409,7 @@ function nhip(res, tk, b, trang) {
     const va = VAI.nhanPhong(h, tk.ten, key);
     if (va) { ket.vaKq = va; ket.nv = nvCua(h); ghi = true; ghiHd("Vượt Ải", tk.ten, h.name, va.kn > 0 ? `+${va.kn} kinh nghiệm` : "", va.tin, va.tinVa || [], va.nhan.length ? `rơi: ${chuMonNk(va.nhan)}` : ""); }
     // Boss Sát thủ (anh 18/11 — sat-thu.js nhanDoi): đội trưởng vừa nhận nhiệm vụ giùm -> câu báo + nhân vật mới (trình duyệt dựng boss)
-    { const sd = SAT.layDoi(tk.ten); if (sd) { for (const e of sd) TG.thongBaoTk(typeof e === "string" ? e : e.t, tk.ten, false, e && e.toas); ket.nv = nvCua(h); ghiHd("Boss Sát thủ", tk.ten, h.name, sd.map((e) => typeof e === "string" ? e : e.t)); } }
+    { const sd = SAT.layDoi(tk.ten); if (sd) { for (const t of sd) TG.thongBaoTk(t, tk.ten); ket.nv = nvCua(h); ghiHd("Boss Sát thủ", tk.ten, h.name, sd); } }
     const vaDi = VAI.layDi(tk.ten);
     if (vaDi) { ket.vaDi = vaDi; ket.tui = tuiCua(h); ket.nv = nvCua(h); ghiHd("Vượt Ải", tk.ten, h.name, vaDi.tin || []); }
     const vaP = VAI.phongNhip(tk.ten, h);
@@ -504,7 +474,7 @@ function nhip(res, tk, b, trang) {
     // hoàn trong trận (anh 17/11): tối đa 3 phút, trọng thương thì mất hết (tong-kim.js hoanTran)
     if (TKM.hoanTran(h, key)) ghi = true;
     // thuốc Tống Kim (anh 12/11 — do.js CAU_TK): rời trận / sang bãi khác / hết trận thì mất (chỉ nhịp có trạng thái bãi — BAI_NAY vừa cập nhật ở trên)
-    if (s) { const bo = TKM.boThuocTk(h, key); if (bo) { ghi = true; ket.tui = tuiCua(h); ket.tkMat = [`Rời chiến trường Tống Kim: mất ${bo} bình thuốc Tống Kim rồi. Thuốc này chỉ dùng trong trận thôi.`]; } }
+    if (s) { const bo = TKM.boThuocTk(h, key); if (bo) { ghi = true; ket.tui = tuiCua(h); ket.tkMat = [`Rời chiến trường Tống Kim: ${bo} bình thuốc Tống Kim đã mất (chỉ dùng trong trận)`]; } }
     if (DO.buffDem(h, key, ghi)) ghi = true; // trạng thái Tiên Thảo Lộ / may mắn: giờ trôi lúc đang chơi
     ket.buff = DO.buffCon(h, key);
     // Phân Thân (may-chu/phan-than.js — anh 05/11): giờ dùng trong ngày (chỉ lúc có phân thân theo ở bãi train), hết giờ thì cất hết, tiền công
@@ -545,7 +515,7 @@ function nhip(res, tk, b, trang) {
     if (rxb) { ket.rxBao = rxb; DO.chuan(h); ket.tui = tuiCua(h); ghi = true; }
     // khóa bảo hiểm có hạn vừa hết giờ (anh 11/11 — trang bị mở từ Bảo rương đồ xanh khóa; do.js chuan ghi h.kbhMoTin): câu báo + túi mới (bỏ dòng khóa)
     if (Array.isArray(h.kbhMoTin) && h.kbhMoTin.length) {
-      ket.kbhMo = [...(ket.kbhMo || []), ...h.kbhMoTin.map((n) => `${n}: hết giờ chờ mở khóa. Mở khóa bảo hiểm rồi, giao dịch / bày bán được.`)];
+      ket.kbhMo = [...(ket.kbhMo || []), ...h.kbhMoTin.map((n) => `${n}: hết thời gian chờ mở khóa — đã mở khóa bảo hiểm, giao dịch / bày bán được`)];
       delete h.kbhMoTin; ket.tui = tuiCua(h); ghi = true;
     } else if (h.kbhMoTin) { delete h.kbhMoTin; ghi = true; }
     // phần thưởng đang chờ nhận (anh 03/11 — "nhân vật đủ điều kiện nhận thưởng nhưng họ quên thì làm sao nhắc", chọn kiểu chấm đỏ có số): loại thưởng
@@ -566,16 +536,6 @@ function nhip(res, tk, b, trang) {
     if ((h.lvl || 1) > lv0) NK.ghi("cap", tk.ten, h.name, `Lên cấp ${h.lvl}`);
   }
   if (ghi) D.ghiTk(tk);
-  // Móc báo đòn lên NPC nhân vật mẫu (may-chu/npc-choi.js nhanBaoDon — Huy duyệt 25/11/2026): xử lý TRƯỚC khi
-  // gửi TG.nhip để ben / VT_NV còn là nhịp TRƯỚC (xét mp% / sống-chết / vị trí từ hiện diện máy chủ giữ).
-  // b.npcHit = [[seq, chiêu, x, y, t], ...] — chỉ sự kiện, KHÔNG số sát thương; danh tính lấy từ phiên.
-  // Đòn đánh trả của bot (nếu có) gửi kèm nhịp này trong ket.npcDanh. Lỗi móc không làm hỏng nhịp.
-  try {
-    const NPCM = () => { try { return require("./npc-choi"); } catch { return null; } };
-    const npc = NPCM();
-    if (Array.isArray(b.npcHit) && b.npcHit.length && npc && h) npc.nhanBaoDon(tk, h, o, b.npcHit); // h đã có nghĩa là ô o hợp lệ (o = 0 vẫn đúng — không kiểm o truthy)
-    if (npc) { const dd = npc.layDanhCho(tk.ten); if (dd.length) ket.npcDanh = dd; }
-  } catch (e) { console.error("Nhịp npcHit:", e.message); }
   // ghim của quản trị ở khung chat (may-chu/quan-tri.js ghim — anh 03/11): b.gh = mã ghim trình duyệt đang có; khác mã hiện tại thì gửi { id, t? }
   const G = QT.ghimNay(), gh = b.gh != null && +b.gh !== G.id ? { gh: G } : {};
   // bang hội (anh 14/11 — may-chu/bang-hoi.js nhip, tra O(1)): bhMinh (bang của nhân vật này) | null, bhMoi (lời mời vào bang đang chờ) | null, bhCc (công cáo ghim — chỉ khi
@@ -590,10 +550,10 @@ function nhip(res, tk, b, trang) {
 // hệ / phái / điểm gốc + điểm cộng (trình duyệt tính yêu cầu đủ / thiếu, dòng ẩn — như Soi đồ của quản trị, quan-tri.js soi); không túi / rương
 function xemDo(tk, b) {
   const bao = (t) => { throw Object.assign(new Error(t), { code: 400 }); };
-  const toi = TG.dangChoi(tk.ten); if (!toi) bao("Chưa vào game. Vào game rồi hãy xem.");
+  const toi = TG.dangChoi(tk.ten); if (!toi) bao("Chưa vào game");
   const ten = String(b.ten || "").trim().slice(0, 40), ai = ten ? TG.timTen(ten) : null, o = ai && TG.dangChoi(ai);
-  if (!o || ai === tk.ten || o.zone !== toi.zone || !o.chung !== !toi.chung || !KB.cungBan(ai, tk.ten, toi.zone)) bao(`Không thấy ${ten || "người chơi này"} ở gần. Lại gần rồi hãy xem.`); // khu vực bang: chỉ cùng bản (đợt 4)
-  const tk2 = D.docTk(ai), h = tk2 && tk2.nv.find((x) => x && x.name === ten); if (!h) bao(`Không thấy ${ten} ở gần. Lại gần rồi hãy xem.`);
+  if (!o || ai === tk.ten || o.zone !== toi.zone || !o.chung !== !toi.chung || !KB.cungBan(ai, tk.ten, toi.zone)) bao(`Không thấy ${ten || "người chơi này"} ở gần`); // khu vực bang: chỉ cùng bản (đợt 4)
+  const tk2 = D.docTk(ai), h = tk2 && tk2.nv.find((x) => x && x.name === ten); if (!h) bao(`Không thấy ${ten} ở gần`);
   // anh 17/11 (khung xem người khác mẫu B — thẻ Thuộc tính): chân dung, hạng cấp cả máy chủ (xep-hang.js), bang + chức như nhãn trên đầu (bang-hoi.js nhanCua — danh hiệu
   // riêng / chung thay chữ chức, ẩn sỹ); lỗi tra bang không làm hỏng việc xem
   const o2 = tk2.nv.indexOf(h); let bang = null;
@@ -604,7 +564,7 @@ function xemDo(tk, b) {
 }
 
 function xoaNv(res, tk, o) {
-  if (!tk.nv[o]) return loi(res, 404, "Ô này trống. Không có nhân vật nào cả.");
+  if (!tk.nv[o]) return loi(res, 404, "Ô này không có nhân vật");
   // bang hội (anh 14/11 — THIET-KE-BANG-HOI.md 1.5): bang chủ phải chuyển vị trước (chặn xóa); thành viên khác rời bang, bỏ đơn / lời mời / thời gian chờ của ô này
   const bhLoi = BH.xoaNv(tk.ten, o, tk.nv[o].name); if (bhLoi) return loi(res, 409, bhLoi);
   NK.ghi("nv", tk.ten, tk.nv[o].name, `Xóa nhân vật cấp ${tk.nv[o].lvl || 1}`);
@@ -614,61 +574,20 @@ function xoaNv(res, tk, o) {
 
 // p = đường dẫn đã giải mã (/api/…). Đọc hết dữ liệu gửi lên TRƯỚC khi đọc tài khoản: từ lúc đọc tới lúc ghi file tài khoản không
 // có await nào, nên 2 yêu cầu cùng tài khoản không ghi đè lên nhau.
-// ---------- API điều khiển bot train bằng khóa bí mật ----------
-// Khóa đọc từ biến môi trường VL_BOT_DIEU_KHIEN_KEY (đặt trên Railway — xem
-// HUONG-DAN-DAT-KHOA-RAILWAY.md). KHÔNG có trong code, không in ra log, không
-// trả về trong response. Chưa đặt khóa (hoặc khóa < 16 ký tự) thì API TẮT hẳn:
-// mọi lệnh đều 403. So sánh bằng SHA-256 + timingSafeEqual (không rò rỉ độ dài
-// / thời gian). Mọi lần gọi (đúng + sai) đều ghi nhật ký kiểm tra bền.
-function khoaBotDung(req, body) {
-  const khoa = CO.doc("VL_BOT_DIEU_KHIEN_KEY") || "";
-  if (khoa.length < 16) return false;
-  let got = "";
-  const au = req.headers && req.headers.authorization;
-  if (typeof au === "string") { const m = /^bearer\s+(.+)$/i.exec(au.trim()); if (m) got = m[1].trim(); }
-  if (!got && body && typeof body.khoa === "string") got = body.khoa;
-  if (!got) return false;
-  const a = crypto.createHash("sha256").update(got).digest();
-  const b = crypto.createHash("sha256").update(khoa).digest();
-  return crypto.timingSafeEqual(a, b);
-}
-function botDieuKhien(req, res, body) {
-  const ip = diaChi(req);
-  const NPC = require("./npc-choi");
-  if (!khoaBotDung(req, body)) {
-    try { NPC.ghiKiemTra({ lenh: "tu-choi", nguon: "bot-api@" + ip, viec: String((body && body.viec) || "xem") }); } catch {}
-    try { NK.ghi("sai-mk", null, null, `API điều khiển bot: khóa không đúng từ ${ip}`); } catch {}
-    return loi(res, 403, "Khóa điều khiển bot không đúng, hoặc API chưa bật khóa. Đừng gọi bậy.");
-  }
-  try {
-    return guiJson(res, 200, NPC.dieuKhien(body, ip));
-  } catch (e) {
-    const so = Number.isInteger(e.code) && e.code >= 400 && e.code < 600;
-    return loi(res, so ? e.code : 500, so ? e.message : "Lỗi máy chủ: " + e.message);
-  }
-}
-
 async function xuLyApi(req, res, p) {
   try {
     const m = req.method, body = m === "POST" || m === "PUT" ? await docBody(req) : {};
     if (p === "/api/dang-nhap" && m === "POST") return dangNhap(req, res, body);
-    // API điều khiển bot train bằng khóa bí mật (Huy 09:28 03/12/2026 — để Muse
-    // điều khiển khi Huy lệnh, không cần Huy tự bấm): KHÔNG phiên, KHÔNG tài
-    // khoản — chỉ khóa trong biến môi trường VL_BOT_DIEU_KHIEN_KEY. Đặt TRƯỚC
-    // cổng phiên bên dưới: phiên người chơi thường KHÔNG BAO GIỜ qua được.
-    if (p === "/api/bot-dieu-khien" && m === "POST") return botDieuKhien(req, res, body);
     const tk = tkPhien(req);
     if (p === "/api/anh-cho" && m === "GET") return guiJson(res, 200, { anh: anhCho() });
     // công khai (màn đăng nhập): KHÔNG kèm bảng luật (lượt 61 — bản sao đọc số cân bằng qua đây); luật gửi lúc đăng nhập / /api/toi (thongTin sv)
     if (p === "/api/trang-thai" && m === "GET") { if (tk) online.set(tk.ten, Date.now()); return guiJson(res, 200, { online: soOnline(), sv: { server: SV.server, name: SV.name }, baoTri: BT.tomTat(), ...(DY.bat() ? { duyet: 1 } : {}) }); } // duyet: màn đăng nhập báo máy chủ chỉ cho người được duyệt
     // lịch hoạt động công khai (không có gì của người chơi): khung Hướng dẫn hoạt động lúc chưa vào game, lệnh khởi động lại máy chủ kiểm tra
     if (p === "/api/lich-hd" && m === "GET") return guiJson(res, 200, LHD.chung());
-    // lô log lỗi client (PA-6 chặng 1): công khai — lỗi tải kho xảy ra trước cả đăng nhập; không kèm tài khoản
-    if (p === "/api/nhat-ky-loi" && m === "POST") return guiJson(res, 200, { ok: 1, n: ghiLoClient(body) });
     // ủng hộ duy trì máy chủ (anh 13/11 — khung 4 bước ở trang chủ / Esc → Ủng hộ tác giả): "Đã ủng hộ" -> danh sách chờ quản trị duyệt (may-chu/ung-ho.js dangKy);
     // công khai — chưa đăng nhập (trang chủ) cũng gửi được
     if (p === "/api/ung-ho-dk" && m === "POST") return guiJson(res, 200, require("./ung-ho").dangKy(body, tk && tk.ten, diaChi(req)));
-    if (!tk) { const mat = matPhien(req); return mat ? loi(res, 401, mat.msg, mat.ma) : loi(res, 401, "Chưa đăng nhập, hoặc tài khoản vừa đăng nhập ở nơi khác. Đăng nhập lại đi.", "het-phien"); }
+    if (!tk) { const mat = matPhien(req); return mat ? loi(res, 401, mat.msg, mat.ma) : loi(res, 401, "Chưa đăng nhập, hoặc tài khoản vừa đăng nhập ở nơi khác", "het-phien"); }
     // bảo trì (may-chu/bao-tri.js — anh 31/10 khuya): tài khoản thường đang mở game -> rời game, trình duyệt về màn đăng nhập kèm câu báo
     if (!tk.admin && BT.con()) {
       if (trongGame.delete(tk.ten)) { TG.roi(tk.ten); NK.ghi("roi", tk.ten, null, "Rời game — máy chủ bảo trì"); }
@@ -699,9 +618,8 @@ async function xuLyApi(req, res, p) {
     if (chBM) return loi(res, 403, chBM.msg, chBM.ma);
     // đứng gần NPC (may-chu/npc-gan.js — anh 13/11 công cụ gọi Dã Tẩu / Nhiếp Thí Trần / Hắc Bạch Sứ Giả từ bãi train): sai bản đồ / xa -> ném 400 ma "xa-npc"
     // (đã ghi cờ); cửa hàng, rương chứa đồ, Trợ Thủ ở thành, Tự làm kẹt: chỉ ghi
-    await NG.chan(tk, p, m, body); // npc-gan.js chan async (chờ nhịp khi sai bản đồ — soát 30/11)
+    NG.chan(tk, p, m, body);
     if (p === "/api/toi" && m === "GET") return guiJson(res, 200, thongTin(tk));
-    if (p === "/api/co" && m === "GET") return guiJson(res, 200, CO.choClient({ tenMay: PACK.name })); // PA-5: cờ tính năng VL_* (nhạy cảm chỉ báo đã đặt)
     if (p === "/api/nhip" && m === "POST") return nhip(res, tk, body, trang);
     if (p === "/api/chat" && m === "POST") return guiJson(res, 200, TG.chat(tk, body));
     // tổ đội (may-chu/to-doi.js): { o, viec, ten?, id? } -> { doi, msg }
@@ -750,7 +668,7 @@ async function xuLyApi(req, res, p) {
       res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-cache", ETag: r.v }); return res.end(r.json);
     }
     if (p === "/api/do" && m === "POST") {
-      if (body.act === "xep" && GD.co(tk.ten) === 2) return loi(res, 400, "Đang giao dịch thì đừng sắp xếp. Xong giao dịch rồi hãy làm."); // Sắp xếp (anh 06/11): món đang đặt ở khung giao dịch giữ theo mã + ô
+      if (body.act === "xep" && GD.co(tk.ten) === 2) return loi(res, 400, "Đang giao dịch, không thể sắp xếp"); // Sắp xếp (anh 06/11): món đang đặt ở khung giao dịch giữ theo mã + ô
       const h = oCua(tk, body), r = DO.lam(h, body, tk.ten + "|" + (body.o | 0), tk);
       DO.chuan(h); D.ghiTk(tk);
       if (r && r.msg && HD_DO[body.act]) NK.hd(HD_DO[body.act], r.msg); // sổ hoạt động từng tài khoản (anh 11/11 "mua gì, nhặt gì, lấy gì") // tính lại kiểu dáng theo đồ mặc
@@ -764,7 +682,7 @@ async function xuLyApi(req, res, p) {
       if (r.huy) NK.ghi("huy", tk.ten, h.name,`Hủy ${r.huy.map((it) => `${it.n > 1 ? it.n + " " : ""}${DO.tenMon(it).trim()}${(it.d || []).length ? ` (${it.d.length} dòng)` : ""}${it.kbh ? " (khóa)" : ""}`).join(", ")}`, { mon: r.huy.map(NK.mon) });
       return guiJson(res, 200, { msg: r.msg, nv: nvCua(h), tui: tuiCua(h), ...(r.vut ? { vut: r.vut } : {}), ...(r.chon ? { chon: r.chon } : {}),
         ...(r.hoiSo ? { hoiSo: r.hoiSo, con: r.con } : {}), ...(r.hoiPq ? { hoiPq: r.hoiPq } : {}), ...(r.hieuUng ? { hieuUng: r.hieuUng } : {}), ...(r.moRuong ? { moRuong: r.moRuong } : {}), ...(r.tuMau !== undefined ? { tuMau: r.tuMau } : {}), ...(r.vdBao ? { vdBao: r.vdBao } : {}), ...(r.doiGioi ? { doiGioi: r.doiGioi } : {}), ...(r.gioiXong ? { gioiXong: 1, gioiMoi: r.gioiMoi } : {}), ...(r.kn ? { kn: knCua(h) } : {}), ...(r.xoaMk ? { xoaMk: r.xoaMk } : {}),
-        ...(r.tkDoi ? { tkDoi: r.tkDoi } : {}), ...(r.tkHoi ? { tkHoi: r.tkHoi } : {}), ...(r.banXu !== undefined ? { banXu: r.banXu } : {}), ...(r.di ? { di: r.di } : {}), ...(r.diChon ? { diChon: r.diChon } : {}), buff: DO.buffCon(h, tk.ten + "|" + (body.o | 0)) }); // tkDoi / tkHoi: món Tống Kim (Chiến cổ / Lệnh Bài, Càn Khôn — trình duyệt áp); di: Phong Lăng Truyền Tống Lệnh -> bờ Bắc (anh 16/11 — Báo Đáp Ân Sư, trình duyệt diPld); diChon: Thần Hành Phù -> chọn thành rồi tới (anh 28/11)
+        ...(r.tkDoi ? { tkDoi: r.tkDoi } : {}), ...(r.tkHoi ? { tkHoi: r.tkHoi } : {}), ...(r.banXu ? { banXu: r.banXu } : {}), ...(r.di ? { di: r.di } : {}), buff: DO.buffCon(h, tk.ten + "|" + (body.o | 0)) }); // tkDoi / tkHoi: món Tống Kim (Chiến cổ / Lệnh Bài, Càn Khôn — trình duyệt áp); di: Phong Lăng Truyền Tống Lệnh -> bờ Bắc (anh 16/11 — Báo Đáp Ân Sư, trình duyệt diPld)
     }
     // Dã Tẩu (may-chu/da-tau.js): { o, viec, … } -> { say: { text, opts } | talk: [câu] | giao: { tieuDe, loi } | thuong: { text, ds }, tin: [câu] }; viec "den"
     // (Đưa ta đến nơi làm nhiệm vụ — anh 11/11) -> { di | hoiPhu | canh | tin }: khóa "tài khoản|ô" để đọc bãi đang đứng (do.js BAI_NAY, nhịp ghi)
@@ -772,11 +690,6 @@ async function xuLyApi(req, res, p) {
       const h = oCua(tk, body), r = DTau.lam(h, body, tk.ten + "|" + (body.o | 0)); DO.chuan(h); D.ghiTk(tk);
       if (!HD_XEM.has(body.viec)) ghiHd("Dã Tẩu", tk.ten, h.name, r.tin || []);
       return guiJson(res, 200, { ...r, nv: nvCua(h), tui: tuiCua(h) });
-    }
-    // Chuyển sinh đã gỡ (Huy lệnh 13/12/2026): route cũ chỉ báo đã gỡ để client cũ không vỡ
-    if (p === "/api/chuyen-sinh" && m === "POST") {
-      const h = oCua(tk, body); DO.chuan(h); D.ghiTk(tk);
-      return guiJson(res, 200, { talk: ["Chuyển sinh đã gỡ. Nhân vật giữ cấp 200 bình thường, không còn vòng dưới chân."], nv: nvCua(h), tui: tuiCua(h) });
     }
     // Online nhận thưởng (may-chu/online.js — anh 31/10 khuya): { o, viec: "mo" | "xem" | "nhan" } -> { say | talk, tin }
     if (p === "/api/thuong-online" && m === "POST") {
@@ -803,7 +716,7 @@ async function xuLyApi(req, res, p) {
     }
     // nhiệm vụ Võ Lâm Minh Chủ (chỉ tài khoản quản trị — thử): { o, viec: "xem" | "dat" (giet?: số con, xong?: bỏ dấu đã xong hôm nay) }
     if (p === "/api/minh-chu-qt" && m === "POST") {
-      if (!tk.admin) return loi(res, 403, "Chỉ tài khoản quản trị mới được vào.");
+      if (!tk.admin) return loi(res, 403, "Chỉ tài khoản quản trị");
       const h = oCua(tk, body), r = MC.quanTri(h, body); D.ghiTk(tk);
       return guiJson(res, 200, { ...r, nv: nvCua(h) });
     }
@@ -814,7 +727,7 @@ async function xuLyApi(req, res, p) {
     }
     // Rương Thần Bí (chỉ tài khoản quản trị — thử): { viec: "ra" (so?, tai?: [[bãi, x, y]]) | "huy" | "xem" }
     if (p === "/api/ruong-tb-qt" && m === "POST") {
-      if (!tk.admin) return loi(res, 403, "Chỉ tài khoản quản trị mới được vào.");
+      if (!tk.admin) return loi(res, 403, "Chỉ tài khoản quản trị");
       return guiJson(res, 200, RTB.quanTri(body));
     }
     // Phú Quý Cẩm Hạp — Thần Tài (may-chu/phu-quy.js — anh 03/11): { o, viec, n? } -> { say | talk | tin } + nhân vật / túi
@@ -824,7 +737,7 @@ async function xuLyApi(req, res, p) {
     }
     // Phú Quý Cẩm Hạp (chỉ tài khoản quản trị — thử): { viec: "xem" | "quay" (so?, dot?) | "lech" (phut — máy thử) }
     if (p === "/api/phu-quy-qt" && m === "POST") {
-      if (!tk.admin) return loi(res, 403, "Chỉ tài khoản quản trị mới được vào.");
+      if (!tk.admin) return loi(res, 403, "Chỉ tài khoản quản trị");
       return guiJson(res, 200, PQ.quanTri(body));
     }
     // Bầu Cua — Chủ sòng bạc (may-chu/bau-cua.js — anh 10/11): { o, viec: "mo" | "luat" | "xem" | "dat" (cua 0–5, n vạn) } -> { say | talk | bc (bàn
@@ -836,7 +749,7 @@ async function xuLyApi(req, res, p) {
     }
     // Bầu Cua (chỉ tài khoản quản trị — thử): { viec: "xem" | "lech" (phut) | "ep" (kq) — 2 việc sau chỉ máy thử VL_BC_THU=1 }
     if (p === "/api/bau-cua-qt" && m === "POST") {
-      if (!tk.admin) return loi(res, 403, "Chỉ tài khoản quản trị mới được vào.");
+      if (!tk.admin) return loi(res, 403, "Chỉ tài khoản quản trị");
       return guiJson(res, 200, BC.quanTri(body));
     }
     if (p === "/api/phuc-duyen" && m === "POST") {
@@ -847,7 +760,7 @@ async function xuLyApi(req, res, p) {
     // /api/vuot-ai + dev (trạng thái)
     // boss thế giới (chỉ tài khoản quản trị — thử): { viec: "goi" (tpl?, tai?: { bai, x, y, X, Y }, mau?) | "huy" | "xem" } -> { b, … }
     if (p === "/api/boss-tg" && m === "POST") {
-      if (!tk.admin) return loi(res, 403, "Chỉ tài khoản quản trị mới được vào.");
+      if (!tk.admin) return loi(res, 403, "Chỉ tài khoản quản trị");
       return guiJson(res, 200, BTG.quanTri(body));
     }
     // Phong Hỏa Liên Thành — Vệ binh thành môn Biện Kinh (may-chu/phong-hoa.js — anh 04/11): { o, viec: "mo" | "vao" } -> { l (lịch), daNop, vao?: { zone,
@@ -866,7 +779,7 @@ async function xuLyApi(req, res, p) {
     // Lôi Đài — trận thử với bot (chỉ tài khoản quản trị như /api/tong-kim-qt; khóa an toàn cấp 2: bao-mat.js QT_RE "-qt" — THIET-KE-LOI-DAI.md §6, anh 16/11):
     // { o, viec: "mo" (che, ben, doiThu, dongDoi, cap, chuanBi, thiDau) | "huy" } -> { vao?: { zone, at }, msg } + nhân vật (không phí — nhân vật không đổi, không ghi tệp)
     if (p === "/api/loi-dai-qt" && m === "POST") {
-      if (!tk.admin) return loi(res, 403, "Chỉ tài khoản quản trị mới được vào.");
+      if (!tk.admin) return loi(res, 403, "Chỉ tài khoản quản trị");
       const h = oCua(tk, body); return guiJson(res, 200, { ...LD.thu(h, body, tk.ten), nv: nvCua(h) });
     }
     // Tỉ thí (anh 17/11 — may-chu/ti-thi.js lam): { o, viec: gui (ten, cau) | nhan (id) | tuChoi (id) | vao | luat } -> { msg, vao?, ttGui?, tiThi? } + nhân vật. Nhận lời = vào sân lôi
@@ -896,7 +809,7 @@ async function xuLyApi(req, res, p) {
     }
     // đua ngựa — lượt thử của công cụ thử (chỉ quản trị; khóa an toàn cấp 2: bao-mat.js QT_RE "-qt"): { o, viec, … } -> { vao?, msg?, s? } + nhân vật (không đổi nhân vật)
     if (p === "/api/dua-ngua-qt" && m === "POST") {
-      if (!tk.admin) return loi(res, 403, "Chỉ tài khoản quản trị mới được vào.");
+      if (!tk.admin) return loi(res, 403, "Chỉ tài khoản quản trị");
       const h = oCua(tk, body); return guiJson(res, 200, { ...DN.thu(h, body, tk.ten), nv: nvCua(h) });
     }
     // Tống Kim — Mộ binh quan / Quân Nhu quan Biện Kinh (may-chu/tong-kim.js lam — anh 06/11): { o, viec: "mo" | "phe" (x 0 Tống / 1 Kim) | "vao" | "luat" |
@@ -907,16 +820,16 @@ async function xuLyApi(req, res, p) {
     }
     // Phong Hỏa Liên Thành (chỉ tài khoản quản trị — thử): { viec: "mo" (baoDanh?, danh?, chuSoai? phút) | "huy" | "ket" (thang) | "xem" }
     if (p === "/api/phong-hoa-qt" && m === "POST") {
-      if (!tk.admin) return loi(res, 403, "Chỉ tài khoản quản trị mới được vào.");
+      if (!tk.admin) return loi(res, 403, "Chỉ tài khoản quản trị");
       return guiJson(res, 200, PHO.quanTri(body));
     }
     // Săn Nhím Béo Phì (chỉ tài khoản quản trị — thử): { viec: "mo" (tai?: [[bãi, x, y]], mau?, ngay?, phut?) | "huy" | "xem" } -> { s, … }
     if (p === "/api/san-nhim" && m === "POST") {
-      if (!tk.admin) return loi(res, 403, "Chỉ tài khoản quản trị mới được vào.");
+      if (!tk.admin) return loi(res, 403, "Chỉ tài khoản quản trị");
       return guiJson(res, 200, SN.quanTri(body));
     }
     if (p === "/api/quan-tri/hoat-dong" && m === "POST") {
-      if (!tk.admin) return loi(res, 403, "Chỉ tài khoản quản trị mới được vào.");
+      if (!tk.admin) return loi(res, 403, "Chỉ tài khoản quản trị");
       const h = oCua(tk, body), r = body.hd === "dt" ? DTau.dev(h, body) : body.hd === "st" ? SAT.dev(h, body) : body.hd === "va" ? VAI.dev(h, body) : body.hd === "vd" ? VDE.dev(h, body, tk) : body.hd === "onl" ? ONL.dev(h, tk.ten + "|" + (body.o | 0), body) : body.hd === "pd" ? PD.dev(h, tk.ten + "|" + (body.o | 0), body) : body.hd === "cap" ? TCAP.dev(h, body) : PLD.dev(h, body);
       DO.chuan(h); D.ghiTk(tk);
       return guiJson(res, 200, { ...r, nv: nvCua(h), tui: tuiCua(h) });
@@ -939,11 +852,6 @@ async function xuLyApi(req, res, p) {
     if (p === "/api/tay-tuy" && m === "POST") {
       const h = oCua(tk, body), r = TTY.lam(h, body); D.ghiTk(tk);
       return guiJson(res, 200, { ...r, nv: nvCua(h), tui: tuiCua(h) });
-    }
-    // Vòng dưới chân đã gỡ (Huy lệnh 13/12/2026): route cũ chỉ báo đã gỡ để client cũ không vỡ
-    if (p === "/api/vong-chan" && m === "POST") {
-      const h = oCua(tk, body); DO.chuan(h); D.ghiTk(tk);
-      return guiJson(res, 200, { say: { text: "Vòng sáng dưới chân đã gỡ khỏi game.", opts: [["Rời khỏi", null]] }, nv: nvCua(h) });
     }
     // Viêm Đế Bảo Tàng (may-chu/viem-de.js): { o, viec, n? } -> { say | talk | tin, di? } + nhân vật / túi
     if (p === "/api/viem-de" && m === "POST") {
@@ -971,31 +879,29 @@ async function xuLyApi(req, res, p) {
       return guiJson(res, 200, { ...r, kn: knCua(h), luyen: DO.luyenCua(h), tui: tuiCua(h), nv: nvCua(h) });
     }
     if (p === "/api/ma-qua" && m === "POST") {
-      const h = oCua(tk, body), r = MQ.nhap(tk, h, body.ma, body.he); D.ghiTk(tk);
+      const h = oCua(tk, body), r = MQ.nhap(tk, h, body.ma); D.ghiTk(tk);
       return guiJson(res, 200, { ...r, nv: nvCua(h), tui: tuiCua(h) });
     }
     if (p === "/api/quan-tri/uy-thac" && m === "POST") {
-      if (!tk.admin) return loi(res, 403, "Chỉ tài khoản quản trị mới được vào.");
+      if (!tk.admin) return loi(res, 403, "Chỉ tài khoản quản trị");
       const h = oCua(tk, body), r = DO.thuUyThac(h, body); D.ghiTk(tk);
       return guiJson(res, 200, { uyThac: r.kq ? (({ bao, ...k }) => k)(r.kq) : null, trangThai: r.trangThai, nv: nvCua(h), tui: tuiCua(h) });
     }
     if (p === "/api/quan-tri/nv" && m === "POST") {
-      if (!tk.admin) return loi(res, 403, "Chỉ tài khoản quản trị mới được vào.");
+      if (!tk.admin) return loi(res, 403, "Chỉ tài khoản quản trị");
       const h = oCua(tk, body), tao = DO.ghiDev(h, body.hero) || []; D.ghiTk(tk);
       // nguồn gốc món (anh 18/11 tối): trang bị công cụ thử tạo / sửa dòng -> nhật ký quản trị (kèm món — F10 trỏ vào xem đủ dòng)
       if (tao.length) NK.ghi("qt", tk.ten, h.name, `Công cụ thử tạo / sửa ${tao.length} trang bị: ${tao.slice(0, 8).map((o) => `${DO.tenMon(o).trim()} [${(o.d || []).map((l) => l.join("=")).join(", ")}]`).join("; ")}`, { mon: tao.slice(0, 8).map(NK.mon) });
       return guiJson(res, 200, { nv: nvCua(h), tui: tuiCua(h), ...(body.hero && body.hero.skLuyen ? { luyen: DO.luyenCua(h) } : {}) }); // skLuyen: công cụ thử đặt cấp chiêu luyện (anh 17/11)
     }
-    // Tống Kim bãi thử (chỉ tài khoản quản trị — may-chu/tong-kim.js): { viec: "mo" (bai, trai, tri?, cap?, hs?) | "huy" | "xem" | "phe" (phe) |
-    // "tri" (tri) | "hs" (hs — hệ số sát thương PK) } -> { ok?, s }; trận theo lịch (thử nhanh — anh 06/11): "moTran" (baoDanh, danh, soai1,
-    // soai2 — phút, số lẻ được; vaoMuon?, thienTu?) | "ketTran" | "huyTran" -> { ok, l (lịch), s? }
-    if (p === "/api/tong-kim-qt" && m === "POST") { if (!tk.admin) return loi(res, 403, "Chỉ tài khoản quản trị mới được vào."); return guiJson(res, 200, TKM.quanTri(body, tk)); }
-    // Bảng chỉ huy tổ đội Tống Kim (chi-huy-tk.js — Huy 22:09/22:21 27/11/2026): chỉ test1/test2 (cổng như camera/ẩn thân, KHÔNG phải tk.admin để test2 điều khiển được)
-    if (p === "/api/chi-huy-tk" && m === "POST") { const CH = require("./chi-huy-tk"); if (!CH.DUOC.has(tk.ten)) return loi(res, 403, "Chỉ test1/test2 mới điều khiển tổ đội Tống Kim được."); return guiJson(res, 200, CH.lam(tk, body)); }
+    // Tống Kim bãi thử (chỉ tài khoản quản trị — may-chu/tong-kim.js): { viec: "mo" (bai, trai, soBot?, tri?, cap?, hs?) | "huy" | "xem" | "phe" (phe) |
+    // "soBot" (soBot) | "tri" (tri) | "hs" (hs — hệ số sát thương PK) } -> { ok?, s }; trận theo lịch (thử nhanh — anh 06/11): "moTran" (baoDanh, danh, soai1,
+    // soai2 — phút, số lẻ được; vaoMuon?, soBot?, thienTu?) | "ketTran" | "huyTran" -> { ok, l (lịch), s? }
+    if (p === "/api/tong-kim-qt" && m === "POST") { if (!tk.admin) return loi(res, 403, "Chỉ tài khoản quản trị"); return guiJson(res, 200, TKM.quanTri(body, tk)); }
     // bảng quản trị (may-chu/quan-tri.js)
     const qv = QT.VIEC.exec(p);
     if (qv && m === "POST") {
-      if (!tk.admin) return loi(res, 403, "Chỉ tài khoản quản trị mới được vào.");
+      if (!tk.admin) return loi(res, 403, "Chỉ tài khoản quản trị");
       return guiJson(res, 200, QT.lam(qv[1], tk, body, {
         online: (ten) => { const at = online.get(ten) || 0; return Date.now() - at < ONLINE_MS ? at : 0; },
         roi: (ten) => { online.delete(ten); trongGame.delete(ten); },
@@ -1015,7 +921,7 @@ async function xuLyApi(req, res, p) {
       if (m === "PUT") return luuNv(res, tk, o, body);
       if (m === "DELETE") return xoaNv(res, tk, o);
     }
-    return loi(res, 404, "Không có API này. Đừng gọi bậy.");
+    return loi(res, 404, "Không có API này");
   } catch (e) {
     // mã lỗi của API là số (400, 404, 413…); lỗi hệ thống có mã chữ (ECONNRESET: người chơi ngắt kết nối giữa lúc gửi — docBody; ENOENT…) — trước
     // đem làm mã HTTP -> writeHead ném lỗi, cả máy chủ sập (VPS 31/10 16:04): giờ trả 500; đã trả lời / kết nối đã đứt thì thôi

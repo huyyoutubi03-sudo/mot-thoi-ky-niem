@@ -43,7 +43,7 @@ const BTG = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname
 // boss là võ công 90 nội / ngoại của phái nó (anh 13/11 — phái theo Skill1–4 mẫu client, bosstg.js BOSS_PHAI); boss miễn choáng. Thưởng tham gia thamGia (2) Bảo rương đồ xanh + xuTl % (3) được 1 Xu. Tin hệ
 // thống như Săn Nhím: boss bị phát hiện bởi người đánh đầu tiên, ai kích sát, người tham gia nào may mắn nhận 1 Xu
 const CF = {
-  bat: true, gio: ["12:30", "20:30"], baoTruoc: 5, song: 120, mau: 50000000, stGiay: 50000, kn: 30000000, knIt: 2000000, nguong: 1,
+  bat: true, gio: ["12:30", "20:30"], song: 120, mau: 50000000, stGiay: 50000, kn: 30000000, knIt: 2000000, nguong: 1,
   hiem: [["qk:238", 1, 20], ["qk:239", 1, 20], ["qk:240", 1, 20], ["qk:353", 1, 20], ["ms:26", 1, 5], ["ms:22", 1, 5], ["biKip", 1, 3], ["ms:23", 1, 30]],
   danhMa: 3, hang: [{ den: 1, mon: [["ms:1181", 1]], hiem: 1 }, { den: 2, mon: [["ms:71", 3]], mot: [["ms:73", 1], ["ms:125", 1]], hiem: 1 }],
   kich: { kn: 5000000, hiem: 1, ma: 1 }, nhin: 450, duoi: 600, vung: 900,
@@ -54,8 +54,6 @@ const CF = {
   vong: { r: 500, hs: 0.5, nhip: [[10, 0.5], [25, 1], [50, 2], [100, 3]] }, ...(N.CFG.bossTheGioi || {}),
 };
 const NUA = 6000; // nhiệt (sát thương gần đây của mỗi người — chọn mục tiêu) giảm một nửa sau 6 giây
-// "HH:MM" lùi p phút (mẫu của san-nhim.js — báo trước giờ bắt đầu)
-const lui = (g, p) => { const [h, m] = String(g).split(":").map(Number), x = (((h * 60 + m - p) % 1440) + 1440) % 1440; return `${String(Math.floor(x / 60)).padStart(2, "0")}:${String(x % 60).padStart(2, "0")}`; };
 // Mã bài danh mã của Kỳ Trân Các (ngựa 30 ngày): Xích Thố, Đích Lô, Tuyệt Ảnh, Ô Vân Đạp Tuyết, Chiếu Dạ Ngọc Sư Tử
 const DANH_MA = ["ms:2328", "ms:2329", "ms:2330", "ms:2331", "ms:2332"];
 const XONG_GIU = 15000, THUONG_GIU = 30 * 60000; // boss vừa chết / rời: báo 15 giây; thưởng chờ tối đa 30 phút
@@ -97,7 +95,6 @@ function ungVien(B, t) {
   const ds = [];
   for (const p of TG().dsDangChoi()) {
     if (p.zone !== B.bai || !(p.hp > 0)) continue;
-    if (TG().an(p.tk)) continue; // tàng hình: boss không nhắm / đuổi người đang ẩn
     const d = Math.hypot(p.x - B.x, p.y - B.y), x = B.dmg.get(p.tk);
     if (d > CF.vung) continue;
     if (B.sk && !x) continue; // siêu boss (anh 18/11): chỉ đuổi / đánh người đã đánh nó — người đứng xem, treo máy, bày sạp không bị gì
@@ -122,7 +119,7 @@ const tron = (L) => { const a = L.slice(); for (let i = a.length - 1; i > 0; i--
 // gọi boss: opt.so (số boss — mặc định CF.so mỗi khung giờ), opt.tpl (mẫu), opt.tai { bai, x, y, X, Y } (quản trị gọi 1 boss ở chỗ mình — thử), opt.mau.
 // Nhiều boss: mỗi con 1 chỗ khác nhau (xoay vòng qua các bản đồ — Ba Lăng / Biện Kinh — rồi bốc chỗ chưa dùng), mẫu khác nhau nếu đủ
 function goi(opt = {}) {
-  if (BS.some((b) => !b.sk && !b.thuThu)) N.loi(`Đang có boss thế giới: ${BS.filter((b) => !b.sk && !b.thuThu).map((b) => b.ten).join(", ")}. Đánh xong rồi hãy gọi.`); // boss thử không chặn boss thật
+  if (BS.some((b) => !b.sk)) N.loi(`Đang có boss thế giới: ${BS.filter((b) => !b.sk).map((b) => b.ten).join(", ")}`);
   const L = Array.isArray(CF.cho) && CF.cho.length ? CF.cho : BTG.cho;
   if (!BTG.ds.length || !L.length) N.loi("Chưa dựng assets/data/boss-tg.json (node cong-cu/dung-boss-tg.mjs)");
   const n = opt.tai ? 1 : Math.max(1, Math.min(10, Math.round(+(opt.so ?? CF.so) || 1)));
@@ -137,26 +134,26 @@ function goi(opt = {}) {
   choDs.forEach((c, i) => {
     const Z = N.ZONES.get(c.bai | 0); if (!Z) return;
     const b = mauDs[i % mauDs.length];
-    moi.push({ u: t + i, tpl: b.tpl, ten: opt.thuThu ? b.ten + " (Thử)" : b.ten, he: b.he, lv: BTG.lv || 95, bai: Z.id, x: Math.round(+c.x || 0), y: Math.round(+c.y || 0), X: c.X | 0, Y: c.Y | 0,
+    moi.push({ u: t + i, tpl: b.tpl, ten: b.ten, he: b.he, lv: BTG.lv || 95, bai: Z.id, x: Math.round(+c.x || 0), y: Math.round(+c.y || 0), X: c.X | 0, Y: c.Y | 0,
       noi: opt.tai ? "" : String(c.noi || ""), mau, mauMax: mau, het: t + CF.song * 60000, dmg: new Map(), nhan: new Map(), phat: null,
-      dot: t, ...(opt.tai ? { thu: 1 } : {}), ...(opt.thuThu ? { thuThu: 1 } : {}) }); // bang hội đợt 2: dot = khung giờ (mỗi khung chỉ tính 1 lần); thu = quản trị gọi tại chỗ để thử — không tính cống hiến; thuThu = phiên thử F10 — không thưởng
+      dot: t, ...(opt.tai ? { thu: 1 } : {}) }); // bang hội đợt 2: dot = khung giờ (mỗi khung chỉ tính 1 lần); thu = quản trị gọi tại chỗ để thử — không tính cống hiến
   });
   if (!moi.length) N.loi("Không có chỗ đứng cho boss (bossTheGioi.cho)");
   BS = [...BS.filter((b) => b.sk), ...moi]; XONG = XONG.filter((b) => b.sk); doi = true; // siêu boss (anh 18/11) giữ nguyên
   // câu của client (functions_boss.lua PickBoss): "<tên> đã xuất hiện tại <bản đồ> (x,y)" — hiện giữa màn hình như thông báo quản trị; + chỗ
   // (ngoài cổng nào — người chơi chưa quen bản đồ thôn / thành)
   const cau = (b) => `${b.ten} tại ${tenBai(b.bai)} (${b.X}/${b.Y})${b.noi ? ` — ${b.noi}` : ""}`;
-  TG().thongBao(`${opt.thuThu ? "[Thử] " : ""}${moi.length > 1 ? `${moi.length} Boss Hoàng Kim xuất hiện: ${moi.map(cau).join("; ")}!` : `${moi[0].ten} xuất hiện tại ${tenBai(moi[0].bai)} (${moi[0].X}/${moi[0].Y})${moi[0].noi ? ` — ${moi[0].noi}` : ""}!`}${opt.thuThu ? " (Phiên thử — không có thưởng.)" : ""}`, true, moi.map((b) => ({ z: b.bai, x: b.x, y: b.y })));
+  TG().thongBao(moi.length > 1 ? `${moi.length} Boss Hoàng Kim đã xuất hiện: ${moi.map(cau).join("; ")}!` : `${moi[0].ten} đã xuất hiện tại ${tenBai(moi[0].bai)} (${moi[0].X}/${moi[0].Y})${moi[0].noi ? ` — ${moi[0].noi}` : ""}!`, true);
   return trangThai("");
 }
 // gọi siêu boss (anh 18/11): opt.tai { bai, x, y, X, Y } (quản trị gọi ở chỗ mình — thử), opt.song (giây — thử), opt.mau, opt.mauNguoi (thử)
-function goiSk() { N.loi("Không có trong bản này. Đừng bấm nữa."); 
+function goiSk() { N.loi("Không có trong bản này"); 
 }
 // boss b rời đi khi hết giờ / quản trị hủy (không thưởng)
 function roi(b, huy) {
   const i = BS.indexOf(b); if (i < 0) return null;
   BS.splice(i, 1); b.ket = "roi"; b.luc = Date.now(); XONG.push(b); doi = true;
-  TG().thongBao(huy ? `${b.ten} bị gọi về rồi.` : `${b.ten} rời khỏi ${tenBai(b.bai)} rồi.`);
+  TG().thongBao(huy ? `${b.ten} đã bị gọi về.` : `${b.ten} đã rời khỏi ${tenBai(b.bai)}.`);
   return true;
 }
 // sách võ công 90 của Kỳ Trân Các (mọi phái — như bảng rơi client: quyển nào cũng được, người chơi đổi / giao dịch)
@@ -192,7 +189,7 @@ function ghiVang(ten, tenNv, r, tenBoss) {
     if ((r.tg | 0) > 0) DO.choRuongXanh(h, r.tg | 0);
     if ((r.xu | 0) > 0) h.xu = (h.xu | 0) + (r.xu | 0);
     const goi = [r.mon || [], (r.kich && r.kich.mon) || []].flatMap((L) => { const ra = []; for (let i = 0; i < L.length; i += 20) ra.push(L.slice(i, i + 20).map((m) => ({ k: m.k, n: m.n }))); return ra; });
-    if (goi.length) h.quaCho = [...(Array.isArray(h.quaCho) ? h.quaCho : []), ...goi.map((mon) => ({ mon, luc: Date.now(), he: 1, loi: `${r.sk ? "Siêu boss" : "Boss Hoàng Kim"}${tenBoss ? ` ${tenBoss}` : ""}: phần thưởng lúc ngươi vắng mặt` }))]; // he: quà hệ thống (không phải quản trị gửi — khung báo khác)
+    if (goi.length) h.quaCho = [...(Array.isArray(h.quaCho) ? h.quaCho : []), ...goi.map((mon) => ({ mon, luc: Date.now(), he: 1, loi: `${r.sk ? "Siêu boss" : "Boss Hoàng Kim"}${tenBoss ? ` ${tenBoss}` : ""}: phần thưởng lúc đại hiệp vắng mặt` }))]; // he: quà hệ thống (không phải quản trị gửi — khung báo khác)
     DL.ghiTk(acc);
     if (goi.length) { r.monGhi = r.mon || []; r.mon = []; if (r.kich) r.kich = { ...r.kich, monGhi: r.kich.mon || [], mon: [] }; }
     return 1;
@@ -218,7 +215,6 @@ function chet(b, keKich) {
   if (b.sk) return thuongSk(b, keKich, false); // siêu boss (anh 18/11)
   const i = BS.indexOf(b); if (i >= 0) BS.splice(i, 1);
   b.mau = 0; b.ket = "chet"; b.luc = Date.now(); XONG.push(b); doi = true;
-  if (b.thuThu) { TG().thongBao(`[Thử] ${b.ten} bị tiêu diệt (phiên thử — không có thưởng).`, true); return; } // phiên thử: không xếp hạng, không thưởng, không dấu chuyển sinh
   const xep = [...b.dmg.entries()].sort((a, c) => c[1].d - a[1].d), tong = xep.reduce((s, [, x]) => s + x.d, 0) || 1, luc = Date.now();
   // % sát thương để hiện (1 số lẻ): chưa đủ ngưỡng thì làm tròn xuống — 0,97 % không hiện thành "1 %" cạnh câu "chưa đủ 1 %" (rà soát 11/11)
   const hien = (d) => { const p = (d * 100) / tong; return p < CF.nguong ? Math.floor(p * 10) / 10 : Math.round(p * 10) / 10; };
@@ -246,7 +242,7 @@ function chet(b, keKich) {
   for (const p of TG().dsDangChoi()) if (p.zone === b.bai && !b.dmg.has(p.tk)) day(p.tk, { hang: 0, pct: 0, tenNv: p.name, kn: 0, mon: [], chiXem: 1 });
   // tin hệ thống như Săn Nhím (anh 13/11 lượt 86 "thông báo tương tự nhím béo phì"): ai phát hiện (đánh đầu tiên), ai kích sát, người tham gia may mắn nhận 1 Xu
   const nhat = xep[0] && xep[0][1].ten;
-  TG().thongBao(nhat ? `${b.ten} tại ${tenBai(b.bai)}${b.phat ? ` (phát hiện bởi ${MT.ten(b.phat)})` : ""} bị tiêu diệt${kich ? ` do ${MT.ten(kich.tenNv)} kích sát` : ""} — ${xep.length} người tham gia, ${MT.ten(nhat)} gây sát thương nhiều nhất!${mayMan.length ? ` Người tham gia ${mayMan.map(MT.ten).join(", ")} may mắn nhận được ${MT.thuong("1 Xu")}.` : ""}` : `${b.ten} bị tiêu diệt rồi!`);
+  TG().thongBao(nhat ? `${b.ten} tại ${tenBai(b.bai)}${b.phat ? ` (phát hiện bởi ${MT.ten(b.phat)})` : ""} đã bị tiêu diệt${kich ? ` do ${MT.ten(kich.tenNv)} kích sát` : ""} — ${xep.length} người tham gia, ${MT.ten(nhat)} gây sát thương nhiều nhất!${mayMan.length ? ` Người tham gia ${mayMan.map(MT.ten).join(", ")} may mắn nhận được ${MT.thuong("1 Xu")}.` : ""}` : `${b.ten} đã bị tiêu diệt!`);
 }
 
 // sát thương người chơi (tài khoản ten) gây cho boss u: phần mới d. Chỉ tính khi người đó đang ở bãi của boss (nhịp gần nhất) và trong hạn mức;
@@ -264,10 +260,9 @@ function canhQt(B, ten, d) {
   if (!qt) return;
   B.canhQt.add(ten);
   console.log(`[một đòn chết] ${ten} gửi ${Math.round(d)} lên ${B.ten} nhưng khóa an toàn chưa mở -> máy chủ cắt theo giây`);
-  try { TG().thongBaoTk(`Một đòn chết chưa có tác dụng với ${B.ten}. Mở khóa an toàn (biểu tượng ổ khóa cạnh bản đồ nhỏ) rồi đánh lại.`, ten, true); } catch {}
+  try { TG().thongBaoTk(`Một đòn chết chưa có tác dụng với ${B.ten}: cần mở khóa an toàn (biểu tượng ổ khóa cạnh bản đồ nhỏ) rồi đánh lại.`, ten, true); } catch {}
 }
 function danh(ten, u, d) {
-  if (TG().an(ten)) return false; // tàng hình: không gây sát thương cho boss
   const B = BS.find((x) => x.u === +u); if (!B || B.mau <= 0) return false;
   d = Math.floor(+d || 0); if (!(d > 0)) return false;
   B.nhan.set(ten, (B.nhan.get(ten) || 0) + d); doi = true;
@@ -278,7 +273,7 @@ function danh(ten, u, d) {
   const ST = stGiay(), t = Date.now(), moi = !B.dmg.has(ten), x = B.dmg.get(ten) || { ten: p.name, d: 0, han: ST * 3, luc: t, dau: t, gui: 0, dinh: 0, g1: 0, g1t: t };
   if (moi) {
     const them = B.sk ? B.mauNguoi | 0 : Math.max(0, Math.round(+CF.mauNguoi || 0)); B.mauMax += them; B.mau += them; // siêu boss: × hsMau (anh 18/11 — goiSk b.mauNguoi)
-    if (!B.phat) { B.phat = p.name; TG().thongBao(`${B.ten} tại ${tenBai(B.bai)} (${B.X}/${B.Y}) bị ${MT.ten(p.name)} phát hiện!`, false, [{ z: B.bai, x: B.x, y: B.y }]); }
+    if (!B.phat) { B.phat = p.name; TG().thongBao(`${B.ten} tại ${tenBai(B.bai)} (${B.X}/${B.Y}) đã bị phát hiện bởi ${MT.ten(p.name)}!`); }
   }
   // số liệu soát (anh 15/11 — Thiên Nhẫn Kích 45 % sát thương, nghi lỗi): phần trình duyệt gửi lúc đứng ở bãi boss (gui), cao nhất trong 1 giây (dinh — ô 1 giây
   // từ tin đầu của ô), lúc đánh đầu (dau) / cuối (luc) — chet() ghi vào nhật ký Đổ hiếm cạnh % sát thương
@@ -305,8 +300,6 @@ function nhanThuong(h, ten) {
     if (r.tenNv && h.name && r.tenNv !== h.name) { con.push(r); continue; }
     let len = 0, day = false;
     const kn = r.ghi ? 0 : (r.kn || 0) + ((r.kich && r.kich.kn) || 0), tatCa = [...r.mon, ...((r.kich && r.kich.mon) || [])];
-    // mỹ phẩm P4 (điểm móc 4.5): nhận thưởng lần đầu (không phải nhận lại do túi đầy) thì 5% tặng 1 vòng/vũ khí sáng chưa có
-    const mp = (!r.lai && !r.ghi) ? DO.myPhamBossHK(h) : null;
     if (kn) { h.exp = (h.exp || 0) + kn; h.lvl = h.lvl || 1; len = N.lenCap(h); }
     // quà tham gia (anh 11/11): Bảo rương đồ xanh vào hàng chờ của nhân vật (do.js choRuongXanh — nhịp tự vào túi khi có chỗ, không hết hạn); 1 lần
     if ((r.tg | 0) > 0 && !r.lai && !r.ghi) DO.choRuongXanh(h, r.tg | 0);
@@ -317,7 +310,7 @@ function nhanThuong(h, ten) {
     if (r.lai && day) continue; // nhận lại phần đồ chờ mà túi vẫn đầy: im (lần đầu đã báo), khỏi báo mỗi nhịp
     // r.monGhi / r.kich.monGhi: đồ của người vắng đã vào hàng chờ quà (ghiVang — anh 16/11) — chỉ hiện trong khung tổng kết
     ra.push({ ten: r.ten, hang: r.hang, pct: r.pct, kn: r.kn, len, mon: day ? [] : r.monGhi || r.mon, ...(r.kich ? { kich: { kn: r.kich.kn, mon: day ? [] : r.kich.monGhi || r.kich.mon } } : {}), day,
-      ...((r.tg | 0) > 0 && !r.lai ? { tg: r.tg | 0 } : {}), ...((r.xu | 0) > 0 && !r.lai ? { xu: r.xu | 0 } : {}), ...(mp ? { myPham: mp } : {}),
+      ...((r.tg | 0) > 0 && !r.lai ? { tg: r.tg | 0 } : {}), ...((r.xu | 0) > 0 && !r.lai ? { xu: r.xu | 0 } : {}),
       bang: r.bang, so: r.so, tenNv: r.tenNv, ...(day ? { cho: tatCa } : {}), ...(r.khongDu ? { khongDu: r.khongDu } : {}), ...(r.chiXem ? { chiXem: 1 } : {}), ...(r.lai ? { lai: true } : {}) });
   }
   if (con.length) cho.set(ten, con); else cho.delete(ten);
@@ -327,9 +320,7 @@ function nhanThuong(h, ten) {
 // bảng quản trị / công cụ thử: { viec: "goi" (so?, tpl?, tai?, mau?) | "huy" (mọi boss đang sống) | "xem" }
 function quanTri(b) {
   if (b.viec === "goi") return { b: goi({ so: b.so, tpl: b.tpl, tai: b.tai, mau: b.mau }), dsBoss: dsTT("") };
-  if (b.viec === "moThu") return { b: goi({ thuThu: true, so: 1 }), dsBoss: dsTT(""), thu: 1 }; // F10 Lịch hoạt động (Huy 22:18 27/11/2026)
-  if (b.viec === "dongThu") { const L = BS.filter((x) => x.thuThu); for (const x of L) roi(x, true); return { b: null, dsBoss: dsTT(""), dong: L.length }; }
-  if (b.viec === "huy") { if (!BS.length) N.loi("Không có boss thế giới nào đang sống."); for (const x of [...BS]) roi(x, true); return { b: null, dsBoss: dsTT("") }; }
+  if (b.viec === "huy") { if (!BS.length) N.loi("Không có boss thế giới"); for (const x of [...BS]) roi(x, true); return { b: null, dsBoss: dsTT("") }; }
   const B0 = BS[0], xet = B0 ? ungVien(B0, Date.now()).map((x) => ({ ten: x.ten, cach: Math.round(x.d), nhiet: Math.round(x.n) })) : [];
   return { b: trangThai(""), ds: BTG.ds.map((x) => [x.tpl, x.ten]), dsBoss: dsTT(""), lich: CF.gio, bat: !!CF.bat, so: CF.so, xet,
     choi: BS.length ? TG().dsDangChoi().map((p) => ({ ten: p.name, bai: p.zone, x: p.x, y: p.y, hp: p.hp })) : [] };
@@ -345,30 +336,13 @@ setInterval(() => {
   for (const b of [...BS]) if (t >= b.het) { if (b.sk) thuongSk(b, null, true); else roi(b, false); } // siêu boss hết giờ: ½ quà (anh 18/11)
   for (const b of BS) chonMuc(b);
   if (XONG.some((b) => t - b.luc > XONG_GIU)) { XONG = XONG.filter((b) => t - b.luc <= XONG_GIU); doi = true; }
-  if (!BS.some((b) => !b.sk && !b.thuThu) && CF.bat && Array.isArray(CF.gio)) {
+  if (!BS.some((b) => !b.sk) && CF.bat && Array.isArray(CF.gio)) {
     const vn = new Date(t + 7 * 3600000).toISOString(), hm = vn.slice(11, 16), k = vn.slice(0, 10) + " " + hm;
-    // Báo trước (Huy lệnh 12:12 29/11/2026 — như Săn Nhím / Tống Kim).
-    for (const g of CF.gio) {
-      if (CF.baoTruoc > 0 && hm === lui(g, CF.baoTruoc) && !daGoi.has(`${vn.slice(0, 10)} b${g}`) && GV.thuOk(CF, t + CF.baoTruoc * 60000)) {
-        daGoi.add(`${vn.slice(0, 10)} b${g}`);
-        try { TG().thongBao(`${CF.baoTruoc} phút nữa Boss Hoàng Kim xuất hiện — chuẩn bị đi đánh!`); } catch {}
-      }
-    }
     if (CF.gio.includes(hm) && !daGoi.has(k) && GV.thuOk(CF, t)) { daGoi.add(k); try { goi({}); } catch (e) { console.error("Boss thế giới:", e.message); } }
   }
   // siêu boss sự kiện (anh 18/11): đúng giây gio (giờ Việt Nam), mỗi ngày 1 lần, trong 60 giây đầu (máy chủ chạy lại muộn hơn thì thôi hôm đó)
   if (doi && t - guiLuc >= 250) { doi = false; guiLuc = t; ver++; phat(); }
 }, 250).unref();
 
-// Mở thử / đóng thử (F10 Lịch hoạt động): điều phối qua quanTri để 1 đường duy nhất.
-function moThu(qt, b) { return quanTri({ viec: "moThu" }); }
-function dongThu(qt, b) { return quanTri({ viec: "dongThu" }); }
-// Bật ngay (F10 Lịch hoạt động — lich-hd.js): gọi boss THẬT, có thưởng — goi({}) dùng CF.so; boss thật đang sống thì goi() chặn sẵn.
-function batNgay(qt, b) { return quanTri({ viec: "goi" }); }
-
-// Phiên thử đang mở (F10 → Mở thử) — chỉ đọc, không đổi hành vi: boss thử còn sống thì
-// trả {u, het} để dàn bot tự qua đánh thử; không có boss thử thì null.
-function thuDang() { const b = BS.find((x) => x.thuThu && x.mau > 0); return b ? { u: b.u, het: b.het } : null; }
-
 // roi(huy): mọi boss đang sống rời / bị gọi về (lịch hoạt động, công cụ cũ)
-module.exports = { goi, roi: (huy) => { const L = [...BS]; for (const b of L) roi(b, huy); return L.length ? true : null; }, danh, trangThai, dsTT, nhanThuong, quanTri, CF, dangCo: () => BS.length > 0, moThu, dongThu, batNgay, thuDang };
+module.exports = { goi, roi: (huy) => { const L = [...BS]; for (const b of L) roi(b, huy); return L.length ? true : null; }, danh, trangThai, dsTT, nhanThuong, quanTri, CF, dangCo: () => BS.length > 0 };

@@ -4,66 +4,28 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Chiến Võ Lâm Xưa</title>
-<meta name="author" content="Chien Vo Lam Xua"><meta name="copyright" content="© 2026 Chien Vo Lam Xua"><!-- chữ ký (src/game/an-ky.js) -->
+<meta name="author" content="Huy"><meta name="copyright" content="© 2026 Huy — Chiến Võ Lâm Xưa"><!-- chữ ký bản gốc (anh 11/11 — src/game/an-ky.js) -->
 <link rel="stylesheet" href="src/game/game.css">
-<link rel="stylesheet" href="src/game/login-vo-lam.css"><!-- kiểu màn đăng nhập mới (chủ server duyệt 22/11/2026) -->
 <link rel="preload" as="image" href="assets/ui/dang-nhap/login.webp"><!-- ảnh nền màn đăng nhập: tải ngay lúc mở trang, khỏi hiện trễ -->
-<link rel="preload" as="image" href="assets/ui/dang-nhap/logo-lockup-ngang.webp"><!-- logo ngang (bố cục ngang duy nhất, 01/12/2026): tải ngay lúc mở trang -->
 </head>
 <body>
 <canvas id="cv"></canvas>
 
 <!-- đang tải -->
-<section id="s-load" class="screen on"><div class="box"><h1>Chiến Võ Lâm Xưa</h1><p id="load-msg">Đang tải…</p><button id="load-lai" class="main" style="display:none;margin-top:10px">Tải lại</button><button id="load-thu-lai" class="main" style="display:none;margin-top:10px">Thử lại</button></div></section>
+<section id="s-load" class="screen on"><div class="box"><h1>Võ Lâm Idle - HuyHuyy</h1><p id="load-msg">Đang tải…</p><button id="load-lai" class="main" style="display:none;margin-top:10px">Tải lại</button></div></section>
 
 <!-- đăng nhập máy chủ chung (chay-game.js + may-chu/; tài khoản do quản trị tạo: Tao_Tai_Khoan.bat) -->
 <section id="s-login" class="screen">
-  <div class="vl-tieude" translate="no"><span class="vl-wrap vl-wrap-ngang"><img class="vl-logo-ngang" src="assets/ui/dang-nhap/logo-lockup-ngang.webp" alt="Chiến Võ Lâm Xưa" width="2348" height="757" fetchpriority="high" decoding="async"><img class="vl-lua-sang" src="assets/ui/dang-nhap/logo-lua-sang-ngang.webp" alt="" width="2348" height="757" decoding="async"></span></div>
-  <form class="box login" id="lg-form" onsubmit="return false"><!-- onsubmit chặn gửi form mặc định từ lúc trang vừa hiện: bộ xử lý JS chỉ gắn sau khi boot xong, bấm Enter/bấm nút sớm là trình duyệt gửi GET kèm mật khẩu trên URL (29/11/2026); loginScreen() gán .onsubmit sau, thay luôn bộ xử lý này -->
-    <h1>Chiến Võ Lâm Xưa</h1>
-    <p class="lg-gioithieu">Bản làm lại — Ba Lăng, 10 môn phái, luyện chiêu, Mộc nhân, Tống Kim. Mở link là chơi, khỏi tải.</p>
+  <form class="box login" id="lg-form">
+    <h1>Võ Lâm Idle - HuyHuyy</h1>
     <div class="lg-sv" id="lg-sv"></div>
-    <label class="lg-tk">Tài khoản<input id="lg-name" name="username" autocomplete="username" maxlength="20" autocapitalize="off" spellcheck="false"></label>
-    <label class="lg-mk">Mật khẩu<span class="lg-passwrap"><input id="lg-pass" name="password" type="password" autocomplete="current-password" maxlength="64"><button type="button" class="lg-eye" id="lg-eye" aria-label="Hiện mật khẩu" title="Hiện mật khẩu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/><line class="lg-slash" x1="3" y1="21" x2="21" y2="3"/></svg></button></span></label>
+    <label>Tài khoản<input id="lg-name" name="username" autocomplete="username" maxlength="20" autocapitalize="off" spellcheck="false"></label>
+    <label>Mật khẩu<input id="lg-pass" name="password" type="password" autocomplete="current-password" maxlength="64"></label>
     <div class="lg-err" id="lg-err"></div>
     <div class="row end"><button class="main" type="submit" id="lg-ok">Đăng nhập</button></div>
-    <button type="button" class="lg-dk" id="lg-dk">Đăng Ký</button>
-    <p class="lg-note">Chưa có tài khoản? Bấm Đăng ký. Tạo bằng Gmail — mã xác minh gửi về hộp thư, lấy mã mà vào.</p>
-    <div class="lg-lienhe">
-      <!-- chủ server thêm link Fanpage vào href khi muốn dùng; mã QR Telegram thay bằng ảnh QR thật khi có link -->
-      <a class="lg-fanpage" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5" fill="#1877f2"/><text x="12" y="17.5" text-anchor="middle" font-size="15" font-weight="700" fill="#fff" font-family="Arial, sans-serif">f</text></svg>Fanpage</a>
-      <span class="lg-qr" title="Mã QR Telegram — thêm link sau"><svg viewBox="0 0 29 29" aria-hidden="true"><rect width="29" height="29" fill="#fff"/><g fill="#000"><rect x="1" y="1" width="7" height="7" fill="none" stroke="#000"/><rect x="3" y="3" width="3" height="3"/><rect x="21" y="1" width="7" height="7" fill="none" stroke="#000"/><rect x="23" y="3" width="3" height="3"/><rect x="1" y="21" width="7" height="7" fill="none" stroke="#000"/><rect x="3" y="23" width="3" height="3"/><rect x="11" y="2" width="2" height="2"/><rect x="16" y="3" width="3" height="2"/><rect x="10" y="7" width="2" height="2"/><rect x="18" y="8" width="3" height="3"/><rect x="9" y="12" width="2" height="3"/><rect x="20" y="12" width="2" height="2"/><rect x="11" y="17" width="3" height="2"/><rect x="18" y="18" width="2" height="3"/><rect x="23" y="14" width="3" height="2"/><rect x="9" y="24" width="2" height="2"/><rect x="14" y="25" width="3" height="2"/><rect x="20" y="24" width="2" height="2"/><rect x="25" y="9" width="2" height="2"/><rect x="12" y="10" width="2" height="2"/></g><circle cx="14.5" cy="14.5" r="6" fill="#fff" stroke="#229ED9"/><polygon points="11.5,15.5 18.5,11.5 15.5,17.5 14.3,15 12.5,16.3" fill="#229ED9"/></svg><em>Telegram</em></span>
-    </div>
-    <div class="lg-chiase">Chơi thấy hay thì rủ anh em trong group vào chơi cùng. Hội Quán càng đông, giang hồ càng vui!</div>
-    <button type="button" class="lg-cn" id="lg-cn">Xem cập nhật mới</button>
+    <p class="lg-note">Chưa có tài khoản? Bấm <b>Tao_Tai_Khoan.bat</b> trong thư mục game để tạo (tài khoản đầu tiên là quản trị).</p>
+    <div class="lg-chiase">Nếu bạn yêu thích bản game của mình thì hãy chung tay chia sẻ cho anh em khác trong group để ai cũng có thể trải nghiệm. Cảm ơn anh chị em group Hội Quán rất nhiều!</div>
   </form>
-</section>
-
-<!-- đăng ký tài khoản bằng Gmail (chủ server 23/11/2026 — cho bạn bè cùng test): khung nổi trên màn đăng nhập -->
-<section id="dk-modal" class="dk-modal" hidden>
-  <div class="dk-box" role="dialog" aria-modal="true" aria-labelledby="dk-h">
-    <h2 id="dk-h">Đăng ký tài khoản</h2>
-    <form id="dk-form" novalidate>
-      <div class="dk-buoc1">
-        <p class="dk-note">Mã xác minh 6 số gửi về Gmail, hiệu lực 10 phút. Tên tài khoản là tên đăng nhập — đặt cho cẩn thận.</p>
-        <label>Tên tài khoản<input id="dk-ten" autocomplete="username" maxlength="20" autocapitalize="off" spellcheck="false"></label>
-        <label>Gmail<input id="dk-gmail" type="email" autocomplete="email" maxlength="254" placeholder="vidu@gmail.com"></label>
-        <label>Mật khẩu<input id="dk-mk" type="password" autocomplete="new-password" maxlength="64"></label>
-        <label>Nhập lại mật khẩu<input id="dk-mk2" type="password" autocomplete="new-password" maxlength="64"></label>
-      </div>
-      <div class="dk-buoc2" hidden>
-        <p class="dk-note">Mã xác minh đã gửi tới <b id="dk-gmail-hien"></b>. Mở hộp thư mà lấy (coi cả mục Spam). Mã chỉ sống 10 phút.</p>
-        <label>Mã xác minh (6 số)<input id="dk-ma" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></label>
-      </div>
-      <div class="lg-err" id="dk-err"></div>
-      <div class="row end dk-nut">
-        <button class="ghost" type="button" id="dk-dong">Đóng</button>
-        <button class="ghost" type="button" id="dk-guilai" hidden>Gửi lại mã</button>
-        <button class="main" type="submit" id="dk-ok">Gửi mã xác minh</button>
-      </div>
-    </form>
-    <p class="dk-xong" id="dk-xong" hidden>Tài khoản <b id="dk-ten-xong"></b> đã tạo xong. Vào mà chơi. <button type="button" class="dk-link" id="dk-vao">Đăng nhập ngay</button></p>
-  </div>
 </section>
 
 <!-- đổi mật khẩu lần đầu (anh 10/11 — tài khoản quản trị tạo / đặt lại mật khẩu: may-chu/bao-mat.js batDoiMk; main.js doiMkScreen) -->
@@ -72,7 +34,7 @@
     <h1>Đổi mật khẩu</h1>
     <div class="lg-sv">Tài khoản <b id="dm-tk"></b></div>
     <input id="dm-ten" name="username" autocomplete="username" hidden>
-    <p class="lg-note dm-note">Tài khoản này đang dùng mật khẩu quản trị cấp. Đặt mật khẩu riêng trước khi vào game: ít nhất 6 ký tự, khác tên tài khoản. Mật khẩu của mình thì giữ cho kỹ, đừng đưa ai.</p>
+    <p class="lg-note dm-note">Tài khoản đang dùng mật khẩu do quản trị cấp. Hãy đặt mật khẩu riêng của bạn trước khi vào game: ít nhất 6 ký tự, khác tên tài khoản. Không chia sẻ mật khẩu cho người khác.</p>
     <label>Mật khẩu quản trị cấp<input id="dm-cu" type="password" autocomplete="current-password" maxlength="64"></label>
     <label>Mật khẩu mới<input id="dm-moi" type="password" autocomplete="new-password" maxlength="64"></label>
     <label>Nhập lại mật khẩu mới<input id="dm-lai" type="password" autocomplete="new-password" maxlength="64"></label>
@@ -84,14 +46,13 @@
 <!-- chọn nhân vật (mô phỏng màn chọn nhân vật của bản 2, js/csel.js) -->
 <section id="s-select" class="screen csel">
   <div class="cs-top"><h1>Chọn Nhân Vật</h1><div class="cs-sub">Hùng Bá Thiên Hạ · Sơn Hà Xã Tắc</div>
-    <div class="cs-chiase">Chơi thấy hay thì rủ anh em trong group vào chơi cùng. Hội Quán càng đông, giang hồ càng vui!</div></div>
+    <div class="cs-chiase">Nếu bạn yêu thích bản game của mình thì hãy chung tay chia sẻ cho anh em khác trong group để ai cũng có thể trải nghiệm. Cảm ơn anh chị em group Hội Quán rất nhiều!</div></div>
   <div class="cs-row" id="cs-row"></div>
   <div class="cs-panel" id="cs-panel"></div>
 </section>
 
 <!-- chọn server -->
 <section id="s-server" class="screen">
-  <div class="sv-tieude" translate="no"><img class="sv-logo" src="assets/ui/dang-nhap/logo-lockup-ngang.webp" alt="Chiến Võ Lâm Xưa" width="2348" height="757" decoding="async"></div>
   <div class="box wide">
     <h1>Chọn máy chủ</h1>
     <div class="cards" id="servers"></div>
@@ -122,6 +83,5 @@
 <section id="hud" class="hud"></section>
 
 <script type="module" src="src/game/main.js"></script>
-<script type="module" src="src/game/dang-ky.js"></script>
 </body>
 </html>
