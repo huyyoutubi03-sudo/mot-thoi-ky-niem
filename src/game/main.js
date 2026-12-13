@@ -49,7 +49,8 @@ import { CuongNo } from "./cuongno.js"; // anh 18/11 — Cuồng nộ liên kíc
 import { QuaiChung } from "./quaichung.js";
 import { TuLam } from "./tulam.js";
 import { PhongHoa } from "./phonghoa.js";
-import { TongKim, laZoneTk } from "./tongkim.js"; // Tống Kim bãi thử — bot + PK (anh 05/11 — đợt 1, chỉ quản trị mở); đợt 2 (06/11): trận thật ở chiến trường 380 Xung phong — anh 06/11 chọn
+import { TongKim, laZoneTk } from "./tongkim.js";
+import { taoVeGL } from "./ve-gl.js"; // bản thử WebGL chống lag: chỉ bật ?ve=gl, mặc định Canvas2D gốc // Tống Kim bãi thử — bot + PK (anh 05/11 — đợt 1, chỉ quản trị mở); đợt 2 (06/11): trận thật ở chiến trường 380 Xung phong — anh 06/11 chọn
 import { LoiDai, laLd } from "./loidai.js"; // Lôi Đài Công Bình Tử (anh 15/11 — THIET-KE-LOI-DAI.md đợt 1): sân = vùng 2091–2095 (bản đồ c209), PvP theo đường Tống Kim, thanh tỉ số, kết quả
 import { DuaNgua, laDn, phanMau } from "./duangua.js"; // Truy Phong Đại Loạn Đấu — đua ngựa (anh 16/11 — may-chu/dua-ngua.js): đường đua 863, thanh đua, ô đạo cụ 1–3, hộp / bẫy, tốc cố định
 import { moPoster, posterAnHomNay } from "./poster.js"; // poster sự kiện lúc vào game (anh 17/11 — Báo Đáp Ân Sư)
@@ -85,7 +86,11 @@ const ACTS = ["NormalStand1", "FightStand", "NormalRun", "FightRun", "Attack1", 
 
 const P = {}; // kho đã tải
 let world = null, hero = null, cam = { x: 0, y: 0 };
-const cv = $("#cv"), ctx = cv.getContext("2d");
+const cv = $("#cv");
+const VE_GL = new URLSearchParams(location.search).get("ve") === "gl";
+const ctxGL = VE_GL ? taoVeGL(cv) : null;
+const ctx = ctxGL || cv.getContext("2d"); // không có WebGL/mất ngữ cảnh lúc tạo -> lui Canvas2D gốc
+if (ctxGL) { cv.style.visibility = "hidden"; window.__veGL = ctxGL; }
 
 function show(id) { $$(".screen").forEach((s) => s.classList.toggle("on", s.id === id)); $("#hud").classList.toggle("on", id === null); }
 
@@ -4780,7 +4785,7 @@ const keyAct = {
   // client chụp cả màn hình; game lưu cảnh (canvas) — giao diện là lớp trang web riêng, không nằm trong ảnh
   screenshot() {
     const d = new Date(), z = (n) => String(n).padStart(2, "0"), name = `VLIdle_${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.png`;
-    cv.toBlob((b) => { if (!b) return; const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); P.hud.msg("Chụp cảnh: " + name); });
+    (ctxGL ? ctxGL.canvas : cv).toBlob((b) => { if (!b) return; const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); P.hud.msg("Chụp cảnh: " + name); });
   },
   todo: (t) => todoMsg(t, t),
 };
@@ -4843,6 +4848,7 @@ let rs = 1, rsXau = 0, rsCho = null;
 function resize() {
   dpr = Math.min(2, window.devicePixelRatio || 1); vw = innerWidth; vh = innerHeight;
   cv.width = Math.round(vw * dpr * rs); cv.height = Math.round(vh * dpr * rs);
+  if (ctxGL) ctxGL.datCo(cv.width, cv.height);
 }
 function rsTick(f, jsMs) {
   const tk = !!(world && TongKim.laTo()), han = khungNenNay() || (DT && DT.on && DT.khung && DT.khung <= RS_THAP); // game tự hãm khung (cửa sổ nền / điện thoại): không tính
@@ -5078,7 +5084,9 @@ function loop(now) {
   if (rsCho != null) { rs = rsCho; rsCho = null; resize(); } // tỉ lệ vẽ mới (rsTick): đổi cỡ canvas rồi vẽ ngay trong cùng khung
   ctx.setTransform(dpr * rs * zoom, 0, 0, dpr * rs * zoom, 0, 0);
   const t0 = performance.now();
+  if (ctxGL) ctxGL.xoa();
   world.draw(ctx, cam, vw / zoom, vh / zoom);
+  if (ctxGL) ctxGL.ketKhung();
   fpsTick(now, performance.now() - t0);
   hud();
   const p = world.player;
