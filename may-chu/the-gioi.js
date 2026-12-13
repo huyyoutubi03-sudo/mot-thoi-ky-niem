@@ -121,7 +121,9 @@ function ccDau(h, t) {
 
 function conLai(t) { for (const [k, b] of ben) if (t - b.at > BEN_MS) ben.delete(k); }
 
-function nhip(tk, b) {
+// ghi hiện diện dùng chung cho nhịp người chơi và bot máy chủ. Bot chỉ cần ghi mốc của mình,
+// không cần máy chủ tính danh sách ai/tin cho bot (O(n²) nếu 130 bot cùng gọi nhip).
+function ghiHienDien(tk, b) {
   const t = Date.now(), oNv = nguyen(b.o, 0, tk.nv.length - 1), h = tk.nv[oNv];
   const s = h && sach(b.s);
   // Lôi Đài (soát 16/11): vùng sân không có bản quái chung — bỏ c (báo c = 1 thì người khác c 0 không thấy mình trong ai: vô hình mà vẫn đánh người được)
@@ -141,7 +143,11 @@ function nhip(tk, b) {
       if (z) VT_NV.set(kv, { zone: s.zone, x: z[1], y: z[2], at: t, n: ((cv && cv.n) | 0) + 1 }); }
   } else ben.delete(tk.ten);
   conLai(t);
-  const toi = ben.get(tk.ten);
+  return { h, oNv, toi: ben.get(tk.ten) };
+}
+function datBot(tk, b) { return !!ghiHienDien(tk, b).toi; }
+function nhip(tk, b) {
+  const { h, oNv, toi } = ghiHienDien(tk, b);
   // co: đội trưởng của đội đang mở -> cờ trên đầu (to-doi.js coMo — engine menu state 队伍开放状态)
   // + phân thân đang theo của họ (pt: 1 — cùng phe người thuê, không qt / cờ)
   // bh: nhãn bang của người đó (đã dựng ở nhịp của họ) — người đang trong Tống Kim không gửi (bot không có bang, anh chốt C4); bhp (phe bang) chỉ để tính cp, không gửi
@@ -285,4 +291,4 @@ setInterval(() => { const t = Date.now(); for (const [k, v] of VT_NV) if (t - v.
 // mã bang của nhân vật đang chơi ở tài khoản tk (dựng ở nhịp của chính người đó — BH.nhan) | null — khu vực bang (khu-bang.js cungBan), O(1)
 function bangCua(tk) { const b = ben.get(tk); return b && b.bid != null ? b.bid : null; }
 
-module.exports = { nhip, chat, thongBao, thongBaoBai, thongBaoTk, thongBaoBang, thongBaoDoi, dangChoi, viTriNv, timTen, dsDangChoi, roi, bangCua };
+module.exports = { nhip, datBot, chat, thongBao, thongBaoBai, thongBaoTk, thongBaoBang, thongBaoDoi, dangChoi, viTriNv, timTen, dsDangChoi, roi, bangCua };
