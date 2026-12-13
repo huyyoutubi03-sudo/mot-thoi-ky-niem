@@ -3,7 +3,7 @@
 // GIỮ NGUYÊN thứ tự painter (vật che người, tên trên hết), không sắp xếp lại.
 // Không sửa lối chơi/hình gốc; không có WebGL hoặc mất ngữ cảnh -> trả null để main.js lui Canvas2D.
 const MAX_QUAD = 4096, TEX_TRAN = 512; // trần texture LRU; MAX_TEX động theo GPU (WebGL2 tới 16, WebGL1 8)
-const ATLAS_CO = 2048, ATLAS_PAD = 2, ATLAS_TRANG_TRAN = 6, ATLAS_KHUNG_TRAN = 256; // atlas đóng gói khung sprite nhỏ
+const ATLAS_CO = 2048, ATLAS_PAD = 2, ATLAS_TRANG_TRAN = 6, ATLAS_KHUNG_TRAN = 384; // atlas đóng gói khung sprite; 384 gồm vòng chân lớn 300–320px, tránh texture riêng cắt lô
 const VS = `attribute vec2 p; attribute vec2 uv; attribute vec4 mau; attribute float tex;
 varying vec2 vUv; varying vec4 vMau; varying float vTex;
 uniform vec2 uRes;
@@ -66,7 +66,7 @@ export function taoVeGL(cv2d) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
-  const stats = { quad: 0, flush: 0, drawCall: 0, upload: 0, texDung: 0, khung: 0, atlasQuad: 0, trangAtlas: 0, maxTex: MAX_TEX };
+  const stats = { quad: 0, flush: 0, drawCall: 0, upload: 0, texDung: 0, khung: 0, atlasQuad: 0, trangAtlas: 0, tintQuad: 0, maxTex: MAX_TEX };
   const texCache = new Map(); // nguồn -> {tex,w,h,ban} LRU theo thứ tự chèn
   const banCho = new Set(); // canvas động đã đổi (bảng chữ) — nạp lại 1 lần trước lượt flush dùng nó, không nạp mỗi nhãn
   let mat = false, blendDat = null, attribDat = false, texCuoi = null, bufCap = false;
@@ -212,7 +212,8 @@ export function taoVeGL(cv2d) {
   }
 
   // trạng thái ctx giả lập
-  const S0 = () => ({ m: { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }, alpha: 1, blend: "source-over", smooth: true, fill: "#000", stroke: "#000", lineWidth: 1, font: "10px sans-serif", textAlign: "start", textBaseline: "alphabetic", lineJoin: "miter" });
+  const MAU_TRANG = [1, 1, 1, 1], mauCache = new Map(); // cache tint theo mã màu: setter đường nóng không cấp phát mảng
+  const S0 = () => ({ m: { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }, alpha: 1, blend: "source-over", smooth: true, fill: "#000", stroke: "#000", lineWidth: 1, font: "10px sans-serif", textAlign: "start", textBaseline: "alphabetic", lineJoin: "miter", mau: MAU_TRANG, mauKey: 0 });
   let S = S0(); const stack = [];
   let duong = []; // path: mảng điểm đã biến đổi
   // lô hiện tại
@@ -252,7 +253,7 @@ export function taoVeGL(cv2d) {
     }
     gl.drawArrays(gl.TRIANGLES, 0, vN / 9);
     stats.flush++; stats.drawCall++; stats.texDung = Math.max(stats.texDung, loTex.length);
-    vN = 0; loTex = []; loSlot.clear(); loBlend = null;
+    vN = 0; loTex.length = 0; loSlot.clear(); loBlend = null; // pool lô: không cấp phát mảng texture mỗi flush
   }
   function quad(texObj, x0, y0, x1, y1, x2, y2, x3, y3, u0, v0, u1, v1, mau) {
     // 4 góc TL,TR,BR,BL (đã biến đổi); uv chữ nhật u0,v0 -> u1,v1. Viết thẳng đỉnh, không cấp phát mảng/quad.
@@ -275,7 +276,6 @@ export function taoVeGL(cv2d) {
     stats.quad++;
     if (vN >= MAX_QUAD * 54) flush();
   }
-  const TRANG_MAU = [1, 1, 1, 1];
   function quadChuNhat(texObj, x, y, w, h, u0, v0, u1, v1, mau) {
     const m = S.m;
     quad(texObj,
@@ -290,6 +290,24 @@ export function taoVeGL(cv2d) {
     canvas: cv, __gl: true, stats,
     get globalAlpha() { return S.alpha; }, set globalAlpha(v) { S.alpha = Math.max(0, Math.min(1, +v || 0)); },
     get globalCompositeOperation() { return S.blend; }, set globalCompositeOperation(v) { S.blend = v; },
+    // tint shader kiểu Unity MaterialPropertyBlock: nhân màu ở fragment qua thuộc tính mau,
+    // không chép/nhuộm cả tấm sprite thành texture riêng cho từng màu hiệu ứng.
+    get __glMau() { return S.mau; },
+    set __glMau(v) {
+      if (!v) { S.mau = MAU_TRANG; S.mauKey = 0; return; }
+      if (typeof v === "number") {
+        if (S.mauKey === v) return;
+        let m = mauCache.get(v);
+        if (!m) {
+          if (mauCache.size >= 64) mauCache.clear();
+          m = [((v >> 16) & 255) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255, 1];
+          mauCache.set(v, m);
+        }
+        S.mau = m; S.mauKey = v; return;
+      }
+      S.mauKey = -1;
+      S.mau = [Math.max(0, Math.min(1, +v[0] || 0)), Math.max(0, Math.min(1, +v[1] || 0)), Math.max(0, Math.min(1, +v[2] || 0)), Math.max(0, Math.min(1, v[3] == null ? 1 : +v[3] || 0))];
+    },
     get imageSmoothingEnabled() { return S.smooth; }, set imageSmoothingEnabled(v) { S.smooth = !!v; },
     get fillStyle() { return S.fill; }, set fillStyle(v) { S.fill = v; },
     get strokeStyle() { return S.stroke; }, set strokeStyle(v) { S.stroke = v; },
@@ -319,12 +337,14 @@ export function taoVeGL(cv2d) {
       const o = dongGoi(nguon, sx, sy, sw, sh, S.smooth);
       if (o) {
         stats.atlasQuad++;
-        quadChuNhat(o.tr, dx, dy, dw, dh, o.x / ATLAS_CO, o.y / ATLAS_CO, (o.x + o.w) / ATLAS_CO, (o.y + o.h) / ATLAS_CO, TRANG_MAU);
+        if (S.mau !== MAU_TRANG) stats.tintQuad++;
+        quadChuNhat(o.tr, dx, dy, dw, dh, o.x / ATLAS_CO, o.y / ATLAS_CO, (o.x + o.w) / ATLAS_CO, (o.y + o.h) / ATLAS_CO, S.mau);
         return;
       }
       const t = textureCua(nguon, S.smooth);
       if (!t) return;
-      quadChuNhat(t.tex, dx, dy, dw, dh, sx / iw, sy / ih, (sx + sw) / iw, (sy + sh) / ih, TRANG_MAU);
+      if (S.mau !== MAU_TRANG) stats.tintQuad++;
+      quadChuNhat(t.tex, dx, dy, dw, dh, sx / iw, sy / ih, (sx + sw) / iw, (sy + sh) / ih, S.mau);
     },
     fillRect(x, y, w, h) { quadChuNhat(trang, x, y, w, h, 0, 0, 1, 1, mauParse(S.fill)); },
     clearRect(x, y, w, h) { const a0 = S.alpha; S.alpha = 1; quadChuNhat(trang, x, y, w, h, 0, 0, 1, 1, [0.043, 0.051, 0.055, 1]); S.alpha = a0; },

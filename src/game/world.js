@@ -1733,7 +1733,9 @@ export class World {
     const vc = !!this.P.vc;
     // đông + WebGL: tách lượt như video (vòng chân mọi người một lượt đất, fx vũ khí gom một lượt lighter sau thân)
     // thay vì xen blend từng người cắt lô. Ít người/Canvas2D giữ thứ tự gốc từng người.
-    const tach = !!ctx.__gl && vc && list.length >= 40, fxSau = tach ? [] : null;
+    this._vcDong = list.length; // LOD vòng chân (vocong.js): biết mật độ khung hình hiện tại
+    const tach = !!ctx.__gl && vc && list.length >= 40, fxSau = tach ? (this._fxSauDs || (this._fxSauDs = [])) : null;
+    if (fxSau) fxSau.length = 0; // pool danh sách fx hoãn, dùng lại qua các khung
     if (tach) for (const e of list) if (e.kind === "hero" || e.kind === "mob" || e.kind === "other") this.vcDrawStates(ctx, e, true, "chan");
     const body = (e) => {
       if (vc && (e.kind === "hero" || e.kind === "mob" || e.kind === "other")) this.vcDrawStates(ctx, e, true, tach ? "khongChan" : undefined); // other: vòng sáng người khác đang bật (e.vs)

@@ -148,9 +148,17 @@ export class VoCongPack {
     i = ((i % n) + n) % n;
     let f = e.fr[i];
     if (!f) {
-      const d = e.o.frame(i), cv = d.w && d.h ? mkCanvas(d.w, d.h) : null;
-      if (cv) cv.getContext("2d").putImageData(new ImageData(d.rgba, d.w, d.h), 0, 0);
-      f = e.fr[i] = { cv, w: d.w, h: d.h, ox: d.ox, oy: d.oy };
+      const d = e.o.frame(i);
+      // Cắt bbox alpha một lần lúc giải khung (sprite mesh chặt kiểu Unity): vòng chân/hiệu ứng
+      // không còn quad phủ cả vùng trong suốt quanh hình. Pixel giữ nguyên, chỉ đổi rect nguồn/đích.
+      let x0 = d.w, y0 = d.h, x1 = -1, y1 = -1;
+      for (let y = 0; y < d.h; y++) for (let x = 0; x < d.w; x++) if (d.rgba[(y * d.w + x) * 4 + 3]) {
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      }
+      const crop = x1 >= x0 ? [x0, y0, x1 - x0 + 1, y1 - y0 + 1] : null;
+      const cv = crop ? mkCanvas(crop[2], crop[3]) : null;
+      if (cv) cv.getContext("2d").putImageData(new ImageData(d.rgba, d.w, d.h), -crop[0], -crop[1], crop[0], crop[1], crop[2], crop[3]);
+      f = e.fr[i] = { cv, w: d.w, h: d.h, ox: d.ox, oy: d.oy, crop };
     }
     return f;
   }
@@ -163,7 +171,8 @@ export class VoCongPack {
     const pa = ctx.globalAlpha, pc = ctx.globalCompositeOperation;
     if (alpha !== 1) ctx.globalAlpha = pa * alpha;
     if (m.blend === "add") ctx.globalCompositeOperation = "lighter";
-    ctx.drawImage(f.cv, Math.round(x + (f.ox - cx) * s), Math.round(y + (f.oy - cy - h) * s), Math.round(f.w * s), Math.round(f.h * s));
+    const c = f.crop || [0, 0, f.w, f.h];
+    ctx.drawImage(f.cv, Math.round(x + (f.ox + c[0] - cx) * s), Math.round(y + (f.oy + c[1] - cy - h) * s), Math.round(c[2] * s), Math.round(c[3] * s));
     ctx.globalAlpha = pa; ctx.globalCompositeOperation = pc;
   }
   sound(k) { const f = k && this.M.snd[k]; return f ? "../vocong/snd/" + f : null; } // GameAudio.play tính từ assets/web/sound/
@@ -1470,8 +1479,8 @@ export function installVoCong(World) {
     // bùa hại đang dính của người chơi khác e trong Tống Kim (bản chọn mục tiêu cùng tên — tongkim.js datNguoi) | null
     vcBuaNguoi(e) { const T = this.tk; if (!T || e.kind !== "other" || !T.nguoi) return null; const n = T.nguoi.get(e.name); return n && n.curse && n.curse.length ? n.curse : null; },
     // hình trạng thái bám người / quái (bùa, vòng sáng, bùa hại): part Foot vẽ dưới thân, còn lại trên thân
-    vcStateList(e) {
-      const L = [];
+    vcStateList(e, reuse) {
+      const L = reuse || []; L.length = 0; // pool theo thực thể: đông bot không cấp phát mảng trạng thái mỗi khung
       if (e.kind === "hero") {
         for (const b of this.player.buffs.values()) if (b.st) L.push(b.st);
         const au = this.hero.oChieu && this.hero.oChieu.phai, ak = au && this.skLv(au) > 0 && this.P.vc.sk(au);
@@ -1520,13 +1529,22 @@ export function installVoCong(World) {
       if (this.tk && e.tkb && ldist(e.x, e.y, this.player.x, this.player.y) > TK_BUA_XA) return;
       const VC = this.P.vc, hero = e.kind === "hero", ride = hero && this.riding();
       // danh sách trạng thái tính 1 lần/người/khung (trước gọi 2 lần: lượt sau lưng + lượt trước thân)
-      const ds = e._vcDsT === this.time && e._vcDs ? e._vcDs : (e._vcDsT = this.time, e._vcDs = this.vcStateList(e));
+      const ds = e._vcDsT === this.time && e._vcDs ? e._vcDs : (e._vcDsT = this.time, e._vcDs = this.vcStateList(e, e._vcDs));
       for (const id of ds) {
         const st = VC.st(id); if (!st || !st.spr) continue;
         // tách lượt khi đông (world.js): "chan" chỉ vòng dưới chân gom một lượt đất; "khongChan" phần còn lại theo thân
         if (loc === "chan" && st.part !== "Foot") continue;
         if (loc === "khongChan" && st.part === "Foot") continue;
-        const n = Math.max(1, st.n || VC.frames(st.spr) || 1), f = Math.floor((this.time + (e.uid || 0) * 0.37) / TICK) % n;
+        const n = Math.max(1, st.n || VC.frames(st.spr) || 1);
+        let tick = Math.floor((this.time + (e.uid || 0) * 0.37) / TICK);
+        // LOD vòng chân kiểu Unity: gần/mình giữ đủ 18 khung/giây; đông + xa cập nhật thưa hơn
+        // nhưng giữ nguyên pha/tốc độ vòng (lượng tử tick), không cắt hiệu ứng hay đổi cỡ/màu.
+        if (st.part === "Foot" && e.kind !== "hero") {
+          const dong = this._vcDong || 0, d = this.player ? ldist(e.x, e.y, this.player.x, this.player.y) : 0;
+          const buoc = dong >= 140 && d > 380 ? 3 : dong >= 80 && d > 520 ? 2 : 1;
+          if (buoc > 1) tick = Math.floor(tick / buoc) * buoc;
+        }
+        const f = tick % n;
         const behind = st.part === "Foot" || (st.part === "Body" && st.behind && f >= st.behind[0] && f < st.behind[1]);
         if (behind !== back) continue;
         const h = st.part === "Head" ? 70 + (ride ? 28 : 0) - (hero && e.sit ? 20 : 0) : st.part === "Body" && ride ? 38 : 0;

@@ -51,7 +51,8 @@ export class JxChar {
     for (const [fx, v] of Object.entries(meta.fx)) (this.fxOf[v.of] = this.fxOf[v.of] || []).push(fx);
     this._sheets = new Map(); // chỉ số file -> { canvas, rects }
     this._load = new Map();   // chỉ số file -> { p, failed }
-    this._tint = new Map();   // "file|màu" -> tấm hiệu ứng đã nhuộm
+    this._tint = new Map();   // "file|màu" -> tấm hiệu ứng đã nhuộm (Canvas2D; WebGL nhuộm bằng shader)
+    this._fxPool = [];        // pool mảnh fx hoãn vẽ: đông bot không cấp phát object mỗi khung
   }
 
   // ---------- kiểu dáng ----------
@@ -202,7 +203,11 @@ export class JxChar {
     // fx = null (bộ phận thường) | { color } (hiệu ứng: nhuộm màu nếu có rồi vẽ cộng sáng)
     const blit = (fi, own, fx) => {
       // hoãn fx cộng sáng gom một lượt khi đông (world.js fxSau): fx xen giữa thân cắt lô WebGL từng người
-      if (fx && opt.fxSau) { opt.fxSau.push({ fi, own, fx, dir, k, n, tOwn, x: opt.x, y: opt.y, sc, alpha: opt.alpha, loc: opt.loc }); return true; }
+      if (fx && opt.fxSau) {
+        const m = this._fxPool.pop() || {};
+        Object.assign(m, { fi, own, fx, dir, k, n, tOwn, x: opt.x, y: opt.y, sc, alpha: opt.alpha, loc: opt.loc });
+        opt.fxSau.push(m); return true;
+      }
       const F = this.file(fi), S = this._sheets.get(fi);
       if (!S) { pending = true; this._sheet(fi); return false; }
       const r = S.rects[this.partFrame(F, dir, k, n, tOwn, own)];
@@ -210,8 +215,9 @@ export class JxChar {
       const ax = F.length > 4 ? F[4] : this.meta.anchor[0], ay = F.length > 4 ? F[5] : this.meta.anchor[1];
       if (r.w && r.h) {
         // opt.loc: tô màu choáng / chậm / độc cả người (bản giữ sẵn — spr.js anhLoc; bộ phận hiệu ứng cộng sáng giữ nguyên)
-        const src = fx && fx.color != null ? this._tinted(fi, S, fx.color) : opt.loc && !fx ? anhLoc(S, opt.loc) : S.canvas;
-        if (fx) { ctx.save(); ctx.globalCompositeOperation = "lighter"; }
+        const tintShader = !!(fx && fx.color != null && ctx.__gl);
+        const src = fx && fx.color != null && !tintShader ? this._tinted(fi, S, fx.color) : opt.loc && !fx ? anhLoc(S, opt.loc) : S.canvas;
+        if (fx) { ctx.save(); ctx.globalCompositeOperation = "lighter"; if (tintShader) ctx.__glMau = fx.color; }
         ctx.drawImage(src, r.x, r.y, r.w, r.h, Math.round(opt.x + (r.ox - ax) * sc), Math.round(opt.y + (r.oy - ay) * sc), r.w * sc, r.h * sc);
         if (fx) ctx.restore();
       }
@@ -243,13 +249,17 @@ export class JxChar {
       const r = S.rects[this.partFrame(F, m.dir, m.k, m.n, m.tOwn, m.own)];
       if (!r || !r.w || !r.h) continue;
       const ax = F.length > 4 ? F[4] : this.meta.anchor[0], ay = F.length > 4 ? F[5] : this.meta.anchor[1];
-      const src = m.fx.color != null ? this._tinted(m.fi, S, m.fx.color) : S.canvas;
+      const tintShader = !!(m.fx.color != null && ctx.__gl);
+      const src = m.fx.color != null && !tintShader ? this._tinted(m.fi, S, m.fx.color) : S.canvas;
       ctx.globalAlpha = m.alpha == null ? 1 : m.alpha;
       ctx.imageSmoothingEnabled = m.sc !== 1;
-      ctx.save(); ctx.globalCompositeOperation = "lighter";
+      ctx.save(); ctx.globalCompositeOperation = "lighter"; if (tintShader) ctx.__glMau = m.fx.color;
       ctx.drawImage(src, r.x, r.y, r.w, r.h, Math.round(m.x + (r.ox - ax) * m.sc), Math.round(m.y + (r.oy - ay) * m.sc), r.w * m.sc, r.h * m.sc);
       ctx.restore();
     }
+    // trả object về pool (trần 512) sau khi vẽ xong cả lượt
+    for (const m of ds) if (this._fxPool.length < 512) this._fxPool.push(m);
+    ds.length = 0;
     ctx.globalAlpha = pa; ctx.imageSmoothingEnabled = ps;
   }
 }
