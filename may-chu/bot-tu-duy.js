@@ -253,26 +253,30 @@ function chonDiemDi(bot) {
   // Hành vi tụ điểm kiểu server đông người (học thiết kế, tự viết): một phần bot cùng hướng về
   // một neo NPC chung theo khung 10 phút (chợ/cổng/khu NPC đông dần rồi tan), phần còn lại tản ra.
   const oBaiDanh = bot.dich.neo.length === 1 && ["luyenCong", "sanBoss"].includes(bot.viec);
-  const mucTieu = oBaiDanh ? 380 + bot.rnd() * 270 : 1050 + bot.rnd() * 450; // bãi: đổi điểm quái 380-650 rồi đánh lâu; thành: chặng xa như Huy chốt
+  const mucTieu = oBaiDanh ? 650 + bot.rnd() * 320 : 1050 + bot.rnd() * 450; // bãi: chạy xa đổi cụm quái rồi đánh ngắn; thành: chặng xa như Huy chốt
   const neoTu = bot.dich.neo.length > 1
     ? bot.dich.neo[bam(bot.dich.zone + ":" + Math.floor(Date.now() / 600000)) % bot.dich.neo.length] : null;
   const ungVien = [];
   for (let i = 0; i < 28; i++) {
     let diem;
-    if (neoTu && i % 3 === 0) {
-      diem = [neoTu[0] + (bot.rnd() - .5) * 320, neoTu[1] + (bot.rnd() - .5) * 180];
+    if (neoTu && i % 6 === 0) { // tụ điểm chỉ là điểm hẹn thưa, không kéo cả đám về đứng một chỗ
+      diem = [neoTu[0] + (bot.rnd() - .5) * 560, neoTu[1] + (bot.rnd() - .5) * 320];
+    } else if (bot.dich.neo.length > 1 && i % 3 === 2) { // một phần đích tản khắp phố/bãi trống như người chơi chạy việc
+      diem = tamO(nav, nav.cells[Math.floor(bot.rnd() * nav.cells.length)]);
     } else if (bot.dich.neo.length > 1) {
       const a = bot.dich.neo[Math.floor(bot.rnd() * bot.dich.neo.length)];
-      diem = [a[0] + (bot.rnd() - .5) * 240, a[1] + (bot.rnd() - .5) * 140];
+      diem = [a[0] + (bot.rnd() - .5) * 460, a[1] + (bot.rnd() - .5) * 260];
     } else {
       diem = [bot.neo[0] + (bot.rnd() - .5) * 2 * rx, bot.neo[1] + (bot.rnd() - .5) * 2 * ry];
     }
     diem = diemDiDuoc(nav, diem[0], diem[1], 10);
     if (!diem) continue;
     const dx = diem[0] - bot.x, dy = (diem[1] - bot.y) * 2, d = Math.hypot(dx, dy);
-    if (d < (oBaiDanh ? 220 : 650)) continue;
+    if (d < (oBaiDanh ? 420 : 650)) continue;
     const thangHuong = bot.huong ? (dx / d) * bot.huong[0] + (dy / d) * bot.huong[1] : 0;
-    let diemSo = -Math.abs(d - mucTieu) - Math.max(0, 900 - d) * 2 - Math.max(0, d - 1600) * 1.5 + thangHuong * 420 + bot.rnd() * 90;
+    let dong = 0; // steering separation cấp đích (Unity): tránh chọn cùng một điểm đang đông bot
+    for (const b of bots) if (b !== bot && b.zone === bot.zone && Math.hypot(b.x - diem[0], (b.y - diem[1]) * 2) < 190) dong++;
+    let diemSo = -Math.abs(d - mucTieu) - Math.max(0, 900 - d) * 2 - Math.max(0, d - 1600) * 1.5 + thangHuong * 420 + bot.rnd() * 90 - Math.min(8, dong) * 55;
     if (thangHuong < -.5) diemSo += (thangHuong + .5) * 900;
     ungVien.push({ diem, diemSo });
   }
@@ -282,20 +286,20 @@ function chonDiemDi(bot) {
   for (const u of ungVien.slice(0, 6)) {
     if (Date.now() > hanChot) break;
     const duong = timDuong(nav, bot.x, bot.y, u.diem[0], u.diem[1]);
-    if (!duong || duong.dai < (oBaiDanh ? 260 : 650) || duong.dai > 2600) continue; // đường vòng quá xa: bỏ, chọn đích khác
+    if (!duong || duong.dai < (oBaiDanh ? 480 : 650) || duong.dai > 2600) continue; // đường vòng quá xa: bỏ, chọn đích khác
     if (!duPhong || Math.abs(duong.dai - mucTieu) < Math.abs(duPhong.duong.dai - mucTieu)) duPhong = { u, duong };
-    if (oBaiDanh ? duong.dai <= 850 : duong.dai >= 850 && duong.dai <= 2000) break;
+    if (oBaiDanh ? duong.dai <= 1150 : duong.dai >= 850 && duong.dai <= 2000) break;
   }
   if (!duPhong) { // bãi hẹp / đích quanh neo không tới được: lấy ô trống ngẫu nhiên đủ xa
     for (let i = 0; i < 24 && !duPhong && Date.now() <= hanChot; i++) {
       const [x, y] = tamO(nav, nav.cells[Math.floor(bot.rnd() * nav.cells.length)]);
       const d = Math.hypot(x - bot.x, (y - bot.y) * 2);
-      if (d < (oBaiDanh ? 250 : 600) || d > 1300) continue;
+      if (d < (oBaiDanh ? 450 : 600) || d > 1500) continue;
       const duong = timDuong(nav, bot.x, bot.y, x, y);
-      if (duong && duong.dai >= (oBaiDanh ? 260 : 600) && duong.dai <= 2200) duPhong = { u: { diem: [x, y] }, duong };
+      if (duong && duong.dai >= (oBaiDanh ? 480 : 600) && duong.dai <= 2200) duPhong = { u: { diem: [x, y] }, duong };
     }
   }
-  if (!duPhong) { bot.choDen = Date.now() + 800 + bot.rnd() * 1200; return false; }
+  if (!duPhong) { bot.choDen = Date.now() + 250 + bot.rnd() * 450; return false; }
   // làn lệch riêng từng bot (steering separation nhẹ): waypoint trung gian lệch ngang tối đa
   // ±18 đơn vị nếu cả 2 đoạn kề vẫn đi thẳng được — đám bot không xếp hàng một vệt qua cổng.
   const lan = (bot.rnd() - .5) * 36, pts = duPhong.duong.diem.map((p) => [...p]);
@@ -324,7 +328,9 @@ function chonDiemDi(bot) {
   }
   bot.duong = pts;
   bot.diemDi = pts[pts.length - 1];
-  bot.tocMuc = bot.toc * (.92 + bot.rnd() * .16); // tốc độ riêng từng chặng, đổi dần (không nhảy)
+  // như người chơi: chặng xa thì lên ngựa, tới bãi đánh/ngồi mới xuống; một ít bot thích đi bộ
+  bot.ngua = !!(bot.maNgua && duPhong.duong.dai >= 700 && bot.rnd() < .88);
+  bot.tocMuc = bot.toc * (bot.ngua ? 1.34 : 1) * (.94 + bot.rnd() * .12); // tốc độ riêng từng chặng, đổi dần (không nhảy)
   const dx = pts[0][0] - bot.x, dy = (pts[0][1] - bot.y) * 2, d = Math.hypot(dx, dy) || 1;
   bot.huong = [dx / d, dy / d];
   return true;
@@ -332,22 +338,24 @@ function chonDiemDi(bot) {
 
 // --- chấm điểm tiện ích: cổng cứng trước, tính cách quyết định, cam kết chống nhảy việc ---
 const VIEC = ["luyenCong", "veThanh", "nghiNgoi", "diCho", "khamPha", "xaGiao", "sanBoss"];
-function chamDiem(bot, gio, rnd) {
+function chamDiem(bot, gio, rnd, now = Date.now()) {
   const t = bot.hoSo.trait, cap = bot.cap || 1, diem = {};
   const dem = gio >= bot.hoSo.ngu || gio < bot.hoSo.thuc;
-  diem.luyenCong = dem ? -9 : .35 + t.kienTri * .45 + t.hamChien * .2 + (bot.hoSo.mucTieu === "lên cấp" ? .25 : 0);
-  diem.veThanh = .15 + t.canThan * .3 + (bot.hp < 45 ? .8 : 0);
-  diem.nghiNgoi = dem ? .9 : .05 + (1 - t.kienTri) * .2 + (bot.hp < 30 ? .7 : 0);
-  diem.diCho = .1 + t.tieuTien * .5 + (bot.hoSo.mucTieu === "kiếm tiền" ? .3 : 0);
-  diem.khamPha = .08 + t.thichKhamPha * .55;
-  diem.xaGiao = .08 + t.xaGiao * .55 + (bot.hoSo.mucTieu === "kết bạn" ? .3 : 0);
+  // lịch thức/ngủ chỉ đổi nhịp việc, không khóa cả dàn ngồi: bot đang online vẫn chạy việc,
+  // luyện đêm/chợ/xã giao; nghỉ chỉ là quãng ngắn có cooldown như người chơi treo máy ít phút.
+  diem.luyenCong = (dem ? .02 : .35) + t.kienTri * .45 + t.hamChien * .2 + (bot.hoSo.mucTieu === "lên cấp" ? .25 : 0);
+  diem.veThanh = .12 + t.canThan * .25 + (dem ? .12 : 0) + (bot.hp < 45 ? .8 : 0);
+  diem.nghiNgoi = now < (bot.nghiSau || 0) ? -9 : (dem ? .52 : .38) + (1 - t.kienTri) * .15 + (bot.hp < 30 ? .55 : 0);
+  diem.diCho = .12 + t.tieuTien * .5 + (dem ? .1 : 0) + (bot.hoSo.mucTieu === "kiếm tiền" ? .3 : 0);
+  diem.khamPha = .1 + t.thichKhamPha * .55;
+  diem.xaGiao = .1 + t.xaGiao * .55 + (dem ? .08 : 0) + (bot.hoSo.mucTieu === "kết bạn" ? .3 : 0);
   diem.sanBoss = cap < 40 ? -9 : .05 + t.thamVong * .5 + t.hamChien * .3 - t.canThan * .25;
   for (const k of VIEC) diem[k] += (rnd() - .5) * .12; // nhiễu riêng từng con, từng lượt
-  if (bot.viec && diem[bot.viec] > -9) diem[bot.viec] += .22; // cam kết: đang làm dở thì khó bỏ
+  if (bot.viec && bot.viec !== "nghiNgoi" && diem[bot.viec] > -9) diem[bot.viec] += .22; // cam kết việc đang làm; nghỉ không tự gia hạn
   return diem;
 }
-function chonViec(bot, gio, rnd) {
-  const diem = chamDiem(bot, gio, rnd);
+function chonViec(bot, gio, rnd, now = Date.now()) {
+  const diem = chamDiem(bot, gio, rnd, now);
   return VIEC.reduce((a, b) => (diem[b] > diem[a] ? b : a));
 }
 
@@ -391,7 +399,8 @@ function dungDan(so) {
     const h = tk.nv.find(Boolean), hs = hoSo(h.name), m = nho[h.name];
     if (m && m.traitTroi) for (const [k, v] of Object.entries(m.traitTroi)) hs.trait[k] = Math.max(0, Math.min(1, hs.trait[k] + v));
     const r = rng(bam(h.name) ^ 0x9e3779b9);
-    ds.push({ tk, h, hoSo: hs, rnd: r, cap: h.lvl || 1, hp: 100, viec: null, zone: 53, x: 7137, y: 3886,
+    const maNgua = (h.looks && h.looks.horse) || ((h.lvl || 1) >= 20 ? [9, 5, 8, 4, 7][h.series | 0] || 9 : 0);
+    ds.push({ tk, h, hoSo: hs, rnd: r, cap: h.lvl || 1, hp: 100, viec: null, zone: 53, x: 7137, y: 3886, maNgua, ngua: false, ngoiDen: 0, nghiSau: 0,
       dich: null, neo: [7137, 3886], diemDi: null, duong: null, huong: null, dir: 0, toc: 105 + r() * 30, tocMuc: 120, tocHien: 70, dungDen: 0, danhDen: 0, choDen: 0,
       tickCuoi: 0, doiViecLuc: 0, chatLuc: Date.now() + r() * 600000, atk: 0 });
   }
@@ -410,9 +419,10 @@ const CAU = {
 function tickBot(bot, nho, gio, now = Date.now()) {
   let doiZone = false;
   if (now >= bot.doiViecLuc) {
-    const moi = chonViec(bot, gio, bot.rnd);
+    const cuViec = bot.viec, moi = chonViec(bot, gio, bot.rnd, now);
     if (moi !== bot.viec) { bot.viec = moi; nhoSuKien(nho, bot.h.name, moi, bot.hoSo.arch); }
-    bot.doiViecLuc = now + (3 + bot.rnd() * 7) * 60000;
+    if (cuViec === "nghiNgoi" && moi !== "nghiNgoi") bot.nghiSau = now + (12 + bot.rnd() * 13) * 60000;
+    bot.doiViecLuc = now + (bot.viec === "nghiNgoi" ? 35 + bot.rnd() * 35 : (3 + bot.rnd() * 5) * 60) * 1000;
     const { thanh, bai } = noi(), cu = bot.dich;
     if (["veThanh", "nghiNgoi", "diCho", "xaGiao"].includes(bot.viec)) bot.dich = thanh[Math.floor(bot.rnd() * thanh.length)];
     else if (bot.viec === "khamPha") bot.dich = bai[Math.floor(bot.rnd() * bai.length)] || thanh[0];
@@ -431,7 +441,7 @@ function tickBot(bot, nho, gio, now = Date.now()) {
     doiZone = !cu || cu.zone !== bot.dich.zone;
     if (doiZone) {
       bot.zone = bot.dich.zone; bot.neo = diemNeo(bot, bot.dich);
-      [bot.x, bot.y] = bot.neo; bot.diemDi = null; bot.duong = null; bot.huong = null; bot.tocHien = bot.toc * .55; bot.dungDen = 0; bot.danhDen = 0;
+      [bot.x, bot.y] = bot.neo; bot.diemDi = null; bot.duong = null; bot.huong = null; bot.ngua = false; bot._mocCuoi = null; bot.tocHien = bot.toc * .55; bot.dungDen = 0; bot.danhDen = 0; bot.ngoiDen = 0;
     }
   }
   // Quỹ đạo theo thời gian thật, mỗi bot phát hiện diện mỗi 100 ms qua kênh tức thời
@@ -448,16 +458,26 @@ function tickBot(bot, nho, gio, now = Date.now()) {
     if (tm <= mocCuoiDaPhat) return;
     mocCuoiDaPhat = tm;
     let mx = Math.round(bot.x * 100) / 100, my = Math.round(bot.y * 100) / 100;
-    if (nav && !diDuoc(nav, mx, my)) { // mốc rơi đúng mép ô chặn: nudge 1px vào ô trống kề
-      for (const [ox, oy] of [[-1, 0], [1, 0], [0, -.5], [0, .5], [-1, -.5], [1, .5], [-1, .5], [1, -.5]])
-        if (diDuoc(nav, mx + ox, my + oy)) { mx += ox; my += oy; break; }
+    if (nav) { // mốc làm tròn/trượt tường không được tạo đoạn nội suy cắt góc ô chặn
+      const cu = bot._mocCuoi && bot._mocCuoi.zone === bot.zone ? bot._mocCuoi : null;
+      const hop = (x, y) => diDuoc(nav, x, y) && (!cu || thangDuoc(nav, cu.x, cu.y, x, y));
+      if (!hop(mx, my)) {
+        let thay = false;
+        for (const [ox, oy] of [[0, 0], [-.5, 0], [.5, 0], [0, -.25], [0, .25], [-1, 0], [1, 0], [0, -.5], [0, .5],
+          [-1, -.5], [1, .5], [-1, .5], [1, -.5], [-2, 0], [2, 0], [0, -1], [0, 1], [-2, -1], [2, 1], [-2, 1], [2, -1]]) {
+          const x = Math.round((bot.x + ox) * 100) / 100, y = Math.round((bot.y + oy) * 100) / 100;
+          if (hop(x, y)) { mx = x; my = y; thay = true; break; }
+        }
+        if (!thay && cu) { mx = cu.x; my = cu.y; } // giữ mốc cũ 1 nhịp còn hơn vẽ xuyên góc tường
+      }
+      bot._mocCuoi = { zone: bot.zone, x: mx, y: my };
     }
     tr.push([tm, mx, my, bot.dir, act, bot.atk, 1, danh ? 1 : 0]);
   };
   for (let t = Math.min(now, mocTruoc + 100); ; t = Math.min(now, t + 100)) {
     let act = "run", curT = mocTruoc, conLai = Math.max(0, (t - mocTruoc) / 1000);
     for (let lap = 0; lap < 8 && conLai > 1e-4; lap++) {
-      if (bot.viec === "nghiNgoi") { act = "sit"; break; }
+      if (curT < (bot.ngoiDen || 0)) { act = "sit"; bot.ngua = false; break; }
       if (curT < bot.danhDen) {
         act = "attack";
         if (curT >= (bot.atkLuc || 0)) { bot.atk++; bot.atkLuc = curT + 900 + bot.rnd() * 500; }
@@ -498,9 +518,10 @@ function tickBot(bot, nho, gio, now = Date.now()) {
         curT += dungHet * 1000; conLai = Math.max(0, conLai - dungHet);
         if (!bot.duong.length) { // tới đích cuối
           bot.diemDi = null;
-          if (danh) { bot.danhDen = curT + 2500 + bot.rnd() * 3500; bot.atk++; bot.atkLuc = curT + 900 + bot.rnd() * 500; act = "attack"; if (curT < t - 4) phatMoc(curT, act); break; }
+          if (danh) { bot.ngua = false; bot.danhDen = curT + 1600 + bot.rnd() * 1600; bot.atk++; bot.atkLuc = curT + 900 + bot.rnd() * 500; act = "attack"; if (curT < t - 4) phatMoc(curT, act); break; }
+          if (bot.viec === "nghiNgoi") { bot.ngua = false; bot.ngoiDen = Math.max(curT + 8000, bot.doiViecLuc); act = "sit"; if (curT < t - 4) phatMoc(curT, act); break; }
           const tuDiem = ["xaGiao", "diCho", "veThanh"].includes(bot.viec);
-          if (bot.rnd() < (tuDiem ? .35 : .14)) { bot.dungDen = curT + (tuDiem ? 1200 + bot.rnd() * 2300 : 400 + bot.rnd() * 500); act = "stand"; if (curT < t - 4) phatMoc(curT, act); break; }
+          if (bot.rnd() < (tuDiem ? .28 : .06)) { bot.ngua = false; bot.dungDen = curT + (tuDiem ? 800 + bot.rnd() * 1000 : 300 + bot.rnd() * 300); act = "stand"; if (curT < t - 4) phatMoc(curT, act); break; }
           if (curT < t - 4) phatMoc(curT, "run");
           continue; // nối ngay chặng xa kế tiếp, không khung đứng yên giả
         }
@@ -518,7 +539,7 @@ function tickBot(bot, nho, gio, now = Date.now()) {
       bot.x = nx; bot.y = ny;
       break;
     }
-    if (bot.viec === "nghiNgoi") act = "sit";
+    if (t < (bot.ngoiDen || 0)) act = "sit";
     phatMoc(t, act);
     mocTruoc = t;
     if (t >= now) break;
@@ -528,7 +549,7 @@ function tickBot(bot, nho, gio, now = Date.now()) {
   if (danh) bot.hp = Math.max(35, bot.hp - bot.rnd() * 4 * dtTick / 1.5); else bot.hp = Math.min(100, bot.hp + 3 * dtTick / 1.5);
   try {
     (TG.datBot || TG.nhip)(bot.tk, { o: bot.tk.nv.indexOf(bot.h), tin: null,
-      s: { zone: bot.zone, lvl: bot.cap, look: bot.h.looks || {}, hp: Math.round(bot.hp), mp: 100, tr } });
+      s: { zone: bot.zone, lvl: bot.cap, look: { ...(bot.h.looks || {}), horse: bot.ngua ? bot.maNgua : 0 }, hp: Math.round(bot.hp), mp: 100, tr } });
   } catch (e) { /* một bot lỗi không làm sập dàn */ }
   bot._trCuoi = tr;
   if (now >= bot.chatLuc && bot.hoSo.trait.xaGiao > .35) {
@@ -543,7 +564,7 @@ function tickBot(bot, nho, gio, now = Date.now()) {
   // watchdog kẹt: đang chạy mà 4 giây không dịch chuyển thì bỏ đường, lập lại đích khác
   if (now - (bot._ktLuc || 0) > 4000) {
     const dx = bot.x - (bot._ktX ?? bot.x), dy = (bot.y - (bot._ktY ?? bot.y)) * 2;
-    if (bot._ktLuc && bot.duong && bot.dungDen < now && bot.danhDen < now && bot.viec !== "nghiNgoi" && Math.hypot(dx, dy) < 20) {
+    if (bot._ktLuc && bot.duong && bot.dungDen < now && bot.danhDen < now && bot.ngoiDen < now && Math.hypot(dx, dy) < 20) {
       bot.duong = null; bot.diemDi = null; bot.ket = (bot.ket || 0) + 1;
     }
     bot._ktLuc = now; bot._ktX = bot.x; bot._ktY = bot.y;

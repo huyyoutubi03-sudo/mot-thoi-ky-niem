@@ -653,8 +653,11 @@ export class World {
       if (s.pt) { e.chu = s.chu; e.so = s.so | 0; } // người thuê + thứ tự phân thân (chiêu của phân thân — main.js "chieu")
       const key = s.sex + JSON.stringify(s.look);
       if (e.lookKey !== key) { e.lookKey = key; e.sex = s.sex; e.look = this.P.jx.look({ sex: s.sex, ...s.look });
-        // nạp trước đứng/chạy/đánh ngay khi thấy người/bot: đổi động tác không còn nhãn mà thiếu thân chờ sheet
-        if (this.P.jx.ensure) for (const a of ["NormalRun", "FightStand", "NormalStand1", "Attack1"]) this.P.jx.ensure(e.look, a).catch(() => {}); }
+        if (s.look && s.look.horse) e.maNgua = s.look.horse;
+        // nạp trước đứng/chạy/đánh + cả hình đi bộ/cưỡi ngựa: bot lên xuống ngựa không còn nhãn mà thiếu thân chờ sheet
+        if (this.P.jx.ensure) { const looks = [e.look];
+          if (e.maNgua) looks.push(this.P.jx.look({ sex: s.sex, ...s.look, horse: s.look && s.look.horse ? 0 : e.maNgua }));
+          for (const look of looks) for (const a of ["NormalRun", "FightStand", "NormalStand1", "Attack1"]) this.P.jx.ensure(look, a).catch(() => {}); } }
       e.lvl = s.lvl; e.fac = s.fac ?? null; e.series = s.series; e.co = !!s.co; e.gd = s.gd | 0; e.cp = s.cp ?? this.campPhai(s.fac); // cp: phe đang theo (máy chủ — màu tên, vòng sáng) // co: đội trưởng của đội đang mở, gd: 1 mở giao dịch / 2 đang giao dịch -> cờ trên đầu
       e.cc = s.cc | 0; // vầng trăng Nhất Kỷ / Càn khôn đang có (anh 16/11 — bit 1 Hồng Nguyệt, 2 Lam Nguyệt: vocong.js TRANG_CC; máy chủ the-gioi.js ccDau)
       e.hp = s.hp ?? 100; e.mp = s.mp ?? 100; e.vs = s.vs || null; e.qt = !!s.qt; // % sinh lực / nội lực (bảng đội ngũ), vòng sáng hỗ trợ đang bật (vongDoi)
