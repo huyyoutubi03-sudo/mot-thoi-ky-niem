@@ -327,7 +327,9 @@ function tenBot(sex) {
   return `Vô Danh ${D.seq + 1}`;
 }
 // thêm 1 bot cho phe: phái thứ i của phe xoay vòng danh sách phái đã xáo của phe đó (20 bot -> mỗi phái 2)
+const HIEN_BOT = () => process.env.VL_HIEN_BOT === "1"; // an bot tam thoi (Huy 15/12/2026), bat lai VL_HIEN_BOT=1
 function themBot(phe) {
+  if (!HIEN_BOT()) return null; // bot Tong Kim khong hien/khong chat, giu du lieu mau bot
   const i = [...D.bot.values()].filter((b) => b.phe === phe).length, fac = D.phai[phe][i % PHAI.length], L = Math.max(0, CF.lechCap | 0);
   const co = D.mauBot.map((m, j) => (m.fk === fac ? j : -1)).filter((j) => j >= 0), mb = co.length ? co[Math.floor(Math.random() * co.length)] : -1, M = mb >= 0 ? D.mauBot[mb] : null; // bốc nhân vật mẫu của phái (anh 09/11)
   const sex = M ? M.sex : GIOI[fac] || (Math.random() < 0.5 ? "m" : "f"), ten = tenBot(sex);
@@ -338,6 +340,7 @@ function themBot(phe) {
 }
 // đổi số bot mỗi phe: thiếu thì thêm, thừa thì bỏ bot thêm sau cùng (sống hay chết). Trận chưa khai chiến: chỉ ghi số (bot ra lúc khai chiến)
 function datSoBot(n) {
+  if (!HIEN_BOT()) n = 0;
   if (D.loai === "tran" && (!D.batDau || D.ket)) { D.soBot = n; D.doi = true; return; }
   for (const phe of [0, 1]) {
     const ds = [...D.bot.values()].filter((b) => b.phe === phe);

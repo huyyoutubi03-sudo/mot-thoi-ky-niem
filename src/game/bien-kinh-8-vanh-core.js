@@ -762,6 +762,11 @@ export function walkable(nav, x, y) {
   if (i >= 0) return nav.walk[i] === 1;
   return !!nav.frontier && frontierWalkable(x, y);
 }
+// Tran cap quai gan thanh: sat cong cap thap, xa thanh moi leo toi dai vung (test live: cong nam cap 300+).
+export function capCapGanThanh(nav, x, y) {
+  const i = cellOf(nav, x, y); if (i < 0 || !nav.dist || nav.dist[i] < 0) return LEVEL_MAX;
+  return Math.min(LEVEL_MAX, 20 + Math.floor(nav.dist[i] / 90));
+}
 export function ringAt(nav, x, y) {
   const i = cellOf(nav, x, y);
   if (i >= 0) return nav.walk[i] ? nav.ring[i] : -1;

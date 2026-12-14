@@ -277,7 +277,6 @@ function dangNhap(req, res, b) {
   sai.delete(k);
   const khoa = QT.khoaCon(tk); // quản trị khóa (bảng quản trị)
   if (khoa) { NK.ghi("vao", tk.ten, null, "Đăng nhập bị từ chối — tài khoản đang khóa", { ip }); return loi(res, 403, QT.cauKhoa(khoa), "bi-khoa"); }
-  if (!D.duocVao(tk.ten)) { NK.ghi("vao", tk.ten, null, "Đăng nhập bị từ chối — tạm chỉ test1–test5", { ip }); return loi(res, 403, D.CAU_CHI_TEST, "chi-test"); }
   if (!tk.admin && BT.con()) { NK.ghi("vao", tk.ten, null, "Đăng nhập bị từ chối — máy chủ bảo trì", { ip }); return loi(res, 503, BT.cau(), "bao-tri"); }
   if (!tk.admin && !DY.duoc(tk.ten)) { NK.ghi("vao", tk.ten, null, "Đăng nhập bị từ chối — chưa được duyệt vào máy chủ", { ip }); return loi(res, 403, DY.cau(), "chua-duyet"); }
   if (tk.vao) tk.truoc = { luc: tk.vao, ip: tk.ip || "" }; // lần đăng nhập trước (thongTin truoc — anh 10/11 mật khẩu cấp 2)
@@ -582,19 +581,13 @@ async function xuLyApi(req, res, p) {
     const tk = tkPhien(req);
     if (p === "/api/anh-cho" && m === "GET") return guiJson(res, 200, { anh: anhCho() });
     // công khai (màn đăng nhập): KHÔNG kèm bảng luật (lượt 61 — bản sao đọc số cân bằng qua đây); luật gửi lúc đăng nhập / /api/toi (thongTin sv)
-    if (p === "/api/trang-thai" && m === "GET") { if (tk && D.duocVao(tk.ten)) online.set(tk.ten, Date.now()); return guiJson(res, 200, { online: soOnline(), sv: { server: SV.server, name: SV.name }, baoTri: BT.tomTat(), ...(D.moNguoiChoi() ? {} : { chiTest: 1, cauChiTest: D.CAU_CHI_TEST }), ...(DY.bat() ? { duyet: 1 } : {}) }); } // duyet: màn đăng nhập báo máy chủ chỉ cho người được duyệt
+    if (p === "/api/trang-thai" && m === "GET") { if (tk) online.set(tk.ten, Date.now()); return guiJson(res, 200, { online: soOnline(), sv: { server: SV.server, name: SV.name }, baoTri: BT.tomTat(), ...(DY.bat() ? { duyet: 1 } : {}) }); } // duyet: màn đăng nhập báo máy chủ chỉ cho người được duyệt
     // lịch hoạt động công khai (không có gì của người chơi): khung Hướng dẫn hoạt động lúc chưa vào game, lệnh khởi động lại máy chủ kiểm tra
     if (p === "/api/lich-hd" && m === "GET") return guiJson(res, 200, LHD.chung());
     // ủng hộ duy trì máy chủ (anh 13/11 — khung 4 bước ở trang chủ / Esc → Ủng hộ tác giả): "Đã ủng hộ" -> danh sách chờ quản trị duyệt (may-chu/ung-ho.js dangKy);
     // công khai — chưa đăng nhập (trang chủ) cũng gửi được
     if (p === "/api/ung-ho-dk" && m === "POST") return guiJson(res, 200, require("./ung-ho").dangKy(body, tk && tk.ten, diaChi(req)));
     if (!tk) { const mat = matPhien(req); return mat ? loi(res, 401, mat.msg, mat.ma) : loi(res, 401, "Chưa đăng nhập, hoặc tài khoản vừa đăng nhập ở nơi khác", "het-phien"); }
-    // phiên cũ của tài khoản ngoài test1–test5: đưa ra ngay (trừ đăng xuất), dữ liệu giữ nguyên
-    if (!D.duocVao(tk.ten) && !(p === "/api/dang-xuat" && m === "POST")) {
-      if (trongGame.delete(tk.ten)) { TG.roi(tk.ten); NK.ghi("roi", tk.ten, null, "Rời game — tạm chỉ test1–test5"); }
-      online.delete(tk.ten);
-      return loi(res, 403, D.CAU_CHI_TEST, "chi-test");
-    }
     // bảo trì (may-chu/bao-tri.js — anh 31/10 khuya): tài khoản thường đang mở game -> rời game, trình duyệt về màn đăng nhập kèm câu báo
     if (!tk.admin && BT.con()) {
       if (trongGame.delete(tk.ten)) { TG.roi(tk.ten); NK.ghi("roi", tk.ten, null, "Rời game — máy chủ bảo trì"); }
@@ -626,6 +619,9 @@ async function xuLyApi(req, res, p) {
     // đứng gần NPC (may-chu/npc-gan.js — anh 13/11 công cụ gọi Dã Tẩu / Nhiếp Thí Trần / Hắc Bạch Sứ Giả từ bãi train): sai bản đồ / xa -> ném 400 ma "xa-npc"
     // (đã ghi cờ); cửa hàng, rương chứa đồ, Trợ Thủ ở thành, Tự làm kẹt: chỉ ghi
     NG.chan(tk, p, m, body);
+    // Chi Bien Kinh (Huy 15/12/2026): hoat dong o map khac dong cua, khong tru phi/tru do truoc khi chan.
+    if (process.env.VL_BIEN_KINH_8_VANH === "1" && ["/api/khu-bang","/api/phong-hoa","/api/loi-dai","/api/ti-thi","/api/dua-ngua","/api/tong-kim","/api/pld","/api/tay-tuy","/api/viem-de","/api/vuot-ai"].includes(p))
+      return loi(res, 400, "Hoạt động này đã đóng — nay chỉ còn Biện Kinh trên bản đồ thế giới", "chi-bien-kinh");
     if (p === "/api/toi" && m === "GET") return guiJson(res, 200, thongTin(tk));
     if (p === "/api/nhip" && m === "POST") return nhip(res, tk, body, trang);
     if (p === "/api/chat" && m === "POST") return guiJson(res, 200, TG.chat(tk, body));
@@ -941,6 +937,6 @@ async function xuLyApi(req, res, p) {
 
 // kênh tức thời (chay-game.js -> may-chu/ws.js): như tkPhien, đang bảo trì thì chỉ tài khoản quản trị
 // đang bị bắt đổi mật khẩu đăng nhập (may-chu/bao-mat.js): chưa vào game được -> không mở kênh
-const tkWs = (req) => { const tk = tkPhien(req); return tk && D.duocVao(tk.ten) && !tk.batDoiMk && (tk.admin || (!BT.con() && DY.duoc(tk.ten))) ? tk : null; };
+const tkWs = (req) => { const tk = tkPhien(req); return tk && !tk.batDoiMk && (tk.admin || (!BT.con() && DY.duoc(tk.ten))) ? tk : null; };
 
 module.exports = { xuLyApi, tkPhien, tkWs };

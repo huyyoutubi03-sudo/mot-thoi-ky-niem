@@ -1119,6 +1119,7 @@ function gietQuai(h, ds, ctx) {
     const thuyen = !!Z && Z.kind === "thuyền"; // thuyền Phong Lăng Độ: 30 Thủy tặc + đầu lĩnh theo giờ (phong-lang-do.js nhanGiet), không tinh anh
     if (va && !ctx.admin && B.n < 1) { kq.bo++; continue; }
     // Biện Kinh 8 vành: zone 37 thành+bãi lai — kiểm theo vành tại tọa độ chết, cân bằng/rơi đồ theo bãi nguồn
+    if (BK8.bat() && (!Z || Z.id !== 37) && !ctx.admin) { kq.bo++; continue; } // chi Bien Kinh: giet o map khac khong tinh thuong
     const bk8 = Z && Z.id === 37 && !sat && !va && !ctx.chung ? BK8.kiemGiet(h, id, L, boss, ta, r[5], r[6], ZONES) : null;
     if (Z && Z.id === 37 && BK8.bat() && !sat && !va && !ctx.chung && !bk8 && !ctx.admin) { kq.bo++; continue; }
     if (bk8) Z = { ...(bk8.src || Z), id: 37, n: "Biện Kinh", kind: "chính", lo: bk8.R.lo, hi: bk8.R.hi, m: bk8.R.mons, boss: bk8.R.boss, _src: bk8.src ? bk8.src.id : 37, _bk8: bk8.R };

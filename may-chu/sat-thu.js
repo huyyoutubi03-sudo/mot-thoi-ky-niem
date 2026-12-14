@@ -142,6 +142,7 @@ const thuLuyen = () => say("Sát thủ luyện thức trước tiên phải bắ
 // b.viec: "mo" | "bac" / "trang" (+ b.cap) | "nhan" (+ b.id) | "huy" | "gop" (+ b.u) | "thuLuyen" | "khieuChien" | "vaoAi" | "veAi" (Vượt Ải);
 // tk = tài khoản (api.js — Vượt Ải tổ đội: đội trưởng báo danh cả đội)
 function lam(h, b, tk) {
+  if (process.env.VL_BIEN_KINH_8_VANH === "1") return say(`${TEN}: Boss sát thủ ở các bãi cũ đã đóng — nay chỉ còn Biện Kinh trên bản đồ thế giới.`, [dong]); // chi Bien Kinh
   switch (b.viec) {
     case "mo": return mo(h);
     case "bac": return chonBac(h, b.cap, false);

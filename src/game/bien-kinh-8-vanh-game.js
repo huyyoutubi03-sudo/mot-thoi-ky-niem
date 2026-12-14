@@ -4,7 +4,7 @@
 // mỗi bãi loài >= diện tích thành, POI khám phá từng bãi, ngoài biên là vùng vô tận sinh theo chunk.
 // Unity pattern: NavMesh bake, chunk streaming, spatial hash, LOD, pool hạt, sương chân trời, fog minimap.
 import { RINGS, HABITATS, bakeRings, bakeHabitats, ringAt, habitatAt, seededRandom,
-  frontierChunk, frontierAt, frontierWalkable, speciesBand,
+  frontierChunk, frontierAt, frontierWalkable, speciesBand, capCapGanThanh,
   NEW_MONS, NEW_MON_BY_ID, hash2, FRONTIER, CITY_CELLS, MONSTER_RINGS, TOTAL_RINGS, rewardForRing, HABITAT_COUNTS } from "./bien-kinh-8-vanh-core.js";
 export { RINGS, HABITATS, MONSTER_RINGS, TOTAL_RINGS, NEW_MONS, NEW_MON_BY_ID, rewardForRing, HABITAT_COUNTS };
 const pick = (a) => a[(Math.random() * a.length) | 0];
@@ -247,7 +247,8 @@ export class BienKinh8Vanh {
     const idx = HABITATS[r - 1].findIndex((x) => x.mon === H.mon && x.ten === H.ten);
     const band = speciesBand(r, Math.max(0, idx));
     if (!this.inFinite(at[0], at[1])) return null; // ngoài biên = vành 11, không quái
-    const lvl = boss ? R.hi : band.lo + ((Math.random() * (band.hi - band.lo + 1)) | 0);
+    const capGan = capCapGanThanh(this.nav, at[0], at[1]);
+    const lvl = boss ? R.hi : Math.max(1, Math.min(band.lo + ((Math.random() * (band.hi - band.lo + 1)) | 0), capGan - ((Math.random() * 10) | 0)));
     const m = w.spawnMob(boss, 0, { id: H.mon, lvl, at, src: R.sources[0] });
     if (m) { m.bk8 = r; m.bk8Habitat = H.global; m.bk8DiaHinh = H.diaHinh; m.home = at;
       const nm = NEW_MON_BY_ID[H.mon];

@@ -30,9 +30,10 @@ function kiemGiet(h, id, lvl, boss, ta, x, y, zones) {
     // đúng dải cấp riêng của loài trong vành (boss = cấp cuối vành)
     const idx = CORE.HABITATS[r - 1].findIndex((H) => H.mon === id);
     const band = boss ? { lo: R.hi, hi: R.hi } : CORE.speciesBand(r, Math.max(0, idx));
-    if (lvl < band.lo || lvl > band.hi) return null;
+    const capGan = CORE.capCapGanThanh(nav, +x || 0, +y || 0);
+    if (boss ? lvl !== band.hi : lvl < Math.min(band.lo, Math.max(1, capGan - 12)) || lvl > Math.min(band.hi, capGan)) return null;
   }
-  if ((h.lvl || 1) < Math.max(1, R.lo - 5)) return null;
+  if ((h.lvl || 1) < Math.max(1, R.lo - 5) && lvl > CORE.capCapGanThanh(nav, +x || 0, +y || 0)) return null; // quai cap thap gan cong: tan thu danh duoc
   const src = R.sources.map((z) => zones.get(z)).find(Boolean) || null;
   return { R, src, lvl, id };
 }

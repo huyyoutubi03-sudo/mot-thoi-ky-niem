@@ -101,7 +101,8 @@ const HET_NGAY = "Ha! Ha! Vị thiếu hịêp này! Mỗi ngày làm 30 lần l
 function chonW(ws) { const t = ws.reduce((a, b) => a + b, 0); if (t <= 0) return -1; let r = ri(1, t); for (let i = 0; i < ws.length; i++) { r -= ws[i]; if (r <= 0) return i; } return ws.length - 1; }
 
 // ---------- giao nhiệm vụ (tl_dealtask) ----------
-function bai4(h, nv) { // bãi thu thập địa đồ: bản đồ của client là bãi luyện công của game thì giữ, không thì chọn bãi hợp cấp
+function bai4(h, nv) { if (process.env.VL_BIEN_KINH_8_VANH === "1") return N.ZONES.get(37); // thu thap dia do ngay tren ban do the gioi Bien Kinh
+  // bãi thu thập địa đồ: bản đồ của client là bãi luyện công của game thì giữ, không thì chọn bãi hợp cấp
   const lv = h.lvl || 1, Z0 = N.ZONES.get(nv.map);
   if (Z0 && N.FARM.has(Z0.kind) && N.capVao(Z0) <= lv && Z0.hi >= lv - 15) return Z0;
   const ds = [...N.ZONES.values()].filter((z) => N.FARM.has(z.kind) && !z.chiThuyen && z.m && z.m.length && N.capVao(z) <= lv); // không giao bờ Bắc Phong Lăng Độ (chỉ tới bằng thuyền)
@@ -477,7 +478,7 @@ function huy(h, D, cach) {
 //   - loại 2 Tìm / 3 Xem: không đi đâu — món mua ở sạp Hệ thống của Chợ Trời (choHt; trình duyệt mở Chợ Trời thẻ Dã Tẩu); sạp không bán (Sát Thủ Giản…) thì không có;
 //   - loại 5 / 6 (nâng cấp kinh nghiệm, Sơn Hà Xã Tắc — đánh ở bãi nào cũng được): không có.
 // Đã đủ tiến độ (đủ Địa Đồ chí; trong túi đã có món nhiệm vụ đòi) thì không chỉ nữa — về gặp Dã Tẩu.
-const CUA_HANG = { 37: { ten: "Thợ rèn", z: [53, 37] }, 38: { ten: "Tiệm tạp hóa", z: [53, 37] }, 46: { ten: "Mã phu", z: [37] } }; // mã cửa hàng -> tên NPC, thành có (53 Ba Lăng huyện, 37 Biện Kinh)
+const CUA_HANG = { 37: { ten: "Thợ rèn", z: [37] }, 38: { ten: "Tiệm tạp hóa", z: [37] }, 46: { ten: "Mã phu", z: [37] } }; // chi Bien Kinh // mã cửa hàng -> tên NPC, thành có (53 Ba Lăng huyện, 37 Biện Kinh)
 const BAN_HT = new Map(); // loại × 10000 + dòng -> sạp Hệ thống có bán món của dòng đó không (monNv cố định theo dòng — tính 1 lần)
 const banHt = (loai, dong) => { const u = loai * 10000 + dong; if (!BAN_HT.has(u)) BAN_HT.set(u, !!hangCua(loai, dong)); return BAN_HT.get(u); };
 // -> { z (bãi / thành mặc định), ten, zs? (các thành có cửa hàng), ban? (mã cửa hàng) } | { cho: 1, ten } (sạp Hệ thống) | null
@@ -485,7 +486,7 @@ function noiLam(h, D) {
   if (!DT || !D || D.buoc !== 1 || !D.loai) return null;
   const nv = DT.nv[D.loai] && DT.nv[D.loai][D.dong];
   if (!nv) return null;
-  if (D.loai === 4) { const Z = N.ZONES.get(D.bai); return Z && !Z.chiThuyen && (D.co | 0) < (D.can | 0) ? { z: Z.id, ten: Z.n } : null; }
+  if (D.loai === 4) { if (process.env.VL_BIEN_KINH_8_VANH === "1") return (D.co | 0) < (D.can | 0) ? { z: 37, ten: "Biện Kinh" } : null; const Z = N.ZONES.get(D.bai); return Z && !Z.chiThuyen && (D.co | 0) < (D.can | 0) ? { z: Z.id, ten: Z.n } : null; }
   if (D.loai > 3 || (h.bag || []).some((it) => !it.het && hopMon(D, it))) return null;
   if (D.loai === 1) { const g = HANG_NPC.get(nv.k), c = g && CUA_HANG[g.cua], zs = c ? c.z.filter((z) => N.ZONES.has(z)) : []; return zs.length ? { z: zs[0], zs, ban: g.cua, ten: c.ten } : null; }
   return banHt(D.loai, D.dong | 0) ? { cho: 1, ten: "sạp Hệ thống (Chợ Trời)" } : null;

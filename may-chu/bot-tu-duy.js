@@ -8,7 +8,9 @@
 const fs = require("fs"), path = require("path"), crypto = require("crypto");
 const D = require("./du-lieu"), TG = require("./the-gioi"), BK8 = require("./bien-kinh-8-vanh");
 
-const BAT = () => process.env.VL_BOT_TU_DUY === "1";
+// An bot tam thoi (Huy 15/12/2026): mac dinh KHONG hien/khong chat; bat lai bang VL_HIEN_BOT=1 (giu nguyen du lieu/tri nho).
+const HIEN_BOT = () => process.env.VL_HIEN_BOT === "1";
+const BAT = () => HIEN_BOT() && process.env.VL_BOT_TU_DUY === "1";
 const SO = () => Math.max(0, Math.min(208, +process.env.VL_BOT_SO || 130));
 const FILE = () => path.join(D.ROOT, "bot-tu-duy.json");
 
@@ -45,13 +47,13 @@ function noi() {
   const npcMaps = doc("assets/data/mapnpcs.json").maps || {};
   const thanh = [], bai = [];
   for (const z of zones) {
-    if (z.id === 53 || z.id === 37) { // chỉ Ba Lăng/Biện Kinh; khu bang/điểm báo danh không phải thành sinh hoạt
+    if (z.id === 37) { // chi Bien Kinh (bo Ba Lang 15/12/2026)
       const m = full.maps[z.map] || map.maps[z.map], reg = m && m.client && m.client.region;
       const talk = (npcMaps[z.id] && npcMaps[z.id].talk || []).filter((n) => reg && !/Bao cát|Cọc gỗ|Mộc nhân|Thuyền phu/.test(n.name));
       const neo = talk.map((n) => [(n.x - reg[0] * 512) * .75, ((n.y - reg[1] * 1024) / 2) * .75]);
       thanh.push({ zone: z.id, ten: z.n, neo: neo.length ? neo : [[1344, 1344]], banKinh: [560, 300],
         jmo: full.jmo[z.jmo] || map.jmo[z.jmo], giu: m && m.giu, w: m && m.w, h: m && m.h });
-    } else if ((z.kind === "chính" || z.kind === "phụ") && z.lo != null) {
+    } else if (!BK8.bat() && (z.kind === "chính" || z.kind === "phụ") && z.lo != null) { // bk8 bat: khong bai quai cu, chi vanh Bien Kinh
       const m = full.maps[z.map] || map.maps[z.map];
       bai.push({ zone: z.id, ten: z.n, cap: z.lo, neo: [[1344, 1344]], banKinh: [620, 620],
         jmo: full.jmo[z.jmo] || map.jmo[z.jmo], giu: m && m.giu, w: m && m.w, h: m && m.h });
@@ -427,8 +429,8 @@ function dungDan(so) {
     if (m && m.traitTroi) for (const [k, v] of Object.entries(m.traitTroi)) hs.trait[k] = Math.max(0, Math.min(1, hs.trait[k] + v));
     const r = rng(bam(h.name) ^ 0x9e3779b9);
     const maNgua = (h.looks && h.looks.horse) || ((h.lvl || 1) >= 20 ? [9, 5, 8, 4, 7][h.series | 0] || 9 : 0);
-    ds.push({ tk, h, hoSo: hs, rnd: r, cap: h.lvl || 1, hp: 100, viec: null, zone: 53, x: 7137, y: 3886, maNgua, ngua: false, ngoiDen: 0, nghiSau: 0,
-      dich: null, neo: [7137, 3886], diemDi: null, duong: null, huong: null, dir: 0, toc: 105 + r() * 30, tocMuc: 120, tocHien: 70, dungDen: 0, danhDen: 0, choDen: 0,
+    ds.push({ tk, h, hoSo: hs, rnd: r, cap: h.lvl || 1, hp: 100, viec: null, zone: 37, x: 15661, y: 9985, maNgua, ngua: false, ngoiDen: 0, nghiSau: 0,
+      dich: null, neo: [15661, 9985], diemDi: null, duong: null, huong: null, dir: 0, toc: 105 + r() * 30, tocMuc: 120, tocHien: 70, dungDen: 0, danhDen: 0, choDen: 0,
       tickCuoi: 0, doiViecLuc: 0, chatLuc: Date.now() + r() * 600000, atk: 0 });
   }
   return { ds, nho };
@@ -604,7 +606,7 @@ function tickBot(bot, nho, gio, now = Date.now()) {
 }
 
 function batDau() {
-  if (!BAT()) { console.log("[bot-tu-duy] TẮT (VL_BOT_TU_DUY=1 để bật)"); return null; }
+  if (!BAT()) { console.log("[bot-tu-duy] ẨN TẠM (VL_HIEN_BOT=1 + VL_BOT_TU_DUY=1 để hiện lại)"); return null; }
   const { ds, nho } = dungDan(SO()); bots = ds;
   const tNav = Date.now(), { thanh, bai } = noi();
   for (const d of [...thanh, ...bai]) navCua(d); // bake lưới mọi zone lúc mở máy chủ như NavMesh bake sẵn
@@ -622,5 +624,5 @@ function batDau() {
 }
 function dung() { if (hen) clearInterval(hen); hen = null; bots = []; }
 
-module.exports = { batDau, dung, hoSo, chamDiem, chonViec, nhoSuKien, TRAIT, ARCH, VIEC,
+module.exports = { batDau, dung, HIEN_BOT, hoSo, chamDiem, chonViec, nhoSuKien, TRAIT, ARCH, VIEC,
   _test: { dungDan, tickBot, docNho, ghiNho, noi, huongDi, chonDiemDi, navCua, timDuong, thangDuoc, diDuoc, diemDiDuoc, NAV } };

@@ -564,7 +564,7 @@ export class World {
       } else if (this.map.grid) { const k = this.map.nearestCell(x, y, 24); if (k >= 0) [gx, gy] = this.map.center(k); }
     }
     p.target = null; p.loot = null; p.goal = [gx, gy];
-    p.path = this.map.path(p.x, p.y, gx, gy) || this.map.path(p.x, p.y, gx, gy, 150000, 2);
+    p.path = this.map.path(p.x, p.y, gx, gy) || this.map.path(p.x, p.y, gx, gy, 150000, 2) || this.map.path(p.x, p.y, gx, gy, 500000, 3);
     if (!p.path) { p.goal = null; this.skMsg("Không tới được chỗ đó"); }
     p.manual = true;
   }
@@ -595,7 +595,7 @@ export class World {
     const k = this.map.walkable(n.x, n.y) ? -1 : this.map.nearestCell(n.x, n.y, 12), [gx, gy] = k >= 0 ? this.map.center(k) : [n.x, n.y];
     // đường thường hết 20000 nút (thành lớn: bấm NPC từ xa ≥ 2500 ở Biện Kinh / Ba Lăng hay hỏng -> đứng im 1,2 giây rồi mở thoại từ xa — nay máy chủ chặn việc
     // của NPC khi đứng xa, soát 13/11): tìm lại A* nặng heuristic ×2, ngân sách 150000 nút (đo 13/11: mọi điểm hỏng đều ra đường, TB 4–11 ms, lâu nhất ~30 ms)
-    p.target = null; p.loot = null; p.talkTo = n; p.goal = [gx, gy]; p.path = this.map.path(p.x, p.y, gx, gy) || this.map.path(p.x, p.y, gx, gy, 150000, 2) || []; p.manual = true;
+    p.target = null; p.loot = null; p.talkTo = n; p.goal = [gx, gy]; p.path = this.map.path(p.x, p.y, gx, gy) || this.map.path(p.x, p.y, gx, gy, 150000, 2) || this.map.path(p.x, p.y, gx, gy, 500000, 3) || []; p.manual = true;
   }
   // ẩn bớt người chơi khác (anh 11/11 — người chơi kêu "về Tân Thủ Thôn lag quá"; Trợ Thủ → Khác → Hiển thị, P.settings.nguoiHien — nhớ ở máy):
   // chưa đặt / < 0 = hiện hết; n = chỉ vẽ n người gần mình nhất; 0 = ẩn hết. Đồng đội và người đang nhắm luôn hiện; trận Tống Kim luôn hiện hết.
@@ -1511,7 +1511,10 @@ export class World {
   // ---------- kinh nghiệm / cấp ----------
   // Kinh nghiệm giết quái máy chủ tính (may-chu/do.js: bảng client × hệ số, luật chênh cấp ±10 của anh chốt 23/10). gainExp / setLevel
   // còn cho công cụ thử (main.js gửi kết quả lên máy chủ — tài khoản quản trị).
-  need(lvl = this.hero.lvl) { return this.P.chr.exp[lvl - 1] || Infinity; }
+  need(lvl = this.hero.lvl) { // bảng gốc tới 200; trên 200 kéo dài lũy thừa tới 999 (đồng bộ server/core needExp)
+    if (lvl > R.MAX_LEVEL) return Infinity;
+    return lvl <= 200 ? (this.P.chr.exp[lvl - 1] || Infinity) : Math.round(2e9 * Math.pow(lvl / 200, 1.8));
+  }
   // cộng kinh nghiệm; đủ mốc bảng client (level_exp.txt) thì lên cấp: +5 tiềm năng, +1 kỹ năng, đầy sinh lực / nội lực
   gainExp(n) {
     const h = this.hero; if (!n) return;
@@ -1928,7 +1931,7 @@ export class World {
   mobDrawOpt(m) {
     const act = { stand: m.aggro ? "fightStand" : "stand1", walk: "walk", run: "run", attack: m.atkAct || "attack1", hurt: "hurt", die: "die" }[m.act];
     // quái bản chung đánh nhanh hơn (m.tocDanh — quaichung.js): hình vung đòn chạy nhanh theo, vừa khít atkDur đã rút
-    return { act, dir: m.dir, t: m.act === "attack" && m.tocDanh ? m.t * m.tocDanh : m.t, x: m.x, y: m.y, alpha: m.alive ? 1 : Math.max(0, 1 - Math.max(0, m.deadT - 1.2) / 1.3) };
+    return { act, dir: m.dir, t: m.act === "attack" && m.tocDanh ? m.t * m.tocDanh : m.t, x: m.x, y: m.y, scale: m.bk8Scale || 1, alpha: m.alive ? 1 : Math.max(0, 1 - Math.max(0, m.deadT - 1.2) / 1.3) };
   }
 
   // NPC: động tác đứng của kho NPC, tên trên đầu (TẠM màu vàng nhạt — client chưa tìm được màu tên NPC hội thoại)
@@ -2002,7 +2005,7 @@ export class World {
     return L.length ? ` (${L.join(", ")})` : "";
   }
   drawMobBody(ctx, m) {
-    const tint = this.tkNhuom(m) ? this.mobTint(m) : ""; // bản tô màu giữ sẵn (loc), không ctx.filter mỗi khung
+    const tint = (this.tkNhuom(m) ? this.mobTint(m) : "") || m.bk8Tint || ""; // trạng thái đè biến thể loài mới; bản tô màu giữ sẵn (loc)
     const r = this.P.npc.draw(ctx, m.type, tint ? { ...this.mobDrawOpt(m), loc: tint } : this.mobDrawOpt(m));
     m.top = r ? Math.max(m.y - 220, r.top) : m.y - 80;
   }

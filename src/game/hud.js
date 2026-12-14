@@ -924,7 +924,8 @@ export class Hud {
       set(".jx-katbtn", () => ({ left: R.x - dx - 21 - X0 })); // ổ khóa an toàn: vẫn sát trái bản đồ nhỏ
       return;
     }
-    const tip = { BtnFlag: "Cắm cờ: bấm lên bản đồ nhỏ để chạy tới chỗ đó", WorldMapBtn: "Bản đồ thế giới — chưa có", CaveMapBtn: "Bản đồ sơn động — chưa có" }[k];
+    if (k === "WorldMapBtn") { this._mmButton("SwitchBtn"); this.msg(this.mmBig ? "Bản đồ thế giới Biện Kinh: 11 vùng, 255 bãi — bấm lên bản đồ để chạy tới" : "Đóng bản đồ thế giới"); return; }
+    const tip = { BtnFlag: "Cắm cờ: bấm lên bản đồ nhỏ để chạy tới chỗ đó", CaveMapBtn: "Bản đồ sơn động — chưa có" }[k];
     if (tip) this.msg(tip);
   }
   // vẽ mỗi khung: ảnh bản đồ nhỏ quanh người chơi + chấm quái / người chơi + đường đang đi; tọa độ client ở dưới
@@ -943,7 +944,7 @@ export class Hud {
     if (im) g.drawImage(im, Math.round(ox), Math.round(oy));
     // sương khám phá Biện Kinh: chưa đi tới thì phủ tối, chunk đã đi vẽ lại rõ; bí mật không hiện trước
     if (im && s.bk8Fog) {
-      g.fillStyle = "rgba(8,14,18,.78)"; g.fillRect(0, 0, W, H);
+      g.fillStyle = "rgba(8,14,18,.34)"; g.fillRect(0, 0, W, H); // suong nhe: van thay vung/ranh/ten tren minimap
       const fog = s.bk8Fog;
       for (const key of fog.chunks) {
         const [fcx, fcy] = key.split("_").map(Number);

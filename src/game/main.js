@@ -91,7 +91,7 @@ const cv = $("#cv");
 const VE_GL = new URLSearchParams(location.search).get("ve") === "gl";
 const ctxGL = VE_GL ? taoVeGL(cv) : null;
 const ctx = ctxGL || cv.getContext("2d"); // không có WebGL/mất ngữ cảnh lúc tạo -> lui Canvas2D gốc
-if (ctxGL) { cv.style.visibility = "hidden"; window.__veGL = ctxGL; }
+if (ctxGL) { cv.style.opacity = "0"; window.__veGL = ctxGL; } // opacity 0 (khong visibility:hidden — hidden khong nhan bam chuot dat/NPC/quai)
 
 function show(id) { $$(".screen").forEach((s) => s.classList.toggle("on", s.id === id)); $("#hud").classList.toggle("on", id === null); }
 
@@ -547,6 +547,15 @@ const chuaMo = (z) => `Cần đạt cấp ${capVao(z)} mới vào được ${z.n
 // vào game đứng ở bãi + chỗ lúc thoát (anh 26/10 — bỏ "luôn đứng ở Ba Lăng" của 24/10: về thành nay phải có Thổ Địa Phù), tắt tự đánh;
 // chưa lưu chỗ / bãi không còn / chưa đủ cấp thì Ba Lăng huyện (START_ZONE — cũng là thành để về, có Xa phu)
 const START_ZONE = 53;
+// Chi Bien Kinh (Huy 15/12/2026): khi ban do the gioi bat (LUAT.bk8) chi con zone 37 —
+// Ba Lang + moi map quai/hoat dong khac bi chan o cong gotoZone, nhan vat o map khac tu ve Bien Kinh.
+const chiBienKinh = () => !!(luat() && luat().bk8);
+const TAM_BIEN_KINH = [15661, 9985]; // canh Da Tau, khu an toan giua thanh
+function trongThanh37(x, y) { try { const j = P.maps.jmo.c37, b = Uint8Array.from(atob(j.an), (c) => c.charCodeAt(0));
+  const cx = Math.floor(x / j.cw), cy = Math.floor(y / j.ch);
+  if (cx < 0 || cy < 0 || cx >= j.gw || cy >= j.gh) return false;
+  const i = cy * j.gw + cx; return ((b[i >> 3] >> (i & 7)) & 1) === 1; } catch { return false; } }
+const zoneBienKinh = () => P.maps && P.maps.zones.find((z) => z.id === 37);
 
 // màn chờ (ảnh + thanh tải) phủ từ lúc bấm vào game tới khi giao diện dựng xong — tải bãi đầu tiên dùng tiếp màn đó (LOADING.giu).
 // Lần đầu vào game (hoặc gói tài nguyên vừa đổi): tải trước giao diện / icon / võ công của phái trên cùng màn chờ (src/game/tai-truoc.js)
@@ -563,16 +572,16 @@ async function vaoGame() {
   thuongCho = []; thuongDau = true; thuongVe = -1; P.hud.datThuong(0); // phần thưởng đang chờ nhận: nhịp đầu của nhân vật này báo lại (capNhatThuong)
   ItemDB.vuKhi = luat().vuKhi || null; // độ bền + giá gốc vũ khí (cau-hinh.json doBen.vuKhi)
   if (hero.oChieu) delete hero.oChieu.phim; // gắn phím Q W E… bản đầu (đã bỏ) treoNghi.tui = treoNghi.thuoc = false; // Trợ Thủ (src/game/auto.js)
-  const zs = mainZones(), v = hero.viTri, cu = v && P.maps.zones.find((z) => z.id === v.z && moBai(z) && vaoDuoc(z));
+  const zs = mainZones(), v = hero.viTri, cu = v && (!chiBienKinh() || v.z === 37) && P.maps.zones.find((z) => z.id === v.z && moBai(z) && vaoDuoc(z));
   // thoát ở chiến trường Tống Kim (đặc tả đợt 2): trận còn và mình có tên trong trận -> vào lại hậu doanh (không thu phí), không -> Biện Kinh
-  const tkDi = v && P.maps.zones.some((z) => z.id === v.z && laTk(z)) ? await tkDangNhap() : null;
+  const tkDi = !chiBienKinh() && v && P.maps.zones.some((z) => z.id === v.z && laTk(z)) ? await tkDangNhap() : null;
   // thoát ở sân lôi đài (anh 15/11): còn là tuyển thủ chưa tự rời của sân đang chuẩn bị -> vào lại (miễn phí), không -> chỗ Công Bình Tử đã vào (máy chủ — ldDangNhap)
-  const ldDn = !tkDi && v && P.maps.zones.some((z) => z.id === v.z && laLd(z)) ? await ldDangNhap() : null;
+  const ldDn = !chiBienKinh() && !tkDi && v && P.maps.zones.some((z) => z.id === v.z && laLd(z)) ? await ldDangNhap() : null;
   // thoát ở đường đua (anh 16/11): lượt còn và mình còn đang đua -> vào lại đúng chỗ cũ, không -> Ba Lăng huyện (dnDangNhap)
-  const dnDn = !tkDi && !ldDn && v && P.maps.zones.some((z) => z.id === v.z && laDn(z)) ? await dnDangNhap(v) : null;
-  const kbDi = !tkDi && !ldDn && !dnDn && v && P.maps.zones.some((z) => z.id === v.z && z.bang) ? await khuDangNhap(v) : null; // khu vực bang (đợt 4): máy chủ xét còn được ở khu không
-  const zone = (tkDi && tkDi.zone) || (ldDn && ldDn.zone) || (dnDn && dnDn.zone) || (kbDi && kbDi.zone) || cu || P.maps.zones.find((z) => z.id === START_ZONE) || zs.find((z) => z.id === hero.farmZone) || [...zs].reverse().find((z) => z.lo <= hero.lvl) || zs[0];
-  await gotoZone(zone, tkDi ? (tkDi.at ? { at: tkDi.at } : {}) : ldDn ? (ldDn.at ? { at: ldDn.at } : {}) : dnDn ? (dnDn.at ? { at: dnDn.at } : {}) : kbDi ? (kbDi.at ? { at: kbDi.at } : {}) : { ...(cu && Number.isFinite(v.x) && Number.isFinite(v.y) ? { at: [v.x, v.y] } : {}), ...(cu && v.c ? { chung: true } : {}) }); // thoát ở bản quái chung: vào lại bản chung
+  const dnDn = !chiBienKinh() && !tkDi && !ldDn && v && P.maps.zones.some((z) => z.id === v.z && laDn(z)) ? await dnDangNhap(v) : null;
+  const kbDi = !chiBienKinh() && !tkDi && !ldDn && !dnDn && v && P.maps.zones.some((z) => z.id === v.z && z.bang) ? await khuDangNhap(v) : null; // khu vực bang (đợt 4): máy chủ xét còn được ở khu không
+  const zone = (chiBienKinh() && zoneBienKinh()) || (tkDi && tkDi.zone) || (ldDn && ldDn.zone) || (dnDn && dnDn.zone) || (kbDi && kbDi.zone) || cu || P.maps.zones.find((z) => z.id === START_ZONE) || zs.find((z) => z.id === hero.farmZone) || [...zs].reverse().find((z) => z.lo <= hero.lvl) || zs[0];
+  await gotoZone(zone, tkDi ? (tkDi.at ? { at: tkDi.at } : {}) : ldDn ? (ldDn.at ? { at: ldDn.at } : {}) : dnDn ? (dnDn.at ? { at: dnDn.at } : {}) : kbDi ? (kbDi.at ? { at: kbDi.at } : {}) : { ...(cu && Number.isFinite(v.x) && Number.isFinite(v.y) && (!chiBienKinh() || trongThanh37(v.x, v.y)) ? { at: [v.x, v.y] } : chiBienKinh() ? { at: TAM_BIEN_KINH } : {}), ...(cu && v.c && !chiBienKinh() ? { chung: true } : {}) }); // thoát ở bản quái chung: vào lại bản chung
   world.auto = false;
   // vào game đứng yên (anh 29/10): bỏ đường đi / mục tiêu có được trong lúc màn chờ còn tải (World tạo ra đã tắt tự đánh — world.js)
   { const p = world.player; p.goal = null; p.path = null; p.target = null; p.loot = null; p.talkTo = null; p.manual = false; }
@@ -704,6 +713,7 @@ const coHanP = (p, ms, ten, L) => {
     ...(L ? [L.dungYen(DUNG_YEN).then(bao(`thanh tải đứng yên ${DUNG_YEN / 1000} giây`))] : [])]).finally(() => { xong = true; });
 };
 function gotoZone(zone, opt = {}) {
+  if (chiBienKinh() && zone && zone.id !== 37) { const bk = zoneBienKinh(); if (bk) { if (P.hud) P.hud.msg("Nay chỉ còn Biện Kinh trên bản đồ thế giới — đưa bạn về Biện Kinh"); zone = bk; opt = {}; } }
   if (zoneLoad) return zoneLoad;
   const L = LOADING.start(zone.n);
   zoneToi = zone.id; chungToi = !!opt.chung && laQc(zone);
@@ -1042,7 +1052,7 @@ const REVIVE_HP = 0.1; // TẠM: sinh lực / nội lực lúc hồi sinh ở th
 // thành để về (trọng thương, Thổ Địa Phù): client hồi sinh ở điểm đã lưu (nhân vật mới: Giang Tân Thôn, bản đồ 20 — newplayerini
 // irevivalid). Game: Ba Lăng huyện — vào game cũng đứng ở đây, có Xa phu / Dược điếm / Tạp hóa (bản trước về Biện Kinh: bản đồ không NPC,
 // từ 26/10 chỉ đi bằng Xa phu thì kẹt)
-const townZone = () => P.maps.zones.find((z) => z.id === START_ZONE) || P.maps.zones.find((z) => z.kind === "thành");
+const townZone = () => (chiBienKinh() && zoneBienKinh()) || P.maps.zones.find((z) => z.id === START_ZONE) || P.maps.zones.find((z) => z.kind === "thành");
 // bảng trọng thương của client (ui\ui3\提示2.ini — khung 1 nút; chữ G_MSG_RENASCENCE "Bạn đã bị trọng thương!", nút G_MSG_BACK_TO_TOWN
 // "Về thành dưỡng sức" của stringtable_client). Bấm nút -> về thành. Đang tự đánh thì tự bấm sau AUTO_BACK giây (TẠM — bàn cùng auto).
 const AUTO_BACK = 5;
@@ -1083,10 +1093,10 @@ function deathBox(town) {
   const go = () => {
     clearTimeout(w._t); w.hide();
     if (!world || world.player.hp > 0) return;
-    if (laThuyen(world.zone)) { P.audio.ui("click"); return pld({ viec: "chet" }); } // Phong Lăng Độ: chết trên thuyền -> lên bờ Bắc (fld_death.lua)
-    if (laAi(world.zone)) { P.audio.ui("click"); return vuotAi({ viec: "chet" }); } // Vượt Ải: tử vong -> rời ải, về Ba Lăng (player_death.lua)
-    if (laVd(world.zone)) { P.audio.ui("click"); return ViemDe.goi({ viec: "chet" }); } // Viêm Đế: có Hình nhân hồi sinh ở đầu đường, không có về Biện Kinh (player_death.lua)
-    if (laPh(world.zone)) { P.audio.ui("click"); return gotoZone(world.zone, { revive: true, at: phHoiSinh() }); } // Phong Hỏa: hồi sinh ở đại doanh (SetTempRevPos — không mất gì)
+    if (!chiBienKinh() && laThuyen(world.zone)) { P.audio.ui("click"); return pld({ viec: "chet" }); } // Phong Lăng Độ: chết trên thuyền -> lên bờ Bắc (fld_death.lua)
+    if (!chiBienKinh() && laAi(world.zone)) { P.audio.ui("click"); return vuotAi({ viec: "chet" }); } // Vượt Ải: tử vong -> rời ải, về Ba Lăng (player_death.lua)
+    if (!chiBienKinh() && laVd(world.zone)) { P.audio.ui("click"); return ViemDe.goi({ viec: "chet" }); } // Viêm Đế: có Hình nhân hồi sinh ở đầu đường, không có về Biện Kinh (player_death.lua)
+    if (!chiBienKinh() && laPh(world.zone)) { P.audio.ui("click"); return gotoZone(world.zone, { revive: true, at: phHoiSinh() }); } // Phong Hỏa: hồi sinh ở đại doanh (SetTempRevPos — không mất gì)
     if (FARM_KINDS.has(world.zone.kind)) { hero.farmZone = world.zone.chiThuyen ? world.zone.goc : world.zone.id; hero.farmChung = world.chung ? 1 : 0; }
     // Trợ Thủ (đang tự đánh — như tự về thành, không cần bật "Treo ở"; anh 31/10 khuya): về thành có Dược điếm, bán / mua thuốc + Thổ Địa Phù
     // rồi mới dưỡng sức
@@ -1102,7 +1112,7 @@ function deathBox(town) {
 // điểm hồi sinh của thành (assets/data/revive.json = settings\revivepos.ini): tọa độ logic client -> bản đồ web như bản đồ nhỏ. Điểm rơi
 // ngoài phần bản đồ đã cắt (Biện Kinh: cả 4 điểm, gần nhất — điểm 23 — lệch 48 điểm khỏi mép trái) thì kéo vào cách mép 150 điểm (đứng
 // sát mép thì khung nhìn không đi tới, hình bị khuất) rồi lấy ô đi được gần nhất; lệch xa hơn 300 điểm thì bỏ. Không có thì ngẫu nhiên.
-function revivePoint(zone, map) { const l = revivePoints(zone, map); return l.length ? l[Math.floor(Math.random() * l.length)] : null; }
+function revivePoint(zone, map) { if (chiBienKinh() && zone.id === 37) return TAM_BIEN_KINH; const l = revivePoints(zone, map); return l.length ? l[Math.floor(Math.random() * l.length)] : null; }
 function revivePoints(zone, map) {
   const m = P.maps.maps[zone.map], c = m && m.client, s = P.maps.scale, pts = c && c.region && P.revive.maps[c.id], out = [], E = 150;
   for (const [lx, ly] of Object.values(pts || {})) {
@@ -3526,6 +3536,10 @@ function xeSat({ b, z }) {
 // Điểm báo danh Tống Kim (client NewWorld(325, x, y) — item\battles\rescript.lua, song_transport.lua): phe Vàng (Tống) 1541, 3178; phe Tím (Kim) 1570, 3085 -> tọa độ bản đồ web
 const TK_BD = { z: 325, at: [[888, 2040], [1584, 924]] };
 function xaPhuFn(id) {
+  if (chiBienKinh()) { // Xa phu chi con Bien Kinh: khong thanh khac, khong bai quai cu, khong Tong Kim/bang/dao
+    if (id === "NoiDaTau") return denDaTau(true);
+    return { text: "Xa phu: Nay giang hồ chỉ còn Biện Kinh trên bản đồ thế giới. Bãi quái 255 bãi nằm quanh thành, đi bộ qua cổng là tới.", opts: [["Về trung tâm Biện Kinh", () => { const bk = zoneBienKinh(); if (bk && !zoneLoad) gotoZone(bk).catch(fail); }], ["Không đi đâu cả ", null]] };
+  }
   // Khu vực bang hội (đợt 4 — Xa phu các thành, chỉ thành viên): máy chủ xét (khu của bang, chỗ đang đứng) rồi trả di; không được thì câu máy chủ trong khung Xa phu
   if (id === "KhuBangHoi") return khuLam({ viec: "vao" }, true).then((j) => {
     if (!j || j.boQua || j.ma === "het-phien") return { close: true };
@@ -3754,6 +3768,7 @@ function veBai(w = world, treo = true, dau = "Đã hồi phục") {
 // bãi đánh quái của tự làm nhiệm vụ (tulam.js — Dã Tẩu kinh nghiệm / Sơn Hà Xã Tắc): bãi treo máy, không bật thì bãi vừa đánh, chưa có thì bãi vào được
 // cao nhất -> { z, c } | null
 function baiTreo() {
+  if (chiBienKinh()) return { z: 37, c: false }; // treo may ngay tren ban do the gioi Bien Kinh
   const T = hero.auto.treo, z = P.maps.zones.find((x) => x.id === (T.on && T.bai != null ? T.bai : hero.farmZone));
   if (z && moBai(z)) return { z: z.id, c: laQc(z) && (T.on && T.bai != null ? !!T.chung : !!hero.farmChung) };
   const ds = P.maps.zones.filter((x) => FARM_KINDS.has(x.kind) && !x.chiThuyen && moBai(x)).sort((a, b) => b.lo - a.lo);
@@ -3783,6 +3798,7 @@ const banThuocThat = (n) => { const s = n.script && P.npcDlg.scripts && P.npcDlg
 const shopNpc = (w) => w.npcs.find(banThuocThat) || w.npcs.find(banThuoc) || null;
 let shopTownDs;
 function shopTown() {
+  if (chiBienKinh()) return zoneBienKinh() || null;
   const ds = (shopTownDs = shopTownDs || P.maps.zones.filter((z) => TOWN_KINDS.has(z.kind) && zoneNpcs(z).some(banThuoc))), muon = hero && hero.auto && hero.auto.treo ? hero.auto.treo.thanh : 0;
   return ds.find((z) => z.id === muon) || ds.find((z) => z.id === START_ZONE) || ds[0] || townZone() || null;
 }
