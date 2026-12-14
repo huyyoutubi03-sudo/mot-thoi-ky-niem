@@ -18,8 +18,8 @@ export const MUC_GIUP = [
   { ten: "Bắt đầu chơi", dong: () => [
     "Mới vào game cứ làm lần lượt. Bảng *Nhiệm vụ* góc trái (điện thoại: dòng dưới bản đồ nhỏ) dẫn từng bước, bấm chữ xanh để làm.",
     "## 1. Ra bãi luyện công",
-    "• Trong thành *không có quái*. Bấm *Tự đánh* (phím *Space*, hoặc chữ Tự đánh dưới bản đồ nhỏ): nhân vật tự chạy tới *Xa phu* và ra bãi đúng cấp.",
-    "• Muốn tự chọn: nói chuyện *Xa phu* → *Khu vực luyện công* → chọn mốc cấp → chọn bãi. Cấp 1–10: *Dược Vương Cốc*. Bãi chỉ vào được khi đủ cấp.",
+    "• Trong thành *không có quái*. Bấm *Tự đánh* (phím *Space*, hoặc chữ Tự đánh dưới bản đồ nhỏ): nhân vật tự ra cổng Biện Kinh tới bãi quanh thành.",
+    "• Muốn tự chọn: ra cổng Biện Kinh, mở *bản đồ thế giới* xem 11 vùng/255 bãi, bấm lên bản đồ để chạy tới. Vùng 11 Bồng Lai Tiên Đảo sương bí ẩn, chưa có quái.",
     "## 2. Tự đánh tới cấp 10",
     "• Ở bãi bấm *Tự đánh*: nhân vật tự tìm quái để đánh. Bấm đất để đi, bấm quái để đánh tay. Đồ rơi nằm dưới đất, bấm vào để nhặt.",
     "## 3. Nhận quà cấp 10",
@@ -36,7 +36,7 @@ export const MUC_GIUP = [
   { ten: "Tự đánh, Trợ Thủ", dong: () => [
     "## Tự đánh làm gì",
     "• *Ở bãi*: tự tìm quái để đánh. Bấm lại để tắt.",
-    "• *Trong thành*: tự chạy tới *Xa phu* về bãi đang luyện dở, chưa có bãi thì ra bãi đúng cấp, tới nơi đánh tiếp.",
+    "• *Trong thành*: tự ra cổng Biện Kinh tới bãi quanh thành, tới nơi đánh tiếp.",
     "• Đứng ngay chỗ *mộc nhân* (Ba Lăng): đánh mộc nhân để thử chiêu, không có kinh nghiệm.",
     "## Trợ Thủ",
     "• Mở: phím *K* hoặc nút Trợ Thủ ở cột biểu tượng bên phải (chuột phải nút = bật / tắt tự đánh).",
@@ -99,7 +99,7 @@ export const MUC_GIUP = [
     "Bảng phím của client: bấm *Hướng dẫn phím nóng!* phía trên danh sách mục.",
   ] },
   { ten: "Bãi luyện công", dong: () => [
-    "• Đi: *Xa phu* → *Khu vực luyện công* → mốc cấp → bãi (chỉ hiện bãi đủ cấp). *Trở lại địa điểm cũ*: về đúng chỗ đã dùng Thổ Địa Phù.",
+    "• Đi bãi: ra cổng Biện Kinh, xem vùng/bãi trên bản đồ thế giới rồi bấm dẫn đường. *Trở lại địa điểm cũ*: về đúng chỗ đã dùng Thổ Địa Phù.",
     "• Mỗi bãi có cấp thấp nhất; lên tới cấp mở bãi mới thì có thông báo.",
     "• Quái *tinh anh* (tên xanh dương) ra sau khoảng 50 con, *thủ lĩnh* (tên cam) sau khoảng 250 con: máu dày, kinh nghiệm và đồ rơi nhiều hơn.",
     "• *Trùm* bãi rất khỏe — nên đi đội hoặc chuẩn bị thuốc.",

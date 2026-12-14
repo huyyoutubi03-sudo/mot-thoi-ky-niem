@@ -4,7 +4,7 @@
 // mỗi bãi loài >= diện tích thành, POI khám phá từng bãi, ngoài biên là vùng vô tận sinh theo chunk.
 // Unity pattern: NavMesh bake, chunk streaming, spatial hash, LOD, pool hạt, sương chân trời, fog minimap.
 import { RINGS, HABITATS, bakeRings, bakeHabitats, ringAt, habitatAt, seededRandom,
-  frontierChunk, frontierAt, frontierWalkable, speciesBand, capCapGanThanh,
+  frontierChunk, frontierAt, frontierWalkable, speciesBand, capCapGanThanh, cellOf,
   NEW_MONS, NEW_MON_BY_ID, hash2, FRONTIER, CITY_CELLS, MONSTER_RINGS, TOTAL_RINGS, rewardForRing, HABITAT_COUNTS } from "./bien-kinh-8-vanh-core.js";
 export { RINGS, HABITATS, MONSTER_RINGS, TOTAL_RINGS, NEW_MONS, NEW_MON_BY_ID, rewardForRing, HABITAT_COUNTS };
 const pick = (a) => a[(Math.random() * a.length) | 0];
@@ -32,7 +32,11 @@ export class BienKinh8Vanh {
       world.map.applyBk8(this.nav, (x, y) => frontierWalkable(x, y), (ax, ay, bx, by) => this.frontierPath(ax, ay, bx, by));
     this.decor = []; this.decorHash = new Map(); this.decorMeta = null; this.frontierDecor = new Map();
     this.particles = []; this.t = 0; this.spawnT = 0; this.bossT = Array(MONSTER_RINGS + 1).fill(0);
-    this.groundChunks = new Map();
+    this.groundChunks = new Map(); this.groundCache = this.groundChunks;
+    this.habRgb = this.hab.meta.map((h) => { const d = (c) => { const g = (c[0] + c[1] + c[2]) / 3; return c.map((v) => Math.round(g + (v - g) * .55)); }; return { mau: d(rgb(h.mau)), phu: d(rgb(h.mauPhu)) }; });
+    this.poiHash = new Map();
+    for (const q of this.hab.poi) { const k = Math.floor(q.x / 1024) + ":" + Math.floor(q.y / 1024); let a = this.poiHash.get(k); if (!a) this.poiHash.set(k, a = []); a.push(q); }
+    this.lastPoiMsg = -99;
     this.minimap = this.makeMinimap();
     // khám phá: minimap phủ sương, đi tới đâu mở tới đó; bí mật/rương không hiện trước
     this.explored = new Set(); this.discovered = new Set(); this.opened = new Set(); this.poiMsgAt = new Map();
@@ -79,8 +83,16 @@ export class BienKinh8Vanh {
   }
   minimapFog() { return { chunks: this.explored, w: CHUNK_W, h: CHUNK_H, ox: this.nav.ox, oy: this.nav.oy }; }
   poiId(p) { return p.frontier ? "f:" + p.chunk + ":" + p.type : "h" + p.habitat + ":" + p.type; }
+  bossArena(r) {
+    const H = this.hab.meta.find((h) => h.ring === r && h.mon === RINGS[r - 1].boss);
+    const a = H && H.poi.find((q) => q.type === "arena");
+    return a ? { x: a.x, y: a.y, ten: H.ten } : null;
+  }
   minimapPoints() {
-    const out = [], icons = { arena: "#ff5040", landmark: "#ffd94e", viewpoint: "#7fd4ff", chest: "#ffb000", secret: "#d98aff" };
+    const out = [];
+    for (let r = 1; r <= MONSTER_RINGS; r++) { const a = this.bossArena(r);
+      if (a) out.push({ x: a.x, y: a.y, c: "#ff7043", r: 3, boss: true, ten: `♛ Thủ lĩnh ${RINGS[r - 1].region} · ${a.ten} (cấp ${RINGS[r - 1].hi})` }); }
+    const icons = { arena: "#ff5040", landmark: "#ffd94e", viewpoint: "#7fd4ff", chest: "#ffb000", secret: "#d98aff" };
     for (const p of this.hab.poi) if (this.discovered.has(this.poiId(p)))
       out.push({ x: p.x, y: p.y, c: icons[p.type], r: p.type === "arena" ? 3 : 2, ten: p.type === "arena" ? p.ten : null });
     return out;
@@ -88,85 +100,52 @@ export class BienKinh8Vanh {
   msg(s) { try { this.P.hud.msg(s); } catch {} }
   // ---------- minimap ----------
   makeMinimap() {
-    const gw = this.nav.gw, gh = this.nav.gh;
-    const small = document.createElement("canvas"); small.width = gw; small.height = gh;
-    const sg = small.getContext("2d"), im = sg.createImageData(gw, gh);
-    const habRgb = this.hab.meta.map((H) => rgb(H.mau)), ringRgb = RINGS.map((R) => rgb(R.color));
-    for (let i = 0; i < this.nav.ring.length; i++) {
-      let c;
-      if (this.nav.walk[i]) { const h = this.hab.habitat[i], r = this.nav.ring[i];
-        c = h >= 0 ? habRgb[h] : (r >= 1 && r <= TOTAL_RINGS ? ringRgb[r - 1] : [232, 217, 160]); }
-      else if (this.nav.newLand[i]) c = this.nav.obstacle[i] === 3 ? [36, 64, 84] : this.nav.obstacle[i] === 2 ? [74, 70, 66] : [30, 48, 32];
-      else c = [16, 22, 15];
-      if (this.nav.trail[i] || this.hab.trailMask[i]) c = [238, 220, 170];
-      im.data[i * 4] = c[0]; im.data[i * 4 + 1] = c[1]; im.data[i * 4 + 2] = c[2]; im.data[i * 4 + 3] = 255;
+    const { nav, hab } = this;
+    const W = 1500, Hh = Math.round(W * nav.h / nav.w);
+    const cv = document.createElement("canvas"); cv.width = W; cv.height = Hh;
+    const g = cv.getContext("2d"), img = g.createImageData(W, Hh), d = img.data;
+    const desat = (c) => { const m = (c[0] + c[1] + c[2]) / 3; return c.map((v) => Math.round(m + (v - m) * .5)); };
+    const ringRgb = RINGS.map((R) => desat(rgb(R.color)));
+    const habRgb = hab.meta.map((h) => desat(rgb(h.mau)));
+    for (let py = 0; py < Hh; py++) {
+      const wy = nav.oy + (py + .5) / Hh * nav.h;
+      for (let px = 0; px < W; px++) {
+        const wx = nav.ox + (px + .5) / W * nav.w, o = (py * W + px) * 4;
+        const i = cellOf(nav, wx, wy);
+        let c = [16, 32, 42];
+        if (i >= 0 && nav.walk[i]) {
+          if (nav.safe[i]) c = [214, 196, 140];
+          else if (hab.habitat[i] >= 0) { const a = habRgb[hab.habitat[i]], b = ringRgb[nav.ring[i] - 1] || a; c = a.map((v, k) => Math.round(v * .45 + b[k] * .55)); }
+          else c = ringRgb[nav.ring[i] - 1] || [90, 110, 70];
+          if (hab.trailMask[i] || nav.trail[i]) c = [222, 206, 160];
+          else if (hab.boundary[i]) c = c.map((v) => Math.round(v * .74));
+        } else if (i >= 0) c = nav.obstacle[i] === 3 ? [36, 64, 84] : [52, 66, 48];
+        d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255;
+      }
     }
-    sg.putImageData(im, 0, 0);
-    const c = document.createElement("canvas"); c.width = gw * 2; c.height = gh;
-    const g = c.getContext("2d"); g.imageSmoothingEnabled = false;
-    g.drawImage(small, 0, 0, c.width, c.height);
-    // ranh bãi + ranh vành
-    g.globalAlpha = .85; g.fillStyle = "#1a140e";
-    for (const i of this.hab.boundary) g.fillRect((i % gw) * 2, (i / gw) | 0, 2, 1);
-    g.globalAlpha = .95; g.fillStyle = "#ffffff";
-    for (let r = 1; r <= TOTAL_RINGS; r++) for (const i of this.cells[r]) {
-      const x = i % gw;
-      if ((x + 1 < gw && this.nav.walk[i + 1] && this.nav.ring[i + 1] !== r) || (i + gw < this.nav.ring.length && this.nav.walk[i + gw] && this.nav.ring[i + gw] !== r))
-        g.fillRect(x * 2, (i / gw) | 0, 3, 2);
-    }
-    const mmX = (x) => (x - this.nav.ox) / 12, mmY = (y) => (y - this.nav.oy) / 12;
+    g.putImageData(img, 0, 0);
+    const SX = W / nav.w, SY = Hh / nav.h;
     g.textAlign = "center"; g.textBaseline = "middle";
     for (let r = 1; r <= TOTAL_RINGS; r++) {
-      const cells = this.cells[r], labels = [];
-      for (let k = 0; k < cells.length && labels.length < 12; k += 9973) {
-        const [x, y] = this.cellXY(cells[k]), px = mmX(x), py = mmY(y);
-        if (labels.some(([a, b]) => Math.hypot(a - px, b - py) < 340)) continue;
-        labels.push([px, py]);
-      }
-      for (const [x, y] of labels) {
-        g.beginPath(); g.arc(x, y, 17, 0, Math.PI * 2);
-        g.fillStyle = RINGS[r - 1].color; g.globalAlpha = .95; g.fill();
-        g.lineWidth = 3; g.strokeStyle = "#ffffff"; g.stroke();
-        g.font = "bold 24px sans-serif"; g.fillStyle = "#10160f"; g.fillText(String(r), x, y + 1);
-      }
+      const cells = this.cells[r]; if (!cells || !cells.length) continue;
+      let sx = 0, sy = 0, cnt = 0; const step = Math.max(1, Math.floor(cells.length / 4000));
+      for (let k = 0; k < cells.length; k += step) { sx += cells[k] % nav.gw; sy += (cells[k] / nav.gw) | 0; cnt++; }
+      const cx = (sx / cnt) * nav.cw * SX, cy = (sy / cnt) * nav.ch * SY, R = RINGS[r - 1];
+      g.font = "bold 25px sans-serif"; g.lineWidth = 5; g.strokeStyle = "rgba(0,0,0,.8)";
+      g.strokeText(String(r), cx, cy - 16); g.fillStyle = "#ffe680"; g.fillText(String(r), cx, cy - 16);
+      g.font = "bold 16px sans-serif";
+      g.strokeText(R.region, cx, cy + 6); g.fillStyle = "#fff"; g.fillText(R.region, cx, cy + 6);
+      g.font = "12px sans-serif";
+      const sub = r === TOTAL_RINGS ? "sương bí ẩn · chưa có quái" : `cấp ${R.lo}–${R.hi}`;
+      g.strokeText(sub, cx, cy + 23); g.fillStyle = "#d8e6c8"; g.fillText(sub, cx, cy + 23);
     }
-    // silhouette hình dáng châu/đại dương của từng vòng (2 phía đối diện, mờ)
-    {
-      const city = this.cells[0], ccx = city.reduce((a, i) => a + (i % gw), 0) / city.length * 2;
-      const ccy = city.reduce((a, i) => a + ((i / gw) | 0), 0) / city.length;
-      for (let r = 1; r <= TOTAL_RINGS; r++) {
-        const cells = this.cells[r]; if (!cells.length) continue;
-        const rad = cells.reduce((a, i) => a + Math.hypot((i % gw) * 2 - ccx, ((i / gw) | 0) - ccy), 0) / cells.length;
-        for (const rep2 of [0, 1]) {
-          const a = -Math.PI / 2 + r * .62 + rep2 * Math.PI;
-          const px = ccx + Math.cos(a) * rad, py = ccy + Math.sin(a) * rad;
-          const sw = 300, sh = 190, shape = RINGS[r - 1].shape || [];
-          g.beginPath();
-          shape.forEach(([u, v], k) => { const x = px + (u - .5) * sw, y = py + (v - .5) * sh; k ? g.lineTo(x, y) : g.moveTo(x, y); });
-          g.closePath();
-          g.globalAlpha = r === TOTAL_RINGS ? .30 : .20;
-          g.fillStyle = RINGS[r - 1].kind === "duong" ? "#bfe9ff" : "#fff3c9"; g.fill();
-          g.globalAlpha = .55; g.lineWidth = 3; g.strokeStyle = "#ffffff"; g.stroke();
-        }
-        // nhãn tên vùng dọc tia chéo dưới-trái
-        const a = Math.PI * .78, x = ccx + Math.cos(a) * rad, y = ccy + Math.sin(a) * rad;
-        g.globalAlpha = .95; g.font = "bold 25px sans-serif"; g.lineWidth = 5; g.strokeStyle = "rgba(10,10,10,.85)";
-        const label = RINGS[r - 1].empty ? "11 · Bồng Lai Tiên Đảo · sương bí ẩn" : `${r} · ${RINGS[r - 1].region}`;
-        g.strokeText(label, x, y); g.fillStyle = "#ffffff"; g.fillText(label, x, y);
-      }
-    }
-    g.font = "bold 20px sans-serif";
-    for (const H of this.hab.meta) {
-      const [cx, cy] = this.hab.centers[H.global], x = mmX(cx), y = mmY(cy);
-      g.globalAlpha = .95; g.lineWidth = 4; g.strokeStyle = "rgba(10,10,10,.85)";
-      g.strokeText(H.ten, x, y); g.fillStyle = "#ffffff"; g.fillText(H.ten, x, y);
-    }
-    for (const cong of (this.P.maps.jmo.c37.cong || [])) for (const pt of [cong.trong, cong.ngoai]) {
-      const x = mmX(pt[0]), y = mmY(pt[1]);
-      g.globalAlpha = 1; g.fillStyle = "#000"; g.fillRect(x - 5, y - 5, 11, 11);
-      g.fillStyle = "#ffd94e"; g.fillRect(x - 3, y - 3, 7, 7);
-    }
-    g.globalAlpha = 1; return c;
+    const bx = (15661 - nav.ox) * SX, by = (9985 - nav.oy) * SY;
+    g.fillStyle = "#ffd84e"; g.beginPath(); g.arc(bx, by, 6, 0, 7); g.fill();
+    g.strokeStyle = "#5a3a00"; g.lineWidth = 2; g.stroke();
+    g.font = "bold 14px sans-serif"; g.lineWidth = 4; g.strokeStyle = "rgba(0,0,0,.85)";
+    g.strokeText("Biện Kinh", bx, by - 13); g.fillStyle = "#ffe680"; g.fillText("Biện Kinh", bx, by - 13);
+    this.minimapScale = SX;
+    return cv;
   }
   // ---------- vật cảnh ----------
   async loadDecor() {
@@ -181,7 +160,7 @@ export class BienKinh8Vanh {
     this.decorImgOf = imgOf;
     for (const H of this.hab.meta) { const R = RINGS[H.ring - 1]; let placed = 0, tries = 0;
       const arena = (H.poi || []).find((p) => p.type === "arena");
-      while (placed < 80 && tries++ < 6000) { // 255 bãi x 80 vật cảnh = giữ tổng vật cảnh như bản 80 bãi
+      while (placed < 36 && tries++ < 2500) { // 255 bãi x 80 vật cảnh = giữ tổng vật cảnh như bản 80 bãi
         const i = pick(this.habCells[H.global]);
         if (this.nav.trail[i] || this.hab.trailMask[i]) continue;
         const [x, y] = this.cellXY(i);
@@ -235,6 +214,18 @@ export class BienKinh8Vanh {
     const inRing = this.hab.meta.filter((H) => H.ring === r);
     let H = habGlobal != null ? this.hab.meta[habGlobal]
       : boss ? inRing.find((x) => x.mon === R.boss) || inRing[0] : null;
+    if (!H && !at) {
+      // Chon diem sinh truoc quanh nguoi choi, loai theo dung bai tai diem: khong tron loai/cap cuc bo.
+      for (let t = 0; t < 90 && !at; t++) {
+        const a = Math.random() * Math.PI * 2, dd = 520 + Math.random() * 1900;
+        const x = p.x + Math.cos(a) * dd, y = p.y + Math.sin(a) * dd / 2;
+        const i = cellOf(this.nav, x, y);
+        if (i < 0 || !this.nav.walk[i] || this.nav.safe[i]) continue;
+        const rr = this.nav.ring[i]; if (rr < 1 || rr > MONSTER_RINGS) continue;
+        const hi = this.hab.habitat[i]; if (hi < 0) continue;
+        H = this.hab.meta[hi]; at = [x, y]; r = rr;
+      }
+    }
     if (!H) {
       const here = this.habitat(p.x, p.y);
       H = (here >= 0 && this.hab.meta[here].ring === r && Math.random() < .75) ? this.hab.meta[here] : pick(inRing);
@@ -244,12 +235,19 @@ export class BienKinh8Vanh {
     if (!at && !boss) for (const alt of inRing) { at = this.spotInHabitat(alt.global, [p.x, p.y]); if (at) { H = alt; break; } }
     if (!at) return null;
     // cấp theo dải riêng của loài trong vành; ngoài biên đất vật lý leo theo độ sâu tới 999
-    const idx = HABITATS[r - 1].findIndex((x) => x.mon === H.mon && x.ten === H.ten);
-    const band = speciesBand(r, Math.max(0, idx));
     if (!this.inFinite(at[0], at[1])) return null; // ngoài biên = vành 11, không quái
     const capGan = capCapGanThanh(this.nav, at[0], at[1]);
-    const lvl = boss ? R.hi : Math.max(1, Math.min(band.lo + ((Math.random() * (band.hi - band.lo + 1)) | 0), capGan - ((Math.random() * 10) | 0)));
-    const m = w.spawnMob(boss, 0, { id: H.mon, lvl, at, src: R.sources[0], bk8: true });
+    let idx = HABITATS[H.ring - 1].findIndex((x) => x.mon === H.mon && x.ten === H.ten);
+    let band = speciesBand(H.ring, Math.max(0, idx));
+    if (!boss && capGan < band.lo) {
+      // Gan thanh tran cap thap hon dai vung dia ly: thay loai vung hop cap de ten/sprite/dai cap khop.
+      const rCap = Math.max(1, Math.min(MONSTER_RINGS, Math.ceil(capGan / 100)));
+      const list = this.hab.meta.filter((h) => h.ring === rCap);
+      const pickH = list.find((h) => { const b = speciesBand(h.ring, h.idx); return capGan >= b.lo - 4 && capGan <= b.hi + 4; }) || list[0];
+      if (pickH) { H = pickH; idx = H.idx; band = speciesBand(H.ring, idx); }
+    }
+    const lvl = boss ? RINGS[r - 1].hi : Math.max(1, Math.min(band.hi, Math.min(capGan, band.lo + ((Math.random() * (band.hi - band.lo + 1)) | 0))));
+    const m = w.spawnMob(boss, 0, { id: H.mon, lvl, at, src: RINGS[r - 1].sources[0], bk8: true });
     if (m) { m.bk8 = r; m.bk8Habitat = H.global; m.bk8DiaHinh = H.diaHinh; m.home = at;
       const nm = NEW_MON_BY_ID[H.mon];
       if (nm) { // hình biến thể + chiêu/hành vi riêng của loài mới
@@ -261,12 +259,20 @@ export class BienKinh8Vanh {
         if (m.run) m.run = m.run * nm.hanhVi.toc;
         if (m.reach) m.reach = m.reach + (nm.hanhVi.tam || 0);
       } else if (boss) m.bk8Scale = 1.25;
-      if (boss) m.name = `Thủ lĩnh ${R.name.split("·")[1].trim()} · ${m.name}`; }
+      if (boss) m.name = `Thủ lĩnh ${RINGS[r - 1].region} · ${m.name}`; }
     return m;
   }
   spawnBoss(r, baoTin = false) { if (!this.world.mobs.some((m) => m.alive && m.boss && m.bk8 === r)) { const m = this.spawnOne(r, true); if (m && baoTin && r >= 7) this.msg(`Thủ lĩnh ${RINGS[r - 1].name} đã xuất hiện — bãi vành cao ít, thưởng lớn, mau tranh giành!`); } }
   fill() {
-    const w = this.world, p = w.player, r = this.ring(p.x, p.y);
+    const w = this.world, p = w.player;
+    for (const m of w.mobs) {
+      if (!m.bk8 || !m.alive) continue;
+      if (this.ring(m.x, m.y) === TOTAL_RINGS || !this.inFinite(m.x, m.y)) {
+        if (m.boss && m.home) { m.x = m.home[0]; m.y = m.home[1]; m.path = null; m.aggro = false; m.target = null; }
+        else { m.alive = false; m.hp = 0; }
+      }
+    }
+    const r = this.ring(p.x, p.y);
     if (r < 1 || r > MONSTER_RINGS) return; // vành 11 trống: không sinh quái quanh người chơi
     let alive = w.mobs.filter((m) => m.alive && m.bk8 && !m.boss).length;
     const target = Math.min(w.cap || 36, 42);
@@ -275,6 +281,7 @@ export class BienKinh8Vanh {
   // đường cục bộ vùng vô tận: A* cửa sổ quanh đoạn đi, xa thì waypoint theo hướng + lách vật cản
   frontierPath(ax, ay, bx, by) {
     const map = this.world.map, d = Math.hypot(bx - ax, (by - ay) * 2);
+    if (!map.walkable(bx, by)) return null;
     if (map.clear(ax, ay, bx, by)) return [[bx, by]];
     if (d > 3600) {
       const out = [], steps = Math.min(40, Math.ceil(d / 1200));
@@ -293,7 +300,7 @@ export class BienKinh8Vanh {
     const x0 = Math.floor((Math.min(ax, bx) - pad * cw) / cw), x1 = Math.floor((Math.max(ax, bx) + pad * cw) / cw);
     const y0 = Math.floor((Math.min(ay, by) - pad * ch) / ch), y1 = Math.floor((Math.max(ay, by) + pad * ch) / ch);
     const W = x1 - x0 + 1, H = y1 - y0 + 1;
-    if (W * H > 90000) return [[bx, by]];
+    if (W * H > 90000) return null;
     const s = [Math.floor(ax / cw) - x0, Math.floor(ay / ch) - y0], t = [Math.floor(bx / cw) - x0, Math.floor(by / ch) - y0];
     const g = new Float32Array(W * H).fill(Infinity), from = new Int32Array(W * H).fill(-1), closed = new Uint8Array(W * H);
     const heap = [[0, s[1] * W + s[0]]]; g[s[1] * W + s[0]] = 0;
@@ -315,7 +322,7 @@ export class BienKinh8Vanh {
           heap.push([ng + Math.hypot((X - t[0]) * cw, (Y - t[1]) * ch * 2), j]); }
       }
     }
-    if (!closed[goal] && from[goal] < 0) return [[bx, by]];
+    if (!closed[goal] && from[goal] < 0) return null;
     const pts = []; let cur = goal;
     while (cur >= 0) { pts.push([(x0 + (cur % W) + .5) * cw, (y0 + (((cur / W) | 0)) + .5) * ch]); cur = from[cur]; }
     pts.reverse(); pts.push([bx, by]);
@@ -347,20 +354,21 @@ export class BienKinh8Vanh {
       const h = this.habitat(p.x, p.y);
       if (h >= 0) near.push(...(this.hab.meta[h].poi || []));
       // POI bãi kề cũng phát hiện được khi đứng sát ranh
-      for (const q of this.hab.poi) if (q.habitat !== h && Math.hypot(q.x - p.x, (q.y - p.y) * 2) < 700) near.push(q);
+      for (const q of this.poiNear(p.x, p.y, 900)) if (q.habitat !== h) near.push(q);
     } else {
       const cx = Math.floor(p.x / FRONTIER.w), cy = Math.floor(p.y / FRONTIER.h);
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) near.push(frontierChunk(cx + dx, cy + dy).poi);
     }
     for (const q of near) {
       const d = Math.hypot(q.x - p.x, (q.y - p.y) * 2), id = this.poiId(q);
-      const discoverD = q.type === "secret" ? 340 : q.type === "chest" ? 520 : 900;
+      const discoverD = q.type === "secret" ? 220 : q.type === "chest" ? 420 : q.type === "viewpoint" ? 500 : 650;
       if (d < discoverD && !this.discovered.has(id)) {
         this.discovered.add(id); this.saveExplore();
-        this.msg(q.type === "secret" ? `Phát hiện bí mật: ${q.ten}!` : q.type === "chest" ? `Thấy ${q.ten} — lại gần để mở.` : `Khám phá: ${q.ten}`);
+        if (now - this.lastPoiMsg >= 2) { this.lastPoiMsg = now;
+          this.msg(q.type === "secret" ? `Phát hiện bí mật: ${q.ten}!` : q.type === "chest" ? `Thấy ${q.ten} — lại sát để mở.` : q.type === "arena" ? `Đấu trường ${q.ten} — thủ lĩnh trấn giữ, dấu ♛ trên bản đồ.` : `Khám phá: ${q.ten}`); }
         if (q.type === "viewpoint") this.reveal(q.x, q.y, true);
       }
-      if (q.type === "chest" && d < 130 && !this.opened.has(id)) {
+      if (q.type === "chest" && d < 70 && !this.opened.has(id)) {
         this.opened.add(id); this.saveExplore();
         this.msg(`Đã mở ${q.ten} — dấu ấn khám phá đã ghi trên bản đồ nhỏ.`);
       }
@@ -368,113 +376,101 @@ export class BienKinh8Vanh {
         this.poiMsgAt.set(id, now);
         if (q.type === "arena") this.msg(`${q.ten} — thủ lĩnh bãi này trấn giữ tại đây.`);
         else if (q.type === "viewpoint") this.msg(`${q.ten} — sương quanh vùng này đã tan trên bản đồ nhỏ.`);
-        else if (q.type === "landmark") this.msg(`${q.ten} — điểm nhấn của bãi ${q.diaHinh || ""}.`);
+        else if (q.type === "landmark") this.msg(`${q.ten} — điểm nhấn của ${q.diaHinh || q.ten}.`);
       }
     }
   }
-  // ---------- vẽ đất theo chunk ----------
-  groundChunk(cx, cy) {
-    const key = cx + "_" + cy;
-    let c = this.groundChunks.get(key);
-    if (c) { this.groundChunks.delete(key); this.groundChunks.set(key, c); return c; }
-    c = document.createElement("canvas"); c.width = 256; c.height = 256;
-    const g = c.getContext("2d"), im = g.createImageData(256, 256);
-    const x0 = cx * CHUNK_W, y0 = cy * CHUNK_H;
-    for (let py = 0; py < 256; py++) for (let px = 0; px < 256; px++) {
-      const wx = x0 + px / 256 * CHUNK_W, wy = y0 + py / 256 * CHUNK_H;
-      const cell = this.inFinite(wx, wy) ? (() => {
-        const gx = Math.floor((wx - this.nav.ox) / this.nav.cw), gy = Math.floor((wy - this.nav.oy) / this.nav.ch);
-        return gy * this.nav.gw + gx; })() : -1;
-      let A, B, alpha = 255, mix;
-      const v = hash2(Math.floor(wx / 96), Math.floor(wy / 48), 71);
-      const wave = Math.sin((wx + wy * 2) / 210) * .5 + .5;
-      if (cell >= 0 && this.nav.safe[cell]) { alpha = 0; A = B = [0, 0, 0]; mix = 0; }
-      else if (cell >= 0 && this.nav.walk[cell]) {
-        const h = this.hab.habitat[cell], H = h >= 0 ? this.hab.meta[h] : null, r = this.nav.ring[cell];
-        A = rgb(H ? H.mau : RINGS[r - 1].grade); B = rgb(H ? H.mauPhu : RINGS[r - 1].color);
-        mix = .16 + v * .26;
-        if (H && /song|nuoc|ho-bang|ben-da|oc-dao|suong/.test(H.hoaVan)) mix = .14 + wave * .48;
-        else if (H && /cat|con-cat|duong/.test(H.hoaVan)) mix = .12 + wave * .52;
-        else if (H && /hoa|sen|tuyet|may/.test(H.hoaVan)) mix = v > .86 ? .85 : .12 + v * .18;
-        else if (H && /da|hang|nut|hem|vach|mo-/.test(H.hoaVan)) mix = v > .78 ? .7 : .1 + v * .2;
-        else if (H && /tre|thong|tan|la-|rung/.test(H.hoaVan)) mix = .2 + ((Math.floor(wx / 24) + Math.floor(wy / 12)) % 7 === 0 ? .45 : v * .2);
-        alpha = this.nav.newLand[cell] ? 246 : 92; // đất mới nền đặc; đất gốc phủ màu nhẹ trên ảnh thật
-        if (this.nav.trail[cell] || this.hab.trailMask[cell]) { A = [196, 164, 112]; B = [238, 220, 170]; mix = .25 + v * .4; alpha = Math.max(alpha, 210); }
-        // ranh bãi: ô kề khác bãi vẽ tối
-        const gx = cell % this.nav.gw;
-        if (h >= 0 && ((gx + 1 < this.nav.gw && this.hab.habitat[cell + 1] >= 0 && this.hab.habitat[cell + 1] !== h) ||
-            (cell + this.nav.gw < this.hab.habitat.length && this.hab.habitat[cell + this.nav.gw] >= 0 && this.hab.habitat[cell + this.nav.gw] !== h)))
-          { A = [24, 20, 16]; B = A; mix = 0; alpha = 235; }
-      } else if (cell >= 0 && this.nav.newLand[cell]) {
-        const kind = this.nav.obstacle[cell];
-        A = kind === 3 ? [34, 74, 96] : kind === 2 ? [92, 86, 80] : [34, 66, 38];
-        B = kind === 3 ? [110, 190, 220] : kind === 2 ? [150, 142, 130] : [74, 120, 62];
-        mix = .15 + v * .45; alpha = 255;
-      } else if (cell >= 0) { alpha = 0; A = B = [0, 0, 0]; mix = 0; }
-      else { // vùng vô tận
-        const fc = frontierAt(wx, wy);
-        A = rgb(fc.mau); B = rgb(fc.mauPhu); mix = .14 + v * .3 + wave * .18; alpha = 255;
-        const trailX = (fc.cx + .5) * FRONTIER.w + Math.sin(fc.cy * 1.7) * 130;
-        const trailY = (fc.cy + .5) * FRONTIER.h + Math.cos(fc.cx * 1.3) * 70;
-        if (Math.abs(wx - trailX) < 58 || Math.abs((wy - trailY) * 2) < 58) { A = [196, 164, 112]; B = [238, 220, 170]; mix = .3 + v * .35; }
-        else if (!frontierWalkable(wx, wy)) { A = [30, 44, 36]; B = [86, 104, 88]; mix = .2 + v * .4; }
-      }
-      const o = (py * 256 + px) * 4;
-      im.data[o] = A[0] + (B[0] - A[0]) * mix;
-      im.data[o + 1] = A[1] + (B[1] - A[1]) * mix;
-      im.data[o + 2] = A[2] + (B[2] - A[2]) * mix;
-      im.data[o + 3] = alpha;
+  poiNear(x, y, rad) {
+    const out = [], r = Math.ceil(rad / 1024), cx = Math.floor(x / 1024), cy = Math.floor(y / 1024);
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      const a = this.poiHash.get((cx + dx) + ":" + (cy + dy));
+      if (a) for (const q of a) if (Math.abs(q.x - x) <= rad && Math.abs(q.y - y) <= rad) out.push(q);
     }
-    g.putImageData(im, 0, 0);
-    if (this.groundChunks.size > 72) this.groundChunks.delete(this.groundChunks.keys().next().value);
-    this.groundChunks.set(key, c);
-    return c;
+    return out;
   }
   drawPoi(ctx, q, cam, vw, vh) {
     const p = this.world.player, d = Math.hypot(q.x - p.x, (q.y - p.y) * 2);
     const discovered = this.discovered.has(this.poiId(q));
-    if ((q.type === "secret" && d > 460 && !discovered) || (q.type === "chest" && d > 760 && !discovered)) return;
+    if ((q.type === "secret" && d > 300 && !discovered) || (q.type === "chest" && d > 560 && !discovered)) return;
     ctx.save();
     if (q.type === "arena") {
-      ctx.strokeStyle = "rgba(255,90,64,.85)"; ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.ellipse(q.x, q.y, 150, 75, 0, 0, Math.PI * 2); ctx.stroke();
-      ctx.strokeStyle = "rgba(255,217,78,.55)"; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.ellipse(q.x, q.y, 118, 59, 0, 0, Math.PI * 2); ctx.stroke();
-      for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + this.t * .15;
-        const x = q.x + Math.cos(a) * 150, y = q.y + Math.sin(a) * 75;
-        ctx.fillStyle = "#3a2c20"; ctx.fillRect(x - 4, y - 34, 8, 34);
-        ctx.fillStyle = `rgba(255,${140 + Math.sin(this.t * 7 + i) * 50 | 0},50,.92)`;
-        ctx.beginPath(); ctx.arc(x, y - 42, 9 + Math.sin(this.t * 9 + i * 2) * 2, 0, Math.PI * 2); ctx.fill(); }
+      ctx.strokeStyle = "rgba(255,112,67,.8)"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(q.x, q.y, 130, 65, 0, 0, Math.PI * 2); ctx.stroke();
+      for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2;
+        const x = q.x + Math.cos(a) * 130, y = q.y + Math.sin(a) * 65;
+        ctx.fillStyle = "#3a2c20"; ctx.fillRect(x - 3, y - 26, 6, 26);
+        ctx.fillStyle = "rgba(255,160,60,.9)"; ctx.beginPath(); ctx.arc(x, y - 32, 6, 0, Math.PI * 2); ctx.fill(); }
     } else if (q.type === "landmark") {
-      ctx.fillStyle = "rgba(38,34,40,.92)";
-      ctx.beginPath(); ctx.moveTo(q.x - 46, q.y); ctx.lineTo(q.x - 14, q.y - 190); ctx.lineTo(q.x + 18, q.y - 240);
-      ctx.lineTo(q.x + 48, q.y); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = "rgba(255,217,78,.9)"; ctx.beginPath(); ctx.arc(q.x + 4, q.y - 218, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "rgba(90,84,78,.95)";
+      for (const [dx, h, w] of [[-30, 70, 34], [0, 110, 40], [32, 58, 30]]) {
+        ctx.beginPath(); ctx.moveTo(q.x + dx - w / 2, q.y); ctx.lineTo(q.x + dx, q.y - h); ctx.lineTo(q.x + dx + w / 2, q.y); ctx.closePath(); ctx.fill(); }
+      ctx.fillStyle = "rgba(255,217,78,.9)"; ctx.beginPath(); ctx.arc(q.x, q.y - 118, 5, 0, Math.PI * 2); ctx.fill();
     } else if (q.type === "viewpoint") {
-      ctx.fillStyle = "#6e5232"; ctx.fillRect(q.x - 42, q.y - 12, 84, 12);
-      ctx.fillRect(q.x - 4, q.y - 120, 8, 112);
-      ctx.fillStyle = "#7fd4ff"; ctx.beginPath(); ctx.moveTo(q.x + 4, q.y - 120);
-      ctx.lineTo(q.x + 58 + Math.sin(this.t * 3) * 6, q.y - 104); ctx.lineTo(q.x + 4, q.y - 88); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "#6e5232"; ctx.fillRect(q.x - 30, q.y - 9, 60, 9); ctx.fillRect(q.x - 3, q.y - 86, 6, 80);
+      ctx.fillStyle = "#7fd4ff"; ctx.beginPath(); ctx.moveTo(q.x + 3, q.y - 86);
+      ctx.lineTo(q.x + 42 + Math.sin(this.t * 3) * 4, q.y - 74); ctx.lineTo(q.x + 3, q.y - 62); ctx.closePath(); ctx.fill();
     } else if (q.type === "chest") {
       const opened = this.opened.has(this.poiId(q));
-      ctx.fillStyle = opened ? "#5b4632" : "#8a5a24"; ctx.fillRect(q.x - 24, q.y - 26, 48, 26);
-      ctx.fillStyle = opened ? "#4a3826" : "#a8742e"; ctx.fillRect(q.x - 24, q.y - (opened ? 44 : 38), 48, 14);
-      ctx.fillStyle = "#ffd94e"; ctx.fillRect(q.x - 5, q.y - 30, 10, 14);
-      if (!opened) { ctx.fillStyle = `rgba(255,240,170,${.55 + Math.sin(this.t * 5) * .3})`;
-        ctx.beginPath(); ctx.arc(q.x, q.y - 52, 5, 0, Math.PI * 2); ctx.fill(); }
+      ctx.fillStyle = opened ? "#5b4632" : "#8a5a24"; ctx.fillRect(q.x - 20, q.y - 22, 40, 22);
+      ctx.fillStyle = opened ? "#4a3826" : "#a8742e"; ctx.fillRect(q.x - 20, q.y - (opened ? 36 : 32), 40, 12);
+      ctx.fillStyle = "#ffd94e"; ctx.fillRect(q.x - 4, q.y - 26, 8, 12);
     } else if (q.type === "secret") {
       for (let i = 0; i < 7; i++) { const a = this.t * 1.6 + i / 7 * Math.PI * 2;
-        ctx.fillStyle = `rgba(216,138,255,${.5 + Math.sin(this.t * 4 + i) * .3})`;
-        ctx.beginPath(); ctx.arc(q.x + Math.cos(a) * 34, q.y - 26 + Math.sin(a) * 14, 4, 0, Math.PI * 2); ctx.fill(); }
-      ctx.fillStyle = "rgba(70,44,96,.9)"; ctx.beginPath(); ctx.ellipse(q.x, q.y, 30, 15, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "rgba(216,138,255,.65)";
+        ctx.beginPath(); ctx.arc(q.x + Math.cos(a) * 28, q.y - 20 + Math.sin(a) * 11, 3.5, 0, Math.PI * 2); ctx.fill(); }
+      ctx.fillStyle = "rgba(70,44,96,.9)"; ctx.beginPath(); ctx.ellipse(q.x, q.y, 24, 12, 0, 0, Math.PI * 2); ctx.fill();
     }
-    if (d < 1000 && discovered) {
-      ctx.font = "bold 15px sans-serif"; ctx.textAlign = "center";
+    if (d < 900 && discovered) {
+      ctx.font = "bold 14px sans-serif"; ctx.textAlign = "center";
       ctx.lineWidth = 4; ctx.strokeStyle = "rgba(10,10,10,.85)";
-      const ty = q.y - (q.type === "landmark" ? 258 : q.type === "arena" ? 104 : 138);
+      const ty = q.y - (q.type === "landmark" ? 132 : q.type === "arena" ? 88 : 104);
       ctx.strokeText(q.ten, q.x, ty); ctx.fillStyle = "#ffe9a8"; ctx.fillText(q.ten, q.x, ty);
     }
     ctx.restore();
+  }
+  // ---------- vẽ đất theo chunk ----------
+  groundChunk(cx, cy) {
+    const key = cx + ":" + cy;
+    let cv = this.groundCache.get(key);
+    if (cv) { this.groundCache.delete(key); this.groundCache.set(key, cv); return cv; }
+    cv = document.createElement("canvas"); cv.width = 256; cv.height = 256;
+    const g = cv.getContext("2d"), img = g.createImageData(256, 256), d = img.data;
+    const { nav, hab } = this, x0 = cx * 768, y0 = cy * 384;
+    let fcKey = "", fc = null;
+    for (let py = 0; py < 256; py++) {
+      const wy = y0 + py * 1.5;
+      for (let px = 0; px < 256; px++) {
+        const wx = x0 + px * 3, o = (py * 256 + px) * 4;
+        const i = cellOf(nav, wx, wy);
+        let c, alpha;
+        if (i >= 0 && nav.walk[i]) {
+          const hi = hab.habitat[i];
+          if (hi >= 0) {
+            const H = this.habRgb[hi];
+            const v = hash2(Math.floor(wx / 192), Math.floor(wy / 96), 71); // vung mau lon, mem
+            const t = 0.08 + v * 0.22;
+            c = [H.mau[0] + (H.phu[0] - H.mau[0]) * t, H.mau[1] + (H.phu[1] - H.mau[1]) * t, H.mau[2] + (H.phu[2] - H.mau[2]) * t];
+            alpha = nav.ring[i] === 0 ? 0 : (nav.newLand[i] ? 242 : 64); // dat goc chi phu mau nhe len anh map that
+            if (hab.trailMask[i]) { c = [196, 178, 132]; alpha = nav.newLand[i] ? 235 : 110; }
+            else if (hab.boundary[i]) alpha = Math.max(alpha, 105);
+          } else { c = [96, 118, 74]; alpha = nav.newLand[i] ? 242 : 0; }
+        } else if (i >= 0) { c = [70, 92, 58]; alpha = nav.newLand[i] ? 235 : 0; }
+        else {
+          const fk = Math.floor(wx / 768) + ":" + Math.floor(wy / 384);
+          if (fk !== fcKey) { fcKey = fk; fc = frontierChunk(Math.floor(wx / 768), Math.floor(wy / 384)); }
+          const base = rgb(fc.mau), phu = rgb(fc.mauPhu);
+          const v = hash2(Math.floor(wx / 192), Math.floor(wy / 96), 71), t = 0.1 + v * 0.2;
+          c = [base[0] + (phu[0] - base[0]) * t, base[1] + (phu[1] - base[1]) * t, base[2] + (phu[2] - base[2]) * t];
+          alpha = 238;
+          if (frontierWalkable(wx, wy) && Math.abs(wx - ((Math.floor(wx / 768) + .5) * 768 + Math.sin(Math.floor(wy / 384) * 1.7) * 130)) < 58) { c = [196, 178, 132]; alpha = 230; }
+        }
+        d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = alpha;
+      }
+    }
+    g.putImageData(img, 0, 0);
+    this.groundCache.set(key, cv);
+    if (this.groundCache.size > 48) this.groundCache.delete(this.groundCache.keys().next().value);
+    return cv;
   }
   drawGround(ctx, cam, vw, vh) {
     const cx0 = Math.floor(cam.x / CHUNK_W), cx1 = Math.floor((cam.x + vw) / CHUNK_W);
@@ -497,7 +493,7 @@ export class BienKinh8Vanh {
     }
     // POI gần khung hình + bóng điểm lạ ở mép sương (gợi tò mò, chưa lộ bí mật)
     const p = this.world.player;
-    const pois = this.inFinite(p.x, p.y) ? this.hab.poi
+    const pois = this.inFinite(p.x, p.y) ? this.poiNear(p.x, p.y, 5600)
       : (() => { const out = [], cx = Math.floor(p.x / FRONTIER.w), cy = Math.floor(p.y / FRONTIER.h);
           for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) out.push(frontierChunk(cx + dx, cy + dy).poi);
           return out; })();

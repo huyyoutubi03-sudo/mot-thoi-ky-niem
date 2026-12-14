@@ -362,7 +362,7 @@ export class GameMap {
     const out = [];
     let cx = ax, cy = ay, k = 0;
     while (k < pts.length) {
-      let j = pts.length - 1;
+      let j = Math.min(pts.length - 1, k + 500); // cua so rut gon gioi han, tranh O(n^2) duong dai
       while (j > k && !this.clear(cx, cy, pts[j][0], pts[j][1])) j--;
       out.push(pts[j]); [cx, cy] = pts[j]; k = j + 1;
     }

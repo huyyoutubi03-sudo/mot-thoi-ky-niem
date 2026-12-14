@@ -23,7 +23,7 @@ function kiemGiet(h, id, lvl, boss, ta, x, y, zones) {
   if (!bat()) return null;
   const nav = bake(), r = CORE.ringAt(nav, +x || 0, +y || 0); if (r < 1 || r > MONSTER_RINGS) return null; // vành 11 trống: mọi báo giết bị chặn
   const R = RINGS[r - 1];
-  if (boss ? id !== R.boss : !R.mons.includes(id)) return null;
+  if (boss ? id !== R.boss : !(R.mons.includes(id) || CORE.speciesHomes(id).length)) return null; // gan thanh loai thay the theo tran cap
   const trongDat = x >= nav.ox && y >= nav.oy && x < nav.ox + nav.w && y < nav.oy + nav.h;
   if (!trongDat) return null; // ngoài biên = vành 11 sương bí ẩn, không quái
   if (trongDat) {
@@ -31,7 +31,8 @@ function kiemGiet(h, id, lvl, boss, ta, x, y, zones) {
     const idx = CORE.HABITATS[r - 1].findIndex((H) => H.mon === id);
     const band = boss ? { lo: R.hi, hi: R.hi } : CORE.speciesBand(r, Math.max(0, idx));
     const capGan = CORE.capCapGanThanh(nav, +x || 0, +y || 0);
-    if (boss ? lvl !== band.hi : lvl < Math.min(band.lo, Math.max(1, capGan - 12)) || lvl > Math.min(band.hi, capGan)) return null;
+    const thayThe = !boss && lvl <= capGan && CORE.speciesHomes(id).some((h) => lvl >= h.band.lo && lvl <= h.band.hi);
+    if (boss ? lvl !== band.hi : !(thayThe || (lvl >= band.lo && lvl <= Math.min(band.hi, capGan)))) return null;
   }
   if ((h.lvl || 1) < Math.max(1, R.lo - 5) && lvl > CORE.capCapGanThanh(nav, +x || 0, +y || 0)) return null; // quai cap thap gan cong: tan thu danh duoc
   const src = R.sources.map((z) => zones.get(z)).find(Boolean) || null;

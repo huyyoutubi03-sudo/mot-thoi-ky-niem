@@ -277,7 +277,7 @@ export class Hud {
       if (!this.mmView) return;
       const r = this.mmCv.getBoundingClientRect(), k = this.mmCv.width / r.width;
       const sc = this.mmView.sc || 1, px = (e.clientX - r.left) * k / sc + this.mmView.x, py = (e.clientY - r.top) * k / sc + this.mmView.y;
-      const [mox, moy] = this.mmOffset || [0, 0]; cb.onMapClick && cb.onMapClick(px / MM.scale + mox, py / MM.scale + moy);
+      const [mox, moy] = this.mmOffset || [0, 0]; cb.onMapClick && cb.onMapClick(px / (this.mmScaleUsed || MM.scale) + mox, py / (this.mmScaleUsed || MM.scale) + moy);
     };
     // bấm tên bãi: bản đồ lớn / nhỏ như phím Tab (anh 26/10: bỏ menu chọn bãi — đi bãi bằng Xa phu)
     const nameEl = mm.querySelector(".jx-mm-name");
@@ -931,13 +931,23 @@ export class Hud {
   // vẽ mỗi khung: ảnh bản đồ nhỏ quanh người chơi + chấm quái / người chơi + đường đang đi; tọa độ client ở dưới
   drawMinimap(s) {
     if (!this.el || !this.mmMap) return;
-    const MM = this.M.minimap, cv = this.mmCv, g = cv.getContext("2d"), k = MM.scale, p = s.player;
+    const MM = this.M.minimap, cv = this.mmCv, g = cv.getContext("2d"), k = s.bk8Scale || MM.scale, p = s.player; this.mmScaleUsed = k;
     const W = cv.width, H = cv.height, im = s.bk8Canvas || this.mmImg, iw = im ? im.width : 0, ih = im ? im.height : 0;
     const [mox, moy] = s.bk8Offset || [0, 0]; this.mmOffset = [mox, moy];
     const MX = (x) => (x - mox) * k, MY = (y) => (y - moy) * k;
     // khung xem: theo nhân vật, hoặc chỗ đã kéo bằng chuột phải (mmFree — giữ trong ảnh)
     const F = this.mmFree, vx = Math.max(0, Math.min(iw - W, F ? F.x : MX(p.x) - W / 2)), vy = Math.max(0, Math.min(ih - H, F ? F.y : MY(p.y) - H / 2));
-    if (this.mmWorld && im) { const sc = Math.min(W / iw, H / ih), dw = iw * sc, dh = ih * sc, dx = (W - dw) / 2, dy = (H - dh) / 2; g.fillStyle = "#10202a"; g.fillRect(0,0,W,H); g.drawImage(im, dx, dy, dw, dh); this.mmView = { x: -dx / sc, y: -dy / sc, sc }; const hx = dx + MX(p.x) * sc, hy = dy + MY(p.y) * sc; g.fillStyle = "#fff"; g.fillRect(hx-2,hy-2,5,5); return; } // ban do the gioi vua khung, khong cat mep
+    if (this.mmWorld && im) {
+      const sc = Math.min(W / iw, H / ih), dw = iw * sc, dh = ih * sc, dx = (W - dw) / 2, dy = (H - dh) / 2;
+      g.fillStyle = "#10202a"; g.fillRect(0, 0, W, H); g.drawImage(im, dx, dy, dw, dh);
+      this.mmView = { x: -dx / sc, y: -dy / sc, sc };
+      for (const q of s.diem || []) { const qx = dx + MX(q.x) * sc, qy = dy + MY(q.y) * sc; if (qx < 0 || qy < 0 || qx > W || qy > H) continue; g.fillStyle = q.boss ? "#ff7043" : "#ffd84e"; g.beginPath(); g.arc(qx, qy, q.boss ? 3 : 2, 0, 7); g.fill(); }
+      const hx = dx + MX(p.x) * sc, hy = dy + MY(p.y) * sc;
+      g.fillStyle = "#fff"; g.strokeStyle = "#000"; g.lineWidth = 1; g.beginPath(); g.arc(hx, hy, 3.5, 0, 7); g.fill(); g.stroke();
+      const posEl = this.mm.querySelector(".jx-mm-pos");
+      if (posEl && this.mmMap.toClient) { const [X, Y] = this.mmMap.toClient(p.x, p.y); posEl.textContent = `${this.mmMap.name} ${X}/${Y}`; }
+      return;
+    }
     this.mmView = { x: iw > W ? vx : (iw - W) / 2, y: ih > H ? vy : (ih - H) / 2 };
     if (F) { F.x = this.mmView.x; F.y = this.mmView.y; } // kéo quá mép: dừng ở mép (kéo ngược lại là đi ngay)
     const ox = -this.mmView.x, oy = -this.mmView.y;
@@ -985,8 +995,9 @@ export class Hud {
       const x = Math.round(ox + MX(d.x)), y = Math.round(oy + MY(d.y)), r = d.r || 2; g.fillStyle = "#000"; g.fillRect(x - r - 1, y - r - 1, r * 2 + 3, r * 2 + 3); g.fillStyle = d.c || "#ffd94e"; g.fillRect(x - r, y - r, r * 2 + 1, r * 2 + 1);
       if (d.ten) {
         const ty = d.duoi ? y + r + 3 : y - r - 3; g.font = `12px "VK Sans Serif 12", "IBM Plex Mono", monospace`; g.textAlign = "center"; g.textBaseline = d.duoi ? "top" : "bottom";
-        g.fillStyle = "#000"; for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) g.fillText(d.ten, x + a, ty + b);
-        g.fillStyle = "#fff"; g.fillText(d.ten, x, ty);
+        const tw = g.measureText(d.ten).width, tx = Math.max(tw / 2 + 2, Math.min(W - tw / 2 - 2, x));
+        g.fillStyle = "#000"; for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) g.fillText(d.ten, tx + a, ty + b);
+        g.fillStyle = "#fff"; g.fillText(d.ten, tx, ty);
       }
     }
     const hx0 = Math.round(ox + MX(p.x)), hy0 = Math.round(oy + MY(p.y));

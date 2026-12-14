@@ -599,7 +599,7 @@ async function vaoGame() {
   P.hud.setAuto(world.auto);
   P.hud.setToggle("Horse", !!(hero.looks && hero.looks.horse) && !hero.rideOff); // nút Lên xuống ngựa theo nhân vật vừa vào
   show(null);
-  P.hud.msg(`${hero.name} vào ${world.zone.n}${world.chung ? ` (quái chung, +${qcPct()}% kinh nghiệm và ngân lượng)` : ""}. Bấm đất để đi, bấm quái để đánh · Space: tự đánh · F1: giúp đỡ · đi bãi luyện công: nói chuyện với Xa phu, về thành: Thổ Địa Phù`);
+  P.hud.msg(`${hero.name} vào ${world.zone.n}${world.chung ? ` (quái chung, +${qcPct()}% kinh nghiệm và ngân lượng)` : ""}. Bấm đất để đi, bấm quái để đánh · Space: tự đánh · F1: giúp đỡ · ra cổng thành đi bãi luyện công quanh Biện Kinh, về thành dùng Thổ Địa Phù`);
   if (tiepDanh) P.hud.msg("Tự đánh: Bật — lần trước thoát game lúc đang tự đánh (Space để tắt)");
   P.hud.msg(TIN_VAO, [255, 196, 120]); dungTrongGame(P.hud); // ấn ký bản gốc (anh 11/11 — an-ky.js): soát chữ ký ô góc trái
   for (const t of khuTinCho.splice(0)) P.hud.msg(t, MAU_TIN.tien); // khu vực bang (đợt 4 — khuDangNhap): lý do không vào khu / khu đã đổi
@@ -804,7 +804,7 @@ async function loadZone(zone, opt, L) {
   // Rương chứa đồ (vật bản đồ — script client OpenBox()): mở khung rương + cửa sổ Đồ dùng
   w.onTalk = (n) => {
     if (n.bk8) { const q = bk8Quest(); const R = BK8_RINGS[Math.min(10, q.ring || 1) - 1];
-      return P.hud.msg(q.ring > 10 ? "Sứ giả 11 vòng: đại hiệp đã chinh phục đủ 10 vành quái; vành 11 Bồng Lai Tiên Đảo còn sương bí ẩn, phát triển sau!" : `Sứ giả 11 vòng: nhiệm vụ ${R.name} (cấp ${R.lo}–${R.hi}) — giết 5 quái + thủ lĩnh vành. Tiến độ: quái ${q.kills | 0}/5${q.boss ? ", đã hạ thủ lĩnh" : ", chưa hạ thủ lĩnh"}. Ra ngoài thành theo vành trên bản đồ nhỏ.`); }
+      return P.hud.msg(q.ring > 10 ? "Sứ giả 11 vòng: đại hiệp đã chinh phục đủ 10 vành quái; vành 11 Bồng Lai Tiên Đảo còn sương bí ẩn, phát triển sau!" : `Sứ giả 11 vòng: nhiệm vụ ${R.name} (cấp ${R.lo}–${R.hi}) — giết 5 quái + thủ lĩnh vành. Tiến độ: quái ${q.kills | 0}/5${q.boss ? ", đã hạ thủ lĩnh" : ", chưa hạ thủ lĩnh"}. Ra ngoài thành theo vành trên bản đồ nhỏ. 11 vùng: 1 Vạn Kình Hải Vực · 2 Thương Lan Kiếm Vực · 3 Nam Minh Hỏa Vực · 4 Trung Nguyên Long Vực · 5 Xích Diệm Sư Vực · 6 Bắc Hoang Ưng Vực · 7 Nam Cực Băng Vực · 8 Thanh Mang Lâm Vực · 9 Bắc Minh Hàn Vực · 10 Thiết Kỵ Cổ Vực · 11 Bồng Lai Tiên Đảo sương bí ẩn chưa có quái. Bấm dòng nhiệm vụ để dẫn đường tới đấu trường thủ lĩnh.`); }
     if (n.viec === "ruong") return GW && GW.openStore();
     if (n.dnHop) return DuaNgua.hop(n); // đường đua (anh 16/11): hộp Đạo cụ hỗ trợ (client npc 1288 — npctoolitem.lua) — may-chu/dua-ngua.js viec "hop"
     if (n.bhVai) return khuNpc(n); // khu vực bang (đợt 4): Tổng quản / nhà tác phường, Tế Tửu, Xa phu khu, cột biểu tượng
@@ -3032,8 +3032,9 @@ function doiHud() {
 // chạy tới tọa độ client X/Y của bãi đang đứng (ô tọa độ bản đồ nhỏ, bảng nhiệm vụ)
 function diToaDo(X, Y) {
   if (!world) return;
+  if (!Number.isFinite(X) || !Number.isFinite(Y) || X < -400 || X > 800 || Y < -400 || Y > 800) { P.hud.msg(`Tọa độ ${X}/${Y} ngoài bản đồ.`); return; }
   const [x, y] = P.hud.mmMap.fromClient(X, Y);
-  if (world.map.walkable(x, y) || (world.bk8Mgr && !world.bk8Mgr.inFinite(x, y)) || (world.map.grid && world.map.nearestCell(x, y, 30) >= 0)) { world.clickGround(x, y); P.hud.msg(`Tìm đường tới ${X}/${Y}`); } else P.hud.msg(`Không tới được ${X}/${Y}`);
+  if (world.clickGround(x, y)) P.hud.msg(`Tìm đường tới ${X}/${Y}`);
 }
 // ---------- bảng nhiệm vụ góc trái (anh 28/10 — hud.js setNhiemVu) ----------
 // Nhóm Chính tuyến / Phụ tuyến: game chưa có cốt truyện -> chưa hiện; Hằng ngày: Dã Tẩu (máy chủ gửi hero.dtc — may-chu/da-tau.js chiTiet),
@@ -3063,7 +3064,7 @@ function nhiemVuDs() {
   const ngay = [];
   if (luat().bk8) { const q = bk8Quest(), R = BK8_RINGS[Math.min(10, q.ring || 1) - 1];
     ngay.push({ k: "bk8", ten: "Biện Kinh 11 vòng", phu: q.ring > 10 ? "10 vành quái đã chinh phục · vành 11 sương bí ẩn" : `cấp ${R.lo}–${R.hi}`,
-      dong: q.ring > 10 ? [[["Đã chinh phục đủ 10 vành quái"]], [["Vành 11 Châu Đại Dương: sương bí ẩn, phát triển sau"]]] : [[[R.name, CAM]], [[`Quái ${q.kills | 0}/5${q.boss ? " · đã hạ thủ lĩnh" : " · chưa hạ thủ lĩnh"}`]]],
+      dong: q.ring > 10 ? [[["Đã chinh phục đủ 10 vành quái"]], [["Vành 11 Bồng Lai Tiên Đảo: sương bí ẩn, phát triển sau"]]] : [[[R.name, CAM, "bk8"]], [[`Quái ${q.kills | 0}/5${q.boss ? " · đã hạ thủ lĩnh" : " · chưa hạ thủ lĩnh"}`]]],
       icon: "ms:399", hom: [Math.min(10, (q.done || []).length), 10], td: null, trang: "lam" }); }
   // Dã Tẩu: đang làm (bước 1) / xong chờ chọn thưởng (bước 2) — chưa nhận, đã thưởng chờ nhận tiếp: không hiện (hoạt động hằng ngày — anh 03/11 lượt 18)
   const D = hero.dtc;
@@ -3133,6 +3134,20 @@ function nhiemVuDs() {
 function bamNhiemVu(k) {
   if (!world) return;
   const [loai, a, X, Y] = k.split(":");
+  if (loai === "bk8") {
+    const q = bk8Quest(), mgr = world.bk8Mgr;
+    const arena = mgr && mgr.bossArena && mgr.bossArena(Math.min(10, q.ring || 1));
+    if (arena) { P.hud.msg(`Tìm đường tới đấu trường thủ lĩnh vùng ${q.ring} — ${arena.ten}.`); world.clickGround(arena.x, arena.y); }
+    else P.hud.msg("Nhiệm vụ Biện Kinh 11 vòng: ra cổng thành, giết 5 quái rồi hạ thủ lĩnh vùng (dấu ♛ trên bản đồ).");
+    return;
+  }
+  if (loai === "bk8") {
+    const q = bk8Quest(), mgr = world.bk8Mgr;
+    const arena = mgr && mgr.bossArena && mgr.bossArena(Math.min(10, q.ring || 1));
+    if (arena) { P.hud.msg(`Tìm đường tới đấu trường thủ lĩnh vùng ${q.ring} — ${arena.ten}.`); world.clickGround(arena.x, arena.y); }
+    else P.hud.msg("Nhiệm vụ Biện Kinh 11 vòng: ra cổng thành, giết 5 quái rồi hạ thủ lĩnh vùng (dấu ♛ trên bản đồ).");
+    return;
+  }
   if (loai === "tt") return TD && TD.bam(a, X); // chỉ đường tân thủ (tanthu.js)
   if (loai === "dt") return a === "cho" ? moChoDt() : void denDaTau(); // Dã Tẩu (anh 11/11): "Mua ở: sạp Hệ thống" / "Đưa ta đến: …"
   // Võ Lâm Minh Chủ: Hắc Bạch Sứ Giả (Biện Kinh / Ba Lăng) -> đi tới nói chuyện; tên cây -> đi tới cây gần nhất cùng loại (đang ở thành có cây)
@@ -4986,10 +5001,10 @@ cv.addEventListener("contextmenu", (e) => e.preventDefault());
 // khi nút khác đang giữ mà báo pointermove có button 2 -> mouseAct như bấm thường; trong lúc chiêu đó chạy tới / ra đòn / lướt thì tạm
 // không đặt lại điểm đến (bản đầu 0,15 giây sau đã đè mất mục tiêu), xong chiêu lại chạy theo con trỏ
 const HOLD_T = 0.15, HOLD_MIN = 12;
-let hold = null;
+let hold = null, holdAt = 0;
 function holdStart(e) {
   if (e.button !== 0) return;
-  hold = { id: e.pointerId, cx: e.clientX, cy: e.clientY, at: performance.now() };
+  hold = { id: e.pointerId, cx: e.clientX, cy: e.clientY, at: performance.now() }; holdAt = hold.at;
   try { cv.setPointerCapture(e.pointerId); } catch {}
   world.holdMove = true;
 }
@@ -4998,7 +5013,7 @@ function holdEnd() {
   hold = null;
   if (!world) return;
   world.holdMove = false;
-  if (world.auto) { const p = world.player; p.goal = null; p.path = null; p.manual = false; world.neo = [p.x, p.y]; }
+  if (world.auto && performance.now() - holdAt > 350) { const p = world.player; p.goal = null; p.path = null; p.manual = false; world.neo = [p.x, p.y]; } // bam 1 lan (nha nhanh): giu duong di toi dich ke ca khi tu danh
 }
 function holdTick(now) {
   if (!hold || now - hold.at < HOLD_T * 1000 || hold.thang) return; // thang: cần đang chạy thẳng (joyMove)
@@ -5125,7 +5140,7 @@ function loop(now) {
   fpsTick(now, performance.now() - t0);
   hud();
   const p = world.player;
-  P.hud.drawMinimap({ player: p, mobs: world.mobs, others: [...world.others.values()].filter((e) => !e.an || world.thayAn(e)), /* ẩn thân: không hiện chấm (anh 12/11) */ path: p.path, dong: world.dongMinh, tk: TongKim.laTo() && TongKim.st ? { phe: TongKim.st.phe, pheNguoi: TongKim.pheNguoi } : LoiDai.mm(), diem: [...(DuaNgua.mm() || []), ...(world.bk8Mgr ? [...world.npcs.filter((n) => n.bk8).map((n) => ({ x: n.x, y: n.y, c: "#ffd94e", r: 3, ten: "Sứ giả 11 vòng" })), ...world.bk8Mgr.minimapPoints()] : [])], bk8Canvas: world.bk8Mgr ? world.bk8Mgr.minimap : null, bk8Offset: world.bk8Mgr ? [world.bk8Mgr.nav.ox, world.bk8Mgr.nav.oy] : null, bk8Fog: world.bk8Mgr ? world.bk8Mgr.minimapFog() : null }); // Tống Kim: màu chấm theo phe (hud.js); lôi đài: tuyển thủ còn sống — bên kia đỏ, bên mình xanh lá (loidai.js mm); đường đua: hộp vàng, đích xanh lá (duangua.js mm)
+  P.hud.drawMinimap({ player: p, mobs: world.mobs, others: [...world.others.values()].filter((e) => !e.an || world.thayAn(e)), /* ẩn thân: không hiện chấm (anh 12/11) */ path: p.path, dong: world.dongMinh, tk: TongKim.laTo() && TongKim.st ? { phe: TongKim.st.phe, pheNguoi: TongKim.pheNguoi } : LoiDai.mm(), diem: [...(DuaNgua.mm() || []), ...(world.bk8Mgr ? [...world.npcs.filter((n) => n.bk8).map((n) => ({ x: n.x, y: n.y, c: "#ffd94e", r: 3, ten: "Sứ giả 11 vòng" })), ...world.bk8Mgr.minimapPoints()] : [])], bk8Canvas: world.bk8Mgr ? world.bk8Mgr.minimap : null, bk8Offset: world.bk8Mgr ? [world.bk8Mgr.nav.ox, world.bk8Mgr.nav.oy] : null, bk8Scale: world.bk8Mgr ? world.bk8Mgr.minimapScale : null, bk8Fog: world.bk8Mgr ? world.bk8Mgr.minimapFog() : null }); // Tống Kim: màu chấm theo phe (hud.js); lôi đài: tuyển thủ còn sống — bên kia đỏ, bên mình xanh lá (loidai.js mm); đường đua: hộp vàng, đích xanh lá (duangua.js mm)
   if (DT) DT.tick();
   requestAnimationFrame(loop);
 }

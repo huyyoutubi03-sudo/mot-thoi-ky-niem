@@ -140,21 +140,21 @@ export const NEW_MONS = [
   { id:9003, ten:"Cáo Lửa Đồng", goc:5, tint:"sepia(1) saturate(3.5) hue-rotate(-25deg)", scale:1.0, series:3, chieu:"Cắn Lửa", heSt:"fire", hanhVi:{toc:1.25,mau:0.95,st:1.15,ne:1.1,tam:0}, roi:"đuôi cáo lửa" },
   { id:9004, ten:"Rùa Đá Suối", goc:33, tint:"sepia(1) saturate(2) hue-rotate(90deg) brightness(0.9)", scale:1.2, series:2, chieu:"Mai Đá Chắn", heSt:"phys", hanhVi:{toc:0.6,mau:1.8,st:0.9,ne:0.8,tam:0}, roi:"mai rùa đá" },
   { id:9005, ten:"Hươu Sương Bạc", goc:42, tint:"brightness(1.35) saturate(0.4) hue-rotate(160deg)", scale:1.1, series:2, chieu:"Sừng Sương", heSt:"cold", hanhVi:{toc:1.3,mau:1.0,st:1.05,ne:1.35,tam:0}, roi:"sừng bạc, sương ngọc" },
-  { id:9006, ten:"Dê Núi Xám", goc:11, tint:"saturate(0.35) brightness(1.05)", scale:1.1, series:4, chieu:"Húc Vách Đá", heSt:"phys", hanhVi:{toc:1.15,mau:1.2,st:1.2,ne:0.95,tam:0}, roi:"sừng dê núi" },
+  { id:9006, ten:"Dê Núi Xám", goc:42, tint:"saturate(0.35) brightness(1.05)", scale:1.1, series:4, chieu:"Húc Vách Đá", heSt:"phys", hanhVi:{toc:1.15,mau:1.2,st:1.2,ne:0.95,tam:0}, roi:"sừng dê núi" },
   { id:9007, ten:"Quạ Đá Đen", goc:26, tint:"brightness(0.55) saturate(0.6)", scale:0.9, series:0, chieu:"Mổ Mắt Đá", heSt:"phys", hanhVi:{toc:1.25,mau:0.85,st:1.1,ne:1.4,tam:80}, roi:"lông quạ đen" },
-  { id:9008, ten:"Gấu Đồi Nâu", goc:33, tint:"sepia(1) saturate(2.2) hue-rotate(-15deg) brightness(0.85)", scale:1.35, series:4, chieu:"Vả Đồi Đất", heSt:"phys", hanhVi:{toc:0.85,mau:1.7,st:1.35,ne:0.85,tam:0}, roi:"mật gấu, da gấu" },
+  { id:9008, ten:"Gấu Đồi Nâu", goc:15, tint:"sepia(1) saturate(2.2) hue-rotate(-15deg) brightness(0.85)", scale:1.35, series:4, chieu:"Vả Đồi Đất", heSt:"phys", hanhVi:{toc:0.85,mau:1.7,st:1.35,ne:0.85,tam:0}, roi:"mật gấu, da gấu" },
   { id:9009, ten:"Rắn Đá Vằn", goc:591, tint:"sepia(1) saturate(2.5) hue-rotate(55deg)", scale:1.0, series:1, chieu:"Cắn Độc Vằn", heSt:"poison", hanhVi:{toc:1.1,mau:1.0,st:1.25,ne:1.15,tam:20}, roi:"nanh rắn, mật rắn" },
-  { id:9010, ten:"Dơi Hang Tím", goc:24, tint:"sepia(1) saturate(3) hue-rotate(230deg) brightness(0.8)", scale:0.8, series:2, chieu:"Hút Máu Đêm", heSt:"poison", hanhVi:{toc:1.4,mau:0.8,st:1.1,ne:1.45,tam:40}, roi:"cánh dơi tím" },
-  { id:9011, ten:"Ếch Độc Đầm Sen", goc:34, tint:"sepia(1) saturate(3.5) hue-rotate(65deg)", scale:0.95, series:1, chieu:"Phun Độc Sen", heSt:"poison", hanhVi:{toc:1.05,mau:1.1,st:1.2,ne:1.1,tam:120}, roi:"da ếch độc, hạt sen" },
-  { id:9012, ten:"Bọ Cạp Cát Vàng", goc:12, tint:"sepia(1) saturate(3) hue-rotate(15deg) brightness(1.1)", scale:1.05, series:4, chieu:"Chích Độc Cát", heSt:"poison", hanhVi:{toc:0.95,mau:1.25,st:1.3,ne:1.0,tam:10}, roi:"đuôi bọ cạp vàng" },
+  { id:9010, ten:"Dơi Hang Tím", goc:27, tint:"sepia(1) saturate(3) hue-rotate(230deg) brightness(0.8)", scale:0.8, series:2, chieu:"Hút Máu Đêm", heSt:"poison", hanhVi:{toc:1.4,mau:0.8,st:1.1,ne:1.45,tam:40}, roi:"cánh dơi tím" },
+  { id:9011, ten:"Ếch Độc Đầm Sen", goc:41, tint:"sepia(1) saturate(3.5) hue-rotate(65deg)", scale:0.95, series:1, chieu:"Phun Độc Sen", heSt:"poison", hanhVi:{toc:1.05,mau:1.1,st:1.2,ne:1.1,tam:120}, roi:"da ếch độc, hạt sen" },
+  { id:9012, ten:"Bọ Cạp Cát Vàng", goc:558, tint:"sepia(1) saturate(3) hue-rotate(15deg) brightness(1.1)", scale:1.05, series:4, chieu:"Chích Độc Cát", heSt:"poison", hanhVi:{toc:0.95,mau:1.25,st:1.3,ne:1.0,tam:10}, roi:"đuôi bọ cạp vàng" },
   { id:9013, ten:"Lạc Đà Lửa", goc:42, tint:"sepia(1) saturate(3.2) hue-rotate(-30deg)", scale:1.3, series:3, chieu:"Phun Lửa Cát", heSt:"fire", hanhVi:{toc:0.9,mau:1.6,st:1.25,ne:0.85,tam:100}, roi:"bướu lửa, da lạc đà" },
   { id:9014, ten:"Cáo Tuyết Trắng", goc:5, tint:"brightness(1.6) saturate(0.2)", scale:1.0, series:2, chieu:"Cắn Băng Tuyết", heSt:"cold", hanhVi:{toc:1.35,mau:1.0,st:1.2,ne:1.4,tam:0}, roi:"đuôi cáo tuyết" },
   { id:9015, ten:"Cú Băng Lam", goc:24, tint:"sepia(1) saturate(3) hue-rotate(175deg)", scale:0.95, series:2, chieu:"Vuốt Băng Lam", heSt:"cold", hanhVi:{toc:1.3,mau:0.9,st:1.25,ne:1.45,tam:90}, roi:"lông cú băng" },
-  { id:9016, ten:"Gấu Băng Vương", goc:33, tint:"brightness(1.45) saturate(0.5) hue-rotate(170deg)", scale:1.55, series:2, chieu:"Vả Băng Vương", heSt:"cold", hanhVi:{toc:0.8,mau:2.0,st:1.5,ne:0.8,tam:0}, roi:"mật gấu băng, vuốt băng" },
+  { id:9016, ten:"Gấu Băng Vương", goc:15, tint:"brightness(1.45) saturate(0.5) hue-rotate(170deg)", scale:1.55, series:2, chieu:"Vả Băng Vương", heSt:"cold", hanhVi:{toc:0.8,mau:2.0,st:1.5,ne:0.8,tam:0}, roi:"mật gấu băng, vuốt băng" },
   { id:9017, ten:"Sói Băng Xanh", goc:7, tint:"sepia(1) saturate(2.5) hue-rotate(165deg) brightness(1.1)", scale:1.05, series:2, chieu:"Cắn Sói Băng", heSt:"cold", hanhVi:{toc:1.3,mau:1.1,st:1.3,ne:1.2,tam:0}, roi:"nanh sói băng" },
-  { id:9018, ten:"Cua Đá Đen", goc:12, tint:"brightness(0.6) saturate(1.6) hue-rotate(-20deg)", scale:1.25, series:4, chieu:"Kẹp Đá Đen", heSt:"phys", hanhVi:{toc:0.75,mau:1.8,st:1.4,ne:0.85,tam:0}, roi:"càng cua đá đen" },
-  { id:9019, ten:"Rồng Biển Cát", goc:704, tint:"sepia(1) saturate(2.8) hue-rotate(140deg)", scale:1.45, series:3, chieu:"Phun Lửa Biển Cát", heSt:"fire", hanhVi:{toc:1.0,mau:1.9,st:1.55,ne:0.95,tam:140}, roi:"vảy rồng biển, sừng cát" },
-  { id:9020, ten:"Quỷ Tro Đỏ", goc:706, tint:"sepia(1) saturate(4) hue-rotate(-35deg) brightness(0.95)", scale:1.3, series:3, chieu:"Tro Đỏ Thiêu Hồn", heSt:"fire", hanhVi:{toc:1.15,mau:1.6,st:1.6,ne:1.1,tam:60}, roi:"tro quỷ đỏ, than hồn" },
+  { id:9018, ten:"Cua Đá Đen", goc:558, tint:"brightness(0.6) saturate(1.6) hue-rotate(-20deg)", scale:1.25, series:4, chieu:"Kẹp Đá Đen", heSt:"phys", hanhVi:{toc:0.75,mau:1.8,st:1.4,ne:0.85,tam:0}, roi:"càng cua đá đen" },
+  { id:9019, ten:"Rồng Biển Cát", goc:19, tint:"sepia(1) saturate(2.8) hue-rotate(140deg)", scale:1.45, series:3, chieu:"Phun Lửa Biển Cát", heSt:"fire", hanhVi:{toc:1.0,mau:1.9,st:1.55,ne:0.95,tam:140}, roi:"vảy rồng biển, sừng cát" },
+  { id:9020, ten:"Quỷ Tro Đỏ", goc:40, tint:"sepia(1) saturate(4) hue-rotate(-35deg) brightness(0.95)", scale:1.3, series:3, chieu:"Tro Đỏ Thiêu Hồn", heSt:"fire", hanhVi:{toc:1.15,mau:1.6,st:1.6,ne:1.1,tam:60}, roi:"tro quỷ đỏ, than hồn" },
 ];
 
 // --- 255 bãi giảm dần theo diện tích thật châu/dương (Huy chốt 22:53 14/12/2026) ---
@@ -176,10 +176,25 @@ function shiftHex(hex, dh, dl) {
   const mx = Math.max(r, g, b), mn = Math.min(r, g, b); let h = 0, s = 0, l = (mx + mn) / 2;
   if (mx !== mn) { const d = mx - mn; s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn);
     h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; }
-  h = ((h + dh) % 360 + 360) % 360; l = Math.max(.08, Math.min(.92, l + dl)); s = Math.min(1, s * 1.08);
+  h = ((h + dh) % 360 + 360) % 360; l = Math.max(.08, Math.min(.92, l + dl)); s = Math.min(.42, s * .72);
   const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs(h / 60 % 2 - 1)), m = l - c / 2;
   const rgb = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
   return "#" + rgb.map((v) => Math.round((v + m) * 255).toString(16).padStart(2, "0")).join("");
+}
+function gocTheoTen(ten) {
+  const t = ten.toLowerCase();
+  const bang = [
+    [/dơi/, 27], [/khỉ|vượn/, 36], [/gấu/, 15], [/hổ|báo|sư tử|puma|jaguar|linh miêu|mèo/, 3],
+    [/sói|chó/, 5], [/cáo/, 9], [/lợn|heo/, 11], [/trâu|bò|bison/, 17], [/voi|tê giác|hà mã/, 14],
+    [/hươu|nai|linh dương|ngựa|llama|alpaca|lạc đà|tuần lộc|dê/, 42],
+    [/thỏ|sóc|chuột|chồn|cầy|lửng|lemming/, 34], [/rắn|lươn|giun/, 21],
+    [/ếch|cóc/, 41], [/rùa|ốc|sò|tatu|lười|tapir|thú ăn kiến/, 33],
+    [/cua|tôm|ghẹ|bọ cạp/, 558], [/kiến|mối|ong|bướm|chuồn|ve sầu|dế|bọ|nhện|rết|sứa|hải quỳ|sao biển|bạch tuộc|mực/, 45],
+    [/chim|cú|quạ|hải âu|puffin|petrel|cánh cụt|vịt|cò|diệc|sẻ|yến|vẹt|condor|đại bàng|đà điểu|ngỗng|hạc/, 24],
+    [/cá|hải cẩu|hải mã|hải sư|kỳ lân biển|rái cá/, 18], [/nhím/, 12],
+  ];
+  for (const [re, g] of bang) if (re.test(t)) return g;
+  return 34;
 }
 {
   const TINTS = { phys: "saturate(1.25)", poison: "sepia(1) saturate(3) hue-rotate(65deg)",
@@ -229,10 +244,10 @@ const MORE2_NEW_RINGS = [[["Cá Mập Đầu Búa", "Vịnh cá mập đầu bú
       const b = base[j % base.length];
       const nm0 = NEW_MONS.find((m) => m.id === b.mon);
       const id = nextId++;
-      HABITATS[ri].push({ mon: id, ten, diaHinh, mau: shiftHex(R.color, (j - 8) * 9, ((j % 5) - 2) * .045),
-        mauPhu: shiftHex(b.mauPhu, j * 11, .05), hoaVan });
+      HABITATS[ri].push({ mon: id, ten, diaHinh, mau: shiftHex(R.color, ((j % 5) - 2) * 5, ((j % 3) - 1) * .03),
+        mauPhu: shiftHex(b.mauPhu, ((j % 4) - 1.5) * 6, .02), hoaVan });
       R.mons.push(id);
-      NEW_MONS.push({ id, ten, goc: nm0 ? nm0.goc : b.mon,
+      NEW_MONS.push({ id, ten, goc: nm0 ? nm0.goc : gocTheoTen(ten),
         tint: TINTS[heSt] + ` hue-rotate(${(j * 17 + ri * 29) % 70 - 35}deg)`,
         scale: .78 + ((j * 37 + ri * 13) % 70) / 100, series: { phys: 0, poison: 1, cold: 2, fire: 3 }[heSt],
         chieu: `${SKILL[heSt]} ${diaHinh.split(" ").slice(-2).join(" ")}`, heSt,
@@ -240,6 +255,8 @@ const MORE2_NEW_RINGS = [[["Cá Mập Đầu Búa", "Vịnh cá mập đầu bú
     });
   });
 }
+// Mau bai goc cung ha bao hoa nhu mau bai them: nen tu nhien, khong cau vong debug.
+for (const list of HABITATS) for (const h of list) { h.mau = shiftHex(h.mau, 0, 0); h.mauPhu = shiftHex(h.mauPhu, 0, 0); }
 export const NEW_MON_BY_ID = Object.fromEntries(NEW_MONS.map((m) => [m.id, m]));
 // Dải cấp riêng của loài thứ idx trong vành (chia đều dải vành, không chồng lấn)
 export function speciesBand(ring, idx, count) {
@@ -335,7 +352,7 @@ export function frontierChunk(cx, cy) {
   const poiTen = { secret: "Bí mật", chest: "Rương", viewpoint: "Điểm ngắm", landmark: "Điểm nhấn", arena: "Đấu trường" }[pt];
   c = { cx, cy, habitat: -1, mon: null, ten: "Bồng Lai Tiên Đảo", diaHinh: strange.ten,
     mau: strange.mau, mauPhu: strange.mauPhu, hoaVan: strange.hoaVan,
-    strange: true, empty: true, blobs, poi: { type: pt, x: px, y: py, ten: `${poiTen} ${strange.ten} (vành 11)`, habitat: -1, ring: 11, frontier: true, chunk: key } };
+    strange: true, empty: true, blobs, poi: { type: pt, x: px, y: py, ten: `${poiTen} ${strange.ten} · Bồng Lai Tiên Đảo (vành 11)`, diaHinh: "Bồng Lai Tiên Đảo", habitat: -1, ring: 11, frontier: true, chunk: key } };
   if (_chunkCache.size > 900) _chunkCache.clear();
   _chunkCache.set(key, c);
   return c;
@@ -380,10 +397,11 @@ export function bakeHabitats(nav) {
         if (i + gw < n) { const j = i + gw; if (seenStamp[j] !== stamp && nav.walk[j] && nav.ring[j] === r) { seenStamp[j] = stamp; queue[tail++] = j; } }
       }
       const comp = queue.slice(0, tail);
-      const chunkTarget = nav.expanded ? 3000 : 2000; // cụm nhỏ để cân 24 bãi/vành đều >= thành
-      const nChunk = Math.max(1, Math.round(comp.length / chunkTarget));
-      for (let c = 0; c < nChunk; c++) {
-        const cells = comp.slice(Math.floor(c * comp.length / nChunk), Math.floor((c + 1) * comp.length / nChunk));
+      // Khoi khong gian 40x80 o (~960x960): bai la mien lien mach, khong cat BFS lam tron loai cuc bo.
+      const khoi = new Map();
+      for (const i of comp) { const key = (((i % gw) / 40) | 0) + ":" + ((((i / gw) | 0) / 80) | 0);
+        let a = khoi.get(key); if (!a) khoi.set(key, a = []); a.push(i); }
+      for (const cells of khoi.values()) {
         if (!cells.length) continue;
         let mx = 0, my = 0;
         for (const i of cells) { mx += i % gw; my += (i / gw) | 0; }
@@ -584,7 +602,7 @@ function expandGrid(jmo) {
   for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
     const i = y * gw + x;
     if (x >= mx && x < mx + jmo.gw && y >= my && y < my + jmo.gh) {
-      if (trail[i] && !safe[i]) { free[i] = 1; obstacle[i] = 0; }
+      if (trail[i] && !safe[i] && Math.min(x - mx, y - my, mx + jmo.gw - 1 - x, my + jmo.gh - 1 - y) < 64) { free[i] = 1; obstacle[i] = 0; } // chi mo gan mep, khong pha mai/tuong/nuoc noi thanh
       continue;
     }
     newLand[i] = 1;
@@ -738,7 +756,7 @@ export function bakeRings(jmo, opts = {}) {
     walk, grid: walk, safe, dist, ring, counts, thresholds, boundary, cells, comp,
     trail: ex ? ex.trail : new Uint8Array(n), newLand: ex ? ex.newLand : new Uint8Array(n),
     obstacle: ex ? ex.obstacle : new Uint8Array(n), connectors: ex ? ex.connectors : [],
-    safeCells, cityCells: safeCells, mainCells };
+    safeCells, cityCells: safeCells, mainCells, maxDist: Math.max(1, maxDist) };
 }
 
 export function cellOf(nav, x, y) {
@@ -755,8 +773,16 @@ export function walkable(nav, x, y) {
 }
 // Tran cap quai gan thanh: sat cong cap thap, xa thanh moi leo toi dai vung (test live: cong nam cap 300+).
 export function capCapGanThanh(nav, x, y) {
-  const i = cellOf(nav, x, y); if (i < 0 || !nav.dist || nav.dist[i] < 0) return LEVEL_MAX;
-  return Math.min(LEVEL_MAX, 12 + Math.floor(nav.dist[i] / 260)); // sat cong cap thap, tang cham
+  const i = cellOf(nav, x, y);
+  let frac;
+  if (i >= 0 && nav.dist && nav.dist[i] >= 0) frac = nav.dist[i] / (nav.maxDist || 90420);
+  else frac = Math.min(1, Math.hypot(x - 15661, y - 9985) / 65000);
+  return Math.min(LEVEL_MAX, Math.round(12 + 987 * Math.pow(Math.max(0, frac), .8)));
+}
+export function speciesHomes(id) {
+  const out = [];
+  for (let r = 1; r <= MONSTER_RINGS; r++) { const idx = HABITATS[r - 1].findIndex((h) => h.mon === id); if (idx >= 0) out.push({ ring: r, idx, band: speciesBand(r, idx) }); }
+  return out;
 }
 export function ringAt(nav, x, y) {
   const i = cellOf(nav, x, y);
