@@ -554,8 +554,15 @@ export class World {
     if (p.hp <= 0) return;
     // đích rơi vào cổng/tường: ô đi được gần nhất (24 ô); đích xa qua cổng: A* thường 20000 nút không đủ ở Biện Kinh
     // -> thử lại nặng heuristic 150000 nút như clickNpc/walkTo (tự test: một số đích đứng yên)
-    const k = this.map.walkable(x, y) ? -1 : (this.map.grid ? this.map.nearestCell(x, y, 24) : -1);
-    const [gx, gy] = k >= 0 ? this.map.center(k) : [x, y];
+    let gx = x, gy = y;
+    if (!this.map.walkable(x, y)) {
+      if (this.bk8Mgr && !this.bk8Mgr.inFinite(x, y)) { // đích vùng vô tận rơi vào vật cản: lách quanh gần nhất
+        outer: for (const r of [60, 120, 200, 320]) for (let a = 0; a < 12; a++) {
+          const nx = x + Math.cos(a / 12 * Math.PI * 2) * r, ny = y + Math.sin(a / 12 * Math.PI * 2) * r / 2;
+          if (this.map.walkable(nx, ny)) { gx = nx; gy = ny; break outer; }
+        }
+      } else if (this.map.grid) { const k = this.map.nearestCell(x, y, 24); if (k >= 0) [gx, gy] = this.map.center(k); }
+    }
     p.target = null; p.loot = null; p.goal = [gx, gy];
     p.path = this.map.path(p.x, p.y, gx, gy) || this.map.path(p.x, p.y, gx, gy, 150000, 2);
     if (!p.path) { p.goal = null; this.skMsg("Không tới được chỗ đó"); }
@@ -1789,6 +1796,7 @@ export class World {
     if (vc && !AN.fx) this.vcDraw(ctx); // đạn võ công đang bay + hình vận công / trúng / tan
     if (!this.hero.auto || this.hero.auto.hien.tenVat) for (const d of drops) if (d.top != null) this.label(ctx, d.x, d.top - 4, d.name, d.color);
     if (this.bk8Mgr) this.bk8Mgr.drawParticles(ctx, cam, vw, vh);
+    if (this.bk8Mgr) this.bk8Mgr.drawFog(ctx, cam, vw, vh); // sương chân trời phủ cảnh xa, nhãn vẫn vẽ sau nên đọc rõ
     if (!AN.ten) for (const e of list) e.kind === "hero" || e.kind === "other" || (e.tkb && !e.tkq) ? this.drawHeroLabel(ctx, e) : e.kind === "npc" ? this.drawNpcLabel(ctx, e) : this.drawMobLabel(ctx, e);
     if (this.chiDan) this.veChiDan(ctx, this.chiDan); // chỉ đường tân thủ (tanthu.js)
     if (this.veThem) this.veThem(ctx, jxText); // lớp vẽ thêm của hoạt động trên cảnh (đua ngựa — duangua.js veDem: đồng hồ đếm ngược trên 2 cổng Hậu doanh, anh 16/11)
@@ -1808,10 +1816,10 @@ export class World {
   drawGrid(ctx, cam, vw, vh) {
     const M = this.map;
     if (M.grid) {
-      const x0 = Math.max(0, Math.floor(cam.x / M.cw)), y0 = Math.max(0, Math.floor(cam.y / M.ch));
-      const x1 = Math.min(M.gw - 1, Math.floor((cam.x + vw) / M.cw)), y1 = Math.min(M.gh - 1, Math.floor((cam.y + vh) / M.ch));
+      const x0 = Math.max(0, Math.floor((cam.x - M.ox) / M.cw)), y0 = Math.max(0, Math.floor((cam.y - M.oy) / M.ch));
+      const x1 = Math.min(M.gw - 1, Math.floor((cam.x + vw - M.ox) / M.cw)), y1 = Math.min(M.gh - 1, Math.floor((cam.y + vh - M.oy) / M.ch));
       ctx.fillStyle = "rgba(255,40,40,.28)";
-      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (!M.grid[y * M.gw + x]) ctx.fillRect(x * M.cw, y * M.ch, M.cw, M.ch);
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (!M.grid[y * M.gw + x]) ctx.fillRect(M.ox + x * M.cw, M.oy + y * M.ch, M.cw, M.ch);
     }
     const line = (e, path, color) => {
       if (!path || !path.length) return;

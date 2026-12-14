@@ -277,7 +277,7 @@ export class Hud {
       if (!this.mmView) return;
       const r = this.mmCv.getBoundingClientRect(), k = this.mmCv.width / r.width;
       const px = (e.clientX - r.left) * k + this.mmView.x, py = (e.clientY - r.top) * k + this.mmView.y;
-      cb.onMapClick && cb.onMapClick(px / MM.scale, py / MM.scale);
+      const [mox, moy] = this.mmOffset || [0, 0]; cb.onMapClick && cb.onMapClick(px / MM.scale + mox, py / MM.scale + moy);
     };
     // bấm tên bãi: bản đồ lớn / nhỏ như phím Tab (anh 26/10: bỏ menu chọn bãi — đi bãi bằng Xa phu)
     const nameEl = mm.querySelector(".jx-mm-name");
@@ -303,7 +303,7 @@ export class Hud {
     posEl.onclick = () => { posIn.style.display = "block"; posIn.value = ""; posIn.placeholder = posEl.textContent; posIn.focus(); };
     posIn.onkeydown = (e) => {
       e.stopPropagation();
-      if (e.key === "Enter") { const m = /^\s*(\d+)\s*[\/ ,.]\s*(\d+)\s*$/.exec(posIn.value); if (m && cb.onGoto) cb.onGoto(+m[1], +m[2]); else if (posIn.value.trim()) this.msg("Tọa độ ghi dạng 200/200"); hidePos(); }
+      if (e.key === "Enter") { const m = /^\s*(-?\d+)\s*[\/ ,.]\s*(-?\d+)\s*$/.exec(posIn.value); if (m && cb.onGoto) cb.onGoto(+m[1], +m[2]); else if (posIn.value.trim()) this.msg("Tọa độ ghi dạng 200/200"); hidePos(); }
       if (e.key === "Escape") hidePos();
     };
     // ẩn ngay (không đợi mất focus — trang ẩn / chưa focus được thì sự kiện blur không tới)
@@ -932,16 +932,31 @@ export class Hud {
     if (!this.el || !this.mmMap) return;
     const MM = this.M.minimap, cv = this.mmCv, g = cv.getContext("2d"), k = MM.scale, p = s.player;
     const W = cv.width, H = cv.height, im = s.bk8Canvas || this.mmImg, iw = im ? im.width : 0, ih = im ? im.height : 0;
+    const [mox, moy] = s.bk8Offset || [0, 0]; this.mmOffset = [mox, moy];
+    const MX = (x) => (x - mox) * k, MY = (y) => (y - moy) * k;
     // khung xem: theo nhân vật, hoặc chỗ đã kéo bằng chuột phải (mmFree — giữ trong ảnh)
-    const F = this.mmFree, vx = Math.max(0, Math.min(iw - W, F ? F.x : p.x * k - W / 2)), vy = Math.max(0, Math.min(ih - H, F ? F.y : p.y * k - H / 2));
+    const F = this.mmFree, vx = Math.max(0, Math.min(iw - W, F ? F.x : MX(p.x) - W / 2)), vy = Math.max(0, Math.min(ih - H, F ? F.y : MY(p.y) - H / 2));
     this.mmView = { x: iw > W ? vx : (iw - W) / 2, y: ih > H ? vy : (ih - H) / 2 };
     if (F) { F.x = this.mmView.x; F.y = this.mmView.y; } // kéo quá mép: dừng ở mép (kéo ngược lại là đi ngay)
     const ox = -this.mmView.x, oy = -this.mmView.y;
     g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
     if (im) g.drawImage(im, Math.round(ox), Math.round(oy));
+    // sương khám phá Biện Kinh: chưa đi tới thì phủ tối, chunk đã đi vẽ lại rõ; bí mật không hiện trước
+    if (im && s.bk8Fog) {
+      g.fillStyle = "rgba(8,14,18,.78)"; g.fillRect(0, 0, W, H);
+      const fog = s.bk8Fog;
+      for (const key of fog.chunks) {
+        const [fcx, fcy] = key.split("_").map(Number);
+        const fx = (fcx * fog.w - fog.ox) * k + ox, fy = (fcy * fog.h - fog.oy) * k + oy;
+        const fw = fog.w * k, fh = fog.h * k;
+        if (fx + fw < 0 || fy + fh < 0 || fx > W || fy > H) continue;
+        g.drawImage(im, fx - ox, fy - oy, fw, fh, fx, fy, fw, fh);
+      }
+      g.fillStyle = "rgba(214,228,224,.10)"; g.fillRect(0, 0, W, 18); // vệt sương chân trời trên minimap
+    }
     if (s.path && s.path.length) {
-      g.strokeStyle = rgb(MM.line); g.lineWidth = 1; g.beginPath(); g.moveTo(ox + p.x * k, oy + p.y * k);
-      for (const [x, y] of s.path) g.lineTo(ox + x * k, oy + y * k);
+      g.strokeStyle = rgb(MM.line); g.lineWidth = 1; g.beginPath(); g.moveTo(ox + MX(p.x), oy + MY(p.y));
+      for (const [x, y] of s.path) g.lineTo(ox + MX(x), oy + MY(y));
       g.stroke();
     }
     // Tống Kim (anh 06/11 "như client: quân chấm hồng nhạt, phe ta chấm xanh lá, quân địch màu đỏ"): s.tk = { phe, pheNguoi } — quân NPC (tkq) hồng nhạt,
@@ -951,30 +966,36 @@ export class Hud {
       if (!m.alive) continue;
       g.fillStyle = TK && m.tkq ? HONG : m.boss || m.sat ? "#ffb000" : "#ff3030"; // trùm / Boss Sát thủ: chấm cam to
       const r = m.boss || m.sat ? 2 : 1;
-      g.fillRect(Math.round(ox + m.x * k) - r, Math.round(oy + m.y * k) - r, r * 2 + 1, r * 2 + 1);
+      g.fillRect(Math.round(ox + MX(m.x)) - r, Math.round(oy + MY(m.y)) - r, r * 2 + 1, r * 2 + 1);
     }
-    if (TK) for (const m of s.dong || []) { if (!m.alive) continue; g.fillStyle = m.tkq ? HONG : XANH; g.fillRect(Math.round(ox + m.x * k) - 1, Math.round(oy + m.y * k) - 1, 3, 3); }
+    if (TK) for (const m of s.dong || []) { if (!m.alive) continue; g.fillStyle = m.tkq ? HONG : XANH; g.fillRect(Math.round(ox + MX(m.x)) - 1, Math.round(oy + MY(m.y)) - 1, 3, 3); }
     // người chơi khác cùng bản đồ (máy chủ chung): chấm xanh dương viền đen (Tống Kim: phe mình xanh lá — phe kia đã vẽ đỏ ở mobs)
     for (const o of s.others || []) {
       let c = "#4fc3ff";
       if (TK) { const ph = TK.pheNguoi && TK.pheNguoi.get(o.name); if (ph != null && ph !== TK.phe) continue; c = XANH; }
-      const x = Math.round(ox + o.x * k), y = Math.round(oy + o.y * k);
+      const x = Math.round(ox + MX(o.x)), y = Math.round(oy + MY(o.y));
       g.fillStyle = "#000"; g.fillRect(x - 2, y - 2, 5, 5);
       g.fillStyle = c; g.fillRect(x - 1, y - 1, 3, 3);
     }
     // điểm đánh dấu của hoạt động (đua ngựa — duangua.js mm: hộp Đạo cụ hỗ trợ vàng, Ông chủ đường đua xanh lá): [{ x, y, c, r, ten?, duoi? }] — ten: chữ trắng viền đen
     // như tên chỗ in sẵn trên ảnh bản đồ nhỏ (anh 16/11 "Điểm xuất phát", "Đích"), trên chấm (duoi: dưới chấm — khỏi đè tên in sẵn)
     for (const d of s.diem || []) {
-      const x = Math.round(ox + d.x * k), y = Math.round(oy + d.y * k), r = d.r || 2; g.fillStyle = "#000"; g.fillRect(x - r - 1, y - r - 1, r * 2 + 3, r * 2 + 3); g.fillStyle = d.c || "#ffd94e"; g.fillRect(x - r, y - r, r * 2 + 1, r * 2 + 1);
+      const x = Math.round(ox + MX(d.x)), y = Math.round(oy + MY(d.y)), r = d.r || 2; g.fillStyle = "#000"; g.fillRect(x - r - 1, y - r - 1, r * 2 + 3, r * 2 + 3); g.fillStyle = d.c || "#ffd94e"; g.fillRect(x - r, y - r, r * 2 + 1, r * 2 + 1);
       if (d.ten) {
         const ty = d.duoi ? y + r + 3 : y - r - 3; g.font = `12px "VK Sans Serif 12", "IBM Plex Mono", monospace`; g.textAlign = "center"; g.textBaseline = d.duoi ? "top" : "bottom";
         g.fillStyle = "#000"; for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) g.fillText(d.ten, x + a, ty + b);
         g.fillStyle = "#fff"; g.fillText(d.ten, x, ty);
       }
     }
-    const hx = Math.round(ox + p.x * k), hy = Math.round(oy + p.y * k);
+    const hx0 = Math.round(ox + MX(p.x)), hy0 = Math.round(oy + MY(p.y));
+    const hx = Math.max(3, Math.min(W - 4, hx0)), hy = Math.max(3, Math.min(H - 4, hy0));
     g.fillStyle = "#000"; g.fillRect(hx - 2, hy - 2, 5, 5);
     g.fillStyle = "#ffffff"; g.fillRect(hx - 1, hy - 1, 3, 3);
+    if (hx !== hx0 || hy !== hy0) { // đang ở vùng vô tận ngoài minimap: chấm kẹp mép + chữ gợi mở
+      g.font = `11px "VK Sans Serif 12", monospace`; g.textAlign = "center";
+      g.fillStyle = "#000"; g.fillText("vô tận", hx, hy - 7);
+      g.fillStyle = "#ffe9a8"; g.fillText("vô tận", hx, hy - 8);
+    }
     const [X, Y] = this.mmMap.toClient(p.x, p.y), t = `${X}/${Y}`;
     const pos = this.mm.querySelector(".jx-mm-pos");
     if (pos.textContent !== t) pos.textContent = t;

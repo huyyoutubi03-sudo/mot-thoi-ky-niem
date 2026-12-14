@@ -61,9 +61,9 @@ function noi() {
   if (BK8.bat()) { const nav8 = BK8.bake(), bk = thanh.find((t) => t.zone === 37);
     for (const R of BK8.RINGS) { const cells = nav8.cells[R.ring], neo = [];
       for (let i = 0; i < 40; i++) { const c = cells[Math.floor(cells.length * (i + .5) / 40)];
-        neo.push([((c % nav8.gw) + .5) * nav8.cw, (((c / nav8.gw) | 0) + .5) * nav8.ch]); }
+        neo.push([nav8.ox + ((c % nav8.gw) + .5) * nav8.cw, nav8.oy + (((c / nav8.gw) | 0) + .5) * nav8.ch]); }
       vanh.push({ zone: 37, vanh: R.ring, khoa: "37:v" + R.ring, ten: R.name, lo: R.lo, hi: R.hi, cap: R.lo,
-        neo, banKinh: [620, 620], jmo: bk && bk.jmo, giu: bk && bk.giu, w: bk && bk.w, h: bk && bk.h }); } }
+        neo, banKinh: [900, 620], bk8Nav: nav8, jmo: bk && bk.jmo, giu: bk && bk.giu, w: nav8.w, h: nav8.h }); } }
   return (NOI = { thanh: thanh.sort((a, b) => b.zone - a.zone), bai: bai.sort((a, b) => a.cap - b.cap), vanh });
 }
 const huongDi = (dx, dy) => (Math.round(Math.atan2(-dx, dy * 2) / (Math.PI / 4)) % 8 + 8) % 8;
@@ -88,11 +88,21 @@ function keO(nav, i, g, cb) {
   }
 }
 function navCua(dich) {
-  if (!dich || !dich.jmo || !dich.jmo.obs) return null;
-  let nav = NAV.get(dich.zone);
-  if (nav) { NAV.delete(dich.zone); NAV.set(dich.zone, nav); return nav; }
+  if (!dich) return null;
+  const khoaNav = dich.khoa || dich.zone;
+  let nav = NAV.get(khoaNav);
+  if (nav) { NAV.delete(khoaNav); NAV.set(khoaNav, nav); return nav; }
+  if (dich.bk8Nav) { // đích vành Biện Kinh: NavMesh đất mở rộng (gốc tọa độ âm), thành vẫn nav gốc riêng
+    const v = dich.bk8Nav;
+    nav = { gw: v.gw, gh: v.gh, cw: v.cw, ch: v.ch, ox: v.ox, oy: v.oy, w: v.w, h: v.h,
+      grid: v.walk, comp: v.comp, cells: new Int32Array(0) };
+    NAV.set(khoaNav, nav);
+    while (NAV.size > 48) NAV.delete(NAV.keys().next().value);
+    return nav;
+  }
+  if (!dich.jmo || !dich.jmo.obs) return null;
   const j = dich.jmo, n = j.gw * j.gh, b = Buffer.from(j.obs, "base64");
-  nav = { gw: j.gw, gh: j.gh, cw: j.cw, ch: j.ch, w: dich.w || j.gw * j.cw, h: dich.h || j.gh * j.ch };
+  nav = { gw: j.gw, gh: j.gh, cw: j.cw, ch: j.ch, ox: 0, oy: 0, w: dich.w || j.gw * j.cw, h: dich.h || j.gh * j.ch };
   const free = new Uint8Array(n);
   for (let i = 0; i < n; i++) free[i] = (b[i >> 3] >> (i & 7)) & 1 ? 0 : 1;
   const comp = new Int32Array(n).fill(-1), sizes = [], q = new Int32Array(n);
@@ -106,7 +116,7 @@ function navCua(dich) {
   if (dich.giu && dich.giu.length) {
     const k = new Set();
     for (const [x, y] of dich.giu) {
-      const cx = Math.floor(x / nav.cw), cy = Math.floor(y / nav.ch); let c = -1, bd = Infinity;
+      const cx = Math.floor((x - (nav.ox || 0)) / nav.cw), cy = Math.floor((y - (nav.oy || 0)) / nav.ch); let c = -1, bd = Infinity;
       for (let dy = -24; dy <= 24; dy++) for (let dx = -12; dx <= 12; dx++) {
         const X = cx + dx, Y = cy + dy, d = Math.hypot(dx * nav.cw, dy * nav.ch * 2);
         if (X >= 0 && Y >= 0 && X < nav.gw && Y < nav.gh && free[Y * nav.gw + X] && d < bd) { bd = d; c = comp[Y * nav.gw + X]; }
@@ -119,18 +129,18 @@ function navCua(dich) {
   const cells = [];
   for (let i = 0; i < n; i++) { nav.grid[i] = free[i] && giu.has(comp[i]) ? 1 : 0; if (nav.grid[i]) cells.push(i); }
   nav.cells = Int32Array.from(cells);
-  NAV.set(dich.zone, nav);
+  NAV.set(khoaNav, nav);
   while (NAV.size > 48) NAV.delete(NAV.keys().next().value);
   return nav;
 }
-const oCua = (nav, x, y) => { const cx = Math.floor(x / nav.cw), cy = Math.floor(y / nav.ch);
+const oCua = (nav, x, y) => { const cx = Math.floor((x - (nav.ox || 0)) / nav.cw), cy = Math.floor((y - (nav.oy || 0)) / nav.ch);
   return cx < 0 || cy < 0 || cx >= nav.gw || cy >= nav.gh ? -1 : cy * nav.gw + cx; };
 const diDuoc = (nav, x, y) => { const i = oCua(nav, x, y); return i >= 0 && nav.grid[i] === 1; };
-const tamO = (nav, i) => [((i % nav.gw) + .5) * nav.cw, (((i / nav.gw) | 0) + .5) * nav.ch];
+const tamO = (nav, i) => [(nav.ox || 0) + ((i % nav.gw) + .5) * nav.cw, (nav.oy || 0) + (((i / nav.gw) | 0) + .5) * nav.ch];
 function oGan(nav, x, y, r = 14) {
   const i = oCua(nav, x, y);
   if (i >= 0 && nav.grid[i]) return i;
-  const cx = Math.floor(x / nav.cw), cy = Math.floor(y / nav.ch);
+  const cx = Math.floor((x - (nav.ox || 0)) / nav.cw), cy = Math.floor((y - (nav.oy || 0)) / nav.ch);
   let best = -1, bd = Infinity;
   for (let dy = -r * 2; dy <= r * 2; dy++) for (let dx = -r; dx <= r; dx++) {
     const X = cx + dx, Y = cy + dy;
@@ -151,12 +161,13 @@ function diemDiDuoc(nav, x, y, r = 14) {
 function thangDuoc(nav, ax, ay, bx, by) {
   const W = nav.gw, H = nav.gh, g = nav.grid, cw = nav.cw, ch = nav.ch;
   const ok = (x, y) => x >= 0 && y >= 0 && x < W && y < H && g[y * W + x] === 1;
-  let x = Math.floor(ax / cw), y = Math.floor(ay / ch);
-  const x1 = Math.floor(bx / cw), y1 = Math.floor(by / ch), dx = bx - ax, dy = by - ay, sx = Math.sign(dx), sy = Math.sign(dy);
+  const ox = nav.ox || 0, oy = nav.oy || 0;
+  let x = Math.floor((ax - ox) / cw), y = Math.floor((ay - oy) / ch);
+  const x1 = Math.floor((bx - ox) / cw), y1 = Math.floor((by - oy) / ch), dx = bx - ax, dy = by - ay, sx = Math.sign(dx), sy = Math.sign(dy);
   if (!ok(x, y) || !ok(x1, y1)) return false;
   const tdx = dx ? Math.abs(cw / dx) : Infinity, tdy = dy ? Math.abs(ch / dy) : Infinity;
-  let tx = dx ? (sx > 0 ? (x + 1) * cw - ax : ax - x * cw) / Math.abs(dx) : Infinity;
-  let ty = dy ? (sy > 0 ? (y + 1) * ch - ay : ay - y * ch) / Math.abs(dy) : Infinity;
+  let tx = dx ? (sx > 0 ? ox + (x + 1) * cw - ax : ax - (ox + x * cw)) / Math.abs(dx) : Infinity;
+  let ty = dy ? (sy > 0 ? oy + (y + 1) * ch - ay : ay - (oy + y * ch)) / Math.abs(dy) : Infinity;
   for (let guard = W + H + 4; (x !== x1 || y !== y1) && guard > 0; guard--) {
     if (Math.abs(tx - ty) < 1e-9) {
       if (!ok(x + sx, y) || !ok(x, y + sy)) return false;
@@ -306,7 +317,7 @@ function chonDiemDi(bot) {
     for (let i = 0; i < 24 && !duPhong && Date.now() <= hanChot; i++) {
       let x, y;
       if (bot.dich.vanh) { const cells = BK8.bake().cells[bot.dich.vanh], c = cells[Math.floor(bot.rnd() * cells.length)];
-        x = ((c % nav.gw) + .5) * nav.cw; y = (((c / nav.gw) | 0) + .5) * nav.ch; }
+        [x, y] = tamO(nav, c); }
       else [x, y] = tamO(nav, nav.cells[Math.floor(bot.rnd() * nav.cells.length)]);
       const d = Math.hypot(x - bot.x, (y - bot.y) * 2);
       if (d < (oBaiDanh ? 450 : 600) || d > 1500) continue;
@@ -324,7 +335,7 @@ function chonDiemDi(bot) {
     const dx = nx - truoc[0], dy2 = (ny - truoc[1]) * 2, d = Math.hypot(dx, dy2) || 1;
     // đẩy waypoint ra xa ô chặn kề (steering obstacle avoidance): không ôm góc nhà/tường
     let rx = 0, ry = 0;
-    const cx = Math.floor(x / nav.cw), cy = Math.floor(y / nav.ch);
+    const cx = Math.floor((x - (nav.ox || 0)) / nav.cw), cy = Math.floor((y - (nav.oy || 0)) / nav.ch);
     for (let ddy = -1; ddy <= 1; ddy++) for (let ddx = -1; ddx <= 1; ddx++) {
       if (!ddx && !ddy) continue;
       const X = cx + ddx, Y = cy + ddy;

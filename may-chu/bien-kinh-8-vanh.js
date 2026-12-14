@@ -1,7 +1,8 @@
 "use strict";
 // Biện Kinh 8 vành (staging, cờ VL_BIEN_KINH_8_VANH=1): zone 37 là thành chính + 8 vành quái.
-// Server tự bake vành từ jmo.c37 (geodesic từ khu an toàn, chia đều diện tích đi được)
-// để kiểm giết quái theo đúng vành tại tọa độ chết — không tin client.
+// Server bake vành bằng CHUNG lõi với client (đất vật lý mở rộng quanh thành nguyên tọa độ,
+// mỗi bãi loài >= diện tích thành, ngoài biên là vùng vô tận vành 8) để kiểm giết quái
+// theo đúng vành tại tọa độ chết — không tin client.
 const fs = require("fs"), path = require("path");
 const ROOT = path.join(__dirname, "..");
 const bat = () => process.env.VL_BIEN_KINH_8_VANH === "1";
@@ -16,52 +17,14 @@ const RINGS = [
   { ring: 8, name: "Vành 8 · Bờ biển đen", lo: 176, hi: 200, sources: [340, 201, 205], mons: [704, 703, 705, 706, 169, 159, 149], boss: 704 },
 ];
 let nav = null;
-function decode(b64, n) { const b = Buffer.from(b64, "base64"), o = new Uint8Array(n); for (let i = 0; i < n; i++) o[i] = (b[i >> 3] >> (i & 7)) & 1; return o; }
+const CORE = require("../src/game/bien-kinh-8-vanh-core.js");
 function bake() {
   if (nav) return nav;
   const full = JSON.parse(fs.readFileSync(path.join(ROOT, "assets/web/map/full/index.json"), "utf8"));
-  const j = full.jmo.c37, gw = j.gw, gh = j.gh, n = gw * gh;
-  const blocked = decode(j.obs, n), safe = j.an ? decode(j.an, n) : new Uint8Array(n);
-  const free = new Uint8Array(n); for (let i = 0; i < n; i++) free[i] = blocked[i] ? 0 : 1;
-  const nb = (i, fn) => { const x = i % gw, y = (i / gw) | 0;
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { if (!dx && !dy) continue;
-      const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= gw || Y >= gh) continue;
-      const k = Y * gw + X; if (!free[k]) continue;
-      if (dx && dy && !(free[y * gw + X] && free[Y * gw + x])) continue; fn(k, dx, dy); } };
-  const comp = new Int32Array(n).fill(-1), sizes = [], q = new Int32Array(n);
-  for (let s = 0; s < n; s++) { if (!free[s] || comp[s] >= 0) continue;
-    const c = sizes.length; let head = 0, tail = 0; q[tail++] = s; comp[s] = c;
-    while (head < tail) { const i = q[head++]; nb(i, (k) => { if (comp[k] < 0) { comp[k] = c; q[tail++] = k; } }); }
-    sizes.push(tail); }
-  const main = sizes.indexOf(Math.max(...sizes)), walk = new Uint8Array(n);
-  for (let i = 0; i < n; i++) walk[i] = free[i] && comp[i] === main ? 1 : 0;
-  // Dijkstra đa nguồn từ khu an toàn (binary heap)
-  const dist = new Float32Array(n).fill(Infinity), hk = [], hv = [];
-  const push = (k, v) => { hk.push(k); hv.push(v); let i = hk.length - 1;
-    while (i > 0) { const p = (i - 1) >> 1; if (hk[p] <= hk[i]) break; [hk[p], hk[i]] = [hk[i], hk[p]]; [hv[p], hv[i]] = [hv[i], hv[p]]; i = p; } };
-  const pop = () => { const top = hv[0], lk = hk.pop(), lv = hv.pop();
-    if (hk.length) { hk[0] = lk; hv[0] = lv; let i = 0;
-      for (;;) { let l = i * 2 + 1, r = l + 1, m = i; if (l < hk.length && hk[l] < hk[m]) m = l; if (r < hk.length && hk[r] < hk[m]) m = r;
-        if (m === i) break; [hk[m], hk[i]] = [hk[i], hk[m]]; [hv[m], hv[i]] = [hv[i], hv[m]]; i = m; } } return top; };
-  let safeCells = 0;
-  for (let i = 0; i < n; i++) if (walk[i] && safe[i]) { dist[i] = 0; push(0, i); safeCells++; }
-  while (hk.length) { const i = pop(), d = dist[i];
-    nb(i, (k, dx, dy) => { if (!walk[k]) return; const nd = d + Math.hypot(dx * j.cw, dy * j.ch * 2);
-      if (nd < dist[k]) { dist[k] = nd; push(nd, k); } }); }
-  const outside = [];
-  for (let i = 0; i < n; i++) if (walk[i] && !safe[i] && Number.isFinite(dist[i])) outside.push(dist[i]);
-  outside.sort((a, b) => a - b);
-  const th = []; for (let k = 1; k < 8; k++) th.push(outside[Math.floor(outside.length * k / 8)]);
-  const ring = new Uint8Array(n).fill(255), counts = Array(9).fill(0), cells = Array.from({ length: 9 }, () => []);
-  for (let i = 0; i < n; i++) { if (!walk[i]) continue;
-    let r = 0; if (!safe[i]) { r = 1; while (r < 8 && dist[i] > th[r - 1]) r++; }
-    ring[i] = r; counts[r]++; if (r) cells[r].push(i); }
-  nav = { gw, gh, cw: j.cw, ch: j.ch, w: j.w, h: j.h, walk, safe, ring, counts, thresholds: th, cells, safeCells };
+  nav = CORE.bakeRings(full.jmo.c37, { expand: true });
   return nav;
 }
-function ringAt(x, y) { const v = bake(), cx = Math.floor(x / v.cw), cy = Math.floor(y / v.ch);
-  if (cx < 0 || cy < 0 || cx >= v.gw || cy >= v.gh) return -1;
-  const i = cy * v.gw + cx; return v.walk[i] ? v.ring[i] : -1; }
+function ringAt(x, y) { return CORE.ringAt(bake(), +x || 0, +y || 0); }
 // Kiểm 1 con quái báo giết ở zone 37: đúng vành tại (x,y), đúng mẫu/cấp, đủ cấp vào vành.
 // -> { R, src } (src = bãi nguồn lấy cân bằng/rơi đồ) | null
 function kiemGiet(h, id, lvl, boss, ta, x, y, zones) {

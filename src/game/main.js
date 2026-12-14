@@ -855,7 +855,7 @@ async function loadZone(zone, opt, L) {
   // treoTick coi như còn đang ở thành và không bao giờ xét tự về thành nữa (anh 31/10 khuya "đầy kho cũng không về")
   if (FARM_KINDS.has(zone.kind)) { thanh = null; diXe = null; }
   if (zone.bang) thanh = null; // khu vực bang không có cửa hàng: bỏ việc ở thành dở dang của Trợ Thủ (giữ diXe — đi Xa phu khu tiếp) — đợt 4
-  world = w; if (bk8On) { try { w.bk8Mgr = new BienKinh8Vanh(P, w); P.hud.msg("Biện Kinh 8 vành: ra ngoài thành săn quái cấp 1–200 theo vành, gặp Sứ giả 8 vành trong thành nhận nhiệm vụ"); } catch (e) { console.warn("Biện Kinh 8 vành lỗi:", e); } }
+  world = w; if (bk8On) { try { w.bk8Mgr = new BienKinh8Vanh(P, w); P.hud.msg("Biện Kinh 8 vành mở rộng: thành giữ nguyên, mỗi bãi loài rộng hơn diện tích thành, càng đi xa càng mở cảnh mới — gặp Sứ giả 8 vành trong thành nhận nhiệm vụ"); } catch (e) { console.warn("Biện Kinh 8 vành lỗi:", e); } }
   if (ptTheo) w.datPhanThan(ptTheo); // Phân Thân (anh 05/11): phân thân đang theo hiện ở bãi train (nhanvatmay.js — ngoài bãi train bỏ)
   datBossSat();
   // boss thế giới máu chung (anh 31/10 — bosstg.js): sinh boss nếu đang ở bãi của nó; kênh tức thời báo bãi mới
@@ -3023,7 +3023,7 @@ function doiHud() {
 function diToaDo(X, Y) {
   if (!world) return;
   const [x, y] = P.hud.mmMap.fromClient(X, Y);
-  if (world.map.walkable(x, y) || (world.map.grid && world.map.nearestCell(x, y, 30) >= 0)) { world.clickGround(x, y); P.hud.msg(`Tìm đường tới ${X}/${Y}`); } else P.hud.msg(`Không tới được ${X}/${Y}`);
+  if (world.map.walkable(x, y) || (world.bk8Mgr && !world.bk8Mgr.inFinite(x, y)) || (world.map.grid && world.map.nearestCell(x, y, 30) >= 0)) { world.clickGround(x, y); P.hud.msg(`Tìm đường tới ${X}/${Y}`); } else P.hud.msg(`Không tới được ${X}/${Y}`);
 }
 // ---------- bảng nhiệm vụ góc trái (anh 28/10 — hud.js setNhiemVu) ----------
 // Nhóm Chính tuyến / Phụ tuyến: game chưa có cốt truyện -> chưa hiện; Hằng ngày: Dã Tẩu (máy chủ gửi hero.dtc — may-chu/da-tau.js chiTiet),
@@ -4882,8 +4882,9 @@ addEventListener("resize", resize); resize();
 // đồ còn trôi ~1 s và nhích từng điểm thưa dần (anh thấy khó chịu 23/10)
 function camTarget() {
   const p = world.player, m = world.map, W = vw / zoom, H = vh / zoom, px = Math.round(p.x), py = Math.round(p.y);
-  const cx = m.w <= W ? (m.w - W) / 2 : Math.max(0, Math.min(m.w - W, px - W / 2));
-  const cy = m.h <= H ? (m.h - H) / 2 : Math.max(0, Math.min(m.h - H, py - H * (DT ? DT.neoY() : 0.55))); // điện thoại dọc: giữa phần cảnh còn thấy
+  if (m.freeCam) return [Math.round(px - W / 2), Math.round(py - H * (DT ? DT.neoY() : 0.55))]; // đất vô tận: camera theo người, không kẹp biên
+  const cx = m.w <= W ? m.ox + (m.w - W) / 2 : Math.max(m.ox, Math.min(m.ox + m.w - W, px - W / 2));
+  const cy = m.h <= H ? m.oy + (m.h - H) / 2 : Math.max(m.oy, Math.min(m.oy + m.h - H, py - H * (DT ? DT.neoY() : 0.55))); // điện thoại dọc: giữa phần cảnh còn thấy
   return [Math.round(cx), Math.round(cy)];
 }
 function snapCam() { [cam.x, cam.y] = camTarget(); }
@@ -5108,7 +5109,7 @@ function loop(now) {
   fpsTick(now, performance.now() - t0);
   hud();
   const p = world.player;
-  P.hud.drawMinimap({ player: p, mobs: world.mobs, others: [...world.others.values()].filter((e) => !e.an || world.thayAn(e)), /* ẩn thân: không hiện chấm (anh 12/11) */ path: p.path, dong: world.dongMinh, tk: TongKim.laTo() && TongKim.st ? { phe: TongKim.st.phe, pheNguoi: TongKim.pheNguoi } : LoiDai.mm(), diem: [...(DuaNgua.mm() || []), ...(world.bk8Mgr ? world.npcs.filter((n) => n.bk8).map((n) => ({ x: n.x, y: n.y, c: "#ffd94e", r: 3, ten: "Sứ giả 8 vành" })) : [])], bk8Canvas: world.bk8Mgr ? world.bk8Mgr.minimap : null }); // Tống Kim: màu chấm theo phe (hud.js); lôi đài: tuyển thủ còn sống — bên kia đỏ, bên mình xanh lá (loidai.js mm); đường đua: hộp vàng, đích xanh lá (duangua.js mm)
+  P.hud.drawMinimap({ player: p, mobs: world.mobs, others: [...world.others.values()].filter((e) => !e.an || world.thayAn(e)), /* ẩn thân: không hiện chấm (anh 12/11) */ path: p.path, dong: world.dongMinh, tk: TongKim.laTo() && TongKim.st ? { phe: TongKim.st.phe, pheNguoi: TongKim.pheNguoi } : LoiDai.mm(), diem: [...(DuaNgua.mm() || []), ...(world.bk8Mgr ? [...world.npcs.filter((n) => n.bk8).map((n) => ({ x: n.x, y: n.y, c: "#ffd94e", r: 3, ten: "Sứ giả 8 vành" })), ...world.bk8Mgr.minimapPoints()] : [])], bk8Canvas: world.bk8Mgr ? world.bk8Mgr.minimap : null, bk8Offset: world.bk8Mgr ? [world.bk8Mgr.nav.ox, world.bk8Mgr.nav.oy] : null, bk8Fog: world.bk8Mgr ? world.bk8Mgr.minimapFog() : null }); // Tống Kim: màu chấm theo phe (hud.js); lôi đài: tuyển thủ còn sống — bên kia đỏ, bên mình xanh lá (loidai.js mm); đường đua: hộp vàng, đích xanh lá (duangua.js mm)
   if (DT) DT.tick();
   requestAnimationFrame(loop);
 }

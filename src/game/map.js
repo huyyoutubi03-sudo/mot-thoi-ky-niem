@@ -105,6 +105,8 @@ export class GameMap {
     this.tiles = m.tiles ? { ...m.tiles, base, cache: new Map() } : null;
     this.w = m.w;
     this.h = m.h;
+    this.ox = 0; this.oy = 0; this.freeCam = false; // Biện Kinh mở rộng: gốc tọa độ âm + camera tự do ra vùng vô tận
+    this.frontierWalk = null; this.frontierPath = null; this.bk8Safe = null;
     if (!j) { // không có vật cản: đi tự do trong khung ảnh (chừa mép)
       this.grid = null;
       return;
@@ -150,6 +152,19 @@ export class GameMap {
     this.comp = comp;
     this.cells = [];
     for (let i = 0; i < n; i++) if (this.grid[i]) this.cells.push(i);
+  }
+
+  // Áp lưới Biện Kinh mở rộng (thành nguyên tọa độ, đất mới bao quanh + vùng vô tận ngoài biên).
+  // Ảnh nền/vật lớp che gốc giữ nguyên; chỉ lưới đi được/khu an toàn/camera đổi theo nav mở rộng.
+  applyBk8(nav, frontierWalk, frontierPath) {
+    this.origGw = this.gw; this.origGh = this.gh; this.origW = this.w; this.origH = this.h;
+    this.origCells = this.cells;
+    this.gw = nav.gw; this.gh = nav.gh; this.cw = nav.cw; this.ch = nav.ch;
+    this.ox = nav.ox || 0; this.oy = nav.oy || 0; this.w = nav.w; this.h = nav.h;
+    this.grid = nav.walk; this.comp = nav.comp; this.bk8Safe = nav.safe;
+    this.frontierWalk = frontierWalk || null; this.frontierPath = frontierPath || null;
+    this.freeCam = true; this._aStar = null;
+    return this;
   }
 
   // ô kề đi được của ô i (8 hướng; chéo khi 2 ô kề cạnh cũng đi được)
@@ -223,26 +238,35 @@ export class GameMap {
   }
 
   cellOf(x, y) {
-    const cx = Math.floor(x / this.cw), cy = Math.floor(y / this.ch);
+    const cx = Math.floor((x - this.ox) / this.cw), cy = Math.floor((y - this.oy) / this.ch);
     return cx < 0 || cy < 0 || cx >= this.gw || cy >= this.gh ? -1 : cy * this.gw + cx;
   }
   // (x, y) trong khu an toàn của thôn / thành; bản đồ không khai khu an toàn: false (cả bản đồ đánh được như cũ)
-  an(x, y) { if (!this.anBits) return false; const i = this.cellOf(x, y); return i >= 0 && ((this.anBits[i >> 3] >> (i & 7)) & 1) === 1; }
+  an(x, y) { const i = this.cellOf(x, y); if (i < 0) return false;
+    if (this.bk8Safe) return this.bk8Safe[i] === 1;
+    return !!this.anBits && ((this.anBits[i >> 3] >> (i & 7)) & 1) === 1; }
   // số vùng đi được của điểm (x, y) — 2 điểm khác số = không đi bộ tới nhau được (vd 2 bờ Phong Lăng Độ); -1 nếu ô chặn / ngoài bản đồ
   vung(x, y) { const i = this.grid ? this.cellOf(x, y) : -1; return i >= 0 && this.grid[i] ? this.comp[i] : -1; }
-  center(i) { return [((i % this.gw) + 0.5) * this.cw, (((i / this.gw) | 0) + 0.5) * this.ch]; }
+  center(i) { return [this.ox + ((i % this.gw) + 0.5) * this.cw, this.oy + (((i / this.gw) | 0) + 0.5) * this.ch]; }
 
   walkable(x, y) {
     if (!this.grid) return x >= 20 && y >= 20 && x <= this.w - 20 && y <= this.h - 20;
     const i = this.cellOf(x, y);
-    return i >= 0 && this.grid[i] === 1;
+    if (i >= 0) return this.grid[i] === 1;
+    return !!this.frontierWalk && this.frontierWalk(x, y); // vùng vô tận ngoài biên đất vật lý
   }
 
   // khinh công bay qua được điểm (x, y): ô đi được hoặc vật cản loại nhảy (engine KNpc::NewJump chỉ dừng ở vật cản thường / bay)
   nhayQua(x, y) {
     if (!this.grid) return this.walkable(x, y);
-    const i = this.cellOf(x, y);
-    return i >= 0 && (this.grid[i] === 1 || (!!this.nhayBits && ((this.nhayBits[i >> 3] >> (i & 7)) & 1) === 1));
+    if (this.walkable(x, y)) return true;
+    if (!this.nhayBits) return false;
+    // ô nhảy của map gốc: chỉ trong biên gốc (lưới mở rộng đã đổi gốc tọa độ)
+    const gw0 = this.origGw || this.gw, gh0 = this.origGh || this.gh;
+    const cx = Math.floor(x / this.cw), cy = Math.floor(y / this.ch);
+    if (cx < 0 || cy < 0 || cx >= gw0 || cy >= gh0) return false;
+    const i = cy * gw0 + cx;
+    return ((this.nhayBits[i >> 3] >> (i & 7)) & 1) === 1;
   }
 
   // Đường thẳng a -> b có đi được không: duyệt ĐÚNG mọi ô đoạn thẳng đi qua (Amanatides–Woo); đi chéo qua đúng góc ô thì 2 ô kề
@@ -250,14 +274,20 @@ export class GameMap {
   // chạy tới góc thì bị chặn, bỏ đường, tìm lại đúng đường cũ -> đứng khựng (tools/verify/stuck-check.js bắt được ở 12 / 20 bãi).
   clear(ax, ay, bx, by) {
     if (!this.grid) return this.walkable(ax, ay) && this.walkable(bx, by);
+    if (this.frontierWalk && (this.cellOf(ax, ay) < 0 || this.cellOf(bx, by) < 0)) {
+      const d = ldist(ax, ay, bx, by), steps = Math.max(1, Math.ceil(d / 12));
+      for (let s = 0; s <= steps; s++) { const t = s / steps;
+        if (!this.walkable(ax + (bx - ax) * t, ay + (by - ay) * t)) return false; }
+      return true;
+    }
     const W = this.gw, H = this.gh, g = this.grid, cw = this.cw, ch = this.ch;
     const ok = (x, y) => x >= 0 && y >= 0 && x < W && y < H && g[y * W + x] === 1;
-    let x = Math.floor(ax / cw), y = Math.floor(ay / ch);
-    const x1 = Math.floor(bx / cw), y1 = Math.floor(by / ch), dx = bx - ax, dy = by - ay, sx = Math.sign(dx), sy = Math.sign(dy);
+    let x = Math.floor((ax - this.ox) / cw), y = Math.floor((ay - this.oy) / ch);
+    const x1 = Math.floor((bx - this.ox) / cw), y1 = Math.floor((by - this.oy) / ch), dx = bx - ax, dy = by - ay, sx = Math.sign(dx), sy = Math.sign(dy);
     if (!ok(x, y) || !ok(x1, y1)) return false;
     const tdx = dx ? Math.abs(cw / dx) : Infinity, tdy = dy ? Math.abs(ch / dy) : Infinity;
-    let tx = dx ? (sx > 0 ? (x + 1) * cw - ax : ax - x * cw) / Math.abs(dx) : Infinity;
-    let ty = dy ? (sy > 0 ? (y + 1) * ch - ay : ay - y * ch) / Math.abs(dy) : Infinity;
+    let tx = dx ? (sx > 0 ? this.ox + (x + 1) * cw - ax : ax - (this.ox + x * cw)) / Math.abs(dx) : Infinity;
+    let ty = dy ? (sy > 0 ? this.oy + (y + 1) * ch - ay : ay - (this.oy + y * ch)) / Math.abs(dy) : Infinity;
     for (let guard = W + H + 4; (x !== x1 || y !== y1) && guard > 0; guard--) {
       if (Math.abs(tx - ty) < 1e-9) { // qua đúng góc ô
         if (!ok(x + sx, y) || !ok(x, y + sy)) return false;
@@ -272,7 +302,7 @@ export class GameMap {
   nearestCell(x, y, r = 12) {
     let i = this.cellOf(x, y);
     if (i >= 0 && this.grid[i]) return i;
-    const cx = Math.floor(x / this.cw), cy = Math.floor(y / this.ch);
+    const cx = Math.floor((x - this.ox) / this.cw), cy = Math.floor((y - this.oy) / this.ch);
     let best = -1, bd = Infinity;
     for (let dy = -r * 2; dy <= r * 2; dy++) for (let dx = -r; dx <= r; dx++) {
       const X = cx + dx, Y = cy + dy;
@@ -288,6 +318,8 @@ export class GameMap {
   // ở xa: World.clickNpc tìm lại khi lần thường hết ngân sách)
   path(ax, ay, bx, by, maxNodes = 20000, nang = 1) {
     if (!this.grid) return [[bx, by]];
+    if (this.frontierPath && (this.cellOf(ax, ay) < 0 || this.cellOf(bx, by) < 0))
+      return this.frontierPath(ax, ay, bx, by);
     if (this.clear(ax, ay, bx, by)) return [[bx, by]];
     const s = this.nearestCell(ax, ay), t = this.nearestCell(bx, by);
     if (s < 0 || t < 0) return null;
@@ -297,7 +329,7 @@ export class GameMap {
     const W = this.gw, n = W * this.gh, CW = this.cw, CH = this.ch * 2;
     // mảng nháp dùng lại giữa các lần tìm (Tống Kim bãi thử anh 05/11: 40–80 bot tìm đường — bản trước mỗi lần cấp mới 3 mảng cỡ cả lưới, bản đồ
     // Ba Lăng ~3 MB / lần, Biện Kinh ~17 MB / lần -> dọn rác liên tục, giật). Ô chỉ có giá trị khi dấu = lượt hiện tại (gen): không phải xóa cả lưới
-    const S = n <= A_GIU ? (this._aStar && this._aStar.n === n ? this._aStar : (this._aStar = { n, g: new Float32Array(n), from: new Int32Array(n), dau: new Uint32Array(n), gen: 0 }))
+    const S = (n <= A_GIU || this.bk8Safe) ? (this._aStar && this._aStar.n === n ? this._aStar : (this._aStar = { n, g: new Float32Array(n), from: new Int32Array(n), dau: new Uint32Array(n), gen: 0 }))
       : { n, g: new Float32Array(n), from: new Int32Array(n), dau: new Uint32Array(n), gen: 0 };
     if (++S.gen >= 0x7ffffff0) { S.dau.fill(0); S.gen = 1; }
     const gen = S.gen * 2, g = S.g, from = S.from, dau = S.dau; // dau[i] = gen: đã thấy (g / from đúng), gen + 1: đã đóng
@@ -341,7 +373,9 @@ export class GameMap {
   randomSpot(rand, avoid, tries = 200) {
     for (let k = 0; k < tries; k++) {
       let x, y;
-      if (this.grid) { [x, y] = this.center(this.cells[Math.floor(rand() * this.cells.length)]); }
+      if (this.origCells) { const i = this.origCells[Math.floor(rand() * this.origCells.length)];
+        x = ((i % this.origGw) + .5) * this.cw; y = (((i / this.origGw) | 0) + .5) * this.ch; }
+      else if (this.grid) { [x, y] = this.center(this.cells[Math.floor(rand() * this.cells.length)]); }
       else { x = 150 + rand() * (this.w - 300); y = 150 + rand() * (this.h - 300); }
       if (!avoid || !avoid(x, y)) return [x, y];
     }
