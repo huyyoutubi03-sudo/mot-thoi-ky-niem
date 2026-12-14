@@ -13,6 +13,12 @@ const ROOT = process.env.VL_DU_LIEU || path.join(__dirname, "..", "du-lieu"); //
 const TK = path.join(ROOT, "tai-khoan");
 const SLOT_N = 3, SAO_LUU_GIU = 7;
 const TEN_RE = /^[a-z0-9_]{3,20}$/; // tên tài khoản: chữ thường không dấu, số, _
+// Huy 22:05 14/12/2026: tạm đóng tạo tài khoản + chơi game của người chơi khác — chỉ test1–test5 vào được
+// (kể cả tài khoản quản trị ngoài danh sách test cũng bị chặn). Mở lại: đặt VL_MO_NGUOI_CHOI=1 rồi khởi động lại.
+const CHI_TEST = new Set(["test1", "test2", "test3", "test4", "test5"]);
+const moNguoiChoi = () => process.env.VL_MO_NGUOI_CHOI === "1";
+const duocVao = (ten) => moNguoiChoi() || CHI_TEST.has(tenTk(ten));
+const CAU_CHI_TEST = "Máy chủ đang bảo trì nội bộ — tạm đóng tạo tài khoản và chỉ tài khoản test của quản trị mới vào được. Dữ liệu của bạn vẫn được giữ nguyên, hẹn gặp lại sau!";
 
 const tenTk = (s) => String(s || "").trim().toLowerCase();
 const fileTk = (ten) => path.join(TK, ten + ".json");
@@ -51,6 +57,8 @@ function dungMk(tk, mk) {
 // tài khoản đầu tiên của máy chủ là quản trị
 function taoTk(ten, mk, admin) {
   ten = tenTk(ten);
+  // đóng đăng ký mọi đường người chơi (F10 + dòng lệnh đều qua đây); bot nội bộ bottdNNN không phải tài khoản người chơi
+  if (!moNguoiChoi() && !/^bottd\d{3}$/.test(ten)) throw new Error(CAU_CHI_TEST);
   if (!TEN_RE.test(ten)) throw new Error("Tên tài khoản 3–20 ký tự: chữ thường không dấu, số, dấu _");
   if (String(mk || "").length < 4) throw new Error("Mật khẩu cần ít nhất 4 ký tự");
   if (docTk(ten)) throw new Error(`Tài khoản ${ten} đã có`);
@@ -101,4 +109,4 @@ function saoLuu() {
   return dir;
 }
 
-module.exports = { ROOT, SLOT_N, tenTk, docTk, ghiTk, coTk, dsTk, taoTk, doiMk, dungMk, bam, khoaTen, tenDaCo, catXoa, xoaTk, saoLuu };
+module.exports = { ROOT, SLOT_N, CHI_TEST, moNguoiChoi, duocVao, CAU_CHI_TEST, tenTk, docTk, ghiTk, coTk, dsTk, taoTk, doiMk, dungMk, bam, khoaTen, tenDaCo, catXoa, xoaTk, saoLuu };

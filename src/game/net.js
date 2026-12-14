@@ -16,7 +16,7 @@
 
 import { kyChuan, voKy } from "./an-ky.js"; // ấn ký bản gốc (anh 11/11): đăng nhập soát chữ ký
 const SAVE_DELAY = 1500;
-const MAT_PHIEN = new Set(["het-phien", "bi-da", "bi-khoa", "bao-tri", "chua-duyet"]); // bao-tri: máy chủ bảo trì, chỉ tài khoản quản trị (may-chu/bao-tri.js); chua-duyet: chế độ duyệt, tài khoản chưa được duyệt (may-chu/duyet.js — anh 11/11 khuya)
+const MAT_PHIEN = new Set(["het-phien", "bi-da", "bi-khoa", "bao-tri", "chua-duyet", "chi-test"]); // bao-tri: máy chủ bảo trì, chỉ tài khoản quản trị (may-chu/bao-tri.js); chua-duyet: chế độ duyệt, tài khoản chưa được duyệt (may-chu/duyet.js — anh 11/11 khuya)
 // Khóa an toàn (may-chu/bao-mat.js — anh 10/11): mỗi lần tải trang 1 mã ngẫu nhiên gửi kèm mọi yêu cầu (đầu x-trang) — mở khóa mật khẩu cấp 2 chỉ
 // có hiệu lực cho đúng trang này (tải lại / đóng trang là khóa lại). Máy chủ trả 403 ma "can-mk2" (cần mở khóa) / "can-dat-mk2" (chưa có mật khẩu
 // cấp 2): Net.onBaoMat(ma, câu) hỏi người chơi (src/game/baomat.js) -> true thì gửi lại đúng yêu cầu đó 1 lần

@@ -335,7 +335,8 @@ function loginScreen(err = "") {
   if (!err) Net.call("GET", "trang-thai").then((j) => {
     if (j && j.sv) { tenMay(j.sv); $("#lg-sv").textContent = (SERVERS.find((s) => s.id === P.only) || {}).n || ""; } // tên máy chủ của máy này (S1 / S2)
     if (!j || $("#lg-err").textContent) return;
-    if (j.baoTri) $("#lg-err").textContent = j.baoTri.cau;
+    if (j.chiTest) $("#lg-err").textContent = j.cauChiTest || "Máy chủ đang bảo trì nội bộ — tạm chỉ tài khoản test của quản trị mới vào được.";
+    else if (j.baoTri) $("#lg-err").textContent = j.baoTri.cau;
     else if (j.duyet) $("#lg-err").textContent = "Máy chủ đang giới hạn người chơi — chỉ tài khoản được quản trị duyệt mới vào được.";
   }).catch(() => {});
   $("#lg-sv").textContent = (SERVERS.find((s) => s.id === P.only) || {}).n || "";
