@@ -59,7 +59,8 @@ function noi() {
   }
   const vanh = [];
   if (BK8.bat()) { const nav8 = BK8.bake(), bk = thanh.find((t) => t.zone === 37);
-    for (const R of BK8.RINGS) { const cells = nav8.cells[R.ring], neo = [];
+    for (const R of BK8.RINGS.filter((x) => !x.empty && x.mons.length)) { // bot chỉ luyện 10 vành quái, không vào vành 11 trống
+      const cells = nav8.cells[R.ring], neo = [];
       for (let i = 0; i < 40; i++) { const c = cells[Math.floor(cells.length * (i + .5) / 40)];
         neo.push([nav8.ox + ((c % nav8.gw) + .5) * nav8.cw, nav8.oy + (((c / nav8.gw) | 0) + .5) * nav8.ch]); }
       vanh.push({ zone: 37, vanh: R.ring, khoa: "37:v" + R.ring, ten: R.name, lo: R.lo, hi: R.hi, cap: R.lo,

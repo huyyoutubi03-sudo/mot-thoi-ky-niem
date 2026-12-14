@@ -1,16 +1,27 @@
-// Biện Kinh 8 vành trong game thật (staging, server bật LUAT.bk8):
+// Biện Kinh 11 vòng võ hiệp trong game thật (staging, server bật LUAT.bk8):
+// quái 1-999 chỉ 10 vành đầu; vành 11 Bồng Lai Tiên Đảo trống/sương bí ẩn, không sinh quái.
 // thành chính zone 37 giữ nguyên NPC/khu an toàn/cổng; đất vật lý mở rộng quanh thành,
 // mỗi bãi loài >= diện tích thành, POI khám phá từng bãi, ngoài biên là vùng vô tận sinh theo chunk.
 // Unity pattern: NavMesh bake, chunk streaming, spatial hash, LOD, pool hạt, sương chân trời, fog minimap.
 import { RINGS, HABITATS, bakeRings, bakeHabitats, ringAt, habitatAt, seededRandom,
-  frontierChunk, frontierAt, frontierWalkable, hash2, FRONTIER, CITY_CELLS } from "./bien-kinh-8-vanh-core.js";
-export { RINGS, HABITATS };
+  frontierChunk, frontierAt, frontierWalkable, speciesBand,
+  NEW_MONS, NEW_MON_BY_ID, hash2, FRONTIER, CITY_CELLS, MONSTER_RINGS, TOTAL_RINGS, rewardForRing, HABITAT_COUNTS } from "./bien-kinh-8-vanh-core.js";
+export { RINGS, HABITATS, MONSTER_RINGS, TOTAL_RINGS, NEW_MONS, NEW_MON_BY_ID, rewardForRing, HABITAT_COUNTS };
 const pick = (a) => a[(Math.random() * a.length) | 0];
 const CHUNK_W = 768, CHUNK_H = 384; // chunk đất/minimap/fog: 32x32 ô
 const rgb = (hex) => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
 export class BienKinh8Vanh {
   constructor(P, world) {
     this.P = P; this.world = world;
+    // loài mới 9001-9020: đăng ký vào bảng quái/chỉ số từ sprite + bảng gốc (goc)
+    for (const nm of NEW_MONS) {
+      if (P.mons[nm.id]) continue;
+      const goc = P.mons[nm.goc]; if (!goc) continue;
+      P.mons[nm.id] = { ...goc, n: nm.ten, s: nm.series };
+      if (P.reach) P.reach[nm.id] = (P.reach[nm.goc] || 180) + (nm.hanhVi.tam || 0);
+      const ms = P.mobstats && P.mobstats.mobs[nm.goc];
+      if (ms) P.mobstats.mobs[nm.id] = { ...ms, series: nm.series };
+    }
     const t0 = performance.now();
     this.nav = bakeRings(P.maps.jmo.c37, { expand: true });
     this.hab = bakeHabitats(this.nav);
@@ -20,7 +31,7 @@ export class BienKinh8Vanh {
     if (world.map && world.map.applyBk8)
       world.map.applyBk8(this.nav, (x, y) => frontierWalkable(x, y), (ax, ay, bx, by) => this.frontierPath(ax, ay, bx, by));
     this.decor = []; this.decorHash = new Map(); this.decorMeta = null; this.frontierDecor = new Map();
-    this.particles = []; this.t = 0; this.spawnT = 0; this.bossT = Array(9).fill(0);
+    this.particles = []; this.t = 0; this.spawnT = 0; this.bossT = Array(MONSTER_RINGS + 1).fill(0);
     this.groundChunks = new Map();
     this.minimap = this.makeMinimap();
     // khám phá: minimap phủ sương, đi tới đâu mở tới đó; bí mật/rương không hiện trước
@@ -28,7 +39,7 @@ export class BienKinh8Vanh {
     this.loadExplore();
     this.reveal(world.player.x, world.player.y, true);
     this.loadDecor();
-    for (let r = 1; r <= 8; r++) this.spawnBoss(r);
+    for (let r = 1; r <= MONSTER_RINGS; r++) this.spawnBoss(r);
     this.fill();
   }
   cellXY(i) { return [this.nav.ox + ((i % this.nav.gw) + .5) * this.nav.cw, this.nav.oy + (((i / this.nav.gw) | 0) + .5) * this.nav.ch]; }
@@ -38,7 +49,7 @@ export class BienKinh8Vanh {
   currentHabitat() {
     const p = this.world.player;
     if (!this.inFinite(p.x, p.y)) { const c = frontierAt(p.x, p.y);
-      return { global: c.habitat, ring: 8, ten: c.ten, diaHinh: c.diaHinh, frontier: true }; }
+      return { global: c.habitat, ring: TOTAL_RINGS, ten: c.ten, diaHinh: c.diaHinh, frontier: true, empty: true }; }
     const h = this.habitat(p.x, p.y); return h >= 0 ? this.hab.meta[h] : null;
   }
   // ---------- khám phá / sương minimap ----------
@@ -84,7 +95,7 @@ export class BienKinh8Vanh {
     for (let i = 0; i < this.nav.ring.length; i++) {
       let c;
       if (this.nav.walk[i]) { const h = this.hab.habitat[i], r = this.nav.ring[i];
-        c = h >= 0 ? habRgb[h] : (r >= 1 && r <= 8 ? ringRgb[r - 1] : [232, 217, 160]); }
+        c = h >= 0 ? habRgb[h] : (r >= 1 && r <= TOTAL_RINGS ? ringRgb[r - 1] : [232, 217, 160]); }
       else if (this.nav.newLand[i]) c = this.nav.obstacle[i] === 3 ? [36, 64, 84] : this.nav.obstacle[i] === 2 ? [74, 70, 66] : [30, 48, 32];
       else c = [16, 22, 15];
       if (this.nav.trail[i] || this.hab.trailMask[i]) c = [238, 220, 170];
@@ -98,14 +109,14 @@ export class BienKinh8Vanh {
     g.globalAlpha = .85; g.fillStyle = "#1a140e";
     for (const i of this.hab.boundary) g.fillRect((i % gw) * 2, (i / gw) | 0, 2, 1);
     g.globalAlpha = .95; g.fillStyle = "#ffffff";
-    for (let r = 1; r <= 8; r++) for (const i of this.cells[r]) {
+    for (let r = 1; r <= TOTAL_RINGS; r++) for (const i of this.cells[r]) {
       const x = i % gw;
       if ((x + 1 < gw && this.nav.walk[i + 1] && this.nav.ring[i + 1] !== r) || (i + gw < this.nav.ring.length && this.nav.walk[i + gw] && this.nav.ring[i + gw] !== r))
         g.fillRect(x * 2, (i / gw) | 0, 3, 2);
     }
     const mmX = (x) => (x - this.nav.ox) / 12, mmY = (y) => (y - this.nav.oy) / 12;
     g.textAlign = "center"; g.textBaseline = "middle";
-    for (let r = 1; r <= 8; r++) {
+    for (let r = 1; r <= TOTAL_RINGS; r++) {
       const cells = this.cells[r], labels = [];
       for (let k = 0; k < cells.length && labels.length < 12; k += 9973) {
         const [x, y] = this.cellXY(cells[k]), px = mmX(x), py = mmY(y);
@@ -117,6 +128,31 @@ export class BienKinh8Vanh {
         g.fillStyle = RINGS[r - 1].color; g.globalAlpha = .95; g.fill();
         g.lineWidth = 3; g.strokeStyle = "#ffffff"; g.stroke();
         g.font = "bold 24px sans-serif"; g.fillStyle = "#10160f"; g.fillText(String(r), x, y + 1);
+      }
+    }
+    // silhouette hình dáng châu/đại dương của từng vòng (2 phía đối diện, mờ)
+    {
+      const city = this.cells[0], ccx = city.reduce((a, i) => a + (i % gw), 0) / city.length * 2;
+      const ccy = city.reduce((a, i) => a + ((i / gw) | 0), 0) / city.length;
+      for (let r = 1; r <= TOTAL_RINGS; r++) {
+        const cells = this.cells[r]; if (!cells.length) continue;
+        const rad = cells.reduce((a, i) => a + Math.hypot((i % gw) * 2 - ccx, ((i / gw) | 0) - ccy), 0) / cells.length;
+        for (const rep2 of [0, 1]) {
+          const a = -Math.PI / 2 + r * .62 + rep2 * Math.PI;
+          const px = ccx + Math.cos(a) * rad, py = ccy + Math.sin(a) * rad;
+          const sw = 300, sh = 190, shape = RINGS[r - 1].shape || [];
+          g.beginPath();
+          shape.forEach(([u, v], k) => { const x = px + (u - .5) * sw, y = py + (v - .5) * sh; k ? g.lineTo(x, y) : g.moveTo(x, y); });
+          g.closePath();
+          g.globalAlpha = r === TOTAL_RINGS ? .30 : .20;
+          g.fillStyle = RINGS[r - 1].kind === "duong" ? "#bfe9ff" : "#fff3c9"; g.fill();
+          g.globalAlpha = .55; g.lineWidth = 3; g.strokeStyle = "#ffffff"; g.stroke();
+        }
+        // nhãn tên vùng dọc tia chéo dưới-trái
+        const a = Math.PI * .78, x = ccx + Math.cos(a) * rad, y = ccy + Math.sin(a) * rad;
+        g.globalAlpha = .95; g.font = "bold 25px sans-serif"; g.lineWidth = 5; g.strokeStyle = "rgba(10,10,10,.85)";
+        const label = RINGS[r - 1].empty ? "11 · Bồng Lai Tiên Đảo · sương bí ẩn" : `${r} · ${RINGS[r - 1].region}`;
+        g.strokeText(label, x, y); g.fillStyle = "#ffffff"; g.fillText(label, x, y);
       }
     }
     g.font = "bold 20px sans-serif";
@@ -145,7 +181,7 @@ export class BienKinh8Vanh {
     this.decorImgOf = imgOf;
     for (const H of this.hab.meta) { const R = RINGS[H.ring - 1]; let placed = 0, tries = 0;
       const arena = (H.poi || []).find((p) => p.type === "arena");
-      while (placed < 240 && tries++ < 14000) {
+      while (placed < 80 && tries++ < 6000) { // 255 bãi x 80 vật cảnh = giữ tổng vật cảnh như bản 80 bãi
         const i = pick(this.habCells[H.global]);
         if (this.nav.trail[i] || this.hab.trailMask[i]) continue;
         const [x, y] = this.cellXY(i);
@@ -165,7 +201,7 @@ export class BienKinh8Vanh {
     if (list) return list;
     list = [];
     if (this.decorImgOf) {
-      const c = frontierChunk(cx, cy), R = RINGS[7];
+      const c = frontierChunk(cx, cy), R = RINGS[TOTAL_RINGS - 1]; if (!R.decor.length) { this.frontierDecor.set(key, list); return list; } // vành 11 trống: không vật cảnh quái
       for (let i = 0; i < 16; i++) {
         const x = (cx + hash2(cx, cy, 900 + i)) * FRONTIER.w, y = (cy + hash2(cx, cy, 920 + i)) * FRONTIER.h;
         if (!frontierWalkable(x, y) || Math.hypot(x - c.poi.x, (y - c.poi.y) * 2) < 240) continue;
@@ -194,6 +230,7 @@ export class BienKinh8Vanh {
     return null;
   }
   spawnOne(r, boss = false, at = null, habGlobal = null) {
+    if (r < 1 || r > MONSTER_RINGS) return null; // vành 11 trống/sương bí ẩn: không sinh quái thường/boss
     const R = RINGS[r - 1], w = this.world, p = w.player;
     const inRing = this.hab.meta.filter((H) => H.ring === r);
     let H = habGlobal != null ? this.hab.meta[habGlobal]
@@ -203,20 +240,33 @@ export class BienKinh8Vanh {
       H = (here >= 0 && this.hab.meta[here].ring === r && Math.random() < .75) ? this.hab.meta[here] : pick(inRing);
     }
     if (!at && boss) { const arena = (H.poi || []).find((q) => q.type === "arena"); if (arena) at = [arena.x, arena.y]; }
-    if (!at && !this.inFinite(p.x, p.y) && r === 8) at = this.spotFrontier([p.x, p.y]);
     if (!at) at = this.spotInHabitat(H.global, [p.x, p.y], boss ? 0 : 500, boss ? 1e9 : 2600);
     if (!at && !boss) for (const alt of inRing) { at = this.spotInHabitat(alt.global, [p.x, p.y]); if (at) { H = alt; break; } }
     if (!at) return null;
-    const lvl = boss ? R.hi : R.lo + ((Math.random() * (R.hi - R.lo + 1)) | 0);
+    // cấp theo dải riêng của loài trong vành; ngoài biên đất vật lý leo theo độ sâu tới 999
+    const idx = HABITATS[r - 1].findIndex((x) => x.mon === H.mon && x.ten === H.ten);
+    const band = speciesBand(r, Math.max(0, idx));
+    if (!this.inFinite(at[0], at[1])) return null; // ngoài biên = vành 11, không quái
+    const lvl = boss ? R.hi : band.lo + ((Math.random() * (band.hi - band.lo + 1)) | 0);
     const m = w.spawnMob(boss, 0, { id: H.mon, lvl, at, src: R.sources[0] });
     if (m) { m.bk8 = r; m.bk8Habitat = H.global; m.bk8DiaHinh = H.diaHinh; m.home = at;
+      const nm = NEW_MON_BY_ID[H.mon];
+      if (nm) { // hình biến thể + chiêu/hành vi riêng của loài mới
+        m.name = nm.ten; m.bk8Tint = nm.tint; m.bk8Scale = nm.scale * (boss ? 1.25 : 1);
+        m.bk8Chieu = nm.chieu; m.heSt = nm.heSt; m.series = nm.series;
+        m.hpMax = Math.round(m.hpMax * nm.hanhVi.mau); m.hp = m.hpMax;
+        m.dmg = [m.dmg[0] * nm.hanhVi.st, m.dmg[1] * nm.hanhVi.st];
+        m.def = Math.round(m.def * nm.hanhVi.ne);
+        if (m.run) m.run = m.run * nm.hanhVi.toc;
+        if (m.reach) m.reach = m.reach + (nm.hanhVi.tam || 0);
+      } else if (boss) m.bk8Scale = 1.25;
       if (boss) m.name = `Thủ lĩnh ${R.name.split("·")[1].trim()} · ${m.name}`; }
     return m;
   }
-  spawnBoss(r) { if (!this.world.mobs.some((m) => m.alive && m.boss && m.bk8 === r)) this.spawnOne(r, true); }
+  spawnBoss(r, baoTin = false) { if (!this.world.mobs.some((m) => m.alive && m.boss && m.bk8 === r)) { const m = this.spawnOne(r, true); if (m && baoTin && r >= 7) this.msg(`Thủ lĩnh ${RINGS[r - 1].name} đã xuất hiện — bãi vành cao ít, thưởng lớn, mau tranh giành!`); } }
   fill() {
     const w = this.world, p = w.player, r = this.ring(p.x, p.y);
-    if (r < 1) return;
+    if (r < 1 || r > MONSTER_RINGS) return; // vành 11 trống: không sinh quái quanh người chơi
     let alive = w.mobs.filter((m) => m.alive && m.bk8 && !m.boss).length;
     const target = Math.min(w.cap || 36, 42);
     for (let k = 0; k < 8 && alive < target; k++) if (this.spawnOne(r)) alive++;
@@ -282,7 +332,7 @@ export class BienKinh8Vanh {
     if ((this.spawnT -= dt) <= 0) { this.spawnT = .7;
       w.mobs = w.mobs.filter((m) => !m.bk8 || m.boss || !m.alive || m.aggro || m === p.target || Math.hypot(m.x - p.x, (m.y - p.y) * 2) <= 3400);
       this.fill();
-      for (let r = 1; r <= 8; r++) if (!w.mobs.some((m) => m.alive && m.boss && m.bk8 === r) && (this.bossT[r] -= .7) <= 0) { this.bossT[r] = 60; this.spawnBoss(r); } }
+      for (let r = 1; r <= MONSTER_RINGS; r++) if (!w.mobs.some((m) => m.alive && m.boss && m.bk8 === r) && (this.bossT[r] -= .7) <= 0) { this.bossT[r] = rewardForRing(r).bossRespawn; this.spawnBoss(r, true); } }
     const r = this.ring(p.x, p.y);
     if (r >= 1 && this.particles.length < 90 && Math.random() < .5)
       this.particles.push({ x: p.x + (Math.random() - .5) * 1600, y: p.y + (Math.random() - .5) * 800, t: 0, life: 2 + Math.random() * 3, ring: r, s: 1 + Math.random() * 2.5 });
@@ -308,7 +358,6 @@ export class BienKinh8Vanh {
         this.discovered.add(id); this.saveExplore();
         this.msg(q.type === "secret" ? `Phát hiện bí mật: ${q.ten}!` : q.type === "chest" ? `Thấy ${q.ten} — lại gần để mở.` : `Khám phá: ${q.ten}`);
         if (q.type === "viewpoint") this.reveal(q.x, q.y, true);
-        if (q.type === "arena" && q.frontier) this.spawnOne(8, true, [q.x, q.y], q.habitat);
       }
       if (q.type === "chest" && d < 130 && !this.opened.has(id)) {
         this.opened.add(id); this.saveExplore();
@@ -477,7 +526,7 @@ export class BienKinh8Vanh {
     const p = this.world.player, r = this.ring(p.x, p.y);
     if (r === 0) return;
     const frontier = !this.inFinite(p.x, p.y);
-    const strength = frontier ? .52 : r >= 7 ? .42 : r >= 5 ? .32 : r >= 3 ? .22 : .14;
+    const strength = frontier || r === TOTAL_RINGS ? .62 : r >= 8 ? .42 : r >= 5 ? .32 : r >= 3 ? .22 : .14; // vành 11 sương dày nhất
     const cx = cam.x + vw / 2, cy = cam.y + vh / 2, rad = Math.max(vw, vh) * .72;
     const g = ctx.createRadialGradient(cx, cy, rad * .42, cx, cy, rad);
     g.addColorStop(0, "rgba(214,228,224,0)");

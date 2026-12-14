@@ -63,6 +63,9 @@ const CHR = doc("assets/data/char.json"), MS = doc("assets/data/mobstats.json"),
 const THUOC = doc("assets/data/thuoc.json"), TC = CFG.thuoc || { chongToiDa: 60, muaToiDa: 60, banLai: 0.5 };
 const TD = CFG.trenDat || { giay: 133, toiDa: 100 };
 const BK8 = require("./bien-kinh-8-vanh"); // Biện Kinh 8 vành staging (cờ VL_BIEN_KINH_8_VANH=1)
+// loài quái mới 9001-9020: chỉ số lấy bảng loài gốc (goc), hệ riêng — đồng bộ client
+for (const nm of BK8.CORE.NEW_MONS) if (!MS.mobs[nm.id] && MS.mobs[nm.goc])
+  MS.mobs[nm.id] = { ...MS.mobs[nm.goc], series: nm.series };
 const MAPS = doc("assets/web/map/map.json"), FULL = (() => { try { return doc("assets/web/map/full/index.json"); } catch { return null; } })();
 
 const BY = new Map(PACK.items.map((x) => [x.k, x]));
@@ -387,7 +390,7 @@ const heSoBacSatThu = (cap) => 1 + RDC.satThuTangMoiBac * Math.max(0, ((cap | 0)
 const BOSS_GAP = Math.floor(QD.thuLinhMoi * 0.8), TA_GAP = Math.floor(QD.tinhAnhMoi * 0.8);
 const SLOT_OF = { 0: "Weapon", 1: "Weapon", 2: "Cloth", 3: "Ring1", 4: "Necklace", 5: "Shoes", 6: "Sash", 7: "Cap", 8: "Bangle", 9: "Pendant", 10: "Horse" };
 const JEWEL = new Set([3, 4, 9]); // nhẫn, dây chuyền, ngọc bội: không có chỉ số gốc -> không rơi trắng
-const MAX_LEVEL = 200, BAG_W = 6, BAG_H = 10;
+const MAX_LEVEL = 999, BAG_W = 6, BAG_H = 10; // Huy lệnh 22:31 14/12/2026: cấp 1-999
 const DEATH = { expPermille: 10, expCap: 500000, goldPermille: 50 };
 // đồ xanh theo loại -> cấp đồ (chọn món nền)
 const BY_TYPE = {};
@@ -468,7 +471,8 @@ const khongPha = (d) => Array.isArray(d) && d.some((e) => e && e[0] === "indestr
 
 const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const need = (lvl) => CHR.exp[lvl - 1] || Infinity;
+const need = (lvl) => lvl > MAX_LEVEL ? Infinity : lvl <= 200 ? (CHR.exp[lvl - 1] || Infinity)
+  : Math.round(2e9 * Math.pow(lvl / 200, 1.8)); // kéo dài đường cong XP tới 999, đồng bộ client/core
 function chonTrongSo(w) { // { khóa: trọng số } hoặc [trọng số] -> khóa / chỉ số
   const e = Array.isArray(w) ? w.map((v, i) => [i, v]) : Object.entries(w);
   let r = Math.random() * e.reduce((t, [, v]) => t + v, 0);
@@ -940,8 +944,10 @@ function knNhan(h, e0, L, Z, kx) {
 // tiền 1 con quái thường cấp L (anh 28/10 lần 7 — cau-hinh.json tien.moc): mốc đầu tiên có cấp ≤ den -> tỉ lệ tiLe rơi 1 đống toiDa × L / den ×
 // ngẫu nhiên [thapNhat, 1] (cấp den mới chạm toiDa: bãi nhỏ rơi ít, bãi to rơi nhiều), không nhân hệ số tiền của bãi
 function tienQuai(L) {
-  const T = CFG.tien, moc = T.moc || [], M = moc.find((m) => L <= m.den) || moc[moc.length - 1];
-  if (!M || Math.random() >= M.tiLe) return 0;
+  const T = CFG.tien, moc = T.moc || [], M0 = moc.find((m) => L <= m.den) || moc[moc.length - 1];
+  if (!M0) return 0;
+  const M = L > 200 ? { den: L, tiLe: M0.tiLe, toiDa: Math.round(M0.toiDa * Math.pow(L / 200, 1.3)) } : M0; // cấp 201-999 tiền leo tiếp
+  if (Math.random() >= M.tiLe) return 0;
   const lo = T.thapNhat ?? 0.5;
   return Math.max(1, Math.min(M.toiDa, Math.round(M.toiDa * (L / M.den) * (lo + (1 - lo) * Math.random()))));
 }
@@ -980,23 +986,27 @@ function motCon(h, Z, id, L, boss, se, luck, kx = 1, ta = false, chia = null, sa
   // Phong Lăng Độ bờ Bắc: kinh nghiệm theo quái bờ Nam cùng cấp × bacKinhNghiem (anh 28/10: "exp thêm 20 % thôi" — quái bờ Bắc là mẫu Thủy
   // tặc, bảng client nhiều kinh nghiệm hơn quái bờ Nam 20 % nên trước đây thành +44 %)
   const G = Z && Z.bo === "bac" && Z.goc && ZONES.get(Z.goc), ME = (G && G.m && G.m.length && MS.mobs[G.m[0]]) || M2;
-  const S = ME.s[se] || ME.s[ME.series], at = (i) => MS.pool[i][L - 1];
+  const S = ME.s[se] || ME.s[ME.series], at = (i) => MS.pool[i][Math.min(L, MS.maxLevel) - 1];
   // kinh nghiệm con quái: bảng client (bãi luyện công: mức chung của bãi — knBai, bờ Bắc theo bờ Nam; Boss Sát thủ theo cấp của nó) × hệ số × hệ
   // số của bãi (× hệ số trùm, tinh anh); Phong Lăng Độ bờ Bắc: × phongLangDo.bacKinhNghiem (anh 27/10: +20 %). Phần riêng người nhận (chênh cấp
   // với cấp thật con quái, Tiên Thảo Lộ): knNhan; có đội: chia như engine KPlayer::AddExp (chiaDoi)
   const KB = !sat && Z && FARM.has(Z.kind) ? knBai(G || Z) : null;
-  const e0 = (KB ?? (at(S.exp) || 0)) * CFG.kinhNghiem * (CB.kinhNghiem ?? 1) * (TR ? TR.kinhNghiem ?? 1 : 1) * (TA ? TA.kn : 1) * PLD().heSoKn(Z) * hk;
+  const e0 = Z && Z._bk8 ? BK8.CORE.bk8Exp(L, boss, CHR.exp) * (TA ? TA.kn : 1) * hk // vành 1-999: XP theo cấp con quái
+    : (KB ?? (at(S.exp) || 0)) * CFG.kinhNghiem * (CB.kinhNghiem ?? 1) * (TR ? TR.kinhNghiem ?? 1 : 1) * (TA ? TA.kn : 1) * PLD().heSoKn(Z) * hk;
   const e = chia ? chia(e0, L, Z) : knNhan(h, e0, L, Z, kx);
   h.exp += e;
   const len = lenCap(h);
   // ngân lượng: trùm + tinh anh cấp × trum × hệ số tiền của bãi (như cũ); quái thường theo mốc cấp (tienQuai — anh 28/10 lần 7)
-  const g = Math.round((boss || TA ? L * CFG.tien.trum * (CB.tien ?? 1) : tienQuai(L)) * hs);
+  const g = Math.round((boss || TA ? L * CFG.tien.trum * (CB.tien ?? 1) : tienQuai(L)) * hs * (Z && Z._bk8 ? BK8.CORE.rewardForRing(Z._bk8.ring).gold : 1)); // vành cao bãi ít: tiền thưởng cao để tranh giành
   const its = [];
   if (TA) { // tinh anh: TA.luot lượt — trang bị (số dòng như trùm) + bảng tinh anh của bãi (Thần Bí Lộ Chí … — đã bỏ món của roiDacBiet)
     for (let i = 0; i < TA.luot; i++) { const it = taoDo(L, true, luck, QD.tinhAnhRoiDo); if (it) its.push(it); }
     roiDacBiet(TA.luot, TA.bang, its);
   } else {
     const it = taoDo(L, boss, luck); if (it) its.push(it);
+    const nmRoi = BK8.CORE.NEW_MON_BY_ID[id]; // loài mới: đồ rơi riêng theo chủ đề loài (tỉ lệ +1 lượt, boss chắc chắn)
+    const rwBk8 = Z && Z._bk8 ? BK8.CORE.rewardForRing(Z._bk8.ring) : null; // vành cao: đồ rơi riêng tỉ lệ cao + boss nhiều lượt
+    if (nmRoi && (boss || Math.random() < (rwBk8 ? rwBk8.drop : 0.08))) { for (let luot = 0; luot < (boss && rwBk8 ? rwBk8.bossLuot : 1); luot++) { const it2 = taoDo(L, boss, luck, 1); if (it2) { it2.ng = ["roi", `${nmRoi.ten} cấp ${L} · ${nmRoi.roi}`, it2.ng && it2.ng[2]]; its.push(it2); } } }
     const q = Z && RDB[Z._src || Z.id] && RDB[Z._src || Z.id].q[id]; // quái thường / thủ lĩnh: Treasure lượt của con đó (đồ chí, mật đồ …) — đã bỏ món của roiDacBiet
     if (q) roiDacBiet(q[0], q[1], its);
     if (boss) roiMoiCon(RDC.thuLinh, its); // thủ lĩnh: bảo thạch, thủy tinh, các loại lộ, bí kíp (anh 28/10 lần 7 — tỉ lệ mỗi con)
@@ -1103,7 +1113,7 @@ function gietQuai(h, ds, ctx) {
     if (!Array.isArray(r)) continue;
     // r[3]: 0 quái thường, 1 thủ lĩnh (trùm bãi), 2 tinh anh, 3 Boss Sát thủ (nhiệm vụ Nhiếp Thí Trần — may-chu/sat-thu.js), 4 quái Vượt Ải
     // (may-chu/vuot-ai.js — đúng nhóm của đám đang đánh)
-    let Z = ZONES.get(r[0] | 0); const id = r[1] | 0, L = clamp(r[2] | 0, 1, MS.maxLevel), boss = (r[3] | 0) === 1, ta = (r[3] | 0) === 2, sat = (r[3] | 0) === 3, M = MS.mobs[id];
+    let Z = ZONES.get(r[0] | 0); const id = r[1] | 0, L = clamp(r[2] | 0, 1, MAX_LEVEL), boss = (r[3] | 0) === 1, ta = (r[3] | 0) === 2, sat = (r[3] | 0) === 3, M = MS.mobs[id];
     const va = (r[3] | 0) === 4, se = clamp(r[4] | 0, 0, 4);
     if (!M) { kq.bo++; continue; }
     const thuyen = !!Z && Z.kind === "thuyền"; // thuyền Phong Lăng Độ: 30 Thủy tặc + đầu lĩnh theo giờ (phong-lang-do.js nhanGiet), không tinh anh

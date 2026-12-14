@@ -1,105 +1,298 @@
-// Lõi Biện Kinh 8 vành — dùng chung prototype trình duyệt và QA Node.
+// Lõi Biện Kinh 11 vòng châu/dương (10 vành quái + vành 11 sương bí ẩn) — dùng chung prototype trình duyệt và QA Node.
 // Kiến thức áp dụng: Unity NavMesh bake (lưới đi được + geodesic), spatial hash,
 // LOD theo khoảng cách/mật độ, object pool, autotile ranh vành, tick chia lát.
 
+// 11 vòng châu/dương quanh Biện Kinh (Huy lệnh 22:37 + chốt 22:39 14/12/2026):
+// quái/cấp 1-999 chỉ phân bổ 10 vành đầu (mỗi vành ~100 cấp, bãi giảm dần 50→5 = 255 bãi);
+// vành 11 Châu Đại Dương để trống/sương bí ẩn phát triển sau, không sinh quái thường.
 export const RINGS = [
-  { ring: 1, name: "Vành 1 · Đồng cỏ ngoài thành", lo: 1, hi: 25, sources: [140, 2], mons: [34, 42, 38, 12, 11, 33], boss: 33, color: "#7ec850", grade: "#a8d95a", gradeAlpha: .10, particle: "phan-hoa", decor: [[53,6],[53,7],[53,8],[53,10],[53,13],[53,25]] },
-  { ring: 2, name: "Vành 2 · Rừng sương", lo: 26, hi: 50, sources: [3, 92, 21], mons: [5, 6, 7, 17, 36, 37, 24, 25, 26], boss: 17, color: "#58b7a5", grade: "#3f8f86", gradeAlpha: .17, particle: "suong", decor: [[336,37],[336,41],[336,42],[336,48],[336,49],[336,50],[336,55],[336,72]] },
-  { ring: 3, name: "Vành 3 · Đồi đá xám", lo: 51, hi: 75, sources: [42, 56], mons: [154, 162, 149, 24, 26, 37], boss: 154, color: "#b8a888", grade: "#9a8a72", gradeAlpha: .19, particle: "bui", decor: [[242,2],[242,3],[242,4],[242,5],[242,6],[242,57],[242,58],[242,64],[242,65],[242,67]] },
-  { ring: 4, name: "Vành 4 · Núi đá đen", lo: 76, hi: 100, sources: [319, 320, 225], mons: [588, 589, 591, 590, 592, 593, 559, 561, 560], boss: 591, color: "#8d7bb8", grade: "#4a3f66", gradeAlpha: .23, particle: "tro", decor: [[380,26],[380,28],[380,29],[380,30],[380,32],[380,39],[380,42],[380,45],[380,73],[380,74],[380,75]] },
-  { ring: 5, name: "Vành 5 · Đầm lầy xanh", lo: 101, hi: 125, sources: [226, 93, 75], mons: [561, 560, 559, 146, 147, 148, 155, 156, 157], boss: 146, color: "#4fae62", grade: "#2f7a4a", gradeAlpha: .19, particle: "dom-dom", decor: [[863,8],[863,16],[863,29],[863,37],[863,38],[863,41],[863,48],[863,57],[863,60]] },
-  { ring: 6, name: "Vành 6 · Hoang mạc lửa", lo: 126, hi: 150, sources: [227, 321], mons: [536, 535, 538, 537, 598, 599, 601, 600], boss: 598, color: "#e08a3c", grade: "#c25a1e", gradeAlpha: .25, particle: "than-lua", decor: [[853,0],[853,1],[853,2],[853,3],[380,73],[380,74],[380,42],[380,45]] },
-  { ring: 7, name: "Vành 7 · Băng nguyên", lo: 151, hi: 175, sources: [322, 336], mons: [596, 595, 594, 597, 707, 708], boss: 707, color: "#7fc7e8", grade: "#9fd4ee", gradeAlpha: .27, particle: "tuyet", decor: [[242,29],[242,34],[242,64],[242,58],[336,93],[336,95]] },
-  { ring: 8, name: "Vành 8 · Bờ biển đen", lo: 176, hi: 200, sources: [340, 201, 205], mons: [704, 703, 705, 706, 169, 159, 149], boss: 704, color: "#d95757", grade: "#571f24", gradeAlpha: .27, particle: "tro-do", decor: [[580,66],[580,67],[580,81],[580,86],[580,92],[580,93],[580,94],[853,0],[853,1]] },
+  { ring: 1, name: "Vành 1 · Châu Á", region: "Châu Á", kind: "chau", lo: 1, hi: 100, sources: [140, 2], mons: [34, 42, 38, 12, 11, 33, 9001, 9002], boss: 33, color: "#7ec850", grade: "#a8d95a", gradeAlpha: 0.120, particle: "phan-hoa", decor: [[53, 6], [53, 7], [53, 8], [53, 10], [53, 13], [53, 25]], shape: [[0.04, 0.46], [0.22, 0.2], [0.6, 0.1], [0.9, 0.28], [0.84, 0.54], [0.7, 0.94], [0.5, 0.88], [0.44, 0.96], [0.3, 0.72], [0.16, 0.76], [0.08, 0.58]] },
+  { ring: 2, name: "Vành 2 · Thái Bình Dương", region: "Thái Bình Dương", kind: "duong", lo: 101, hi: 200, sources: [340, 201], mons: [9004, 17, 24, 25, 26, 9005, 9018, 9019], boss: 9019, color: "#2e7fc4", grade: "#7fd4ee", gradeAlpha: 0.135, particle: "suong-bien", decor: [[580, 66], [580, 67], [580, 81], [580, 86], [580, 92], [580, 93]], shape: [[0.1, 0.3], [0.48, 0.12], [0.88, 0.34], [0.78, 0.78], [0.36, 0.88], [0.08, 0.5]] },
+  { ring: 3, name: "Vành 3 · Châu Âu", region: "Châu Âu", kind: "chau", lo: 201, hi: 300, sources: [3, 92], mons: [5, 6, 7, 36, 37, 9006, 9007, 9008], boss: 9008, color: "#6fae62", grade: "#b8d98a", gradeAlpha: 0.150, particle: "suong", decor: [[336, 37], [336, 41], [336, 42], [336, 48], [336, 49], [336, 50]], shape: [[0.06, 0.62], [0.18, 0.5], [0.34, 0.34], [0.54, 0.1], [0.9, 0.36], [0.74, 0.58], [0.68, 0.88], [0.5, 0.82], [0.28, 0.64], [0.16, 0.72]] },
+  { ring: 4, name: "Vành 4 · Đại Tây Dương", region: "Đại Tây Dương", kind: "duong", lo: 301, hi: 400, sources: [42, 56], mons: [154, 162, 149, 24, 26, 37, 9009, 9010], boss: 9010, color: "#2a6fb8", grade: "#8fd0e8", gradeAlpha: 0.165, particle: "gio-bien", decor: [[242, 2], [242, 3], [242, 4], [242, 5], [242, 6], [242, 57]], shape: [[0.3, 0.08], [0.62, 0.24], [0.5, 0.4], [0.7, 0.74], [0.4, 0.92], [0.32, 0.72], [0.42, 0.54], [0.34, 0.38]] },
+  { ring: 5, name: "Vành 5 · Châu Phi", region: "Châu Phi", kind: "chau", lo: 401, hi: 500, sources: [227, 321], mons: [9003, 148, 536, 535, 601, 600, 9012, 9013], boss: 9013, color: "#d9a84e", grade: "#f2d98a", gradeAlpha: 0.180, particle: "than-lua", decor: [[853, 0], [853, 1], [853, 2], [853, 3], [380, 73], [380, 74]], shape: [[0.2, 0.22], [0.58, 0.12], [0.88, 0.44], [0.72, 0.6], [0.6, 0.92], [0.52, 0.96], [0.4, 0.64], [0.16, 0.44]] },
+  { ring: 6, name: "Vành 6 · Ấn Độ Dương", region: "Ấn Độ Dương", kind: "duong", lo: 501, hi: 600, sources: [226, 93], mons: [561, 560, 559, 146, 147, 155, 156, 9011], boss: 146, color: "#1f9e9e", grade: "#8fe3d4", gradeAlpha: 0.195, particle: "dom-dom", decor: [[863, 8], [863, 16], [863, 29], [863, 37], [863, 38], [863, 41]], shape: [[0.16, 0.14], [0.62, 0.16], [0.84, 0.52], [0.52, 0.92], [0.22, 0.52]] },
+  { ring: 7, name: "Vành 7 · Bắc Mỹ", region: "Bắc Mỹ", kind: "chau", lo: 601, hi: 700, sources: [319, 320], mons: [588, 589, 591, 590, 592, 593, 157, 169], boss: 590, color: "#5f9e6b", grade: "#c9b86b", gradeAlpha: 0.210, particle: "tro", decor: [[380, 26], [380, 28], [380, 29], [380, 30], [380, 32], [380, 39]], shape: [[0.04, 0.4], [0.28, 0.16], [0.76, 0.1], [0.9, 0.46], [0.68, 0.76], [0.46, 0.96], [0.18, 0.58]] },
+  { ring: 8, name: "Vành 8 · Bắc Băng Dương", region: "Bắc Băng Dương", kind: "duong", lo: 701, hi: 800, sources: [322, 336], mons: [596, 595, 594, 597, 707, 9014, 9015, 9016], boss: 9016, color: "#a8d8ee", grade: "#ffffff", gradeAlpha: 0.225, particle: "tuyet", decor: [[242, 29], [242, 34], [242, 64], [242, 58], [336, 93], [336, 95]], shape: [[0.08, 0.44], [0.42, 0.16], [0.84, 0.3], [0.8, 0.7], [0.34, 0.82]] },
+  { ring: 9, name: "Vành 9 · Nam Mỹ", region: "Nam Mỹ", kind: "chau", lo: 801, hi: 900, sources: [225, 321], mons: [559, 561, 560, 538, 537, 598, 599, 9017], boss: 598, color: "#3fae5f", grade: "#b8e26b", gradeAlpha: 0.240, particle: "phan-hoa", decor: [[863, 43], [863, 44], [863, 45], [380, 42], [380, 45], [853, 0]], shape: [[0.3, 0.12], [0.68, 0.16], [0.8, 0.3], [0.64, 0.7], [0.52, 0.97], [0.42, 0.64], [0.26, 0.28]] },
+  { ring: 10, name: "Vành 10 · Nam Đại Dương", region: "Nam Đại Dương", kind: "duong", lo: 901, hi: 999, sources: [340, 205], mons: [704, 703, 705, 706, 159, 149, 708, 9020], boss: 9020, color: "#3a5f8f", grade: "#bfe3f7", gradeAlpha: 0.255, particle: "tro-do", decor: [[580, 66], [580, 67], [580, 81], [580, 86], [580, 92], [580, 94]], shape: [[0.04, 0.34], [0.46, 0.3], [0.9, 0.32], [0.78, 0.72], [0.3, 0.74], [0.1, 0.58]] },
+  { ring: 11, name: "Vành 11 · Châu Đại Dương (sương bí ẩn)", region: "Châu Đại Dương", kind: "chau", lo: 0, hi: 0, empty: true, sources: [], mons: [], boss: null, color: "#cfd8d2", grade: "#e8f0ee", gradeAlpha: .34, particle: "suong", decor: [], shape: [[0.1, 0.42], [0.34, 0.24], [0.56, 0.18], [0.72, 0.36], [0.6, 0.64], [0.24, 0.62]] },
 ];
+export const MONSTER_RINGS = 10; // vành có quái; vành 11 trống
+export const TOTAL_RINGS = 11;
 
 // Mỗi loài quái một bãi địa hình riêng trong vành (Huy lệnh 22:03 14/12/2026).
 // ten = loài, diaHinh = sinh cảnh, mau/mauPhu = nền bãi, hoaVan = họa tiết nền.
 export const HABITATS = [
-  [ // vành 1
-    { mon:34, ten:"Linh Miêu", diaHinh:"Đồng cỏ hoa", mau:"#86cf4e", mauPhu:"#c9ef7a", hoaVan:"hoa" },
-    { mon:42, ten:"Hươu đốm", diaHinh:"Cỏ ven suối", mau:"#5fb84f", mauPhu:"#9fe3c0", hoaVan:"song" },
-    { mon:38, ten:"Kim Tơ Hầu", diaHinh:"Rừng cây quả", mau:"#3f9e4d", mauPhu:"#f2c94c", hoaVan:"tan-cay" },
-    { mon:12, ten:"Nhím", diaHinh:"Bụi gai khô", mau:"#a8b84b", mauPhu:"#6e7f2e", hoaVan:"gai" },
-    { mon:11, ten:"Heo rừng", diaHinh:"Đất ẩm bùn", mau:"#7a9a3e", mauPhu:"#5b4632", hoaVan:"bun" },
-    { mon:33, ten:"Hoán hùng", diaHinh:"Hang đá cỏ", mau:"#8fae56", mauPhu:"#8d8577", hoaVan:"da" },
+  [ // vành 1 · Châu Á (cấp 1–100)
+    { mon:34, ten:"Linh Miêu", diaHinh:"Đồng cỏ hoa", mau:"#82cc4f", mauPhu:"#bde76f", hoaVan:"hoa" },
+    { mon:42, ten:"Hươu đốm", diaHinh:"Cỏ ven suối", mau:"#6dbf4f", mauPhu:"#a2e09c", hoaVan:"song" },
+    { mon:38, ten:"Kim Tơ Hầu", diaHinh:"Rừng cây quả", mau:"#5bb14e", mauPhu:"#d8cf51", hoaVan:"tan-cay" },
+    { mon:12, ten:"Nhím", diaHinh:"Bụi gai khô", mau:"#95bf4d", mauPhu:"#829e3d", hoaVan:"gai" },
+    { mon:11, ten:"Heo rừng", diaHinh:"Đất ẩm bùn", mau:"#7caf46", mauPhu:"#767940", hoaVan:"bun" },
+    { mon:33, ten:"Hoán hùng", diaHinh:"Hang đá cỏ", mau:"#87ba53", mauPhu:"#96a26d", hoaVan:"da" },
+    { mon:9001, ten:"Thỏ Trắng Đồng Cỏ", diaHinh:"Thảm cỏ ngọc", mau:"#90d75f", mauPhu:"#e1f2c5", hoaVan:"hoa" },
+    { mon:9002, ten:"Bướm Hoa Phấn", diaHinh:"Vườn hoa phấn", mau:"#beb690", mauPhu:"#e1e38d", hoaVan:"hoa" },
   ],
-  [ // vành 2
-    { mon:5, ten:"Sói xám", diaHinh:"Rừng thông sương", mau:"#3e8f7a", mauPhu:"#d7f0e8", hoaVan:"thong" },
-    { mon:6, ten:"Sói đỏ", diaHinh:"Đất đỏ lá khô", mau:"#9e6b3f", mauPhu:"#c94f30", hoaVan:"la-kho" },
-    { mon:7, ten:"Sói xanh", diaHinh:"Rừng tre", mau:"#2f9e63", mauPhu:"#b7e26b", hoaVan:"tre" },
-    { mon:17, ten:"Trâu rừng", diaHinh:"Đồng lầy cỏ nước", mau:"#4fae8a", mauPhu:"#7fd4c1", hoaVan:"nuoc" },
-    { mon:36, ten:"Khỉ xám", diaHinh:"Tán rừng đá", mau:"#5a9e6f", mauPhu:"#9aa39b", hoaVan:"tan-cay" },
-    { mon:37, ten:"Hắc Diệp Hầu", diaHinh:"Rừng lá đen", mau:"#245c46", mauPhu:"#101f18", hoaVan:"la-den" },
-    { mon:24, ten:"Kim Điêu", diaHinh:"Vách đá cao", mau:"#8aa39b", mauPhu:"#f2c94c", hoaVan:"vach-da" },
-    { mon:25, ten:"Thương ưng", diaHinh:"Đồi cỏ gió", mau:"#79b98a", mauPhu:"#e8f2c9", hoaVan:"gio" },
-    { mon:26, ten:"Kền Kền", diaHinh:"Bãi đá khô", mau:"#a39a7a", mauPhu:"#6b6250", hoaVan:"da-kho" },
+  [ // vành 2 · Thái Bình Dương (cấp 101–200)
+    { mon:9004, ten:"Rùa Đá Suối", diaHinh:"Bãi đá ven suối", mau:"#5096a7", mauPhu:"#94dedd", hoaVan:"song" },
+    { mon:17, ten:"Trâu rừng", diaHinh:"Đầm đảo Thái Bình", mau:"#4099a4", mauPhu:"#7fd4d1", hoaVan:"nuoc" },
+    { mon:24, ten:"Kim Điêu", diaHinh:"Đảo đá Thái Bình Dương", mau:"#6193ad", mauPhu:"#cacd85", hoaVan:"vach-da" },
+    { mon:25, ten:"Thương ưng", diaHinh:"Bờ biển gió Thái Bình", mau:"#579fa4", mauPhu:"#c3e8d6", hoaVan:"gio" },
+    { mon:26, ten:"Kền Kền", diaHinh:"Đảo đá khô Thái Bình", mau:"#6e8e9b", mauPhu:"#728a87", hoaVan:"da-kho" },
+    { mon:9005, ten:"Hươu Sương Bạc", diaHinh:"Đảo sương bạc", mau:"#71a5bd", mauPhu:"#c3e9ef", hoaVan:"suong" },
+    { mon:9018, ten:"Cua Đá Đen", diaHinh:"Bãi cua đá đen", mau:"#2e5072", mauPhu:"#af7e79", hoaVan:"da-bien" },
+    { mon:9019, ten:"Rồng Biển Cát", diaHinh:"Bờ cát rồng biển", mau:"#357493", mauPhu:"#d29a83", hoaVan:"cat-den" },
   ],
-  [ // vành 3
-    { mon:154, ten:"Lưu Lương", diaHinh:"Trại gỗ đồi", mau:"#a68a5f", mauPhu:"#6e4f2e", hoaVan:"trai-go" },
-    { mon:162, ten:"Đoản Kích", diaHinh:"Bãi đá sỏi", mau:"#9a958a", mauPhu:"#cfc8b8", hoaVan:"soi" },
-    { mon:149, ten:"Trường Thương", diaHinh:"Đường mòn đất cứng", mau:"#b39a6b", mauPhu:"#7a6248", hoaVan:"duong-mon" },
-    { mon:24, ten:"Kim Điêu", diaHinh:"Đỉnh đá xám", mau:"#8d9299", mauPhu:"#e8c85a", hoaVan:"vach-da" },
-    { mon:26, ten:"Kền Kền", diaHinh:"Hẻm đá khô", mau:"#8a7a63", mauPhu:"#4f4638", hoaVan:"hem-da" },
-    { mon:37, ten:"Hắc Diệp Hầu", diaHinh:"Rừng đá", mau:"#5f7a5a", mauPhu:"#2e3b2e", hoaVan:"la-den" },
+  [ // vành 3 · Châu Âu (cấp 201–300)
+    { mon:5, ten:"Sói xám", diaHinh:"Rừng thông sương", mau:"#549d6f", mauPhu:"#cce8c7", hoaVan:"thong" },
+    { mon:6, ten:"Sói đỏ", diaHinh:"Đất đỏ lá khô", mau:"#89894f", mauPhu:"#c37f50", hoaVan:"la-kho" },
+    { mon:7, ten:"Sói xanh", diaHinh:"Rừng tre", mau:"#4ca563", mauPhu:"#b7df76", hoaVan:"tre" },
+    { mon:36, ten:"Khỉ xám", diaHinh:"Tán rừng đá", mau:"#63a569", mauPhu:"#a4b695", hoaVan:"tan-cay" },
+    { mon:37, ten:"Hắc Diệp Hầu", diaHinh:"Rừng lá đen", mau:"#468153", mauPhu:"#4b6040", hoaVan:"la-den" },
+    { mon:9006, ten:"Dê Núi Xám", diaHinh:"Vách đá dê núi", mau:"#87a078", mauPhu:"#7e8666", hoaVan:"vach-da" },
+    { mon:9007, ten:"Quạ Đá Đen", diaHinh:"Hẻm quạ đá", mau:"#5b7759", mauPhu:"#545f49", hoaVan:"hem-da" },
+    { mon:9008, ten:"Gấu Đồi Nâu", diaHinh:"Hang gấu đồi", mau:"#818955", mauPhu:"#747049", hoaVan:"hang" },
   ],
-  [ // vành 4
-    { mon:588, ten:"Bôn Lôi", diaHinh:"Sườn đá sét", mau:"#6b5a8f", mauPhu:"#c9b8ff", hoaVan:"set" },
-    { mon:589, ten:"Ngân Nha", diaHinh:"Hang đá đen", mau:"#3a3548", mauPhu:"#cfd6e4", hoaVan:"hang" },
-    { mon:591, ten:"Độc Bộ", diaHinh:"Đầm độc núi", mau:"#4f7a4a", mauPhu:"#b8e26b", hoaVan:"doc" },
-    { mon:590, ten:"Đông Bắc hổ", diaHinh:"Rừng núi lạnh", mau:"#4a6b5f", mauPhu:"#e8f0e8", hoaVan:"thong" },
-    { mon:592, ten:"Xích Chưởng", diaHinh:"Đất đỏ núi lửa", mau:"#8f4a3a", mauPhu:"#e07a3c", hoaVan:"nham" },
-    { mon:593, ten:"Tuyết ảnh", diaHinh:"Sườn tuyết đá", mau:"#aebfd0", mauPhu:"#ffffff", hoaVan:"tuyet" },
-    { mon:559, ten:"Thanh Phong", diaHinh:"Rừng thông núi", mau:"#3f6b4f", mauPhu:"#9fd4a8", hoaVan:"thong" },
-    { mon:561, ten:"Lưu Vân", diaHinh:"Bãi mây đá", mau:"#7a86a8", mauPhu:"#e8ecff", hoaVan:"may" },
-    { mon:560, ten:"Lưu Quang", diaHinh:"Thung lũng đá sáng", mau:"#9a8f6b", mauPhu:"#ffe9a8", hoaVan:"da-sang" },
+  [ // vành 4 · Đại Tây Dương (cấp 301–400)
+    { mon:154, ten:"Lưu Lương", diaHinh:"Trại gỗ đồi", mau:"#6e7e87", mauPhu:"#7a7c6f", hoaVan:"trai-go" },
+    { mon:162, ten:"Đoản Kích", diaHinh:"Bãi đá sỏi", mau:"#68849f", mauPhu:"#b9cbc9", hoaVan:"soi" },
+    { mon:149, ten:"Trường Thương", diaHinh:"Đường mòn đất cứng", mau:"#75878e", mauPhu:"#818880", hoaVan:"duong-mon" },
+    { mon:24, ten:"Kim Điêu", diaHinh:"Đỉnh đá xám", mau:"#6082a7", mauPhu:"#c9cb8c", hoaVan:"vach-da" },
+    { mon:26, ten:"Kền Kền", diaHinh:"Hẻm đá khô", mau:"#5f7589", mauPhu:"#657676", hoaVan:"hem-da" },
+    { mon:37, ten:"Hắc Diệp Hầu", diaHinh:"Rừng đá", mau:"#477584", mauPhu:"#506f6f", hoaVan:"la-den" },
+    { mon:9009, ten:"Rắn Đá Vằn", diaHinh:"Khe đá rắn vằn", mau:"#568184", mauPhu:"#506f65", hoaVan:"doc" },
+    { mon:9010, ten:"Dơi Hang Tím", diaHinh:"Hang dơi tím", mau:"#3c528b", mauPhu:"#aab0e5", hoaVan:"hang" },
   ],
-  [ // vành 5
-    { mon:561, ten:"Lưu Vân", diaHinh:"Bờ đầm sương", mau:"#5f9e7a", mauPhu:"#d8f0e0", hoaVan:"suong" },
-    { mon:560, ten:"Lưu Quang", diaHinh:"Bãi sen sáng", mau:"#4fae62", mauPhu:"#f7a8c4", hoaVan:"sen" },
-    { mon:559, ten:"Thanh Phong", diaHinh:"Rừng ngập nước", mau:"#2f7a5f", mauPhu:"#7fd4a8", hoaVan:"nuoc" },
-    { mon:146, ten:"Đoạt Mệnh Liêm", diaHinh:"Đầm lau sậy", mau:"#6b9e4f", mauPhu:"#e8d98a", hoaVan:"lau-say" },
-    { mon:147, ten:"Đao khách", diaHinh:"Trại gỗ đầm", mau:"#7a8f5a", mauPhu:"#5b4632", hoaVan:"trai-go" },
-    { mon:148, ten:"Báo đốm", diaHinh:"Rừng đầm", mau:"#3e8f4f", mauPhu:"#2e2e1e", hoaVan:"dom" },
-    { mon:155, ten:"Hắc Cân", diaHinh:"Bãi bùn đen", mau:"#4a5548", mauPhu:"#1e241e", hoaVan:"bun" },
-    { mon:156, ten:"Ảnh Côn", diaHinh:"Bụi tre nước", mau:"#3f9e6b", mauPhu:"#c9ef7a", hoaVan:"tre" },
-    { mon:157, ten:"Đông Bắc sơn tặc", diaHinh:"Doanh trại đầm", mau:"#8f9e5a", mauPhu:"#6e4f2e", hoaVan:"doanh-trai" },
+  [ // vành 5 · Châu Phi (cấp 401–500)
+    { mon:9003, ten:"Cáo Lửa Đồng", diaHinh:"Đồng cỏ cháy nắng", mau:"#dda844", mauPhu:"#d77f50", hoaVan:"la-kho" },
+    { mon:148, ten:"Báo đốm", diaHinh:"Rừng đầm", mau:"#849a4f", mauPhu:"#736a44", hoaVan:"dom" },
+    { mon:536, ten:"Tật Vũ", diaHinh:"Cát gió", mau:"#ddaf57", mauPhu:"#fae8ad", hoaVan:"cat-gio" },
+    { mon:535, ten:"Tật Phong", diaHinh:"Cồn cát", mau:"#d9a044", mauPhu:"#f5d98a", hoaVan:"con-cat" },
+    { mon:601, ten:"Sãn Vũ", diaHinh:"Rừng khô", mau:"#be9a4f", mauPhu:"#9c864e", hoaVan:"rung-kho" },
+    { mon:600, ten:"Giáng Chùy", diaHinh:"Mỏ đá đỏ", mau:"#b97d43", mauPhu:"#e6b976", hoaVan:"mo-da" },
+    { mon:9012, ten:"Bọ Cạp Cát Vàng", diaHinh:"Cồn cát bọ cạp", mau:"#e1ba55", mauPhu:"#b29244", hoaVan:"con-cat" },
+    { mon:9013, ten:"Lạc Đà Lửa", diaHinh:"Đường cát lửa", mau:"#d98f44", mauPhu:"#b26a44", hoaVan:"cat-gio" },
   ],
-  [ // vành 6
-    { mon:536, ten:"Tật Vũ", diaHinh:"Cát gió", mau:"#e0b45f", mauPhu:"#fff0c0", hoaVan:"cat-gio" },
-    { mon:535, ten:"Tật Phong", diaHinh:"Cồn cát", mau:"#d99a3c", mauPhu:"#f7d98a", hoaVan:"con-cat" },
-    { mon:538, ten:"Tật Điện", diaHinh:"Đất nứt sét", mau:"#b87a4a", mauPhu:"#ffe98a", hoaVan:"nut-set" },
-    { mon:537, ten:"Tật Viêm", diaHinh:"Dung nham", mau:"#8f3a1e", mauPhu:"#ff7a2e", hoaVan:"nham" },
-    { mon:598, ten:"Sương Đao", diaHinh:"Ốc đảo sương", mau:"#c9b86b", mauPhu:"#9fe3d4", hoaVan:"oc-dao" },
-    { mon:599, ten:"Lãnh Cung", diaHinh:"Đá cát lạnh", mau:"#b8a88f", mauPhu:"#dfeaf2", hoaVan:"da-cat" },
-    { mon:601, ten:"Sãn Vũ", diaHinh:"Rừng khô", mau:"#a88f4f", mauPhu:"#6e5a2e", hoaVan:"rung-kho" },
-    { mon:600, ten:"Giáng Chùy", diaHinh:"Mỏ đá đỏ", mau:"#9e5a3a", mauPhu:"#e0a86b", hoaVan:"mo-da" },
+  [ // vành 6 · Ấn Độ Dương (cấp 501–600)
+    { mon:561, ten:"Lưu Vân", diaHinh:"Bờ đầm sương", mau:"#429e8a", mauPhu:"#beebdc", hoaVan:"suong" },
+    { mon:560, ten:"Lưu Quang", diaHinh:"Bãi sen sáng", mau:"#39a77d", mauPhu:"#d3bdca", hoaVan:"sen" },
+    { mon:559, ten:"Thanh Phong", diaHinh:"Rừng ngập nước", mau:"#288a7b", mauPhu:"#85d9b7", hoaVan:"nuoc" },
+    { mon:146, ten:"Đoạt Mệnh Liêm", diaHinh:"Đầm lau sậy", mau:"#499e73", mauPhu:"#c9dca4", hoaVan:"lau-say" },
+    { mon:147, ten:"Đao khách", diaHinh:"Trại gỗ đầm", mau:"#519679", mauPhu:"#6d7d6b", hoaVan:"trai-go" },
+    { mon:155, ten:"Hắc Cân", diaHinh:"Bãi bùn đen", mau:"#37766f", mauPhu:"#46675e", hoaVan:"bun" },
+    { mon:156, ten:"Ảnh Côn", diaHinh:"Bụi tre nước", mau:"#319e82", mauPhu:"#b5eb9a", hoaVan:"tre" },
+    { mon:9011, ten:"Ếch Độc Đầm Sen", diaHinh:"Đầm sen ếch độc", mau:"#319e71", mauPhu:"#d3bdca", hoaVan:"sen" },
   ],
-  [ // vành 7
-    { mon:596, ten:"Hàn Thương", diaHinh:"Đồng tuyết", mau:"#dfeef7", mauPhu:"#ffffff", hoaVan:"tuyet" },
-    { mon:595, ten:"Lạc Quang", diaHinh:"Hồ băng", mau:"#9fd4ee", mauPhu:"#e8fbff", hoaVan:"ho-bang" },
-    { mon:594, ten:"Đao Trảm", diaHinh:"Rừng thông tuyết", mau:"#7fa8b8", mauPhu:"#2f5f4f", hoaVan:"thong-tuyet" },
-    { mon:597, ten:"Đoạt Phách", diaHinh:"Hang băng", mau:"#6b9ec4", mauPhu:"#dff4ff", hoaVan:"hang-bang" },
-    { mon:707, ten:"Thần Tý", diaHinh:"Đỉnh băng", mau:"#bfe3f7", mauPhu:"#ffffff", hoaVan:"dinh-bang" },
-    { mon:708, ten:"Lãnh Thương", diaHinh:"Bãi tuyết đá", mau:"#a8c4d4", mauPhu:"#6b7f8f", hoaVan:"tuyet-da" },
+  [ // vành 7 · Bắc Mỹ (cấp 601–700)
+    { mon:588, ten:"Bôn Lôi", diaHinh:"Sườn đá sét", mau:"#66797f", mauPhu:"#c9b8cb", hoaVan:"set" },
+    { mon:589, ten:"Ngân Nha", diaHinh:"Hang đá đen", mau:"#4b6458", mauPhu:"#cdccba", hoaVan:"hang" },
+    { mon:591, ten:"Độc Bộ", diaHinh:"Đầm độc núi", mau:"#568a59", mauPhu:"#bed36b", hoaVan:"doc" },
+    { mon:590, ten:"Đông Bắc hổ", diaHinh:"Rừng núi lạnh", mau:"#538264", mauPhu:"#dddcbc", hoaVan:"thong" },
+    { mon:592, ten:"Xích Chưởng", diaHinh:"Đất đỏ núi lửa", mau:"#797050", mauPhu:"#d8904c", hoaVan:"nham" },
+    { mon:593, ten:"Tuyết ảnh", diaHinh:"Sườn tuyết đá", mau:"#8ab0a3", mauPhu:"#ece6cb", hoaVan:"tuyet" },
+    { mon:157, ten:"Đông Bắc sơn tặc", diaHinh:"Doanh trại rừng Bắc Mỹ", mau:"#799e62", mauPhu:"#8e7443", hoaVan:"doanh-trai" },
+    { mon:169, ten:"Sơn tặc", diaHinh:"Trại gỗ Bắc Mỹ", mau:"#5a6e52", mauPhu:"#b49d75", hoaVan:"doanh-trai" },
   ],
-  [ // vành 8
-    { mon:704, ten:"Tẩu Thạch", diaHinh:"Bãi đá biển đen", mau:"#3a3238", mauPhu:"#8f7a6b", hoaVan:"da-bien" },
-    { mon:703, ten:"Phi Sa", diaHinh:"Cát đen gió", mau:"#4a3a32", mauPhu:"#c9a86b", hoaVan:"cat-den" },
-    { mon:705, ten:"Sa Đạo", diaHinh:"Cồn cát biển", mau:"#6b4a3a", mauPhu:"#e0b45f", hoaVan:"con-cat" },
-    { mon:706, ten:"Mạc Tặc", diaHinh:"Trại cát đen", mau:"#2e2626", mauPhu:"#8f3a2e", hoaVan:"trai-cat" },
-    { mon:169, ten:"Sơn tặc", diaHinh:"Doanh trại bờ đá", mau:"#55463e", mauPhu:"#a88f7a", hoaVan:"doanh-trai" },
-    { mon:159, ten:"Hoa Bắc sơn tặc", diaHinh:"Bến đá", mau:"#3f4a52", mauPhu:"#9fd4ee", hoaVan:"ben-da" },
-    { mon:149, ten:"Trường Thương", diaHinh:"Đường ven biển", mau:"#7a5a4a", mauPhu:"#f2d98a", hoaVan:"duong-bien" },
+  [ // vành 8 · Bắc Băng Dương (cấp 701–800)
+    { mon:596, ten:"Hàn Thương", diaHinh:"Đồng tuyết", mau:"#c6e4f3", mauPhu:"#ffffff", hoaVan:"tuyet" },
+    { mon:595, ten:"Lạc Quang", diaHinh:"Hồ băng", mau:"#a3d6ee", mauPhu:"#f0fcff", hoaVan:"ho-bang" },
+    { mon:594, ten:"Đao Trảm", diaHinh:"Rừng thông tuyết", mau:"#91bed0", mauPhu:"#78978d", hoaVan:"thong-tuyet" },
+    { mon:597, ten:"Đoạt Phách", diaHinh:"Hang băng", mau:"#86b8d7", mauPhu:"#eaf8ff", hoaVan:"hang-bang" },
+    { mon:707, ten:"Thần Tý", diaHinh:"Đỉnh băng", mau:"#b5def3", mauPhu:"#ffffff", hoaVan:"dinh-bang" },
+    { mon:9014, ten:"Cáo Tuyết Trắng", diaHinh:"Đồng tuyết cáo trắng", mau:"#d1eaf5", mauPhu:"#d5edfa", hoaVan:"tuyet" },
+    { mon:9015, ten:"Cú Băng Lam", diaHinh:"Rừng thông cú băng", mau:"#7db0d0", mauPhu:"#eaf8ff", hoaVan:"thong-tuyet" },
+    { mon:9016, ten:"Gấu Băng Vương", diaHinh:"Hang gấu băng", mau:"#a3d6ee", mauPhu:"#ffffff", hoaVan:"hang-bang" },
   ],
+  [ // vành 9 · Nam Mỹ (cấp 801–900)
+    { mon:559, ten:"Thanh Phong", diaHinh:"Rừng thông núi", mau:"#3f8956", mauPhu:"#a8d993", hoaVan:"thong" },
+    { mon:561, ten:"Lưu Vân", diaHinh:"Bãi mây đá", mau:"#5f9887", mauPhu:"#d7e8cb", hoaVan:"may" },
+    { mon:560, ten:"Lưu Quang", diaHinh:"Thung lũng đá sáng", mau:"#719d66", mauPhu:"#e6e793", hoaVan:"da-sang" },
+    { mon:538, ten:"Tật Điện", diaHinh:"Đất nứt sét", mau:"#829153", mauPhu:"#e6e77f", hoaVan:"nut-set" },
+    { mon:537, ten:"Tật Viêm", diaHinh:"Dung nham", mau:"#6b6e3b", mauPhu:"#e69e43", hoaVan:"nham" },
+    { mon:598, ten:"Sương Đao", diaHinh:"Ốc đảo sương", mau:"#8bb466", mauPhu:"#a8e3af", hoaVan:"oc-dao" },
+    { mon:599, ten:"Lãnh Cung", diaHinh:"Đá cát lạnh", mau:"#82ab79", mauPhu:"#d1e7c3", hoaVan:"da-cat" },
+    { mon:9017, ten:"Sói Băng Xanh", diaHinh:"Sườn Andes tuyết", mau:"#62bcaa", mauPhu:"#5e8d75", hoaVan:"tuyet-da" },
+  ],
+  [ // vành 10 · Nam Đại Dương (cấp 901–999)
+    { mon:704, ten:"Tẩu Thạch", diaHinh:"Bãi đá biển đen", mau:"#3a465f", mauPhu:"#a09f9c", hoaVan:"da-bien" },
+    { mon:703, ten:"Phi Sa", diaHinh:"Cát đen gió", mau:"#434b5c", mauPhu:"#c6bd9c", hoaVan:"cat-den" },
+    { mon:705, ten:"Sa Đạo", diaHinh:"Cồn cát biển", mau:"#555360", mauPhu:"#d4c494", hoaVan:"con-cat" },
+    { mon:706, ten:"Mạc Tặc", diaHinh:"Trại cát đen", mau:"#334055", mauPhu:"#a07574", hoaVan:"trai-cat" },
+    { mon:159, ten:"Hoa Bắc sơn tặc", diaHinh:"Bến đá", mau:"#3d536d", mauPhu:"#aad9f1", hoaVan:"ben-da" },
+    { mon:149, ten:"Trường Thương", diaHinh:"Đường ven biển", mau:"#5d5c69", mauPhu:"#e0dcb0", hoaVan:"duong-bien" },
+    { mon:708, ten:"Lãnh Thương", diaHinh:"Băng biển Nam Đại Dương", mau:"#7697b5", mauPhu:"#88a2b3", hoaVan:"tuyet-da" },
+    { mon:9020, ten:"Quỷ Tro Đỏ", diaHinh:"Đồng tro quỷ đỏ", mau:"#3a3b51", mauPhu:"#e98074", hoaVan:"nham" },
+  ],
+  [], // vành 11 · Châu Đại Dương: trống/sương bí ẩn, chưa có bãi quái
 ];
+
+// --- Cấp 1-999 + loài quái mới (Huy lệnh 22:31 14/12/2026) ---
+// 10 vành quái phủ 1-999 (mỗi vành ~100 cấp), bãi giảm dần 50→5 (255 bãi), mỗi loài một bãi + dải cấp riêng;
+// vành 11 Châu Đại Dương + vùng vô tận ngoài biên là sương bí ẩn, không sinh quái thường.
+// Loài mới (9001-9020): hình biến thể từ sprite sẵn (goc) + nhuộm màu (tint) +
+// kích thước (scale) + hiệu ứng hệ chiêu (heSt); chỉ số/hành vi/đồ rơi riêng.
+// hanhVi: toc = tốc chạy, mau = máu, st = sát thương, ne = né, tam = tầm đánh thêm.
+export const LEVEL_MAX = 999;
+export const NEW_MONS = [
+  { id:9001, ten:"Thỏ Trắng Đồng Cỏ", goc:34, tint:"brightness(1.5) saturate(0.25)", scale:0.85, series:1, chieu:"Nhảy Đá Sau", heSt:"phys", hanhVi:{toc:1.35,mau:0.8,st:0.85,ne:1.3,tam:0}, roi:"thảo dược, da thỏ" },
+  { id:9002, ten:"Bướm Hoa Phấn", goc:24, tint:"sepia(1) saturate(3) hue-rotate(290deg) brightness(1.15)", scale:0.7, series:1, chieu:"Phấn Mê", heSt:"poison", hanhVi:{toc:1.2,mau:0.7,st:0.9,ne:1.5,tam:60}, roi:"phấn hoa, cánh bướm" },
+  { id:9003, ten:"Cáo Lửa Đồng", goc:5, tint:"sepia(1) saturate(3.5) hue-rotate(-25deg)", scale:1.0, series:3, chieu:"Cắn Lửa", heSt:"fire", hanhVi:{toc:1.25,mau:0.95,st:1.15,ne:1.1,tam:0}, roi:"đuôi cáo lửa" },
+  { id:9004, ten:"Rùa Đá Suối", goc:33, tint:"sepia(1) saturate(2) hue-rotate(90deg) brightness(0.9)", scale:1.2, series:2, chieu:"Mai Đá Chắn", heSt:"phys", hanhVi:{toc:0.6,mau:1.8,st:0.9,ne:0.8,tam:0}, roi:"mai rùa đá" },
+  { id:9005, ten:"Hươu Sương Bạc", goc:42, tint:"brightness(1.35) saturate(0.4) hue-rotate(160deg)", scale:1.1, series:2, chieu:"Sừng Sương", heSt:"cold", hanhVi:{toc:1.3,mau:1.0,st:1.05,ne:1.35,tam:0}, roi:"sừng bạc, sương ngọc" },
+  { id:9006, ten:"Dê Núi Xám", goc:11, tint:"saturate(0.35) brightness(1.05)", scale:1.1, series:4, chieu:"Húc Vách Đá", heSt:"phys", hanhVi:{toc:1.15,mau:1.2,st:1.2,ne:0.95,tam:0}, roi:"sừng dê núi" },
+  { id:9007, ten:"Quạ Đá Đen", goc:26, tint:"brightness(0.55) saturate(0.6)", scale:0.9, series:0, chieu:"Mổ Mắt Đá", heSt:"phys", hanhVi:{toc:1.25,mau:0.85,st:1.1,ne:1.4,tam:80}, roi:"lông quạ đen" },
+  { id:9008, ten:"Gấu Đồi Nâu", goc:33, tint:"sepia(1) saturate(2.2) hue-rotate(-15deg) brightness(0.85)", scale:1.35, series:4, chieu:"Vả Đồi Đất", heSt:"phys", hanhVi:{toc:0.85,mau:1.7,st:1.35,ne:0.85,tam:0}, roi:"mật gấu, da gấu" },
+  { id:9009, ten:"Rắn Đá Vằn", goc:591, tint:"sepia(1) saturate(2.5) hue-rotate(55deg)", scale:1.0, series:1, chieu:"Cắn Độc Vằn", heSt:"poison", hanhVi:{toc:1.1,mau:1.0,st:1.25,ne:1.15,tam:20}, roi:"nanh rắn, mật rắn" },
+  { id:9010, ten:"Dơi Hang Tím", goc:24, tint:"sepia(1) saturate(3) hue-rotate(230deg) brightness(0.8)", scale:0.8, series:2, chieu:"Hút Máu Đêm", heSt:"poison", hanhVi:{toc:1.4,mau:0.8,st:1.1,ne:1.45,tam:40}, roi:"cánh dơi tím" },
+  { id:9011, ten:"Ếch Độc Đầm Sen", goc:34, tint:"sepia(1) saturate(3.5) hue-rotate(65deg)", scale:0.95, series:1, chieu:"Phun Độc Sen", heSt:"poison", hanhVi:{toc:1.05,mau:1.1,st:1.2,ne:1.1,tam:120}, roi:"da ếch độc, hạt sen" },
+  { id:9012, ten:"Bọ Cạp Cát Vàng", goc:12, tint:"sepia(1) saturate(3) hue-rotate(15deg) brightness(1.1)", scale:1.05, series:4, chieu:"Chích Độc Cát", heSt:"poison", hanhVi:{toc:0.95,mau:1.25,st:1.3,ne:1.0,tam:10}, roi:"đuôi bọ cạp vàng" },
+  { id:9013, ten:"Lạc Đà Lửa", goc:42, tint:"sepia(1) saturate(3.2) hue-rotate(-30deg)", scale:1.3, series:3, chieu:"Phun Lửa Cát", heSt:"fire", hanhVi:{toc:0.9,mau:1.6,st:1.25,ne:0.85,tam:100}, roi:"bướu lửa, da lạc đà" },
+  { id:9014, ten:"Cáo Tuyết Trắng", goc:5, tint:"brightness(1.6) saturate(0.2)", scale:1.0, series:2, chieu:"Cắn Băng Tuyết", heSt:"cold", hanhVi:{toc:1.35,mau:1.0,st:1.2,ne:1.4,tam:0}, roi:"đuôi cáo tuyết" },
+  { id:9015, ten:"Cú Băng Lam", goc:24, tint:"sepia(1) saturate(3) hue-rotate(175deg)", scale:0.95, series:2, chieu:"Vuốt Băng Lam", heSt:"cold", hanhVi:{toc:1.3,mau:0.9,st:1.25,ne:1.45,tam:90}, roi:"lông cú băng" },
+  { id:9016, ten:"Gấu Băng Vương", goc:33, tint:"brightness(1.45) saturate(0.5) hue-rotate(170deg)", scale:1.55, series:2, chieu:"Vả Băng Vương", heSt:"cold", hanhVi:{toc:0.8,mau:2.0,st:1.5,ne:0.8,tam:0}, roi:"mật gấu băng, vuốt băng" },
+  { id:9017, ten:"Sói Băng Xanh", goc:7, tint:"sepia(1) saturate(2.5) hue-rotate(165deg) brightness(1.1)", scale:1.05, series:2, chieu:"Cắn Sói Băng", heSt:"cold", hanhVi:{toc:1.3,mau:1.1,st:1.3,ne:1.2,tam:0}, roi:"nanh sói băng" },
+  { id:9018, ten:"Cua Đá Đen", goc:12, tint:"brightness(0.6) saturate(1.6) hue-rotate(-20deg)", scale:1.25, series:4, chieu:"Kẹp Đá Đen", heSt:"phys", hanhVi:{toc:0.75,mau:1.8,st:1.4,ne:0.85,tam:0}, roi:"càng cua đá đen" },
+  { id:9019, ten:"Rồng Biển Cát", goc:704, tint:"sepia(1) saturate(2.8) hue-rotate(140deg)", scale:1.45, series:3, chieu:"Phun Lửa Biển Cát", heSt:"fire", hanhVi:{toc:1.0,mau:1.9,st:1.55,ne:0.95,tam:140}, roi:"vảy rồng biển, sừng cát" },
+  { id:9020, ten:"Quỷ Tro Đỏ", goc:706, tint:"sepia(1) saturate(4) hue-rotate(-35deg) brightness(0.95)", scale:1.3, series:3, chieu:"Tro Đỏ Thiêu Hồn", heSt:"fire", hanhVi:{toc:1.15,mau:1.6,st:1.6,ne:1.1,tam:60}, roi:"tro quỷ đỏ, than hồn" },
+];
+
+// --- 255 bãi giảm dần theo diện tích thật châu/dương (Huy chốt 22:53 14/12/2026) ---
+// Loài thêm mã 9101 trở đi: hình biến thể từ sprite sẵn của vành + nhuộm màu + kích thước,
+// chiêu/hành vi/đồ rơi riêng; mỗi loài một bãi địa hình riêng + dải cấp riêng (4-5 cấp/loài).
+const EXTRA_SPECIES_240 = [[["Hổ Vằn Tre", "Rừng tre hổ vằn", "phys", "tre"], ["Gấu Trúc Núi", "Rừng trúc gấu trúc", "phys", "tre"], ["Khỉ Đuôi Dài", "Tán rừng khỉ đuôi dài", "phys", "tan-cay"], ["Nai Sừng Hoa", "Đồng hoa nai sừng", "phys", "hoa"], ["Chồn Hương Rừng", "Bụi hương chồn rừng", "poison", "gai"], ["Cầy Mốc Đêm", "Hang cầy mốc", "phys", "hang"], ["Rắn Lục Tre", "Bụi tre rắn lục", "poison", "tre"], ["Ếch Suối Ngọc", "Suối ngọc ếch xanh", "poison", "song"], ["Cua Đồng Vàng", "Ruộng cua đồng", "phys", "bun"], ["Ốc Núi Đá", "Vách đá ốc núi", "phys", "vach-da"], ["Bướm Phượng Lam", "Vườn hoa bướm phượng", "poison", "hoa"], ["Ong Mật Rừng", "Rừng mật ong rừng", "poison", "tan-cay"], ["Dơi Quả Đêm", "Hang dơi quả", "poison", "hang"], ["Mèo Rừng Đốm", "Rừng đốm mèo rừng", "phys", "dom"], ["Lợn Lòi Bùn", "Đầm bùn lợn lòi", "phys", "bun"], ["Trâu Nước Bạc", "Bãi nước trâu bạc", "phys", "nuoc"]], [["Hải Âu Bão", "Đảo đá hải âu bão", "phys", "gio"], ["Rùa Biển Xanh", "Bãi cát rùa biển", "phys", "cat-den"], ["Cua Ẩn Sĩ", "Bãi vỏ ốc cua ẩn sĩ", "phys", "da-bien"], ["Sao Biển Đỏ", "Rạn sao biển đỏ", "poison", "nuoc"], ["Ốc Xà Cừ", "Rạn ốc xà cừ", "phys", "nuoc"], ["Bạch Tuộc Đá", "Hang đá bạch tuộc", "poison", "hang"], ["Cá Chuồn Bay", "Mặt biển cá chuồn", "phys", "song"], ["Hải Cẩu Đảo", "Bãi đá hải cẩu", "phys", "da-bien"], ["Dơi Đảo Dừa", "Rừng dừa dơi đảo", "poison", "tan-cay"], ["Khỉ Đảo Chuối", "Rừng chuối khỉ đảo", "phys", "tan-cay"], ["Heo Đảo Cát", "Đảo cát heo rừng", "phys", "con-cat"], ["Rắn Biển Vằn", "Rạn rắn biển vằn", "poison", "nuoc"], ["Sứa Phát Sáng", "Vịnh sứa phát sáng", "poison", "dom-dom"], ["Tôm Hùm Đá", "Khe đá tôm hùm", "phys", "da-bien"], ["Cá Ngựa Vàng", "Thảm cỏ biển cá ngựa", "phys", "nuoc"], ["Chim Nhiệt Đới", "Đảo chim nhiệt đới", "phys", "hoa"]], [["Hươu Đỏ Sương", "Đồng sương hươu đỏ", "phys", "suong"], ["Lửng Mật Ong", "Hang lửng mật ong", "phys", "hang"], ["Cáo Đỏ Đồng", "Đồng cỏ cáo đỏ", "phys", "hoa"], ["Thỏ Đồng Lúa Mạch", "Đồng lúa mạch thỏ", "phys", "hoa"], ["Sói Núi Alps", "Sườn núi sói Alps", "cold", "vach-da"], ["Gấu Nâu Rừng Thông", "Rừng thông gấu nâu", "phys", "thong"], ["Linh Miêu Châu Âu", "Rừng đá linh miêu", "phys", "da"], ["Hải Ly Sông", "Bờ sông hải ly", "phys", "song"], ["Nhím Gai Nâu", "Bụi gai nhím nâu", "phys", "gai"], ["Quạ Đen Lâu Đài", "Tháp đá quạ đen", "phys", "hem-da"], ["Cú Rừng Đêm", "Rừng đêm cú rừng", "phys", "la-den"], ["Dê Núi Đá Vôi", "Vách đá vôi dê núi", "phys", "vach-da"], ["Ngựa Hoang Thảo Nguyên", "Thảo nguyên ngựa hoang", "phys", "hoa"], ["Bò Rừng Bison", "Rừng bison châu Âu", "phys", "rung-kho"], ["Chuột Chũi Đất", "Đồng đất chuột chũi", "phys", "bun"], ["Ếch Ao Sen", "Ao sen ếch xanh", "poison", "sen"]], [["Hải Âu Xám", "Vách biển hải âu xám", "phys", "gio"], ["Bạch Tuộc Đại Tây", "Hang bạch tuộc Đại Tây", "poison", "hang"], ["Cua Nhện Biển", "Đáy đá cua nhện", "phys", "da-bien"], ["Hải Cẩu Xám", "Bãi đá hải cẩu xám", "phys", "da-bien"], ["Chim Puffin Mỏ Màu", "Vách puffin mỏ màu", "phys", "vach-da"], ["Rùa Da Biển", "Bãi cát rùa da", "phys", "cat-den"], ["Cá Mập Trắng", "Vịnh cá mập trắng", "phys", "nuoc"], ["Sứa Sư Tử", "Dòng biển sứa sư tử", "poison", "nuoc"], ["Ốc Biển Gai", "Rạn ốc biển gai", "phys", "da-bien"], ["Sao Biển Tím", "Bãi sao biển tím", "poison", "nuoc"], ["Tôm Hùm Đại Tây", "Khe tôm hùm Đại Tây", "phys", "da-bien"], ["Cá Tuyết Bạc", "Dòng lạnh cá tuyết", "cold", "song"], ["Dơi Biển Đêm", "Hang dơi biển", "poison", "hang"], ["Rắn Biển Xanh", "Rạn rắn biển xanh", "poison", "nuoc"], ["Hải Âu Lớn", "Đảo hải âu lớn", "phys", "gio"], ["Cá Chuồn Đại Tây", "Mặt biển cá chuồn Đại Tây", "phys", "song"]], [["Sư Tử Đồng Cỏ", "Đồng cỏ sư tử", "phys", "hoa"], ["Voi Xám Savan", "Savan voi xám", "phys", "rung-kho"], ["Tê Giác Trắng", "Đồng khô tê giác", "phys", "cat-gio"], ["Hà Mã Đầm Lầy", "Đầm hà mã", "phys", "bun"], ["Hươu Cao Cổ", "Rừng keo hươu cao cổ", "phys", "tan-cay"], ["Ngựa Vằn Đen", "Đồng ngựa vằn", "phys", "hoa"], ["Linh Dương Sừng Xoắn", "Đồng linh dương", "phys", "hoa"], ["Báo Gấm Rừng", "Rừng báo gấm", "phys", "dom"], ["Chó Hoang Châu Phi", "Savan chó hoang", "phys", "rung-kho"], ["Linh Cẩu Đốm", "Hang linh cẩu", "phys", "hang"], ["Khỉ Đầu Chó", "Đồi đá khỉ đầu chó", "phys", "da"], ["Đà Điểu Cát", "Cồn cát đà điểu", "phys", "con-cat"], ["Cá Sấu Sông Nil", "Bờ sông cá sấu Nil", "phys", "bun"], ["Rắn Mamba Xanh", "Rừng mamba xanh", "poison", "tan-cay"], ["Bọ Cạp Đen Sa Mạc", "Sa mạc bọ cạp đen", "poison", "con-cat"], ["Kiến Lửa Savan", "Đất kiến lửa savan", "fire", "nut-set"]], [["Hổ Bengal Đầm", "Đầm hổ Bengal", "phys", "lau-say"], ["Voi Ấn Độ", "Rừng voi Ấn Độ", "phys", "tan-cay"], ["Tê Giác Một Sừng", "Đồng cỏ tê giác một sừng", "phys", "hoa"], ["Cá Sấu Nước Mặn", "Cửa biển cá sấu", "phys", "bun"], ["Rùa Biển Ấn Độ", "Bãi rùa biển Ấn Độ", "phys", "cat-den"], ["Cá Mập Hổ", "Rạn cá mập hổ", "phys", "nuoc"], ["Bạch Tuộc Vòng Lam", "Rạn bạch tuộc vòng lam", "poison", "nuoc"], ["Cua Dừa Đảo", "Rừng dừa cua dừa", "phys", "tan-cay"], ["Khỉ Đảo Nhiệt Đới", "Đảo khỉ nhiệt đới", "phys", "tan-cay"], ["Dơi Ăn Quả", "Hang dơi ăn quả", "poison", "hang"], ["Chim Thiên Đường", "Rừng chim thiên đường", "phys", "hoa"], ["Rắn Hổ Mang Chúa", "Rừng hổ mang chúa", "poison", "la-den"], ["Ếch Cây Xanh", "Tán cây ếch xanh", "poison", "tan-cay"], ["Bướm Chúa Lam", "Vườn bướm chúa lam", "poison", "hoa"], ["Cá Ngựa Rạn San Hô", "Rạn san hô cá ngựa", "phys", "nuoc"], ["Sứa Hộp Độc", "Vịnh sứa hộp độc", "poison", "nuoc"]], [["Gấu Xám Grizzly", "Rừng núi gấu grizzly", "phys", "thong"], ["Sói Xám Bắc Mỹ", "Đồng tuyết sói Bắc Mỹ", "cold", "tuyet"], ["Nai Sừng Tấm", "Rừng nai sừng tấm", "phys", "thong"], ["Bò Bison Đồng Cỏ", "Đồng bison Bắc Mỹ", "phys", "hoa"], ["Báo Sư Tử Puma", "Hẻm núi báo puma", "phys", "hem-da"], ["Linh Miêu Canada", "Rừng lạnh linh miêu Canada", "cold", "thong-tuyet"], ["Hải Ly Canada", "Hồ hải ly Canada", "phys", "ho-bang"], ["Chồn Gulo Núi", "Núi đá chồn gulo", "phys", "da"], ["Cáo Đỏ Bắc Mỹ", "Đồng cáo đỏ Bắc Mỹ", "phys", "hoa"], ["Cú Sừng Lớn", "Rừng cú sừng lớn", "phys", "la-den"], ["Đại Bàng Đầu Trắng", "Vách đại bàng đầu trắng", "phys", "vach-da"], ["Rắn Chuông Sa Mạc", "Sa mạc rắn chuông", "poison", "con-cat"], ["Thỏ Tuyết Bắc Mỹ", "Đồng tuyết thỏ tuyết", "cold", "tuyet"], ["Nhím Bắc Mỹ", "Rừng nhím Bắc Mỹ", "phys", "gai"], ["Gấu Mèo Raccoon", "Bờ suối gấu mèo", "phys", "song"], ["Cá Hồi Sông Lạnh", "Sông lạnh cá hồi", "cold", "song"]], [["Gấu Bắc Cực", "Đồng băng gấu Bắc Cực", "cold", "tuyet"], ["Hải Mã Ngà Dài", "Bãi băng hải mã", "cold", "ho-bang"], ["Hải Cẩu Vòng", "Mặt băng hải cẩu vòng", "cold", "ho-bang"], ["Cá Voi Beluga", "Vịnh beluga băng", "cold", "nuoc"], ["Kỳ Lân Biển Narwhal", "Biển băng narwhal", "cold", "nuoc"], ["Cáo Bắc Cực Trắng", "Đồng tuyết cáo Bắc Cực", "cold", "tuyet"], ["Sói Bắc Cực", "Thảo nguyên tuyết sói Bắc Cực", "cold", "tuyet"], ["Cú Tuyết Bắc Cực", "Đồi tuyết cú tuyết", "cold", "tuyet-da"], ["Tuần Lộc Tuyết", "Đồng rêu tuần lộc", "cold", "tuyet"], ["Chim Puffin Băng", "Vách puffin băng", "cold", "vach-da"], ["Cua Tuyết Bắc Băng", "Đáy băng cua tuyết", "cold", "da-bien"], ["Cá Tuyết Bắc Cực", "Dòng băng cá tuyết", "cold", "song"], ["Sứa Băng Bắc Băng", "Vịnh sứa băng", "poison", "nuoc"], ["Bạch Tuộc Bắc Cực", "Hang băng bạch tuộc", "poison", "hang-bang"], ["Hải Âu Băng", "Đảo hải âu băng", "cold", "gio"], ["Chuột Lemming Tuyết", "Hang tuyết lemming", "cold", "hang-bang"]], [["Báo Đốm Jaguar", "Rừng mưa báo jaguar", "phys", "dom"], ["Lười Ba Ngón", "Tán rừng lười ba ngón", "phys", "tan-cay"], ["Khỉ Sóc Rừng Mưa", "Rừng mưa khỉ sóc", "phys", "tan-cay"], ["Vẹt Macaw Đỏ", "Tán vẹt macaw đỏ", "phys", "hoa"], ["Ếch Phi Tiêu Độc", "Thảm lá ếch phi tiêu", "poison", "la-kho"], ["Rắn Anaconda", "Đầm anaconda", "poison", "bun"], ["Cá Piranha Đỏ", "Sông piranha đỏ", "phys", "song"], ["Llama Andes", "Cao nguyên llama Andes", "phys", "da-cat"], ["Alpaca Lông Trắng", "Đồng alpaca lông trắng", "phys", "hoa"], ["Condor Andes", "Đỉnh condor Andes", "phys", "dinh-bang"], ["Tapir Rừng Mưa", "Đầm tapir rừng mưa", "phys", "bun"], ["Thú Ăn Kiến Lớn", "Đồng thú ăn kiến", "phys", "rung-kho"], ["Tatu Giáp Đá", "Đất tatu giáp đá", "phys", "da"], ["Cá Điện Amazon", "Sông điện Amazon", "phys", "song"], ["Bướm Morpho Lam", "Rừng bướm morpho lam", "poison", "hoa"], ["Khỉ Hú Rừng Mưa", "Tán khỉ hú rừng mưa", "phys", "tan-cay"]], [["Chim Cánh Cụt Hoàng Đế", "Đồng băng cánh cụt hoàng đế", "cold", "tuyet"], ["Hải Cẩu Báo", "Bãi băng hải cẩu báo", "cold", "ho-bang"], ["Hải Cẩu Weddell", "Mặt băng Weddell", "cold", "ho-bang"], ["Cá Voi Xanh Nam Cực", "Biển cá voi xanh", "cold", "nuoc"], ["Mực Khổng Lồ", "Vực mực khổng lồ", "poison", "nuoc"], ["Bạch Tuộc Nam Cực", "Hang bạch tuộc Nam Cực", "poison", "hang-bang"], ["Cua Hoàng Đế", "Đáy cua hoàng đế", "cold", "da-bien"], ["Sao Biển Nam Cực", "Bãi sao biển Nam Cực", "poison", "nuoc"], ["Sứa Khổng Lồ", "Dòng sứa khổng lồ", "poison", "nuoc"], ["Hải Âu Nam Cực", "Đảo hải âu Nam Cực", "cold", "gio"], ["Chim Petrel Tuyết", "Vách petrel tuyết", "cold", "vach-da"], ["Cá Băng Nam Cực", "Dòng cá băng Nam Cực", "cold", "song"], ["Rồng Biển Đen", "Bờ đá rồng biển đen", "fire", "da-bien"], ["Quỷ Băng Lam", "Đồng quỷ băng lam", "cold", "tuyet-da"], ["Sói Biển Tro", "Bãi tro sói biển", "fire", "cat-den"], ["Cú Biển Đêm", "Hang cú biển đêm", "poison", "hang"]]];
+
+// Bãi giảm dần: cấp thấp nhiều bãi cho tân thủ chọn, càng cao bãi càng ít để cạnh tranh/tranh giành.
+export const HABITAT_COUNTS = [50, 44, 38, 32, 27, 22, 17, 12, 8, 5]; // tổng 255 bãi, vành 11 = 0
+const MORE_LOW_RINGS = [[["Sóc Đuôi Vàng", "Tán cây sóc đuôi vàng", "phys", "tan-cay"], ["Chuồn Chuồn Ngọc", "Bờ suối chuồn chuồn ngọc", "phys", "song"], ["Ếch Cây Lá", "Thảm lá ếch cây", "poison", "la-kho"], ["Rùa Suối Đá", "Suối đá rùa suối", "phys", "song"], ["Cá Chép Vàng", "Ao cá chép vàng", "phys", "nuoc"], ["Vịt Trời Đầm", "Đầm vịt trời", "phys", "nuoc"], ["Cò Trắng Đồng", "Đồng cò trắng", "phys", "hoa"], ["Diệc Xám Bờ Sông", "Bờ sông diệc xám", "phys", "song"], ["Chim Sẻ Đồng", "Đồng chim sẻ", "phys", "hoa"], ["Bọ Ngựa Xanh", "Bụi cỏ bọ ngựa", "phys", "gai"], ["Kiến Vàng Rừng", "Đất kiến vàng rừng", "poison", "nut-set"], ["Mối Chúa Đồi", "Đồi mối chúa", "phys", "da"], ["Giun Đất Lớn", "Đất ẩm giun đất lớn", "phys", "bun"], ["Ốc Sên Vườn", "Vườn ốc sên", "phys", "hoa"], ["Dế Mèn Đồng Cỏ", "Đồng cỏ dế mèn", "phys", "hoa"], ["Ve Sầu Rừng", "Rừng ve sầu", "phys", "tan-cay"]], [["Cá Ngừ Đại Dương", "Dòng biển cá ngừ", "phys", "song"], ["Cá Kiếm Biển", "Vịnh cá kiếm biển", "phys", "nuoc"], ["Mực Ống Đảo", "Vịnh mực ống đảo", "poison", "nuoc"], ["Tôm Sú Biển", "Bãi tôm sú biển", "phys", "da-bien"], ["Ghẹ Xanh Đảo", "Bãi ghẹ xanh đảo", "phys", "da-bien"], ["Sò Điệp Vàng", "Rạn sò điệp vàng", "phys", "nuoc"], ["Ngọc Trai Biển", "Rạn ngọc trai biển", "phys", "nuoc"], ["Hải Quỳ Đỏ", "Rạn hải quỳ đỏ", "poison", "nuoc"], ["Cá Hề Rạn", "Rạn cá hề", "phys", "nuoc"], ["Cá Bướm Rạn", "Rạn cá bướm", "phys", "nuoc"], ["Rắn Đảo Cát", "Đảo cát rắn đảo", "poison", "con-cat"], ["Chim Yến Đảo", "Vách chim yến đảo", "phys", "vach-da"]], [["Hươu Sao Đồng", "Đồng hươu sao", "phys", "hoa"], ["Thỏ Rừng Lá Khô", "Rừng lá khô thỏ rừng", "phys", "la-kho"], ["Sóc Đỏ Rừng Thông", "Rừng thông sóc đỏ", "phys", "thong"], ["Chuột Đồng Lúa", "Đồng lúa chuột đồng", "phys", "hoa"], ["Ếch Đồng Cỏ", "Đồng cỏ ếch đồng", "poison", "hoa"], ["Ong Vàng Đồng Hoa", "Đồng hoa ong vàng", "poison", "hoa"], ["Bướm Trắng Đồng", "Đồng bướm trắng", "poison", "hoa"], ["Dơi Chuồng Đá", "Chuồng đá dơi đêm", "poison", "hang"]], [["Cá Thu Đại Tây", "Dòng cá thu Đại Tây", "phys", "song"], ["Mực Đại Tây", "Vịnh mực Đại Tây", "poison", "nuoc"], ["Cua Biển Nâu", "Bãi cua biển nâu", "phys", "da-bien"], ["Hải Quỳ Đại Tây", "Rạn hải quỳ Đại Tây", "poison", "nuoc"]]];
+// Thưởng theo vành: bãi vành cao ít nên XP/tiền/đồ rơi/boss giá trị cao hơn hẳn để tranh giành.
+export function rewardForRing(r) {
+  const k = Math.max(1, Math.min(MONSTER_RINGS, r | 0)) - 1;
+  return { xp: 1 + k * .18, gold: 1 + k * .35, drop: .08 + k * .035,
+    bossLuot: 1 + Math.floor(k / 3), bossRespawn: 60 + k * 30 };
+}
+function shiftHex(hex, dh, dl) {
+  const r = parseInt(hex.slice(1, 3), 16) / 255, g = parseInt(hex.slice(3, 5), 16) / 255, b = parseInt(hex.slice(5, 7), 16) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b); let h = 0, s = 0, l = (mx + mn) / 2;
+  if (mx !== mn) { const d = mx - mn; s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn);
+    h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; }
+  h = ((h + dh) % 360 + 360) % 360; l = Math.max(.08, Math.min(.92, l + dl)); s = Math.min(1, s * 1.08);
+  const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs(h / 60 % 2 - 1)), m = l - c / 2;
+  const rgb = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  return "#" + rgb.map((v) => Math.round((v + m) * 255).toString(16).padStart(2, "0")).join("");
+}
+{
+  const TINTS = { phys: "saturate(1.25)", poison: "sepia(1) saturate(3) hue-rotate(65deg)",
+    fire: "sepia(1) saturate(3.4) hue-rotate(-28deg)", cold: "sepia(1) saturate(2.6) hue-rotate(168deg) brightness(1.12)" };
+  const SKILL = { phys: "Đòn", poison: "Độc", fire: "Hỏa", cold: "Băng" };
+  const ARCH = [ // nhanh / trâu / mạnh / né
+    { toc: 1.32, mau: .85, st: 1.05, ne: 1.35, tam: 30 }, { toc: .72, mau: 1.85, st: 1.15, ne: .85, tam: 0 },
+    { toc: 1.0, mau: 1.25, st: 1.45, ne: 1.0, tam: 60 }, { toc: 1.22, mau: .95, st: 1.2, ne: 1.45, tam: 90 }];
+
+// 11 hình châu/dương sắp theo diện tích thật giảm dần (triệu km², số liệu địa lý phổ thông):
+// Thái Bình Dương 165,25 > Đại Tây Dương 106,46 > Ấn Độ Dương 70,56 > Châu Á 44,58 >
+// Châu Phi 30,37 > Bắc Mỹ 24,71 > Nam Đại Dương 21,96 > Nam Mỹ 17,84 > Bắc Băng Dương 15,56 >
+// Châu Âu 10,18 > Châu Đại Dương 8,53 (nhỏ nhất, vành 11 để sau).
+// Chỉ lấy hình dạng (shape) + thứ tự kích thước; tên vành là tên võ hiệp riêng.
+const RING_ORDER = [2, 4, 6, 1, 5, 7, 10, 9, 8, 3, 11]; // vành cũ -> vị trí mới
+const RING_WUXIA = ["Vạn Kình Hải Vực", "Thương Lan Kiếm Vực", "Nam Minh Hỏa Vực", "Trung Nguyên Long Vực",
+  "Xích Diệm Sư Vực", "Bắc Hoang Ưng Vực", "Nam Cực Băng Vực", "Thanh Mang Lâm Vực",
+  "Bắc Minh Hàn Vực", "Thiết Kỵ Cổ Vực", "Bồng Lai Tiên Đảo"];
+const RING_SHAPE = ["Thái Bình Dương", "Đại Tây Dương", "Ấn Độ Dương", "Châu Á", "Châu Phi",
+  "Bắc Mỹ", "Nam Đại Dương", "Nam Mỹ", "Bắc Băng Dương", "Châu Âu", "Châu Đại Dương"];
+const RING_AREA = [165.25, 106.46, 70.56, 44.58, 30.37, 24.71, 21.96, 17.84, 15.56, 10.18, 8.53];
+{
+  const oldR = RINGS.slice(), oldH = HABITATS.slice();
+  RING_ORDER.forEach((old, i) => {
+    const R = oldR[old - 1];
+    RINGS[i] = R; HABITATS[i] = oldH[old - 1];
+    R.ring = i + 1; R.region = RING_WUXIA[i]; R.hinhDang = RING_SHAPE[i]; R.dienTichThat = RING_AREA[i];
+    if (i < MONSTER_RINGS) { R.lo = i * 100 + 1; R.hi = i === 9 ? 999 : (i + 1) * 100; R.empty = false;
+      R.name = `Vành ${i + 1} · ${RING_WUXIA[i]}`; }
+    else { R.lo = 0; R.hi = 0; R.empty = true; R.name = `Vành 11 · ${RING_WUXIA[i]} (sương bí ẩn)`; }
+  });
+}
+const MORE2_NEW_RINGS = [[["Cá Mập Đầu Búa", "Vịnh cá mập đầu búa", "phys", "nuoc"], ["Rùa Đồi Mồi", "Bãi rùa đồi mồi", "phys", "cat-den"], ["Hải Sư Đảo", "Bãi đá hải sư đảo", "phys", "da-bien"], ["Chim Cánh Cụt Đảo", "Đảo chim cánh cụt", "cold", "da-bien"], ["Cá Ngừ Vây Vàng", "Dòng cá ngừ vây vàng", "phys", "song"], ["Mực Nang Biển", "Vịnh mực nang biển", "poison", "nuoc"], ["Tôm Hùm Gai", "Khe tôm hùm gai", "phys", "da-bien"], ["Cua Đá San Hô", "Rạn cua đá san hô", "phys", "da-bien"], ["Ốc Anh Vũ", "Rạn ốc anh vũ", "phys", "nuoc"], ["Sao Biển Xanh", "Bãi sao biển xanh", "poison", "nuoc"], ["Hải Quỳ Tím", "Rạn hải quỳ tím", "poison", "nuoc"], ["Cá Bò Hòm", "Rạn cá bò hòm", "poison", "nuoc"], ["Rắn Đảo San Hô", "Đảo san hô rắn đảo", "poison", "con-cat"], ["Dơi Đảo San Hô", "Hang dơi đảo san hô", "poison", "hang"]], [["Cá Voi Lưng Gù", "Vịnh cá voi lưng gù", "phys", "nuoc"], ["Cá Heo Đại Tây", "Dòng cá heo Đại Tây", "phys", "song"], ["Hải Sư Đại Tây", "Bãi hải sư Đại Tây", "phys", "da-bien"], ["Chim Hải Âu Cổ Rụt", "Vách hải âu cổ rụt", "phys", "vach-da"], ["Rùa Biển Đại Tây", "Bãi rùa biển Đại Tây", "phys", "cat-den"], ["Cá Mập Cát", "Vịnh cá mập cát", "phys", "nuoc"], ["Mực Ống Đại Tây", "Vịnh mực ống Đại Tây", "poison", "nuoc"], ["Tôm Hùm Đá Đại Tây", "Khe tôm hùm đá Đại Tây", "phys", "da-bien"], ["Cua Xanh Đại Tây", "Bãi cua xanh Đại Tây", "phys", "da-bien"], ["Sò Biển Đại Tây", "Rạn sò biển Đại Tây", "phys", "nuoc"], ["Ốc Biển Đại Tây", "Rạn ốc biển Đại Tây", "phys", "nuoc"], ["Sao Biển Đại Tây", "Bãi sao biển Đại Tây", "poison", "nuoc"], ["Hải Quỳ Xanh", "Rạn hải quỳ xanh", "poison", "nuoc"], ["Cá Tuyết Đại Tây", "Dòng cá tuyết Đại Tây", "cold", "song"], ["Sứa Đại Tây", "Dòng sứa Đại Tây", "poison", "nuoc"], ["Rắn Biển Đại Tây", "Rạn rắn biển Đại Tây", "poison", "nuoc"]], [["Cá Voi Xanh Ấn", "Vịnh cá voi xanh Ấn", "phys", "nuoc"], ["Cá Heo Ấn Độ", "Dòng cá heo Ấn Độ", "phys", "song"], ["Rùa Biển Ấn", "Bãi rùa biển Ấn", "phys", "cat-den"], ["Cá Mập Voi", "Vịnh cá mập voi", "phys", "nuoc"], ["Mực Nang Ấn", "Vịnh mực nang Ấn", "poison", "nuoc"], ["Tôm Hùm Ấn", "Khe tôm hùm Ấn", "phys", "da-bien"], ["Cua Biển Ấn", "Bãi cua biển Ấn", "phys", "da-bien"], ["Ốc Biển Ấn", "Rạn ốc biển Ấn", "phys", "nuoc"], ["Sao Biển Ấn", "Bãi sao biển Ấn", "poison", "nuoc"], ["Hải Quỳ Ấn", "Rạn hải quỳ Ấn", "poison", "nuoc"], ["Cá Hề Ấn", "Rạn cá hề Ấn", "phys", "nuoc"], ["Rắn Biển Ấn", "Rạn rắn biển Ấn", "poison", "nuoc"], ["Chim Biển Ấn", "Đảo chim biển Ấn", "phys", "gio"], ["Dơi Đảo Ấn", "Hang dơi đảo Ấn", "poison", "hang"]], [], [["Linh Dương Đầu Bò", "Đồng linh dương đầu bò", "phys", "hoa"], ["Hươu Sao Savan", "Savan hươu sao", "phys", "rung-kho"], ["Chim Thư Ký", "Đồng chim thư ký", "phys", "hoa"]]];
+  let nextId = 9101;
+  HABITAT_COUNTS.forEach((count, ri) => {
+    const old = RING_ORDER[ri] - 1;
+    const list = [...(EXTRA_SPECIES_240[old] || []), ...(MORE_LOW_RINGS[old] || []),
+      ...(MORE2_NEW_RINGS[ri] || [])].slice(0, Math.max(0, count - 8));
+    const R = RINGS[ri], base = HABITATS[ri].slice();
+    if (count < 8) { // vành cao ít bãi: giữ 5 bãi gồm bãi thủ lĩnh
+      const bossHab = base.find((h) => h.mon === R.boss), keep = base.slice(0, count - 1);
+      if (bossHab && !keep.includes(bossHab)) keep.push(bossHab);
+      HABITATS[ri].length = 0; HABITATS[ri].push(...keep.slice(0, count));
+      R.mons = HABITATS[ri].map((h) => h.mon);
+    }
+    list.forEach(([ten, diaHinh, heSt, hoaVan], j) => {
+      const b = base[j % base.length];
+      const nm0 = NEW_MONS.find((m) => m.id === b.mon);
+      const id = nextId++;
+      HABITATS[ri].push({ mon: id, ten, diaHinh, mau: shiftHex(R.color, (j - 8) * 9, ((j % 5) - 2) * .045),
+        mauPhu: shiftHex(b.mauPhu, j * 11, .05), hoaVan });
+      R.mons.push(id);
+      NEW_MONS.push({ id, ten, goc: nm0 ? nm0.goc : b.mon,
+        tint: TINTS[heSt] + ` hue-rotate(${(j * 17 + ri * 29) % 70 - 35}deg)`,
+        scale: .78 + ((j * 37 + ri * 13) % 70) / 100, series: { phys: 0, poison: 1, cold: 2, fire: 3 }[heSt],
+        chieu: `${SKILL[heSt]} ${diaHinh.split(" ").slice(-2).join(" ")}`, heSt,
+        hanhVi: { ...ARCH[(j + ri) % 4] }, roi: `nguyên liệu ${diaHinh.toLowerCase()}` });
+    });
+  });
+}
+export const NEW_MON_BY_ID = Object.fromEntries(NEW_MONS.map((m) => [m.id, m]));
+// Dải cấp riêng của loài thứ idx trong vành (chia đều dải vành, không chồng lấn)
+export function speciesBand(ring, idx, count) {
+  const R = RINGS[ring - 1], n = count || HABITATS[ring - 1].length, span = R.hi - R.lo + 1;
+  const lo = R.lo + Math.floor(span * idx / n), hi = R.lo + Math.floor(span * (idx + 1) / n) - 1;
+  return { lo, hi: Math.max(lo, hi) };
+}
+export function ringOfLevel(lvl) {
+  const L = Math.max(1, Math.min(LEVEL_MAX, lvl | 0));
+  return RINGS.slice(0, MONSTER_RINGS).find((R) => L <= R.hi).ring;
+}
+// Vùng vô tận ngoài biên thuộc vành 11 sương bí ẩn: không sinh quái, không cấp quái.
+// frontierLevel giữ để tương thích QA cũ nhưng luôn trả 0 (không có quái vô tận).
+export function frontierDepth(nav, x, y) {
+  const dx = Math.max(nav.ox - x, x - (nav.ox + nav.w), 0) / FRONTIER.w;
+  const dy = Math.max(nav.oy - y, y - (nav.oy + nav.h), 0) / FRONTIER.h;
+  return Math.hypot(dx, dy);
+}
+export function frontierLevel(depth, jitter = 0) {
+  const d = Math.max(0, depth || 0);
+  return 0; // vành 11 trống: không quái thường/boss ở vùng vô tận
+}
+// Ngoại suy chỉ số quái cấp >200 từ bảng gốc cấp 200 (đồng bộ client/server):
+// máu tăng nhanh hơn sát thương, chính xác/né tăng tuyến tính chậm.
+export function statScale(lvl) {
+  const L = Math.max(1, Math.min(LEVEL_MAX, lvl | 0));
+  if (L <= 200) return { hp: 1, dmg: 1, ar: 1, def: 1, exp: 1 };
+  const t = L / 200;
+  return { hp: Math.pow(t, 1.35), dmg: Math.pow(t, 1.15), ar: 1 + (t - 1) * 0.55, def: 1 + (t - 1) * 0.5, exp: Math.pow(t, 2.1) };
+}
+// XP cần lên cấp: bảng gốc tới 200; trên 200 kéo dài theo lũy thừa, không phẳng 2 tỷ.
+export function needExp(lvl, table) {
+  const L = Math.max(1, lvl | 0);
+  if (L > LEVEL_MAX) return Infinity;
+  if (L <= 200) return (table && table[L - 1]) || Infinity;
+  return Math.round(2e9 * Math.pow(L / 200, 1.8));
+}
+// XP một con quái vành Biện Kinh theo cấp con quái: nhịp ~60 con/cấp đầu,
+// ~2.400 con/cấp cuối (boss x20) — tính từ đường cong needExp, không phụ thuộc bảng bãi nguồn.
+export function bk8Exp(lvl, boss, table) {
+  const L = Math.max(1, Math.min(LEVEL_MAX, lvl | 0));
+  const kills = Math.round(60 + 2340 * Math.pow((L - 1) / (LEVEL_MAX - 1), 1.5)); // 60 con/cấp đầu -> 2.400 con/cấp 999
+  const rw = rewardForRing(ringOfLevel(L));
+  return Math.max(1, Math.round(needExp(L, table) / kills * rw.xp * (boss ? 20 * rw.bossLuot : 1)));
+}
+
 export const HABITAT_COUNT = HABITATS.reduce((a, r) => a + r.length, 0);
 
 // --- Mở rộng đất vật lý + vùng vô tận (Huy lệnh 22:12-22:15 14/12/2026) ---
 // Thành/khu an toàn/NPC/cổng giữ nguyên tọa độ; đất mới bao quanh map gốc.
 // Chuẩn tối thiểu: mỗi bãi loài >= diện tích thành (34.185 ô khu an toàn).
 export const CITY_CELLS = 34185;
-export const BK8_EXPAND = { mx: 352, my: 704 }; // ô; 352*24 = 704*12 = 8.448px mỗi phía
+export const BK8_EXPAND = { mxW: 1447, mxE: 385, myN: 732, myS: 2236 }; // ô mở đất quanh map gốc; thành ở vị trí châu Á trên bản đồ thế giới
 export const FRONTIER = { w: 768, h: 384 }; // chunk đất vô tận ngoài biên đất vật lý
 
 export function hash2(x, y, seed = 0) {
@@ -127,8 +320,7 @@ export function frontierChunk(cx, cy) {
   const key = cx + "_" + cy;
   let c = _chunkCache.get(key);
   if (c) return c;
-  const ring8 = HABITATS[7], hi = Math.floor(hash2(cx, cy, 801) * ring8.length) % ring8.length;
-  const H = ring8[hi], strange = hash2(cx, cy, 802) < 1 / 7 ? STRANGE[Math.floor(hash2(cx, cy, 803) * STRANGE.length) % STRANGE.length] : null;
+  const strange = STRANGE[Math.floor(hash2(cx, cy, 803) * STRANGE.length) % STRANGE.length];
   const blobs = [];
   for (let i = 0; i < 4; i++) blobs.push({
     x: (cx + .12 + hash2(cx, cy, 810 + i) * .76) * FRONTIER.w,
@@ -136,14 +328,14 @@ export function frontierChunk(cx, cy) {
     r: 42 + hash2(cx, cy, 830 + i) * 82,
     kind: 1 + (Math.floor(hash2(cx, cy, 840 + i) * 3) % 3),
   });
-  const poiTypes = ["secret", "chest", "viewpoint", "landmark", "arena"];
+  const poiTypes = ["viewpoint", "landmark", "secret"]; // vành 11: chỉ điểm sương khám phá, không đấu trường/rương quái
   const pt = poiTypes[Math.floor(hash2(cx, cy, 850) * poiTypes.length) % poiTypes.length];
   const px = (cx + .22 + hash2(cx, cy, 851) * .56) * FRONTIER.w;
   const py = (cy + .22 + hash2(cx, cy, 852) * .56) * FRONTIER.h;
   const poiTen = { secret: "Bí mật", chest: "Rương", viewpoint: "Điểm ngắm", landmark: "Điểm nhấn", arena: "Đấu trường" }[pt];
-  c = { cx, cy, habitat: 53 + hi, mon: H.mon, ten: H.ten, diaHinh: strange ? strange.ten : H.diaHinh,
-    mau: strange ? strange.mau : H.mau, mauPhu: strange ? strange.mauPhu : H.mauPhu, hoaVan: strange ? strange.hoaVan : H.hoaVan,
-    strange: !!strange, blobs, poi: { type: pt, x: px, y: py, ten: `${poiTen} ${strange ? strange.ten : H.diaHinh}`, habitat: 53 + hi, ring: 8, frontier: true, chunk: key } };
+  c = { cx, cy, habitat: -1, mon: null, ten: "Bồng Lai Tiên Đảo", diaHinh: strange.ten,
+    mau: strange.mau, mauPhu: strange.mauPhu, hoaVan: strange.hoaVan,
+    strange: true, empty: true, blobs, poi: { type: pt, x: px, y: py, ten: `${poiTen} ${strange.ten} (vành 11)`, habitat: -1, ring: 11, frontier: true, chunk: key } };
   if (_chunkCache.size > 900) _chunkCache.clear();
   _chunkCache.set(key, c);
   return c;
@@ -174,7 +366,7 @@ export function bakeHabitats(nav) {
   HABITATS.forEach((list, ri) => list.forEach((h, j) => { meta.push({ ...h, ring: ri + 1, idx: j, global: meta.length }); counts.push(0); centers.push([0, 0]); seeds.push(0); cellsByHab.push([]); }));
   const seenStamp = new Int32Array(n), queue = new Int32Array(n);
   let stamp = 0, base = 0;
-  for (let r = 1; r <= 8; r++) {
+  for (let r = 1; r <= MONSTER_RINGS; r++) {
     const k = HABITATS[r - 1].length, chunks = [];
     stamp++;
     for (const s0 of nav.cells[r]) {
@@ -188,7 +380,7 @@ export function bakeHabitats(nav) {
         if (i + gw < n) { const j = i + gw; if (seenStamp[j] !== stamp && nav.walk[j] && nav.ring[j] === r) { seenStamp[j] = stamp; queue[tail++] = j; } }
       }
       const comp = queue.slice(0, tail);
-      const chunkTarget = nav.expanded ? 7000 : 2000;
+      const chunkTarget = nav.expanded ? 3000 : 2000; // cụm nhỏ để cân 24 bãi/vành đều >= thành
       const nChunk = Math.max(1, Math.round(comp.length / chunkTarget));
       for (let c = 0; c < nChunk; c++) {
         const cells = comp.slice(Math.floor(c * comp.length / nChunk), Math.floor((c + 1) * comp.length / nChunk));
@@ -327,8 +519,8 @@ export function decodeBits(b64, n) {
 
 // Dựng lưới mở rộng: map gốc đặt nguyên tọa độ, đất mới sinh procedural quanh nó.
 function expandGrid(jmo) {
-  const mx = BK8_EXPAND.mx, my = BK8_EXPAND.my;
-  const gw = jmo.gw + mx * 2, gh = jmo.gh + my * 2, n = gw * gh;
+  const mx = BK8_EXPAND.mxW, my = BK8_EXPAND.myN;
+  const gw = jmo.gw + BK8_EXPAND.mxW + BK8_EXPAND.mxE, gh = jmo.gh + BK8_EXPAND.myN + BK8_EXPAND.myS, n = gw * gh;
   const ox = -mx * jmo.cw, oy = -my * jmo.ch;
   const free = new Uint8Array(n), safe = new Uint8Array(n), trail = new Uint8Array(n);
   const newLand = new Uint8Array(n), obstacle = new Uint8Array(n); // 1 rừng, 2 đá, 3 nước
@@ -376,7 +568,7 @@ function expandGrid(jmo) {
     connectors.push({ side: side.name, x: edge[0], y: edge[1], depth: best.depth });
   }
   // đường mòn vòng quanh map gốc + chéo góc: đi vòng khám phá không phải quay lại thành
-  for (const d of [1500, 3300, 5300]) {
+  for (const d of [1500, 3300, 5300, 7600, 10200, 13200]) {
     const x0 = -d, y0 = -d, x1 = jmo.w + d, y1 = jmo.h + d;
     trailLine(x0, y0, x1, y0, 120, d); trailLine(x1, y0, x1, y1, 120, d + 1);
     trailLine(x1, y1, x0, y1, 120, d + 2); trailLine(x0, y1, x0, y0, 120, d + 3);
@@ -408,9 +600,9 @@ function expandGrid(jmo) {
     const nL = sample(latL, x, y), nM = sample(latM, x, y), nS = sample(latS, x, y);
     const water = sample(latW, x, y);
     let blocked = 0, kind = 0;
-    if (water > .80 && nM > .42) { blocked = 1; kind = 3; }
-    else if (nL > .74 || (nL > .66 && nM > .72)) { blocked = 1; kind = nL > .80 ? 2 : 1; }
-    else if (nM > .82 && nS > .55) { blocked = 1; kind = 1; }
+    if (water > .86 && nM > .48) { blocked = 1; kind = 3; }
+    else if (nL > .80 || (nL > .74 && nM > .78)) { blocked = 1; kind = nL > .85 ? 2 : 1; }
+    else if (nM > .88 && nS > .60) { blocked = 1; kind = 1; }
     if (x < 5 || y < 9 || x >= gw - 5 || y >= gh - 9) blocked = nM > .90 ? 1 : 0; // mép mở ra vùng vô tận
     if (trail[i]) blocked = 0;
     free[i] = blocked ? 0 : 1; obstacle[i] = blocked ? kind : 0;
@@ -436,8 +628,49 @@ class Heap {
   }
 }
 
+
+// --- Toàn cảnh bản đồ thế giới (Huy làm rõ 22:54 14/12/2026) ---
+// Bố cục châu/đại dương như bản đồ thế giới thật; Biện Kinh là thành nhỏ ở vị trí châu Á.
+// Vùng theo thứ tự diện tích thật giảm dần, số bãi 50→5, tên võ hiệp (hinhDang = hình gốc).
+// Polygon đơn giản hoá theo vị trí địa lý; diện tích vùng trên lưới tỉ lệ số bãi để mỗi bãi >= thành.
+export const WORLD_POLYGONS = [
+  null, // 1 Vạn Kình Hải Vực (hình Thái Bình Dương): nền toàn map, các vùng khác vẽ đè
+  [[.14,.02],[.46,.02],[.48,.30],[.50,.55],[.49,.94],[.20,.94],[.16,.60],[.14,.35]], // 2 Thương Lan Kiếm Vực (Đại Tây Dương)
+  [[.47,.38],[.90,.38],[.94,.70],[.86,.94],[.51,.94],[.47,.68]], // 3 Nam Minh Hỏa Vực (Ấn Độ Dương)
+  [[.40,.01],[.64,.005],[.92,.03],[.96,.18],[.90,.42],[.78,.55],[.64,.53],[.50,.46],[.42,.30],[.39,.13]], // 4 Trung Nguyên Long Vực (Châu Á)
+  [[.35,.32],[.53,.30],[.62,.42],[.58,.66],[.52,.86],[.44,.79],[.35,.54]], // 5 Xích Diệm Sư Vực (Châu Phi)
+  [[.02,.09],[.15,.05],[.26,.09],[.28,.22],[.23,.34],[.18,.41],[.13,.36],[.07,.29],[.02,.22]], // 6 Bắc Hoang Ưng Vực (Bắc Mỹ)
+  [[0,.94],[1,.94],[1,1],[0,1]], // 7 Nam Cực Băng Vực (Nam Đại Dương): dải cực nam
+  [[.15,.42],[.25,.41],[.29,.52],[.26,.68],[.22,.84],[.18,.72],[.14,.54]], // 8 Thanh Mang Lâm Vực (Nam Mỹ)
+  [[0,0],[1,0],[1,.035],[0,.035]], // 9 Bắc Minh Hàn Vực (Bắc Băng Dương): dải cực bắc
+  [[.43,.10],[.51,.07],[.56,.14],[.54,.25],[.49,.31],[.44,.26],[.42,.18]], // 10 Thiết Kỵ Cổ Vực (Châu Âu)
+  [[.81,.58],[.88,.56],[.90,.65],[.86,.76],[.81,.73],[.80,.64]], // 11 Bồng Lai Tiên Đảo (Châu Đại Dương): nhỏ nhất, để sau
+];
+// Rasterize polygon theo scanline: điền nền vành 1 rồi vẽ đè 2..11
+export function worldRegionGrid(gw, gh) {
+  const grid = new Uint8Array(gw * gh).fill(1);
+  for (const r of [2, 3, 7, 9, 4, 6, 8, 5, 10, 11]) { // đại dương trước, châu lục phóng to vẽ đè sau
+    const poly = WORLD_POLYGONS[r - 1]; if (!poly) continue;
+    const ys = poly.map((p) => p[1]), y0 = Math.max(0, Math.floor(Math.min(...ys) * gh)),
+      y1 = Math.min(gh - 1, Math.ceil(Math.max(...ys) * gh));
+    for (let y = y0; y <= y1; y++) {
+      const v = (y + .5) / gh, xs = [];
+      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const [xi, yi] = poly[i], [xj, yj] = poly[j];
+        if ((yi > v) !== (yj > v)) xs.push(xi + (v - yi) / (yj - yi) * (xj - xi));
+      }
+      xs.sort((a, b) => a - b);
+      for (let k = 0; k + 1 < xs.length; k += 2) {
+        const xa = Math.max(0, Math.floor(xs[k] * gw)), xb = Math.min(gw - 1, Math.ceil(xs[k + 1] * gw));
+        grid.fill(r, y * gw + xa, y * gw + xb + 1);
+      }
+    }
+  }
+  return grid;
+}
 // Bake NavMesh: vùng liên thông lớn nhất + Dijkstra đa nguồn từ khu an toàn.
-// Mở rộng: 8 vành chia theo số loài (mỗi bãi loài xấp xỉ bằng nhau, >= diện tích thành).
+// Mở rộng: 10 vành quái x 24 bãi = 240 bãi, mỗi bãi >= diện tích thành;
+// vành 11 Châu Đại Dương trống/sương bí ẩn, diện tích ngang một vành).
 export function bakeRings(jmo, opts = {}) {
   const expanded = !!opts.expand;
   const ex = expanded ? expandGrid(jmo) : null;
@@ -482,19 +715,21 @@ export function bakeRings(jmo, opts = {}) {
   // ngưỡng vành bằng histogram khoảng cách (không sort 3,3 triệu ô)
   const hist = new Uint32Array(maxDist + 1);
   for (let i = 0; i < n; i++) if (walk[i] && !safe[i]) hist[dist[i]]++;
-  const weights = HABITATS.map((h) => h.length), wTotal = weights.reduce((a, b) => a + b, 0);
+  const weights = RINGS.map((R) => R.empty ? 4 : HABITATS[R.ring - 1].length), wTotal = weights.reduce((a, b) => a + b, 0);
   const thresholds = []; let acc = 0, cum = 0, dcur = 0;
-  for (let k = 0; k < 7; k++) {
-    acc += expanded ? weights[k] / wTotal : 1 / 8;
+  for (let k = 0; k < TOTAL_RINGS - 1; k++) {
+    acc += expanded ? weights[k] / wTotal : 1 / TOTAL_RINGS;
     const want = Math.floor(outsideCount * acc);
     while (dcur <= maxDist && cum + hist[dcur] <= want) { cum += hist[dcur]; dcur++; }
     thresholds.push(Math.min(dcur, maxDist));
   }
-  const ring = new Uint8Array(n).fill(255), counts = Array(9).fill(0), cells = Array.from({ length: 9 }, () => []);
+  const ring = new Uint8Array(n).fill(255), counts = Array(TOTAL_RINGS + 1).fill(0), cells = Array.from({ length: TOTAL_RINGS + 1 }, () => []);
+  const worldGrid = expanded ? worldRegionGrid(gw, gh) : null; // toàn cảnh bản đồ thế giới
   for (let i = 0; i < n; i++) {
     if (!walk[i]) continue;
     let r = 0;
-    if (!safe[i]) { r = 1; while (r < 8 && dist[i] > thresholds[r - 1]) r++; }
+    if (!safe[i]) { r = worldGrid ? worldGrid[i] : 1;
+      if (!worldGrid) while (r < TOTAL_RINGS && dist[i] > thresholds[r - 1]) r++; }
     ring[i] = r; counts[r]++; if (r) cells[r].push(i);
   }
   const boundary = [];
@@ -530,7 +765,7 @@ export function walkable(nav, x, y) {
 export function ringAt(nav, x, y) {
   const i = cellOf(nav, x, y);
   if (i >= 0) return nav.walk[i] ? nav.ring[i] : -1;
-  return nav.frontier ? 8 : -1; // ngoài biên đất vật lý = vùng vô tận vành 8
+  return nav.frontier ? TOTAL_RINGS : -1; // ngoài biên đất vật lý = vành 11 sương bí ẩn/vô tận
 }
 export function snapWalkable(nav, x, y, maxCells = 80) {
   if (walkable(nav, x, y)) return { x, y, i: cellOf(nav, x, y) };
