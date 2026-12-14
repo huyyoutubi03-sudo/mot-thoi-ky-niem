@@ -75,9 +75,20 @@ function kiemGiet(h, id, lvl, boss, ta, x, y, zones) {
   return { R, src };
 }
 // Nhiệm vụ 8 vành: giết 5 quái + thủ lĩnh từng vành, thưởng XP + ngân lượng (server giữ h.bk8).
-function ghiGiet(h, R, boss) {
+const vanhTheoCap = (lvl) => Math.min(8, Math.max(1, Math.ceil((+lvl || 1) / 25)));
+// Nhân vật cấp cao chưa động nhiệm vụ (kills/boss = 0) thì vào thẳng vành hợp cấp —
+// cấp 200 không phải quay lại vành 1 (tự test live 14/12). Đang làm dở thì giữ nguyên.
+function chuan(h) {
   const q = h.bk8 && typeof h.bk8 === "object" ? h.bk8 : (h.bk8 = { ring: 1, kills: 0, boss: 0, done: [] });
   if (!Array.isArray(q.done)) q.done = [];
+  if (q.ring >= 1 && q.ring <= 8 && !(q.kills | 0) && !q.boss) {
+    const R = vanhTheoCap(h.lvl);
+    if (q.ring < R && !q.done.includes(R)) q.ring = R;
+  }
+  return q;
+}
+function ghiGiet(h, R, boss) {
+  const q = chuan(h);
   if (q.ring !== R.ring || q.done.includes(R.ring)) return null;
   if (boss) q.boss = 1; else q.kills = Math.min(5, (q.kills | 0) + 1);
   if (q.kills >= 5 && q.boss) {
@@ -88,7 +99,7 @@ function ghiGiet(h, R, boss) {
   }
   return { tin: [`Nhiệm vụ ${R.name}: quái ${q.kills}/5${q.boss ? ", đã hạ thủ lĩnh" : ", chưa hạ thủ lĩnh"}`] };
 }
-function trangThai(h) { const q = h && h.bk8;
+function trangThai(h) { const q = h ? chuan(h) : null;
   if (!q || q.ring > 8) return q && q.ring > 8 ? "Đã chinh phục đủ 8 vành Biện Kinh." : `Nhiệm vụ 8 vành: bắt đầu ở ${RINGS[0].name} (cấp 1–25), giết 5 quái + thủ lĩnh.`;
   const R = RINGS[q.ring - 1]; return `Nhiệm vụ ${R.name} (cấp ${R.lo}–${R.hi}): quái ${q.kills | 0}/5${q.boss ? ", đã hạ thủ lĩnh" : ", chưa hạ thủ lĩnh"}.`; }
-module.exports = { bat, RINGS, bake, ringAt, kiemGiet, ghiGiet, trangThai };
+module.exports = { bat, RINGS, bake, ringAt, kiemGiet, ghiGiet, trangThai, chuan, vanhTheoCap };

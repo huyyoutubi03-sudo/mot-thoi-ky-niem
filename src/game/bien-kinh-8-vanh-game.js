@@ -34,9 +34,38 @@ export class BienKinh8Vanh {
   makeMinimap() {
     const c = document.createElement("canvas"); c.width = this.nav.gw * 2; c.height = this.nav.gh;
     const g = c.getContext("2d"); g.fillStyle = "#10160f"; g.fillRect(0, 0, c.width, c.height);
+    const gw = this.nav.gw, gh = this.nav.gh;
     for (let i = 0; i < this.nav.ring.length; i++) { if (!this.nav.walk[i]) continue;
       const r = this.nav.ring[i]; g.fillStyle = r >= 1 && r <= 8 ? RINGS[r - 1].color : "#e8d9a0";
-      g.globalAlpha = r >= 1 && r <= 8 ? .55 : .9; g.fillRect((i % this.nav.gw) * 2, (i / this.nav.gw) | 0, 2, 1); }
+      g.globalAlpha = r >= 1 && r <= 8 ? .82 : .95; g.fillRect((i % gw) * 2, (i / gw) | 0, 2, 1); }
+    // ranh vành sáng rõ (tự test live: bản cũ không thấy ranh): ô kề khác vành vẽ trắng dày 2px
+    g.globalAlpha = .95; g.fillStyle = "#ffffff";
+    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) { const i = y * gw + x; if (!this.nav.walk[i]) continue;
+      const r = this.nav.ring[i];
+      if ((x + 1 < gw && this.nav.walk[i + 1] && this.nav.ring[i + 1] !== r) || (y + 1 < gh && this.nav.walk[i + gw] && this.nav.ring[i + gw] !== r))
+        g.fillRect(x * 2, y, 3, 2); }
+    // số vành: nhiều huy hiệu/vành, giãn cách nhau để khung minimap 128px ở đâu cũng thấy số
+    g.textAlign = "center"; g.textBaseline = "middle";
+    for (let r = 1; r <= 8; r++) {
+      const cells = this.cells[r], labels = [];
+      for (let k = 0; k < cells.length && labels.length < 10; k += 613) {
+        const i = cells[k], x = (i % gw) * 2, y = (i / gw) | 0;
+        if (labels.some(([a, b]) => Math.hypot(a - x, b - y) < 300)) continue;
+        labels.push([x, y]);
+      }
+      for (const [x, y] of labels) {
+        g.beginPath(); g.arc(x, y, 17, 0, Math.PI * 2);
+        g.fillStyle = RINGS[r - 1].color; g.globalAlpha = .95; g.fill();
+        g.lineWidth = 3; g.strokeStyle = "#ffffff"; g.stroke();
+        g.font = "bold 24px sans-serif"; g.fillStyle = "#10160f"; g.fillText(String(r), x, y + 1);
+      }
+    }
+    // cổng thành: chấm vàng viền đen
+    for (const cong of (this.P.maps.jmo.c37.cong || [])) for (const pt of [cong.trong, cong.ngoai]) {
+      const x = pt[0] / 12, y = pt[1] / 12;
+      g.globalAlpha = 1; g.fillStyle = "#000"; g.fillRect(x - 5, y - 5, 11, 11);
+      g.fillStyle = "#ffd94e"; g.fillRect(x - 3, y - 3, 7, 7);
+    }
     g.globalAlpha = 1; return c;
   }
   async loadDecor() {

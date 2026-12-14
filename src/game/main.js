@@ -792,7 +792,7 @@ async function loadZone(zone, opt, L) {
   w.onAnToan = (an) => TongKim.laTran() || laTk(zone) || laLd(zone) || laDn(zone) ? null : TongKim.laTo() ? P.hud.msg(an ? "Vào doanh trại phe mình — khu an toàn, không đánh nhau được" : "Rời doanh trại — vào trận") : P.hud.msg(an ? `Vào khu vực an toàn của ${zone.n} — trạng thái phi chiến đấu, không thể đánh nhau` : `Rời khu vực an toàn — trạng thái chiến đấu`);
   // Rương chứa đồ (vật bản đồ — script client OpenBox()): mở khung rương + cửa sổ Đồ dùng
   w.onTalk = (n) => {
-    if (n.bk8) { const q = hero.bk8 || { ring: 1, kills: 0, boss: 0 }; const R = BK8_RINGS[Math.min(8, q.ring || 1) - 1];
+    if (n.bk8) { const q = bk8Quest(); const R = BK8_RINGS[Math.min(8, q.ring || 1) - 1];
       return P.hud.msg(q.ring > 8 ? "Sứ giả 8 vành: đại hiệp đã chinh phục đủ 8 vành Biện Kinh!" : `Sứ giả 8 vành: nhiệm vụ ${R.name} (cấp ${R.lo}–${R.hi}) — giết 5 quái + thủ lĩnh vành. Tiến độ: quái ${q.kills | 0}/5${q.boss ? ", đã hạ thủ lĩnh" : ", chưa hạ thủ lĩnh"}. Ra ngoài thành theo vành trên bản đồ nhỏ.`); }
     if (n.viec === "ruong") return GW && GW.openStore();
     if (n.dnHop) return DuaNgua.hop(n); // đường đua (anh 16/11): hộp Đạo cụ hỗ trợ (client npc 1288 — npctoolitem.lua) — may-chu/dua-ngua.js viec "hop"
@@ -1155,7 +1155,9 @@ function zoneNpcs(zone) {
   // bh: Người hướng dẫn bang hội (anh 14/11 — Bang hội đợt 1, npc-them.json cờ bh: 1, mẫu client 1783) — main.js bangHoiNpc
   // bhVai: NPC khu vực bang (đợt 4 — khuNpc); nhà / cột lọc theo cấp tác phường / cấp bang của bang mình (khuHien)
   // ld: Công Bình Tử (Ba Lăng, Biện Kinh — lôi đài, anh 15/11); ldRa: Trương Tam / Lý Tứ trong sân (hội thoại qua script "s1:loi-dai" / "s1:loi-dai-ra" — loiDaiFn)
-  const bk8Npc = zone.id === 37 && luat().bk8 && L.talk.length ? [{ name: "Sứ giả 8 vành", type: L.talk[0].res, role: "talk", bk8: 1, x: xy(L.talk[0]).x + 90, y: xy(L.talk[0]).y + 30 }] : [];
+  // Sứ giả 8 vành đứng cạnh Dã Tẩu giữa thành (neo cũ L.talk[0] là Thuyền phu ở bến xa — tự test không thấy NPC)
+  const bk8Neo = L.talk.find((n) => n.name === "Dã Tẩu") || L.talk[0];
+  const bk8Npc = zone.id === 37 && luat().bk8 && bk8Neo ? [{ name: "Sứ giả 8 vành", type: "passerby092", role: "talk", bk8: 1, x: xy(bk8Neo).x + 120, y: xy(bk8Neo).y + 40 }] : [];
   return [...bk8Npc, ...[...L.talk, ...them.filter(khuHien)].map((n) => ({ key: n.dlg || null, script: n.script, name: n.name, type: n.res, role: n.kind, ...(n.pld ? { pld: n.pld } : {}), ...(n.sat ? { sat: 1 } : {}), ...(n.tay ? { tay: 1 } : {}), ...(n.pq ? { pq: 1 } : {}), ...(n.bc ? { bc: 1 } : {}), ...(n.vd ? { vd: 1 } : {}), ...(n.mc ? { mc: n.mc } : {}), ...(n.tk ? { tk: n.tk } : {}), ...(n.bh ? { bh: 1 } : {}), ...(n.viec ? { viec: n.viec } : {}), ...(n.bhVai ? { bhVai: n.bhVai } : {}), ...(n.ld ? { ld: n.ld } : {}), ...(n.ldRa ? { ldRa: 1 } : {}), ...(n.dn ? { dn: n.dn } : {}), ...xy(n) })), // viec "ruong": Thủ khố đảo Tẩy Tủy (lượt 86) mở rương; dn: Truy Phong Sứ Giả / Ông chủ đường đua (đua ngựa — hội thoại qua script "s1:dua-ngua" / "s1:dua-ngua-dich")
     ...vat.map((o) => ({ obj: o.id, viec: o.viec, script: o.script, name: o.ten, role: "talk", ...xy(o) }))];
 }
@@ -3040,9 +3042,15 @@ function nhiemVuHud() {
 // hằng ngày hơn" — bản trước có cả dòng "Gặp … nhận nhiệm vụ", "đã xong hôm nay"): [{ k ("dt" | "st" | "va" | "mc"), ten, phu, dong: [[[chữ, màu?, khóa
 // bấm?]…]…], icon (khóa món làm hình), hom: [đã xong hôm nay, tối đa], td: [có, cần] (tiến độ nhiệm vụ đang làm) | null, trang: "lam" đang làm | "tra" về
 // trả / chọn thưởng }]
+// nhiệm vụ 8 vành hợp cấp: chưa động (kills/boss = 0) thì vành = ceil(cấp/25) — cấp 200 vào thẳng vành 8 (máy chủ chuan() chốt thật)
+function bk8Quest() {
+  const q = { ring: 1, kills: 0, boss: 0, done: [], ...(hero.bk8 || {}) };
+  if (q.ring >= 1 && q.ring <= 8 && !(q.kills | 0) && !q.boss) q.ring = Math.max(q.ring, Math.min(8, Math.ceil((hero.lvl || 1) / 25)));
+  return q;
+}
 function nhiemVuDs() {
   const ngay = [];
-  if (luat().bk8) { const q = hero.bk8 || { ring: 1, kills: 0, boss: 0 }, R = BK8_RINGS[Math.min(8, q.ring || 1) - 1];
+  if (luat().bk8) { const q = bk8Quest(), R = BK8_RINGS[Math.min(8, q.ring || 1) - 1];
     ngay.push({ k: "bk8", ten: "Biện Kinh 8 vành", phu: q.ring > 8 ? "đã chinh phục" : `cấp ${R.lo}–${R.hi}`,
       dong: q.ring > 8 ? [[["Đã chinh phục đủ 8 vành"]]] : [[[R.name, CAM]], [[`Quái ${q.kills | 0}/5${q.boss ? " · đã hạ thủ lĩnh" : " · chưa hạ thủ lĩnh"}`]]],
       icon: "ms:399", hom: [Math.min(8, (q.done || []).length), 8], td: null, trang: "lam" }); }
@@ -5099,7 +5107,7 @@ function loop(now) {
   fpsTick(now, performance.now() - t0);
   hud();
   const p = world.player;
-  P.hud.drawMinimap({ player: p, mobs: world.mobs, others: [...world.others.values()].filter((e) => !e.an || world.thayAn(e)), /* ẩn thân: không hiện chấm (anh 12/11) */ path: p.path, dong: world.dongMinh, tk: TongKim.laTo() && TongKim.st ? { phe: TongKim.st.phe, pheNguoi: TongKim.pheNguoi } : LoiDai.mm(), diem: DuaNgua.mm(), bk8Canvas: world.bk8Mgr ? world.bk8Mgr.minimap : null }); // Tống Kim: màu chấm theo phe (hud.js); lôi đài: tuyển thủ còn sống — bên kia đỏ, bên mình xanh lá (loidai.js mm); đường đua: hộp vàng, đích xanh lá (duangua.js mm)
+  P.hud.drawMinimap({ player: p, mobs: world.mobs, others: [...world.others.values()].filter((e) => !e.an || world.thayAn(e)), /* ẩn thân: không hiện chấm (anh 12/11) */ path: p.path, dong: world.dongMinh, tk: TongKim.laTo() && TongKim.st ? { phe: TongKim.st.phe, pheNguoi: TongKim.pheNguoi } : LoiDai.mm(), diem: [...(DuaNgua.mm() || []), ...(world.bk8Mgr ? world.npcs.filter((n) => n.bk8).map((n) => ({ x: n.x, y: n.y, c: "#ffd94e", r: 3, ten: "Sứ giả 8 vành" })) : [])], bk8Canvas: world.bk8Mgr ? world.bk8Mgr.minimap : null }); // Tống Kim: màu chấm theo phe (hud.js); lôi đài: tuyển thủ còn sống — bên kia đỏ, bên mình xanh lá (loidai.js mm); đường đua: hộp vàng, đích xanh lá (duangua.js mm)
   if (DT) DT.tick();
   requestAnimationFrame(loop);
 }

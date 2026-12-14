@@ -552,7 +552,14 @@ export class World {
     p.sit = false;
     if (this.dev.tp) { this.teleport(x, y); return; }
     if (p.hp <= 0) return;
-    p.target = null; p.loot = null; p.goal = [x, y]; p.path = this.map.path(p.x, p.y, x, y); p.manual = true;
+    // đích rơi vào cổng/tường: ô đi được gần nhất (24 ô); đích xa qua cổng: A* thường 20000 nút không đủ ở Biện Kinh
+    // -> thử lại nặng heuristic 150000 nút như clickNpc/walkTo (tự test: một số đích đứng yên)
+    const k = this.map.walkable(x, y) ? -1 : (this.map.grid ? this.map.nearestCell(x, y, 24) : -1);
+    const [gx, gy] = k >= 0 ? this.map.center(k) : [x, y];
+    p.target = null; p.loot = null; p.goal = [gx, gy];
+    p.path = this.map.path(p.x, p.y, gx, gy) || this.map.path(p.x, p.y, gx, gy, 150000, 2);
+    if (!p.path) { p.goal = null; this.skMsg("Không tới được chỗ đó"); }
+    p.manual = true;
   }
   clickMob(m) {
     const p = this.player; if (p.hp <= 0 || !m.alive) return;
@@ -578,7 +585,7 @@ export class World {
     const p = this.player; if (p.hp <= 0) return;
     if (p.sit) this.sit(false);
     // NPC đứng trên ô vật cản (sau quầy, sát tường…) -> đi tới ô đi được gần nhất
-    const k = this.map.walkable(n.x, n.y) ? -1 : this.map.nearestCell(n.x, n.y, 6), [gx, gy] = k >= 0 ? this.map.center(k) : [n.x, n.y];
+    const k = this.map.walkable(n.x, n.y) ? -1 : this.map.nearestCell(n.x, n.y, 12), [gx, gy] = k >= 0 ? this.map.center(k) : [n.x, n.y];
     // đường thường hết 20000 nút (thành lớn: bấm NPC từ xa ≥ 2500 ở Biện Kinh / Ba Lăng hay hỏng -> đứng im 1,2 giây rồi mở thoại từ xa — nay máy chủ chặn việc
     // của NPC khi đứng xa, soát 13/11): tìm lại A* nặng heuristic ×2, ngân sách 150000 nút (đo 13/11: mọi điểm hỏng đều ra đường, TB 4–11 ms, lâu nhất ~30 ms)
     p.target = null; p.loot = null; p.talkTo = n; p.goal = [gx, gy]; p.path = this.map.path(p.x, p.y, gx, gy) || this.map.path(p.x, p.y, gx, gy, 150000, 2) || []; p.manual = true;
@@ -1371,7 +1378,12 @@ export class World {
       if (this.map.walkable(nx, ny)) { e.x = nx; e.y = ny; }
       else if (this.map.walkable(nx, e.y)) e.x = nx;      // trượt dọc tường
       else if (this.map.walkable(e.x, ny)) e.y = ny;
-      else { path.length = 0; return true; }
+      else { // kẹt góc cổng/tường: lách nửa bước quanh 8 hướng, còn gần đích hơn thì đi tiếp thay vì bỏ đường đứng yên
+        let moved = false;
+        for (let a = 0; a < 8 && !moved; a++) { const g = a * Math.PI / 4, sx = e.x + Math.cos(g) * step * .6, sy = e.y + Math.sin(g) * step * .3;
+          if (this.map.walkable(sx, sy) && ldist(sx, sy, tx, ty) < d) { e.x = sx; e.y = sy; moved = true; } }
+        if (!moved) { path.length = 0; return true; }
+      }
       step = 0;
     }
     return !path.length;
@@ -1660,7 +1672,7 @@ export class World {
   }
   // đi tới (x, y) (ô vật cản -> ô đi được gần nhất), không phải bấm tay
   walkTo(x, y) {
-    const p = this.player, M = this.map, k = M.walkable(x, y) ? -1 : M.nearestCell(x, y, 8), [gx, gy] = k >= 0 ? M.center(k) : [x, y];
+    const p = this.player, M = this.map, k = M.walkable(x, y) ? -1 : M.nearestCell(x, y, 16), [gx, gy] = k >= 0 ? M.center(k) : [x, y];
     // hết ngân sách thường: tìm lại nặng heuristic như clickNpc (soát 13/11); hỏng thì 2 giây sau mới thử lại cách nặng với cùng điểm đến (Trợ Thủ gọi mỗi khung)
     let path = M.path(p.x, p.y, gx, gy);
     const H = this._dxHong;
@@ -1763,11 +1775,15 @@ export class World {
     const objs = !AN.vat && map.objectsIn ? map.objectsIn(cam, vw, vh) : [];
     if (objs.length) {
       const left = new Set(list);
+      // nhân vật mình bị cổng/tường che kín thì vẽ lại mờ 45% sau vật — qua cổng không mất sprite (tự test live)
+      const pl = this.player;
+      const biChe = list.includes(pl) && objs.some((o) => map.behind(pl, o) && pl.x > o.x - 35 && pl.x < o.x + o.w + 35 && pl.y > o.y && pl.y < o.y + o.h + 110);
       for (const o of objs) {
         for (const e of list) if (left.has(e) && map.behind(e, o)) { body(e); left.delete(e); }
         map.drawObj(ctx, o);
       }
       for (const e of list) if (left.has(e)) body(e);
+      if (biChe) this.drawHeroBody(ctx, pl, fxSau, .45);
     } else for (const e of list) body(e);
     if (fxSau && fxSau.length) this.P.jx.veFxSau(ctx, fxSau); // fx vũ khí/ngựa gom một lượt lighter
     if (vc && !AN.fx) this.vcDraw(ctx); // đạn võ công đang bay + hình vận công / trúng / tan
@@ -1808,7 +1824,7 @@ export class World {
   }
 
   // p = nhân vật mình (kind "hero") hoặc người chơi khác (kind "other": giới / thế đánh do máy chủ báo)
-  drawHeroBody(ctx, p, fxSau) {
+  drawHeroBody(ctx, p, fxSau, alphaVe = 1) {
     const jx = this.P.jx, other = p.kind === "other" || !!p.tkb, sex = other ? p.sex : this.hero.sex; // bot Tống Kim (tkb): vẽ như người khác
     const fight = other ? p.fight : !!p.target;
     const A = { stand: fight ? "FightStand" : "NormalStand1", run: fight ? "FightRun" : "NormalRun", attack: p.attack || "Attack1", hurt: "Wound", die: "Die", sit: "SitDown", jump: "Jump" }[p.act];
@@ -1837,12 +1853,12 @@ export class World {
     // nhuộm bằng bản tô màu giữ sẵn (loc — spr.js anhLoc), không đặt ctx.filter mỗi khung (anh 06/11: "bị làm chậm mà chạy thì fps tụt không phanh")
     const nTT = other && !p.tkb ? this.nguoiTT(p) : null; // người khác vừa bị mình đánh trúng độc / chậm / choáng (anh 17/11 — nguoiTT)
     const tint = nTT ? nTT.tint : (!other || p.tkb) && this.quaiVC && this.tkNhuom(p) ? this.mobTint(p) : ""; // bot Tống Kim: nhuộm choáng / chậm / độc như quái (giới hạn — tkNhuom)
-    let r = jx.draw(ctx, p.look, { act: A, dir: p.dir, t: sw ? p.t % p.swing : p.t, duration: sw ? p.swing : dur, x: p.x, y: p.y - kcZ, alpha: hid ? HIDE_ALPHA : 1, ...(tint ? { loc: tint } : {}), ...(fxSau ? { fxSau } : {}) });
-    if (!r && kcN) r = jx.draw(ctx, p.look, { act: fight ? "FightRun" : "NormalRun", dir: p.dir, t: p.t, duration: DUR.run, x: p.x, y: p.y - kcZ, alpha: hid ? HIDE_ALPHA : 1, shadow: false }); // hình nhảy đang tải: tạm hình chạy, không biến mất
+    let r = jx.draw(ctx, p.look, { act: A, dir: p.dir, t: sw ? p.t % p.swing : p.t, duration: sw ? p.swing : dur, x: p.x, y: p.y - kcZ, alpha: hid ? HIDE_ALPHA : alphaVe, ...(tint ? { loc: tint } : {}), ...(fxSau ? { fxSau } : {}) });
+    if (!r && kcN) r = jx.draw(ctx, p.look, { act: fight ? "FightRun" : "NormalRun", dir: p.dir, t: p.t, duration: DUR.run, x: p.x, y: p.y - kcZ, alpha: hid ? HIDE_ALPHA : alphaVe, shadow: false }); // hình nhảy đang tải: tạm hình chạy, không biến mất
     if (!r) { // sheet động tác hiện tại chưa nạp: vẽ tạm chạy/đứng đã có thay vì mất thân còn mỗi nhãn (Huy báo 00:04 14/12)
       for (const [a, dd] of [["NormalRun", DUR.run], ["FightRun", DUR.run], ["NormalStand1", DUR.stand[sex]], ["FightStand", DUR.stand[sex]]]) {
         if (a === A) continue;
-        r = jx.draw(ctx, p.look, { act: a, dir: p.dir, t: p.t, duration: dd, x: p.x, y: p.y - kcZ, alpha: hid ? HIDE_ALPHA : 1, shadow: false, ...(fxSau ? { fxSau } : {}) });
+        r = jx.draw(ctx, p.look, { act: a, dir: p.dir, t: p.t, duration: dd, x: p.x, y: p.y - kcZ, alpha: hid ? HIDE_ALPHA : alphaVe, shadow: false, ...(fxSau ? { fxSau } : {}) });
         if (r) break;
       }
     }
@@ -1921,7 +1937,8 @@ export class World {
     ctx.lineJoin = "round"; ctx.lineWidth = 3; ctx.strokeStyle = "rgba(40,20,0,.9)"; ctx.stroke(); ctx.fillStyle = "#ffd84e"; ctx.fill(); ctx.restore();
   }
   drawNpcLabel(ctx, n) {
-    this.label(ctx, n.x, (n.top ?? n.y - 90) - 6, n.name, n.obj ? "#ffffff" : "#ffe680");
+    this.label(ctx, n.x, (n.top ?? n.y - 90) - 6, n.name, n.bk8 ? "#ffd94e" : n.obj ? "#ffffff" : "#ffe680");
+    if (n.bk8) this.veChiDan(ctx, n); // mũi tên vàng nhấp nhô: Sứ giả 8 vành dễ thấy giữa thành
     if (n.qc) this.veBangHieu(ctx, n.x, (n.top ?? n.y - 90) - 20, n.qc); // NPC trông sạp chợ trời (main.js sapTick): bảng hiệu lời rao của chủ sạp
   }
   // bảng hiệu bày bán (chân bảng ở yDay): 3 mảnh hình client, chữ giữa
