@@ -301,7 +301,7 @@ export function taoVeGL(cv2d) {
       if (loTex.length >= MAX_TEX || vN >= MAX_QUAD * 54) { flush(); loBlend = blend; }
       ti = loTex.length; loTex.push(texObj); loSlot.set(texObj, ti);
     }
-    const a = S.alpha, r = mau[0] * a, g = mau[1] * a, b = mau[2] * a, al = mau[3] * a;
+    const a = S.alpha * mau[3], r = mau[0] * a, g = mau[1] * a, b = mau[2] * a, al = a; // premultiply dung alpha mau (suong khong phu trang)
     verts[vN++] = x0; verts[vN++] = y0; verts[vN++] = u0; verts[vN++] = v0; verts[vN++] = r; verts[vN++] = g; verts[vN++] = b; verts[vN++] = al; verts[vN++] = ti;
     verts[vN++] = x1; verts[vN++] = y1; verts[vN++] = u1; verts[vN++] = v0; verts[vN++] = r; verts[vN++] = g; verts[vN++] = b; verts[vN++] = al; verts[vN++] = ti;
     verts[vN++] = x2; verts[vN++] = y2; verts[vN++] = u1; verts[vN++] = v1; verts[vN++] = r; verts[vN++] = g; verts[vN++] = b; verts[vN++] = al; verts[vN++] = ti;
@@ -382,7 +382,7 @@ export function taoVeGL(cv2d) {
       quadChuNhat(t.tex, dx, dy, dw, dh, sx / iw, sy / ih, (sx + sw) / iw, (sy + sh) / ih, S.mau);
     },
     fillRect(x, y, w, h) { quadChuNhat(trang, x, y, w, h, 0, 0, 1, 1, mauParse(S.fill)); },
-    clearRect(x, y, w, h) { const a0 = S.alpha; S.alpha = 1; quadChuNhat(trang, x, y, w, h, 0, 0, 1, 1, [0.043, 0.051, 0.055, 1]); S.alpha = a0; },
+    clearRect(x, y, w, h) { const a0 = S.alpha; S.alpha = 1; quadChuNhat(trang, x, y, w, h, 0, 0, 1, 1, [0.15, 0.21, 0.12, 1]); S.alpha = a0; },
     beginPath() { duong = []; },
     moveTo(x, y) { duong.push([nhan(S.m, x, y)]); },
     lineTo(x, y) { if (!duong.length) duong.push([]); duong[duong.length - 1].push(nhan(S.m, x, y)); },
@@ -421,7 +421,7 @@ export function taoVeGL(cv2d) {
     // gọi cuối khung từ main.js
     ketKhung() { flush(); stats.khung++; },
     datCo(w, h) { if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } gl.viewport(0, 0, cv.width, cv.height); },
-    xoa() { gl.clearColor(0.043, 0.051, 0.055, 1); gl.clear(gl.COLOR_BUFFER_BIT); },
+    xoa() { gl.clearColor(0.15, 0.21, 0.12, 1); gl.clear(gl.COLOR_BUFFER_BIT); }, // nen co khi tai o anh
   };
   return ctx;
 }

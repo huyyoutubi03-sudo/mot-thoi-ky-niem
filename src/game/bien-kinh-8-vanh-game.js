@@ -249,7 +249,7 @@ export class BienKinh8Vanh {
     if (!this.inFinite(at[0], at[1])) return null; // ngoài biên = vành 11, không quái
     const capGan = capCapGanThanh(this.nav, at[0], at[1]);
     const lvl = boss ? R.hi : Math.max(1, Math.min(band.lo + ((Math.random() * (band.hi - band.lo + 1)) | 0), capGan - ((Math.random() * 10) | 0)));
-    const m = w.spawnMob(boss, 0, { id: H.mon, lvl, at, src: R.sources[0] });
+    const m = w.spawnMob(boss, 0, { id: H.mon, lvl, at, src: R.sources[0], bk8: true });
     if (m) { m.bk8 = r; m.bk8Habitat = H.global; m.bk8DiaHinh = H.diaHinh; m.home = at;
       const nm = NEW_MON_BY_ID[H.mon];
       if (nm) { // hình biến thể + chiêu/hành vi riêng của loài mới

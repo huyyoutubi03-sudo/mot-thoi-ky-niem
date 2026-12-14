@@ -371,7 +371,7 @@ export class World {
     // tự nhắm mộc nhân / chạy tới tọa độ Trợ Thủ, tắt tự đánh xong vẫn đi tiếp đường cũ. Đổi bãi: main.js loadZone giữ trạng thái của bãi trước
     this.auto = false;
     // cờ của công cụ thử (src/game/devtool.js): bất tử, 1 đòn chết, dừng sinh quái, bấm đất = dịch chuyển, vẽ lưới vật cản + đường đi
-    this.dev = { god: false, oneHit: false, noSpawn: false, tp: false, grid: false };
+    this.dev = { god: !!opt.batTu, oneHit: false, noSpawn: false, tp: false, grid: false }; this.batTu = !!opt.batTu; // test1-test5 bat tu de test toan map
     const look = P.jx.look({ sex: hero.sex, ...looksOf(hero) });
     R.fixPoints(hero);
     this.wk = weaponKind(hero);
@@ -438,7 +438,7 @@ export class World {
     // × hệ số của bãi. Trùm bãi: chỉ số của quái thường đầu tiên của bãi cùng cấp × hệ số trùm, giữ hình / tên / tầm đánh của trùm (client
     // có trùm 300 nghìn – 12 triệu máu kèm 800.000 kinh nghiệm, có trùm y hệt quái thường)
     // chiSo = mã quái lấy chỉ số thay cho quái của bãi (bãi phụ có quái client lỗi số: Vi sơn đảo kinh nghiệm 1 / con)
-    const cb = this.canBang, B = (cb && cb.bai && cb.bai[opt.src || Z.id]) || {}, T = boss && cb && cb.trum && Z.m && Z.m.length ? cb.trum : null;
+    const cb = this.canBang, B = opt.bk8 ? {} : (cb && cb.bai && cb.bai[opt.src || Z.id]) || {}, T = boss && cb && cb.trum && Z.m && Z.m.length ? cb.trum : null; // bk8: khong lay he so bai cu (quai cap thap danh chet cap 200)
     // cấp ngẫu nhiên trong bãi; capQuai (máy chủ tính — cau-hinh.json doKho): bỏ cấp bảng client nhảy xuống (Sa Mạc 2: cấp 100 còn theo công
     // thức bãi 90–100, máu gấp 3)
     const lvl = opt.lvl ?? Math.round(rnd(...(B.capQuai || [Z.lo, Z.hi])));
@@ -451,7 +451,7 @@ export class World {
     const sid = !opt.sat && !opt.btg && B.chiSo && this.P.mobstats.mobs[B.chiSo] ? B.chiSo : T ? (opt.src && this.P.maps.zones.find((z) => z.id === opt.src)?.m?.[0]) || Z.m[0] : id;
     const st = R.mobStats(def, sid, lvl, boss, this.P.reach[id], this.P.mobstats, series);
     const km = (B.mau ?? 1) * (T ? T.mau ?? 1 : 1) * (TA ? TA.mau : 1), kd = (B.satThuong ?? 1) * (T ? T.satThuong ?? 1 : 1) * (TA ? TA.st : 1);
-    st.hpMax = Math.max(1, Math.round(st.hpMax * km)); st.dmg = st.dmg.map((v) => Math.round(v * kd));
+    st.hpMax = Math.max(1, Math.round(st.hpMax * km)); st.dmg = st.dmg.map((v) => Math.round(v * kd)); if (opt.bk8 && !boss) { const tran = 4 + lvl * 2; st.dmg = st.dmg.map((v) => Math.min(v, tran)); }
     // độ khó tăng dần theo bãi (anh 28/10 "map sau quái mạnh và nhiều máu hơn map trước" — máy chủ tính, cau-hinh.json doKho): chính xác / né
     // tránh × hệ số của bãi; từ cấp doKho.tuCap thủ lĩnh / tinh anh máu đặt sẵn theo bãi (1,5 triệu / 800 nghìn ở bãi đầu, bãi sau nhiều hơn)
     st.ar = Math.max(1, Math.round(st.ar * (B.chinhXac ?? 1))); st.def = Math.round(st.def * (B.neTranh ?? 1));
@@ -565,7 +565,8 @@ export class World {
     }
     p.target = null; p.loot = null; p.goal = [gx, gy];
     p.path = this.map.path(p.x, p.y, gx, gy) || this.map.path(p.x, p.y, gx, gy, 150000, 2) || this.map.path(p.x, p.y, gx, gy, 500000, 3);
-    if (!p.path) { p.goal = null; this.skMsg("Không tới được chỗ đó"); }
+    if (p.path && p.path.length) p.path[p.path.length - 1] = [gx, gy]; // dung dung dich bam, khong lech tam o
+    if (!p.path) { p.goal = null; p.manual = false; p.target = null; this.setAct(p, "stand"); this.skMsg("Không tới được chỗ đó"); return; } // bao khong toi thi dung han, khong chay vao bai
     p.manual = true;
   }
   clickMob(m) {
@@ -878,6 +879,8 @@ export class World {
     // qua cổng thì báo (onAnToan — lần đầu vào bản đồ không báo)
     const an = this.map.an(p.x, p.y) || (!!this.tk && (this.tk.xem || this.tkAnToan(p, this.tk.phe))); // Tống Kim: doanh phe mình cũng là khu an toàn (không đánh ra — soát 05/11); lôi đài: người xem / đã bị hạ (loidai.js st.xem) không đánh được
     if (an !== p.an) { const dau = p.an === undefined; p.an = an; if (!dau && this.onAnToan) this.onAnToan(an); }
+    if (this.batTu) { p.hp = p.hpMax; p.mp = p.mpMax; p.st = p.stMax; }
+    else if (an) { p.hp = Math.min(p.hpMax, p.hp + p.hpMax * .08 * dt); p.mp = Math.min(p.mpMax, p.mp + p.mpMax * .12 * dt); } // trong thanh hoi mau/noi
     // dưỡng sức ở thành sau khi trọng thương: đang tự đánh và không đi đâu thì tự ngồi; đầy sinh lực + nội lực thì đứng dậy, báo onRested
     // "Phục hồi sinh lực mỗi nửa giây" của đồ: hồi cả khi đứng / đánh (đứng không tự hồi chỉ là khi không có đồ — anh chốt 23/10)
     if (p.lifeRegen > 0 && p.hp < p.hpMax) p.hp = Math.min(p.hpMax, p.hp + ((p.lifeRegen * 2 * dt * (100 + (p.lifeRegenPct || 0))) / 100) * this.hoiK());
@@ -1563,7 +1566,7 @@ export class World {
   }
   // chết (PK 0): mất 10 ‰ kinh nghiệm cần để lên cấp (tối đa 500.000, được âm như client), 50 ‰ ngân lượng mang theo — máy chủ trừ
   // (may-chu/do.js chet), main.js báo lên qua onDeath
-  deathPenalty() { if (this.onDeath) this.onDeath(); }
+  deathPenalty() { if (!this.batTu && this.onDeath) this.onDeath(); }
   // hồi ngay sinh lực / nội lực (bùa Phong Hỏa Hành quân đơn / Tiểu hoàn đơn / Ngũ Hoa Lộ — may-chu/do.js nhatBua: { hp?, mp? })
   hoiNgay(o) {
     const p = this.player; if (!p || p.hp <= 0 || !o) return;
@@ -1731,7 +1734,7 @@ export class World {
   draw(ctx, cam, vw, vh) {
     const P = this.P, map = this.map;
     // nền: chỉ phần ảnh trong khung nhìn (1 ảnh, hoặc ô ảnh của bản đồ dựng nguyên từ client)
-    ctx.fillStyle = "#0b0d0e"; ctx.fillRect(0, 0, vw, vh);
+    ctx.fillStyle = "#26351f"; ctx.fillRect(0, 0, vw, vh); // nen co khi o anh dang tai, khong den/trang bac
     // đo giật (anh 06/11 Tống Kim — Công cụ thử → Tống Kim "Đo giật", chỉ máy mình): ẩn tạm từng loại hình để biết loại nào làm card đồ họa nặng
     const AN = this.anVe || {};
     if (!AN.nen) map.drawBg(ctx, cam, vw, vh);

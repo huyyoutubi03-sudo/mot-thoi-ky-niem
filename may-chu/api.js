@@ -377,7 +377,7 @@ function nhip(res, tk, b, trang) {
       for (const m of n.nhan) if (m.db && !m.bua) NK.ghi("hiem", tk.ten, h.name, `Nhặt ${m.sl ? `${m.sl} ` : ""}${m.n.trim()}`); // món đặc biệt: Thủy Tinh, mật đồ, đồ chí…
       if (n.nhan.length) ket.tui = tuiCua(h);
     }
-    if (!LD.chan(tk.ten, b.s && b.s.zone, o)) for (let i = 0; i < chet; i++) ket.phat = DO.chet(h); // Lôi Đài: bị hạ trong sân không mất gì (soát 16/11: theo nhân vật ô o — ô khác cùng tài khoản vẫn bị phạt)
+    if (!/^test[1-5]$/.test(tk.ten) && !LD.chan(tk.ten, b.s && b.s.zone, o)) for (let i = 0; i < chet; i++) ket.phat = DO.chet(h); // test1-test5 bat tu: khong mat EXP/tien // Lôi Đài: bị hạ trong sân không mất gì (soát 16/11: theo nhân vật ô o — ô khác cùng tài khoản vẫn bị phạt)
     ghi = true;
     ket.nv = nvCua(h);
   }

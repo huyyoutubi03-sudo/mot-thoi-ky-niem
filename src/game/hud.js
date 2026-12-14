@@ -208,9 +208,9 @@ export class Hud {
       rest();
       el.onmouseenter = () => b.over != null && !(b.check && this.toggles[key]) && frame(b.over);
       el.onmouseleave = rest;
-      el.onmousedown = (e) => { e.preventDefault(); b.down != null && frame(b.down); };
+      el.onpointerdown = (e) => { e.preventDefault(); e.stopPropagation(); }; el.onmousedown = (e) => { e.preventDefault(); e.stopPropagation(); b.down != null && frame(b.down); };
       el.onmouseup = rest;
-      el.onclick = () => { if (b.check) { this.toggles[key] = !this.toggles[key]; rest(); } onClick(this.toggles[key]); };
+      el.onclick = (e) => { e.preventDefault(); e.stopPropagation(); if (b.check) { this.toggles[key] = !this.toggles[key]; rest(); } onClick(this.toggles[key]); }; // bam bieu tuong khong xuyen xuong dat
       el._rest = rest;
     };
     bot.querySelectorAll(".jx-slot[data-slot]").forEach((el) => {
@@ -276,7 +276,7 @@ export class Hud {
     this.mmCv.onclick = (e) => {
       if (!this.mmView) return;
       const r = this.mmCv.getBoundingClientRect(), k = this.mmCv.width / r.width;
-      const px = (e.clientX - r.left) * k + this.mmView.x, py = (e.clientY - r.top) * k + this.mmView.y;
+      const sc = this.mmView.sc || 1, px = (e.clientX - r.left) * k / sc + this.mmView.x, py = (e.clientY - r.top) * k / sc + this.mmView.y;
       const [mox, moy] = this.mmOffset || [0, 0]; cb.onMapClick && cb.onMapClick(px / MM.scale + mox, py / MM.scale + moy);
     };
     // bấm tên bãi: bản đồ lớn / nhỏ như phím Tab (anh 26/10: bỏ menu chọn bãi — đi bãi bằng Xa phu)
@@ -924,7 +924,7 @@ export class Hud {
       set(".jx-katbtn", () => ({ left: R.x - dx - 21 - X0 })); // ổ khóa an toàn: vẫn sát trái bản đồ nhỏ
       return;
     }
-    if (k === "WorldMapBtn") { this._mmButton("SwitchBtn"); this.msg(this.mmBig ? "Bản đồ thế giới Biện Kinh: 11 vùng, 255 bãi — bấm lên bản đồ để chạy tới" : "Đóng bản đồ thế giới"); return; }
+    if (k === "WorldMapBtn") { this.mmWorld = !this.mmWorld; if (this.mmWorld && !this.mmBig) this._mmButton("SwitchBtn"); else if (!this.mmWorld && this.mmBig) this._mmButton("SwitchBtn"); this.msg(this.mmWorld ? "Bản đồ thế giới Biện Kinh: 11 vùng, 255 bãi — bấm lên bản đồ để chạy tới" : "Đóng bản đồ thế giới"); return; }
     const tip = { BtnFlag: "Cắm cờ: bấm lên bản đồ nhỏ để chạy tới chỗ đó", CaveMapBtn: "Bản đồ sơn động — chưa có" }[k];
     if (tip) this.msg(tip);
   }
@@ -937,6 +937,7 @@ export class Hud {
     const MX = (x) => (x - mox) * k, MY = (y) => (y - moy) * k;
     // khung xem: theo nhân vật, hoặc chỗ đã kéo bằng chuột phải (mmFree — giữ trong ảnh)
     const F = this.mmFree, vx = Math.max(0, Math.min(iw - W, F ? F.x : MX(p.x) - W / 2)), vy = Math.max(0, Math.min(ih - H, F ? F.y : MY(p.y) - H / 2));
+    if (this.mmWorld && im) { const sc = Math.min(W / iw, H / ih), dw = iw * sc, dh = ih * sc, dx = (W - dw) / 2, dy = (H - dh) / 2; g.fillStyle = "#10202a"; g.fillRect(0,0,W,H); g.drawImage(im, dx, dy, dw, dh); this.mmView = { x: -dx / sc, y: -dy / sc, sc }; const hx = dx + MX(p.x) * sc, hy = dy + MY(p.y) * sc; g.fillStyle = "#fff"; g.fillRect(hx-2,hy-2,5,5); return; } // ban do the gioi vua khung, khong cat mep
     this.mmView = { x: iw > W ? vx : (iw - W) / 2, y: ih > H ? vy : (ih - H) / 2 };
     if (F) { F.x = this.mmView.x; F.y = this.mmView.y; } // kéo quá mép: dừng ở mép (kéo ngược lại là đi ngay)
     const ox = -this.mmView.x, oy = -this.mmView.y;

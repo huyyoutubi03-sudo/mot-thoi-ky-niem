@@ -392,17 +392,8 @@ export function bakeHabitats(nav) {
     }
     const total = chunks.reduce((a, c) => a + c.size, 0), target = total / k;
     const area = new Float64Array(k), rot = ((r * 37) % 100) / 100 * Math.PI * 2;
-    chunks.sort((a, b) => b.size - a.size);
-    for (const c of chunks) {
-      let best = 0, bs = Infinity;
-      for (let j = 0; j < k; j++) {
-        const want = rot + (j + .5) / k * Math.PI * 2 - Math.PI;
-        let da = Math.abs(c.angle - want); da = Math.min(da, Math.PI * 2 - da);
-        const score = area[j] / target + da * .035;
-        if (score < bs) { bs = score; best = j; }
-      }
-      c.owner = best; area[best] += c.size;
-    }
+    chunks.sort((a, b) => a.angle - b.angle); // bãi là dải liên tục theo góc, không vụn khắp vùng (seam)
+    { let owner = 0; for (const c of chunks) { while (owner < k - 1 && area[owner] >= target) owner++; c.owner = owner; area[owner] += c.size; } }
     // bảo đảm chuẩn thành: chuyển cụm từ bãi lớn sang bãi dưới chuẩn (giữ bãi cho >= chuẩn)
     if (nav.expanded) for (let guard = 0; guard < 400; guard++) {
       let mn = 0, mx = 0;
@@ -733,7 +724,7 @@ export function bakeRings(jmo, opts = {}) {
     ring[i] = r; counts[r]++; if (r) cells[r].push(i);
   }
   const boundary = [];
-  if (!expanded) for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
+  for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
     const i = y * gw + x; if (!walk[i] || ring[i] === 0) continue;
     let mask = 0;
     if (y > 0 && ring[i - gw] !== ring[i]) mask |= 1;
@@ -765,7 +756,7 @@ export function walkable(nav, x, y) {
 // Tran cap quai gan thanh: sat cong cap thap, xa thanh moi leo toi dai vung (test live: cong nam cap 300+).
 export function capCapGanThanh(nav, x, y) {
   const i = cellOf(nav, x, y); if (i < 0 || !nav.dist || nav.dist[i] < 0) return LEVEL_MAX;
-  return Math.min(LEVEL_MAX, 20 + Math.floor(nav.dist[i] / 90));
+  return Math.min(LEVEL_MAX, 12 + Math.floor(nav.dist[i] / 260)); // sat cong cap thap, tang cham
 }
 export function ringAt(nav, x, y) {
   const i = cellOf(nav, x, y);
