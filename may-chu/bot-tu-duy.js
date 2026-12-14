@@ -6,7 +6,7 @@
    Bật: VL_BOT_TU_DUY=1 (mặc định TẮT; kill-switch VL_BOT_TU_DUY=0). Số bot: VL_BOT_SO (mặc định 130).
    Hiện diện qua the-gioi.nhip/chat như người chơi; Tống Kim gốc (tkbot) giữ nguyên của bản gốc. */
 const fs = require("fs"), path = require("path"), crypto = require("crypto");
-const D = require("./du-lieu"), TG = require("./the-gioi");
+const D = require("./du-lieu"), TG = require("./the-gioi"), BK8 = require("./bien-kinh-8-vanh");
 
 const BAT = () => process.env.VL_BOT_TU_DUY === "1";
 const SO = () => Math.max(0, Math.min(208, +process.env.VL_BOT_SO || 130));
@@ -57,7 +57,14 @@ function noi() {
         jmo: full.jmo[z.jmo] || map.jmo[z.jmo], giu: m && m.giu, w: m && m.w, h: m && m.h });
     }
   }
-  return (NOI = { thanh: thanh.sort((a, b) => b.zone - a.zone), bai: bai.sort((a, b) => a.cap - b.cap) });
+  const vanh = [];
+  if (BK8.bat()) { const nav8 = BK8.bake(), bk = thanh.find((t) => t.zone === 37);
+    for (const R of BK8.RINGS) { const cells = nav8.cells[R.ring], neo = [];
+      for (let i = 0; i < 40; i++) { const c = cells[Math.floor(cells.length * (i + .5) / 40)];
+        neo.push([((c % nav8.gw) + .5) * nav8.cw, (((c / nav8.gw) | 0) + .5) * nav8.ch]); }
+      vanh.push({ zone: 37, vanh: R.ring, khoa: "37:v" + R.ring, ten: R.name, lo: R.lo, hi: R.hi, cap: R.lo,
+        neo, banKinh: [620, 620], jmo: bk && bk.jmo, giu: bk && bk.giu, w: bk && bk.w, h: bk && bk.h }); } }
+  return (NOI = { thanh: thanh.sort((a, b) => b.zone - a.zone), bai: bai.sort((a, b) => a.cap - b.cap), vanh });
 }
 const huongDi = (dx, dy) => (Math.round(Math.atan2(-dx, dy * 2) / (Math.PI / 4)) % 8 + 8) % 8;
 
@@ -236,7 +243,9 @@ function diemNeo(bot, dich) {
   const nav = navCua(dich);
   const tho = [a[0] + (bot.rnd() - .5) * 180, a[1] + (bot.rnd() - .5) * 100];
   if (!nav) return tho;
-  return diemDiDuoc(nav, tho[0], tho[1], 18) || diemDiDuoc(nav, a[0], a[1], 40) || diemDiDuoc(nav, 1344, 1344, 60) || tho;
+  const p = diemDiDuoc(nav, tho[0], tho[1], 18) || diemDiDuoc(nav, a[0], a[1], 40);
+  if (dich.vanh) return p && BK8.ringAt(p[0], p[1]) === dich.vanh ? p : a;
+  return p || diemDiDuoc(nav, 1344, 1344, 60) || tho;
 }
 function chonDiemDi(bot) {
   const nav = navCua(bot.dich);
@@ -252,7 +261,7 @@ function chonDiemDi(bot) {
   // Nay thêm: đích phải đi được (snap), đường A* vòng qua tường/nhà, độ dài đường thật vẫn xa.
   // Hành vi tụ điểm kiểu server đông người (học thiết kế, tự viết): một phần bot cùng hướng về
   // một neo NPC chung theo khung 10 phút (chợ/cổng/khu NPC đông dần rồi tan), phần còn lại tản ra.
-  const oBaiDanh = bot.dich.neo.length === 1 && ["luyenCong", "sanBoss"].includes(bot.viec);
+  const oBaiDanh = (bot.dich.neo.length === 1 || bot.dich.vanh) && ["luyenCong", "sanBoss"].includes(bot.viec);
   const mucTieu = oBaiDanh ? 650 + bot.rnd() * 320 : 1050 + bot.rnd() * 450; // bãi: chạy xa đổi cụm quái rồi đánh ngắn; thành: chặng xa như Huy chốt
   const neoTu = bot.dich.neo.length > 1
     ? bot.dich.neo[bam(bot.dich.zone + ":" + Math.floor(Date.now() / 600000)) % bot.dich.neo.length] : null;
@@ -261,6 +270,8 @@ function chonDiemDi(bot) {
     let diem;
     if (neoTu && i % 6 === 0) { // tụ điểm chỉ là điểm hẹn thưa, không kéo cả đám về đứng một chỗ
       diem = [neoTu[0] + (bot.rnd() - .5) * 560, neoTu[1] + (bot.rnd() - .5) * 320];
+    } else if (bot.dich.vanh) {
+      diem = [bot.neo[0] + (bot.rnd() - .5) * 2 * rx, bot.neo[1] + (bot.rnd() - .5) * 2 * ry];
     } else if (bot.dich.neo.length > 1 && i % 3 === 2) { // một phần đích tản khắp phố/bãi trống như người chơi chạy việc
       diem = tamO(nav, nav.cells[Math.floor(bot.rnd() * nav.cells.length)]);
     } else if (bot.dich.neo.length > 1) {
@@ -271,6 +282,7 @@ function chonDiemDi(bot) {
     }
     diem = diemDiDuoc(nav, diem[0], diem[1], 10);
     if (!diem) continue;
+    if (bot.dich.vanh && BK8.ringAt(diem[0], diem[1]) !== bot.dich.vanh) continue;
     const dx = diem[0] - bot.x, dy = (diem[1] - bot.y) * 2, d = Math.hypot(dx, dy);
     if (d < (oBaiDanh ? 420 : 650)) continue;
     const thangHuong = bot.huong ? (dx / d) * bot.huong[0] + (dy / d) * bot.huong[1] : 0;
@@ -292,7 +304,10 @@ function chonDiemDi(bot) {
   }
   if (!duPhong) { // bãi hẹp / đích quanh neo không tới được: lấy ô trống ngẫu nhiên đủ xa
     for (let i = 0; i < 24 && !duPhong && Date.now() <= hanChot; i++) {
-      const [x, y] = tamO(nav, nav.cells[Math.floor(bot.rnd() * nav.cells.length)]);
+      let x, y;
+      if (bot.dich.vanh) { const cells = BK8.bake().cells[bot.dich.vanh], c = cells[Math.floor(bot.rnd() * cells.length)];
+        x = ((c % nav.gw) + .5) * nav.cw; y = (((c / nav.gw) | 0) + .5) * nav.ch; }
+      else [x, y] = tamO(nav, nav.cells[Math.floor(bot.rnd() * nav.cells.length)]);
       const d = Math.hypot(x - bot.x, (y - bot.y) * 2);
       if (d < (oBaiDanh ? 450 : 600) || d > 1500) continue;
       const duong = timDuong(nav, bot.x, bot.y, x, y);
@@ -423,13 +438,16 @@ function tickBot(bot, nho, gio, now = Date.now()) {
     if (moi !== bot.viec) { bot.viec = moi; nhoSuKien(nho, bot.h.name, moi, bot.hoSo.arch); }
     if (cuViec === "nghiNgoi" && moi !== "nghiNgoi") bot.nghiSau = now + (12 + bot.rnd() * 13) * 60000;
     bot.doiViecLuc = now + (bot.viec === "nghiNgoi" ? 35 + bot.rnd() * 35 : (3 + bot.rnd() * 5) * 60) * 1000;
-    const { thanh, bai } = noi(), cu = bot.dich;
+    const { thanh, bai, vanh } = noi(), cu = bot.dich;
     if (["veThanh", "nghiNgoi", "diCho", "xaGiao"].includes(bot.viec)) bot.dich = thanh[Math.floor(bot.rnd() * thanh.length)];
     else if (bot.viec === "khamPha") bot.dich = bai[Math.floor(bot.rnd() * bai.length)] || thanh[0];
     else {
       // bãi quen + trần mật độ (học đời sống bot server đông người, tự viết): giữ bãi quen còn
       // hợp cấp, né bãi đã đông >=6 bot, dải cấp ưu tiên [cấp-10, cấp+5]
-      const demZone = (z) => bots.reduce((n, b) => n + (b !== bot && b.zone === z ? 1 : 0), 0);
+      const demZone = (z) => bots.reduce((n, b) => n + (b !== bot && ((b.dich && b.dich.khoa) || b.zone) === z ? 1 : 0), 0);
+      const hopVanh = (vanh || []).filter((v) => bot.cap >= v.lo - 5 && bot.cap <= v.hi + 5 && demZone(v.khoa) < 16);
+      if (hopVanh.length && bot.rnd() < .5) { bot.dich = hopVanh[Math.floor(bot.rnd() * hopVanh.length)]; bot.hoSo.baiQuen = bot.dich.khoa; }
+      else {
       let hop = bai.filter((b) => b.cap >= bot.cap - 10 && b.cap <= bot.cap + 5);
       if (!hop.length) hop = bai.filter((b) => Math.abs(b.cap - bot.cap) <= 15);
       const quen = hop.find((b) => b.zone === bot.hoSo.baiQuen);
@@ -437,9 +455,11 @@ function tickBot(bot, nho, gio, now = Date.now()) {
       bot.dich = (quen && demZone(quen.zone) < 9 && bot.rnd() < .7) ? quen
         : (thoang.length ? thoang : hop)[Math.floor(bot.rnd() * (thoang.length ? thoang : hop).length)] || bai[bai.length - 1] || thanh[0];
       if (bot.viec === "luyenCong" && (!quen || bot.dich !== quen)) bot.hoSo.baiQuen = bot.dich.zone;
+      }
     }
-    doiZone = !cu || cu.zone !== bot.dich.zone;
+    doiZone = !cu || (cu.khoa || cu.zone) !== (bot.dich.khoa || bot.dich.zone);
     if (doiZone) {
+      if (cu && cu.zone === bot.dich.zone && TG.roi) TG.roi(bot.tk.ten); // đổi vành cùng zone: xóa mốc cũ, không vệt bay xuyên map
       bot.zone = bot.dich.zone; bot.neo = diemNeo(bot, bot.dich);
       [bot.x, bot.y] = bot.neo; bot.diemDi = null; bot.duong = null; bot.huong = null; bot.ngua = false; bot._mocCuoi = null; bot.tocHien = bot.toc * .55; bot.dungDen = 0; bot.danhDen = 0; bot.ngoiDen = 0;
     }

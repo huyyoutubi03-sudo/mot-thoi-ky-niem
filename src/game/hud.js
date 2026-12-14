@@ -931,7 +931,7 @@ export class Hud {
   drawMinimap(s) {
     if (!this.el || !this.mmMap) return;
     const MM = this.M.minimap, cv = this.mmCv, g = cv.getContext("2d"), k = MM.scale, p = s.player;
-    const W = cv.width, H = cv.height, im = this.mmImg, iw = im ? im.width : 0, ih = im ? im.height : 0;
+    const W = cv.width, H = cv.height, im = s.bk8Canvas || this.mmImg, iw = im ? im.width : 0, ih = im ? im.height : 0;
     // khung xem: theo nhân vật, hoặc chỗ đã kéo bằng chuột phải (mmFree — giữ trong ảnh)
     const F = this.mmFree, vx = Math.max(0, Math.min(iw - W, F ? F.x : p.x * k - W / 2)), vy = Math.max(0, Math.min(ih - H, F ? F.y : p.y * k - H / 2));
     this.mmView = { x: iw > W ? vx : (iw - W) / 2, y: ih > H ? vy : (ih - H) / 2 };

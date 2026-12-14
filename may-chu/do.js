@@ -62,6 +62,7 @@ const NG = require("./nguon-mon"); // nguồn gốc món: mã riêng + nơi sinh
 const CHR = doc("assets/data/char.json"), MS = doc("assets/data/mobstats.json"), CFG = require("./cau-hinh-qt").apDung(doc("cau-hinh.json")); // + phần quản trị sửa ở F10 → Cấu hình (du-lieu/cau-hinh-qt.json — anh 11/11)
 const THUOC = doc("assets/data/thuoc.json"), TC = CFG.thuoc || { chongToiDa: 60, muaToiDa: 60, banLai: 0.5 };
 const TD = CFG.trenDat || { giay: 133, toiDa: 100 };
+const BK8 = require("./bien-kinh-8-vanh"); // Biện Kinh 8 vành staging (cờ VL_BIEN_KINH_8_VANH=1)
 const MAPS = doc("assets/web/map/map.json"), FULL = (() => { try { return doc("assets/web/map/full/index.json"); } catch { return null; } })();
 
 const BY = new Map(PACK.items.map((x) => [x.k, x]));
@@ -360,7 +361,7 @@ const TS = (() => { try { return doc("assets/data/thong-soai.json"); } catch { r
 // game). GIỐNG src/game/world.js kill
 const QD = { tinhAnhMoi: 50, thuLinhMoi: 250, tinhAnhRoiDo: 0.1, ...(CFG.quaiDacBiet || {}) };
 const RDB = (() => { try { return doc("assets/data/roi-dac-biet.json").bai; } catch { return {}; } })();
-const taBai = (Z) => (Z && RDB[Z.id] && RDB[Z.id].ta) || null;
+const taBai = (Z) => (Z && RDB[Z._src || Z.id] && RDB[Z._src || Z.id].ta) || null;
 // đồ đặc biệt (anh 28/10 lần 7 — cau-hinh.json roiDacBiet): bảng client (quái thường, thủ lĩnh, tinh anh, Boss Sát thủ) bỏ các món trong
 // boKhoiBangClient (biKip = mọi sách võ công 90 — Lệnh bài Phong Lăng Độ không rơi từ quái; bảo thạch, thủy tinh, các loại lộ, Võ Lâm Mật Tịch,
 // Tẩy Tủy Kinh, bí kíp chỉ rơi theo bảng mỗi con của thủ lĩnh / Boss Sát thủ — roiMoiCon)
@@ -951,8 +952,9 @@ function tienQuai(L) {
 // của dải 10 cấp ngay dưới × 1,02. null: bãi không có quái
 const KN_BAI = new Map();
 function knBai(Z) {
-  if (KN_BAI.has(Z.id)) return KN_BAI.get(Z.id);
-  const B = cbBai(Z), cs = B.chiSo && MS.mobs[B.chiSo] ? B.chiSo : null, dem = new Map();
+  const khoa = Z._bk8 ? `bk8:${Z._bk8.ring}` : Z.id; // vành Biện Kinh: cache riêng từng vành, không dính mức vành đầu
+  if (KN_BAI.has(khoa)) return KN_BAI.get(khoa);
+  const B = cbBai(Z._src ? ZONES.get(Z._src) : Z), cs = B.chiSo && MS.mobs[B.chiSo] ? B.chiSo : null, dem = new Map();
   for (const id of Z.m || []) { const M = MS.mobs[cs || id]; if (M) { const i = (M.s[M.series] || M.s[0]).exp; dem.set(i, (dem.get(i) || 0) + 1); } }
   let v = null;
   if (dem.size) {
@@ -961,7 +963,7 @@ function knBai(Z) {
     for (let L = a; L <= b; L++) { const k = a === b ? 1 : L === a || L === b ? 0.5 : 1; t += k * (atL(i, L) || 0); w += k; }
     v = t / w;
   }
-  KN_BAI.set(Z.id, v);
+  KN_BAI.set(khoa, v);
   return v;
 }
 // 1 con quái mã id cấp L (trùm: boss, tinh anh: ta, hệ se) ở bãi Z chết: cộng kinh nghiệm vào h (+ lên cấp); trả { e, len, g (tiền rơi),
@@ -973,7 +975,7 @@ function knBai(Z) {
 function motCon(h, Z, id, L, boss, se, luck, kx = 1, ta = false, chia = null, sat = false, hs = 1, hk = hs) { // kx: hệ số kinh nghiệm của trạng thái (Tiên Thảo Lộ × 2)
   const M = MS.mobs[id], TA = ta ? taBai(Z) : null;
   // cân bằng theo bãi (canBang): trùm tính như quái thường đầu tiên của bãi cùng cấp × hệ số trùm — GIỐNG src/game/world.js spawnMob
-  const CB = cbBai(Z), TR = boss && CAN_BANG.trum && Z && Z.m && Z.m.length ? CAN_BANG.trum : null;
+  const CB = cbBai(Z && Z._src ? ZONES.get(Z._src) : Z), TR = boss && CAN_BANG.trum && Z && Z.m && Z.m.length ? CAN_BANG.trum : null;
   const M2 = (!sat && CB.chiSo && MS.mobs[CB.chiSo]) || (TR && MS.mobs[Z.m[0]]) || M; // chiSo: bãi lấy chỉ số quái khác (quái client lỗi số)
   // Phong Lăng Độ bờ Bắc: kinh nghiệm theo quái bờ Nam cùng cấp × bacKinhNghiem (anh 28/10: "exp thêm 20 % thôi" — quái bờ Bắc là mẫu Thủy
   // tặc, bảng client nhiều kinh nghiệm hơn quái bờ Nam 20 % nên trước đây thành +44 %)
@@ -995,7 +997,7 @@ function motCon(h, Z, id, L, boss, se, luck, kx = 1, ta = false, chia = null, sa
     roiDacBiet(TA.luot, TA.bang, its);
   } else {
     const it = taoDo(L, boss, luck); if (it) its.push(it);
-    const q = Z && RDB[Z.id] && RDB[Z.id].q[id]; // quái thường / thủ lĩnh: Treasure lượt của con đó (đồ chí, mật đồ …) — đã bỏ món của roiDacBiet
+    const q = Z && RDB[Z._src || Z.id] && RDB[Z._src || Z.id].q[id]; // quái thường / thủ lĩnh: Treasure lượt của con đó (đồ chí, mật đồ …) — đã bỏ món của roiDacBiet
     if (q) roiDacBiet(q[0], q[1], its);
     if (boss) roiMoiCon(RDC.thuLinh, its); // thủ lĩnh: bảo thạch, thủy tinh, các loại lộ, bí kíp (anh 28/10 lần 7 — tỉ lệ mỗi con)
   }
@@ -1101,17 +1103,22 @@ function gietQuai(h, ds, ctx) {
     if (!Array.isArray(r)) continue;
     // r[3]: 0 quái thường, 1 thủ lĩnh (trùm bãi), 2 tinh anh, 3 Boss Sát thủ (nhiệm vụ Nhiếp Thí Trần — may-chu/sat-thu.js), 4 quái Vượt Ải
     // (may-chu/vuot-ai.js — đúng nhóm của đám đang đánh)
-    const Z = ZONES.get(r[0] | 0), id = r[1] | 0, L = clamp(r[2] | 0, 1, MS.maxLevel), boss = (r[3] | 0) === 1, ta = (r[3] | 0) === 2, sat = (r[3] | 0) === 3, M = MS.mobs[id];
+    let Z = ZONES.get(r[0] | 0); const id = r[1] | 0, L = clamp(r[2] | 0, 1, MS.maxLevel), boss = (r[3] | 0) === 1, ta = (r[3] | 0) === 2, sat = (r[3] | 0) === 3, M = MS.mobs[id];
     const va = (r[3] | 0) === 4, se = clamp(r[4] | 0, 0, 4);
     if (!M) { kq.bo++; continue; }
     const thuyen = !!Z && Z.kind === "thuyền"; // thuyền Phong Lăng Độ: 30 Thủy tặc + đầu lĩnh theo giờ (phong-lang-do.js nhanGiet), không tinh anh
     if (va && !ctx.admin && B.n < 1) { kq.bo++; continue; }
-    if (!ctx.admin && !va && !ctx.chung) {
+    // Biện Kinh 8 vành: zone 37 thành+bãi lai — kiểm theo vành tại tọa độ chết, cân bằng/rơi đồ theo bãi nguồn
+    const bk8 = Z && Z.id === 37 && !sat && !va && !ctx.chung ? BK8.kiemGiet(h, id, L, boss, ta, r[5], r[6], ZONES) : null;
+    if (Z && Z.id === 37 && BK8.bat() && !sat && !va && !ctx.chung && !bk8 && !ctx.admin) { kq.bo++; continue; }
+    if (bk8) Z = { ...(bk8.src || Z), id: 37, n: "Biện Kinh", kind: "chính", lo: bk8.R.lo, hi: bk8.R.hi, m: bk8.R.mons, boss: bk8.R.boss, _src: bk8.src ? bk8.src.id : 37, _bk8: bk8.R };
+    if (!ctx.admin && !va && !ctx.chung && !bk8) {
       const ok = Z && (sat || (boss ? Z.boss === id : (Z.m || []).includes(id))) && L >= Z.lo && L <= Z.hi && h.lvl >= capVao(Z) && B.n >= 1
         && (thuyen ? !ta && !sat : (!boss || B.sinceBoss >= BOSS_GAP) && (!ta || (taBai(Z) && (B.sinceTA ?? TA_GAP) >= TA_GAP)))
         && PLD().nhanGiet(h, Z, boss);
       if (!ok) { kq.bo++; continue; }
     }
+    if (bk8 && !ctx.admin && (B.n < 1 || (boss && B.sinceBoss < BOSS_GAP) || (ta && (B.sinceTA ?? TA_GAP) < TA_GAP))) { kq.bo++; continue; }
     // Boss Sát thủ: chỉ boss của nhiệm vụ đang nhận (cả tài khoản quản trị — thưởng theo nhiệm vụ); nhận là xong nhiệm vụ
     const ST = sat ? SAT().nhanGiet(h, Z, id, L, se, !!ctx.chung) : null; // ctx.chung: boss chung bản quái chung — hệ boss bốc lúc sinh, không theo nhiệm vụ
     if (sat && !ST) { kq.bo++; continue; }
@@ -1130,7 +1137,8 @@ function gietQuai(h, ds, ctx) {
     const g = khongRoi ? 0 : g0;
     if (khongRoi) its.length = 0;
     kq.kn += e; kq.len += len; kq.n++;
-    if (!va && !sat && !thuyen && !ptGiet && !ctx.ph) kq.nBh++; // bang hội đợt 2: quái tính cống hiến (bỏ quái ải, boss sát thủ, thuyền PLĐ, quái phân thân, quân Phong Hỏa — có nguồn riêng)
+    if (!va && !sat && !thuyen && !ptGiet && !ctx.ph) kq.nBh++;
+    if (bk8) { const q = BK8.ghiGiet(h, bk8.R, boss); if (q) { if (q.xp) { kq.kn += q.xp; kq.len += lenCap(h); } if (q.tin) (kq.tin = kq.tin || []).push(...q.tin); } } // bang hội đợt 2: quái tính cống hiến (bỏ quái ải, boss sát thủ, thuyền PLĐ, quái phân thân, quân Phong Hỏa — có nguồn riêng)
     // anh 16/11 — Báo Đáp Ân Sư: Sợi chỉ màu rơi từ quái bãi luyện công cấp ≥ chiCap (tỉ lệ + trần ngày — bao-dap-an-su.js roiChi); người đánh phụ bản chung / phân thân / ủy thác không
     if (!va && !sat && !thuyen && !ptGiet && !ctx.ph && !khongRoi) { try { const ch = BD().roiChi(h, Z); if (ch) its.push(ch); } catch (e) { console.error("Báo Đáp Ân Sư — chỉ màu:", e.message); } }
     // anh 18/11 — nhiệm vụ ngày lễ (nguon-su-kien.js demGiet): quái mình tự hạ ở bãi luyện công — như Sợi chỉ màu
@@ -2423,4 +2431,4 @@ function taoQua(h, q) {
 
 // NOI: phần dùng chung cho may-chu/da-tau.js (Dã Tẩu)
 const NOI = { oTrong: oTrongTui, laTB, campPhai: (fac) => (fac == null ? 0 : PHAI_CAMP.get(+fac) || 0), CFG, BY, ZONES, FARM, THANH, BAI_NAY, capVao, need, MAX_LEVEL, lenCap, loi, ngayVN, tien, themChong, coMon, mayMan, vaoTui, mang: MANG, soThuoc, laThuoc, xepChong, donChong, TIEN_MAX, ROWS, CHIA_XA, KBH_VV, KBH_TAM, CAU_KBH, KHONG_KHOA, CAU_TK, MAPS, FULL }; // chợ trời (may-chu/cho-troi.js): thuốc mang tối đa, gộp chồng, tiền tối đa; ROWS: sạp Hệ thống của Dã Tẩu dựng món; MAPS / FULL: bảng bản đồ đã nạp (region, scale — may-chu/npc-gan.js đổi tọa độ NPC, anh 13/11)
-module.exports = { muaLaiGui, MUA_LAI, NOI, mobStats: MS, quaiCap: (lv) => (QUAI_CAP ? QUAI_CAP(lv) : null), knBai, baiNay, chuan, hamChieu, laLuyen, sachPhai, luyenDon, luyenCua, diemDaDung, dangNhapDem, thuongDN, dnCho, mauSat, gietQuai, roiMon, luyenKn, nhanChia, nhat, datBai, datChung, doiDo, banMon, coMon, tien, chet, lam, uong, hao, uyThacVe, uyThacDo, buffDem, buffCon, laHoan, CHIEU_SACH, thuUyThac, ghiDev, tenMon, giaBan, SLOT_OF, timMon, taoQua, monTin, tenBai, MAX_LEVEL, RXC, monRuongXanh, choRuongXanh, nhanRuongCho, BUA_MON, LUAT: { muaLai: { phut: MUA_LAI.phut, heSo: MUA_LAI.heSo }, sua: SUA, haoMon: +DB.haoMon || 0, vuKhi: VK, uyThac: { gioNgay: UT.gioNgay, tiLe: UT.tiLe, vangGiay: UT.vangGiay }, get dangNhap() { return { xu: DN.xu, phiTiep: DN.phiTiep }; }, ruongChuy: ((CFG.daTau || {}).ruong || {}).chuy ?? 6, ruongXanh: { soDong: RXC.soDong, oTrong: RXC.oTrong }, ruong: { moRong: RG.moRong }, tienTrang: { luongMotXu: TT.luongMotXu, luongBanXu: TT.luongBanXu, banXuNgay: TT.banXuNgay }, doiPhai: { cap: +((CFG.doiPhai || {}).cap) || 120, ngay: +((CFG.doiPhai || {}).ngay) || 7 }, kyNangPhai: CFG.kyNangPhai || null, choTroi: ((C) => { const t = C.thue ?? 20, b = Number.isFinite(+C.thueBan) ? +C.thueBan : t / 2; return { thue: t, thueBan: b, thueMua: Number.isFinite(+C.thueMua) ? +C.thueMua : t - b, cap: C.cap ?? 10 }; })(CFG.choTroi || {}), get thuongCap() { return ((CFG.thuongCap || {}).moc || []).map((m) => m.cap).filter((c) => c > 0).sort((a, b) => a - b); }, tanThu: CFG.tanThu || null, tangIchDoi: CFG.tangIchDoi || null, quaiChung: CFG.quaiChung ? { bai: (CFG.quaiChung.bai || []).map(Number), thuong: QC_THUONG, manh: CFG.quaiChung.manh || null } : null, satThu: { mau: (CFG.satThu && CFG.satThu.mau) || {}, dat: SAT_DAT }, chong: TC.chongToiDa, mua: TC.muaToiDa, mang: TC.mangToiDa || 60, banLai: TC.banLai, giaBan: CFG.giaBan, thieuCap: VB.thieuCap | 0, noiCong: +((CFG.noiCong || {}).phanTram) || 0, quaiVoCong: { ...(CFG.quaiVoCong || {}), bat: process.env.VL_QUAI_VO_CONG === "1" || !!(CFG.quaiVoCong || {}).bat }, voCong: (CFG.voCong && CFG.voCong.moPhai) || ["shaolin", "emei"], canBang: { trum: CAN_BANG.trum || null, soQuai: CAN_BANG.soQuai || null, tinhAnhMoi: QD.tinhAnhMoi, thuLinhMoi: QD.thuLinhMoi, ta: Object.fromEntries(Object.entries(RDB).map(([z, b]) => [z, { ten: b.ta.ten, mau: b.ta.mau, st: b.ta.st, ar: b.ta.ar, def: b.ta.def }])), bai: Object.fromEntries(Object.entries(CAN_BANG.bai || {}).map(([z, b]) => [z, { mau: b.mau, satThuong: b.satThuong, ...(b.chiSo ? { chiSo: b.chiSo } : {}), ...(b.soQuai ? { soQuai: b.soQuai } : {}), ...Object.fromEntries(["chinhXac", "neTranh", "capQuai", "mauThuLinh", "mauTinhAnh"].filter((k) => b[k] != null).map((k) => [k, b[k]])) }])) } } };
+module.exports = { muaLaiGui, MUA_LAI, NOI, mobStats: MS, quaiCap: (lv) => (QUAI_CAP ? QUAI_CAP(lv) : null), knBai, baiNay, chuan, hamChieu, laLuyen, sachPhai, luyenDon, luyenCua, diemDaDung, dangNhapDem, thuongDN, dnCho, mauSat, gietQuai, roiMon, luyenKn, nhanChia, nhat, datBai, datChung, doiDo, banMon, coMon, tien, chet, lam, uong, hao, uyThacVe, uyThacDo, buffDem, buffCon, laHoan, CHIEU_SACH, thuUyThac, ghiDev, tenMon, giaBan, SLOT_OF, timMon, taoQua, monTin, tenBai, MAX_LEVEL, RXC, monRuongXanh, choRuongXanh, nhanRuongCho, BUA_MON, LUAT: { bk8: BK8.bat() ? 1 : 0, muaLai: { phut: MUA_LAI.phut, heSo: MUA_LAI.heSo }, sua: SUA, haoMon: +DB.haoMon || 0, vuKhi: VK, uyThac: { gioNgay: UT.gioNgay, tiLe: UT.tiLe, vangGiay: UT.vangGiay }, get dangNhap() { return { xu: DN.xu, phiTiep: DN.phiTiep }; }, ruongChuy: ((CFG.daTau || {}).ruong || {}).chuy ?? 6, ruongXanh: { soDong: RXC.soDong, oTrong: RXC.oTrong }, ruong: { moRong: RG.moRong }, tienTrang: { luongMotXu: TT.luongMotXu, luongBanXu: TT.luongBanXu, banXuNgay: TT.banXuNgay }, doiPhai: { cap: +((CFG.doiPhai || {}).cap) || 120, ngay: +((CFG.doiPhai || {}).ngay) || 7 }, kyNangPhai: CFG.kyNangPhai || null, choTroi: ((C) => { const t = C.thue ?? 20, b = Number.isFinite(+C.thueBan) ? +C.thueBan : t / 2; return { thue: t, thueBan: b, thueMua: Number.isFinite(+C.thueMua) ? +C.thueMua : t - b, cap: C.cap ?? 10 }; })(CFG.choTroi || {}), get thuongCap() { return ((CFG.thuongCap || {}).moc || []).map((m) => m.cap).filter((c) => c > 0).sort((a, b) => a - b); }, tanThu: CFG.tanThu || null, tangIchDoi: CFG.tangIchDoi || null, quaiChung: CFG.quaiChung ? { bai: (CFG.quaiChung.bai || []).map(Number), thuong: QC_THUONG, manh: CFG.quaiChung.manh || null } : null, satThu: { mau: (CFG.satThu && CFG.satThu.mau) || {}, dat: SAT_DAT }, chong: TC.chongToiDa, mua: TC.muaToiDa, mang: TC.mangToiDa || 60, banLai: TC.banLai, giaBan: CFG.giaBan, thieuCap: VB.thieuCap | 0, noiCong: +((CFG.noiCong || {}).phanTram) || 0, quaiVoCong: { ...(CFG.quaiVoCong || {}), bat: process.env.VL_QUAI_VO_CONG === "1" || !!(CFG.quaiVoCong || {}).bat }, voCong: (CFG.voCong && CFG.voCong.moPhai) || ["shaolin", "emei"], canBang: { trum: CAN_BANG.trum || null, soQuai: CAN_BANG.soQuai || null, tinhAnhMoi: QD.tinhAnhMoi, thuLinhMoi: QD.thuLinhMoi, ta: Object.fromEntries(Object.entries(RDB).map(([z, b]) => [z, { ten: b.ta.ten, mau: b.ta.mau, st: b.ta.st, ar: b.ta.ar, def: b.ta.def }])), bai: Object.fromEntries(Object.entries(CAN_BANG.bai || {}).map(([z, b]) => [z, { mau: b.mau, satThuong: b.satThuong, ...(b.chiSo ? { chiSo: b.chiSo } : {}), ...(b.soQuai ? { soQuai: b.soQuai } : {}), ...Object.fromEntries(["chinhXac", "neTranh", "capQuai", "mauThuLinh", "mauTinhAnh"].filter((k) => b[k] != null).map((k) => [k, b[k]])) }])) } } };

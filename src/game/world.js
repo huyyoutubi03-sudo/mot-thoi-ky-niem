@@ -418,8 +418,8 @@ export class World {
     // mục 2, đúng bờ của bãi), chọn điểm quanh người chơi (DIEM_R), quái ở quá xa thì bỏ để sinh lại gần. suKien (thuyền Phong Lăng Độ): không
     // tự sinh / sinh lại, không thủ lĩnh / tinh anh — main.js sinh theo giờ của thuyền
     this.diem = opt.diem && opt.diem.length ? opt.diem : null;
-    this.suKien = !!opt.suKien;
-    if (zone.m && zone.m.length && !this.suKien) for (let i = 0; i < this.cap; i++) this.spawnMob(false, 200);
+    this.suKien = !!opt.suKien; this.bk8 = !!opt.bk8; this.bk8Mgr = null; // Biện Kinh 8 vành: quái do manager sinh theo vành
+    if (zone.m && zone.m.length && !this.suKien && !this.bk8) for (let i = 0; i < this.cap; i++) this.spawnMob(false, 200);
   }
 
   // ---------- quái ----------
@@ -438,7 +438,7 @@ export class World {
     // × hệ số của bãi. Trùm bãi: chỉ số của quái thường đầu tiên của bãi cùng cấp × hệ số trùm, giữ hình / tên / tầm đánh của trùm (client
     // có trùm 300 nghìn – 12 triệu máu kèm 800.000 kinh nghiệm, có trùm y hệt quái thường)
     // chiSo = mã quái lấy chỉ số thay cho quái của bãi (bãi phụ có quái client lỗi số: Vi sơn đảo kinh nghiệm 1 / con)
-    const cb = this.canBang, B = (cb && cb.bai && cb.bai[Z.id]) || {}, T = boss && cb && cb.trum && Z.m && Z.m.length ? cb.trum : null;
+    const cb = this.canBang, B = (cb && cb.bai && cb.bai[opt.src || Z.id]) || {}, T = boss && cb && cb.trum && Z.m && Z.m.length ? cb.trum : null;
     // cấp ngẫu nhiên trong bãi; capQuai (máy chủ tính — cau-hinh.json doKho): bỏ cấp bảng client nhảy xuống (Sa Mạc 2: cấp 100 còn theo công
     // thức bãi 90–100, máu gấp 3)
     const lvl = opt.lvl ?? Math.round(rnd(...(B.capQuai || [Z.lo, Z.hi])));
@@ -448,7 +448,7 @@ export class World {
     const TA = opt.ta && !boss && cb && cb.ta ? cb.ta[Z.id] : null;
     // Boss Sát thủ (opt.sat) dùng chỉ số của chính nó — không lấy chiSo của bãi (anh 28/10: 8 boss ở Vi sơn đảo / Mạc Bắc yếu như quái thường)
     // boss thế giới (opt.btg — bosstg.js) cũng vậy: chỉ số mẫu Boss Hoàng Kim cấp 95
-    const sid = !opt.sat && !opt.btg && B.chiSo && this.P.mobstats.mobs[B.chiSo] ? B.chiSo : T ? Z.m[0] : id;
+    const sid = !opt.sat && !opt.btg && B.chiSo && this.P.mobstats.mobs[B.chiSo] ? B.chiSo : T ? (opt.src && this.P.maps.zones.find((z) => z.id === opt.src)?.m?.[0]) || Z.m[0] : id;
     const st = R.mobStats(def, sid, lvl, boss, this.P.reach[id], this.P.mobstats, series);
     const km = (B.mau ?? 1) * (T ? T.mau ?? 1 : 1) * (TA ? TA.mau : 1), kd = (B.satThuong ?? 1) * (T ? T.satThuong ?? 1 : 1) * (TA ? TA.st : 1);
     st.hpMax = Math.max(1, Math.round(st.hpMax * km)); st.dmg = st.dmg.map((v) => Math.round(v * kd));
@@ -795,7 +795,7 @@ export class World {
   // ---------- cập nhật ----------
   update(dt) {
     _nhipGio(this.P, performance.now()); // bẫy bản nhái (đầu file): tên miền nhà -> thôi ngay
-    this.time += dt;
+    this.time += dt; if (this.bk8Mgr) this.bk8Mgr.tick(dt);
     this.updateHero(dt);
     this.demHao();
     for (const m of this.mobs) this.updateMob(m, dt);
@@ -807,7 +807,7 @@ export class World {
     if (this.diem && !this.suKien && (this._xaT = (this._xaT || 0) + dt) > 2) { this._xaT = 0; this.boQuaiXa(); }
     if (this.respawnT == null) this.respawnT = 0;
     const alive = this.mobs.filter((m) => m.alive && !m.boss).length;
-    if (alive < this.cap && !this.dev.noSpawn && !this.suKien && this.zone.m && this.zone.m.length) { this.respawnT -= dt; if (this.respawnT <= 0) { this.spawnMob(false); this.respawnT = rnd(...RESPAWN) / Math.max(1, this.cap - alive); } }
+    if (alive < this.cap && !this.dev.noSpawn && !this.suKien && !this.bk8 && this.zone.m && this.zone.m.length) { this.respawnT -= dt; if (this.respawnT <= 0) { this.spawnMob(false); this.respawnT = rnd(...RESPAWN) / Math.max(1, this.cap - alive); } }
     for (const n of this.npcs) n.t += dt;
     for (const e of this.others.values()) this.updateOther(e, dt);
     for (const e of this.ptKhac.values()) this.updateOther(e, dt);
@@ -907,7 +907,7 @@ export class World {
     // tamDung (main.js loadZone — anh 31/10 khuya "về thành nó chạy thẳng ra mộc nhân Ba Lăng"): vào thành lúc tự đánh đang bật thì tạm
     // dừng như thế tới khi bấm bật lại (đánh mộc nhân) hoặc ra bãi. Boss thế giới ở thôn / thành (anh 02/11 — ngoài cổng Ba Lăng / Biện Kinh):
     // đang tạm dừng mà boss còn sống đứng gần (bossGan) thì vẫn tự đánh, chỉ nhắm boss (nearestMob)
-    const tu = this.auto && !this.holdMove && (!this.tamDung || !!this.bossGan(false) || !!this.nhimGan(false));
+    const tu = this.auto && !this.holdMove && (!this.tamDung || !!this.bossGan(false) || !!this.nhimGan(false) || (this.bk8Mgr && this.bk8Mgr.ring(p.x, p.y) >= 1));
     if (this.P.vc && tu && p.atkT <= 0 && this.autoBuff()) return; // Trợ Thủ: tự dùng bùa / bật vòng sáng / bùa hại trước
     // đang đi tới NPC: đủ gần (70 logic) hoặc đã tới ô đi được gần NPC nhất thì đứng lại, quay mặt, mở hội thoại
     if (p.talkTo) {
@@ -1083,7 +1083,7 @@ export class World {
       }
       return b;
     }
-    if (this.tamDung) return this.bossGan() || this.nhimGan(); // tự đánh tạm dừng ở thôn / thành: chỉ boss thế giới / nhím đứng gần (không mộc nhân)
+    if (this.tamDung) { if (this.bk8Mgr && this.bk8Mgr.ring(p.x, p.y) >= 1) { let b = null, bd = 900; for (const m of this.mobs) { if (!m.alive || !m.bk8) continue; const d = ldist(p.x, p.y, m.x, m.y); if (d < bd) { bd = d; b = m; } } if (b) return b; } return this.bossGan() || this.nhimGan(); } // tự đánh tạm dừng ở thôn / thành: chỉ boss thế giới / nhím đứng gần (không mộc nhân)
     // tổ đội: đánh cùng mục tiêu -> quái chung / Vượt Ải: đúng con đội trưởng đang đánh; bãi quái riêng: quanh chỗ đội trưởng đang đánh, gần chỗ
     // đó nhất trước; theo sau -> quanh người đang theo
     const dung = this.mucDoi(); if (dung) return dung;
@@ -1714,6 +1714,7 @@ export class World {
     const AN = this.anVe || {};
     if (!AN.nen) map.drawBg(ctx, cam, vw, vh);
     ctx.save(); ctx.translate(-Math.round(cam.x), -Math.round(cam.y));
+    if (this.bk8Mgr) this.bk8Mgr.drawGround(ctx, cam, vw, vh);
     if (this.dev.grid) this.drawGrid(ctx, cam, vw, vh);
     // vòng chọn mục tiêu
     const tg = this.player.target;
@@ -1771,6 +1772,7 @@ export class World {
     if (fxSau && fxSau.length) this.P.jx.veFxSau(ctx, fxSau); // fx vũ khí/ngựa gom một lượt lighter
     if (vc && !AN.fx) this.vcDraw(ctx); // đạn võ công đang bay + hình vận công / trúng / tan
     if (!this.hero.auto || this.hero.auto.hien.tenVat) for (const d of drops) if (d.top != null) this.label(ctx, d.x, d.top - 4, d.name, d.color);
+    if (this.bk8Mgr) this.bk8Mgr.drawParticles(ctx, cam, vw, vh);
     if (!AN.ten) for (const e of list) e.kind === "hero" || e.kind === "other" || (e.tkb && !e.tkq) ? this.drawHeroLabel(ctx, e) : e.kind === "npc" ? this.drawNpcLabel(ctx, e) : this.drawMobLabel(ctx, e);
     if (this.chiDan) this.veChiDan(ctx, this.chiDan); // chỉ đường tân thủ (tanthu.js)
     if (this.veThem) this.veThem(ctx, jxText); // lớp vẽ thêm của hoạt động trên cảnh (đua ngựa — duangua.js veDem: đồng hồ đếm ngược trên 2 cổng Hậu doanh, anh 16/11)
