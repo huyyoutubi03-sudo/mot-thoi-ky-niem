@@ -2001,17 +2001,17 @@ export class World {
   drawMobLabel(ctx, m) {
     if (!m.alive) return;
     const top = m.top ?? m.y - 80;
-    // như client (ảnh anh gửi 23/10): tên trắng, không kèm cấp; ngũ hành sau tên; thanh máu xanh luôn hiện, dưới tên. Thủ lĩnh (trùm) tên
-    // cam, tinh anh tên xanh dương (anh 27/10).
-    // boss thế giới (Boss Hoàng Kim — bosstg.js; anh 31/10 "tên boss xấu quá … đổi màu chữ đẹp hơn để phân biệt với boss sát thủ, thêm tiền tố
-    // Boss Hoàng Kim -"): tiền tố vàng + tên đỏ (boss Sát thủ / thủ lĩnh: cam)
+    // Huy lệnh 22:03 ngày 14/12/2026: mọi quái/boss hiện cấp độ, Cấp trên — tên dưới theo chuẩn cũ.
+    // Tên trắng (thủ lĩnh cam, tinh anh xanh dương); ngũ hành sau tên; thanh máu xanh luôn hiện dưới tên.
+    // boss thế giới (Boss Hoàng Kim — bosstg.js): tiền tố vàng + tên đỏ (boss Sát thủ / thủ lĩnh: cam)
     const ly = top - NAME_UP, w = m.btg || m.tenBtg ? this.label2(ctx, m.x, ly, [m.sk ? "Siêu boss sự kiện - " : "Boss Hoàng Kim - ", BTG_TIEN], [m.name + this.mobStatus(m), BTG_MAU])
       : this.label(ctx, m.x, ly, m.name + this.mobStatus(m), m.mauTen || (m.nhim ? NHIM_MAU : m.boss || m.sat || m.vaBoss || m.mcv ? "#ffb74d" : m.ta ? TA_MAU : "#ffffff")); // nhím Săn Nhím: vàng; Phong Hỏa: m.mauTen (phonghoa.js)
+    this.label(ctx, m.x, ly - 14, `Cấp ${Math.max(1, m.lvl | 0 || 1)}`, "#ffe680");
     this.lifeBar(ctx, m.x, ly, m.hp / m.hpMax, !!m.tkq && this.tkDichVe(m)); // quân NPC Tống Kim phe kia: thanh đỏ
-    // số máu "còn/tối đa" một dòng trên tên, màu thanh máu (anh 28/10: cọc đảo Tẩy Tủy "500000/500000" — mocnhan.js datCocDao soMau; rồi
+    // số máu "còn/tối đa" một dòng trên cấp, màu thanh máu (anh 28/10: cọc đảo Tẩy Tủy "500000/500000" — mocnhan.js datCocDao soMau; rồi
     // "thêm vào cho tinh anh, thủ lĩnh, boss, tiểu boss, sát thủ, vv": trùm bãi / Thủy tặc đầu lĩnh m.boss, tinh anh / Boss Sát thủ / boss,
     // tiểu boss, sát thủ Vượt Ải m.dacBiet). Quái thường không có
-    if (m.soMau || m.boss || m.dacBiet) this.label(ctx, m.x, ly - 15, `${Math.ceil(m.hp)}/${m.hpMax}`, "#00ff00");
+    if (m.soMau || m.boss || m.dacBiet) this.label(ctx, m.x, ly - 29, `${Math.ceil(m.hp)}/${m.hpMax}`, "#00ff00");
     // ngũ hành (ui\npcbobo.ini [Series]) ngay sau tên như client: cách chữ 2 điểm, hình 18×18 đặt từ đường chân chữ − 13 (đo trên
     // ảnh client anh gửi: giữa hình ngang giữa chữ hoa); không thu nhỏ — chữ tên cũng vẽ cỡ thật
     const im = this.P.hud && this.P.hud.seriesImg(m.series);
