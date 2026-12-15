@@ -161,7 +161,7 @@ export class GameMap {
     this.origCells = this.cells;
     this.gw = nav.gw; this.gh = nav.gh; this.cw = nav.cw; this.ch = nav.ch;
     this.ox = nav.ox || 0; this.oy = nav.oy || 0; this.w = nav.w; this.h = nav.h;
-    this.grid = nav.walk; this.comp = nav.comp; this.bk8Safe = nav.safe;
+    this.grid = nav.walk; this.comp = nav.comp; this.bk8Safe = nav.safe; this.bk8City = nav.city || null; this.bk8CityDist = nav.cityDist || null;
     this.frontierWalk = frontierWalk || null; this.frontierPath = frontierPath || null;
     this.freeCam = true; this._aStar = null;
     return this;
@@ -198,7 +198,12 @@ export class GameMap {
     for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) for (const o of this.oCell[cx + "_" + cy] || [])
       if (o.x < cam.x + vw && o.x + o.w > cam.x && o.y < cam.y + vh && o.y + o.h > cam.y) {
         if (this.bk8Safe) { const i = this.cellOf(o.ax, o.ay); // ngoài thành: bỏ vật gốc, dùng vật cảnh vùng
+          // dot15: giu MOI vat goc cham khung thanh kin (nha/tuong/cong neo tren o chan, khong phai safe)
+          const CD = this.bk8CityDist;
           let keep = i >= 0 && this.bk8Safe[i];
+          if (!keep && CD) { const gx = Math.floor((o.ax - this.ox) / this.cw) - CD.gx0;
+            const gy = Math.floor((o.ay - this.oy) / this.ch) - CD.gy0;
+            keep = gx >= 0 && gy >= 0 && gx < CD.W && gy < CD.H && CD.d[gy * CD.W + gx] <= 700; }
           if (!keep) outer: for (let dy = -4; dy <= 4; dy++) for (let dx = -2; dx <= 2; dx++) {
             const j = this.cellOf(o.ax + dx * 24, o.ay + dy * 12); if (j >= 0 && this.bk8Safe[j]) { keep = true; break outer; } }
           if (!keep) continue; }

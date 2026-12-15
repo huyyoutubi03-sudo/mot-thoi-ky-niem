@@ -130,6 +130,7 @@ export class BienKinh8Vanh {
   cellXY(i) { return [this.nav.ox + ((i % this.nav.gw) + .5) * this.nav.cw, this.nav.oy + (((i / this.nav.gw) | 0) + .5) * this.nav.ch]; }
   ring(x, y) { return ringAt(this.nav, x, y); }
   inFinite(x, y) { return x >= this.nav.ox && y >= this.nav.oy && x < this.nav.ox + this.nav.w && y < this.nav.oy + this.nav.h; }
+  inCity(x, y) { const C = this.nav.city; return !!(C && x >= C.x0 && x <= C.x1 && y >= C.y0 && y <= C.y1); }
   habitat(x, y) { return habitatAt(this.nav, this.hab, x, y); }
   currentHabitat() {
     const p = this.world.player;
@@ -597,7 +598,7 @@ export class BienKinh8Vanh {
         const a = Math.random() * Math.PI * 2, dd = 520 + Math.random() * 1900;
         const x = p.x + Math.cos(a) * dd, y = p.y + Math.sin(a) * dd / 2;
         const i = cellOf(this.nav, x, y);
-        if (i < 0 || !this.nav.walk[i] || this.nav.safe[i]) continue;
+        if (i < 0 || !this.nav.walk[i] || this.nav.safe[i] || this.inCity(x, y)) continue;
         const rr = this.nav.ring[i]; if (rr < 1 || rr > MONSTER_RINGS) continue;
         const hi = this.hab.habitat[i]; if (hi < 0) continue;
         H = this.hab.meta[hi]; at = [x, y]; r = rr;
@@ -1182,9 +1183,14 @@ export class BienKinh8Vanh {
             if (q.arena && Math.abs(dq - 132) < 60) { const e = (dq - 132) / 17, ringAmt = Math.exp(-e * e) * .45;
               R = lerp(R, 232, ringAmt); G = lerp(G, 196, ringAmt); B = lerp(B, 140, ringAmt); }
           }
-          // dot12: alpha chi theo khoang cach safe (thanh giu art goc), uon noise rong;
-          // NGOAI safe alpha=255 o moi noi, khong he so bien map goc -> het buoc nhay/seam doc/canh chu nhat
-          alpha = Math.round(255 * sstep(.80, -.02, safeF + (fine - .5) * .24 + (mid - .5) * .14));
+          // dot15: alpha=0 trong khung thanh kin (art goc day du nha/tuong/cong), feather mem ngoai khung.
+          // Ban cu theo safeF phu xanh ~72% bbox thanh vi nha/tuong la o chan khong phai safe.
+          const CD = nav.cityDist;
+          if (CD) { const gx = gxC - CD.gx0, gy = gyC - CD.gy0;
+            const dc = (gx >= 0 && gy >= 0 && gx < CD.W && gy < CD.H ? CD.d[gy * CD.W + gx] : 4000)
+              + (fine - .5) * 180 + (mid - .5) * 110;
+            alpha = Math.round(255 * sstep(140, 560, dc)); }
+          else alpha = Math.round(255 * sstep(.80, -.02, safeF + (fine - .5) * .24 + (mid - .5) * .14));
         } else {
           // --- frontier/vành 11 vô tận: màu chunk blend + họa tiết + blob/POI trường + đường mòn mềm
           texMask[py * 192 + px] = TEX_ID[TEX_CAT(fc.hoaVan)] || 10;

@@ -907,6 +907,33 @@ export function bakeRings(jmo, opts = {}) {
   const dist = new Int32Array(n).fill(-1);
   const buckets = Array.from({ length: 256 }, () => []);
   let safeCells = 0, pending = 0, cur = 0;
+  // dot15: khung thanh kin (safe chi la o di duoc ~28% bbox; nha/tuong/cong la o chan).
+  // Moi art goc trong khung nay phai giu nguyen, nen vanh chi phu ngoai khung + feather.
+  let cx0 = 1e9, cy0 = 1e9, cx1 = -1, cy1 = -1;
+  for (let i = 0; i < n; i++) if (safe[i]) { const x = i % gw, y = (i / gw) | 0;
+    if (x < cx0) cx0 = x; if (x > cx1) cx1 = x; if (y < cy0) cy0 = y; if (y > cy1) cy1 = y; }
+  const city = cx1 >= 0 ? { x0: ox + cx0 * cw - 1100, y0: oy + cy0 * ch - 620,
+    x1: ox + (cx1 + 1) * cw + 1100, y1: oy + (cy1 + 1) * ch + 620 } : null;
+  // dot15: truong khoang cach toi safe quanh thanh (subgrid nho): nha/tuong/cong cach safe
+  // toi ~650, void den ngoai thanh xa hon -> alpha nen vanh theo truong nay, khong theo rect.
+  let cityDist = null;
+  if (city) {
+    const gx0 = Math.max(0, cx0 - 90), gy0 = Math.max(0, cy0 - 180);
+    const gx1 = Math.min(gw - 1, cx1 + 90), gy1 = Math.min(gh - 1, cy1 + 180);
+    const W = gx1 - gx0 + 1, H = gy1 - gy0 + 1, dd = new Uint16Array(W * H).fill(4000);
+    const bk = Array.from({ length: 256 }, () => []); let pend = 0, cur2 = 0;
+    for (let y = gy0; y <= gy1; y++) for (let x = gx0; x <= gx1; x++) if (safe[y * gw + x]) {
+      dd[(y - gy0) * W + x - gx0] = 0; bk[0].push((y - gy0) * W + x - gx0); pend++; }
+    while (pend > 0) { const b = bk[cur2 & 255]; if (!b.length) { cur2++; continue; }
+      const i = b.pop(); pend--; if (dd[i] !== cur2 || cur2 > 1600) continue;
+      const x = i % W, y = (i / W) | 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        if (!dx && !dy) continue; const X = x + dx, Y = y + dy;
+        if (X < 0 || Y < 0 || X >= W || Y >= H) continue;
+        const nd = cur2 + (dx && dy ? 27 : dx ? 24 : 12), j = Y * W + X;
+        if (nd < dd[j]) { dd[j] = nd; bk[nd & 255].push(j); pend++; } } }
+    cityDist = { gx0, gy0, W, H, d: dd };
+  }
   for (let i = 0; i < n; i++) if (free[i] && safe[i]) { dist[i] = 0; buckets[0].push(i); safeCells++; pending++; }
   if (!safeCells) { const c = ((gh >> 1) * gw + (gw >> 1)); dist[c] = 0; buckets[0].push(c); pending++; }
   while (pending > 0) {
@@ -961,7 +988,7 @@ export function bakeRings(jmo, opts = {}) {
   }
   return { gw, gh, cw, ch, ox, oy, w: gw * cw, h: gh * ch, expanded, frontier: expanded,
     orig: { gw: jmo.gw, gh: jmo.gh, w: jmo.w, h: jmo.h, cong: jmo.cong || [] },
-    walk, grid: walk, safe, dist, ring, counts, thresholds, boundary, cells, comp,
+    walk, grid: walk, safe, city, cityDist, dist, ring, counts, thresholds, boundary, cells, comp,
     trail: ex ? ex.trail : new Uint8Array(n), connectorMask: ex ? ex.connectorMask : new Uint8Array(n), newLand: ex ? ex.newLand : new Uint8Array(n),
     obstacle: ex ? ex.obstacle : new Uint8Array(n), connectors: ex ? ex.connectors : [],
     safeCells, cityCells: safeCells, mainCells, maxDist: Math.max(1, maxDist) };
