@@ -68,13 +68,19 @@ export class NpcPack {
   }
 
   // ---------- tải ----------
-  _sheet(fk) {
+  _sheet(fk) { // dot26 hang doi tai toi da 6 file dong thoi: het abort hang loat khi vao bk8
     const c = this._load.get(fk);
     if (c && (!c.failed || performance.now() - c.failed < RETRY_MS)) return c.p;
     const e = { p: null, failed: 0 };
-    e.p = layTep(this.base + fk)
-      .then((ab) => { const s = this._build(fk, decodeSpr(ab)); this._sheets.set(fk, s); return s; })
-      .catch(() => { e.failed = performance.now(); return null; });
+    e.p = new Promise((resolve) => {
+      const run = () => { this._inflight = (this._inflight || 0) + 1;
+        layTep(this.base + fk)
+          .then((ab) => { const s = this._build(fk, decodeSpr(ab)); this._sheets.set(fk, s); return s; })
+          .catch(() => { e.failed = performance.now(); return null; })
+          .then((s) => { this._inflight--; const q = this._queue || []; if (q.length) q.shift()(); resolve(s); }); };
+      this._queue = this._queue || [];
+      if ((this._inflight || 0) < 6) run(); else this._queue.push(run);
+    });
     this._load.set(fk, e);
     return e.p;
   }
@@ -106,10 +112,14 @@ export class NpcPack {
   draw(ctx, type, opt) {
     const A = this.act(type, opt.act);
     if (!A) return null;
-    const S = this._sheets.get(A.file);
-    if (!S) { this._sheet(A.file); return null; }
+    let S = this._sheets.get(A.file), actName = opt.act;
+    if (!S) { this._sheet(A.file);
+      // dot26 fallback than: act dang tai thi ve tam act da co (stand1/fightStand/walk)
+      for (const fb of ["stand1", "fightStand", "walk", "run"]) { const A2 = this.act(type, fb);
+        if (A2 && this._sheets.get(A2.file)) { S = this._sheets.get(A2.file); actName = fb; break; } }
+      if (!S) return null; }
     const F = S.file, n = F.per;
-    const k = opt.frame != null ? Math.min(n - 1, Math.max(0, opt.frame | 0)) : this.frameAt(type, opt.act, opt.t || 0);
+    const k = opt.frame != null ? Math.min(n - 1, Math.max(0, opt.frame | 0)) : this.frameAt(type, actName, opt.t || 0);
     const idx = this.row(F, opt.dir || 0) * n + k;
     const r = S.rects[idx];
     if (!r) return null;

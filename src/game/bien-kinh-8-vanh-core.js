@@ -722,11 +722,17 @@ function expandGrid(jmo, objects = null) {
   // Trong safe giữ nguyên (NPC/nhà trong thành), chừa cổng + connector để không bít lối ra.
   if (objects && objects.length) {
     const congSeg = (jmo.cong || []).filter((c) => c.trong && c.ngoai);
-    const ganCong = (x, y) => congSeg.some((c) => { // chỉ chừa đúng lòng cổng, tường sát cổng vẫn chặn
-      const ax = c.trong[0], ay = c.trong[1] * 2, bx = c.ngoai[0], by = c.ngoai[1] * 2, px = x, py = y * 2;
+    // dot26: capsule keo dai theo truc cong ra ngoai 720 (rad 84): truoc chi chua doan
+    // trong->ngoai ~120 nen chanO tuong (rad130) bit kin hanh lang tiep can Bac/Nam,
+    // di vao phai vong cong Dong (plen 23k). Keo dai mo dung hanh lang, tuong xa cong van chan.
+    const ganCong = (x, y) => congSeg.some((c) => {
+      const dx0 = c.ngoai[0] - c.trong[0], dy0 = (c.ngoai[1] - c.trong[1]) * 2;
+      const L0 = Math.hypot(dx0, dy0) || 1, ux = dx0 / L0, uy = dy0 / L0;
+      const ax = c.trong[0] - ux * 120, ay = (c.trong[1] - uy * 60) * 2;
+      const bx = c.ngoai[0] + ux * 720, by = (c.ngoai[1] + uy * 360) * 2, px = x, py = y * 2;
       const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1;
       const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L2));
-      return Math.hypot(px - (ax + dx * t), py - (ay + dy * t)) < 72;
+      return Math.hypot(px - (ax + dx * t), py - (ay + dy * t)) < 84;
     });
     const chanO = (wx, wy, rad = 30) => {
       if (ganCong(wx, wy)) return;

@@ -924,8 +924,12 @@ async function loadZone(zone, opt, L) {
   if (laTk(zone)) await coHanP(TongKim.napDuLieu(), 5000, "dữ liệu Tống Kim"); // chiến trường Tống Kim: NPC hậu doanh (Quân y, rương) theo tong-kim.json
   const npcs = zoneNpcs(zone);
   const bk8On = zone.id === 37 && !!(luat() && luat().bk8);
-  const mobTypes = [...(bk8On ? BK8_RINGS.flatMap((R) => [...R.mons, R.boss]) : [...(zone.m || []), ...(zone.boss != null ? [zone.boss] : [])])].map((id) => (P.mons[id] || P.mons[Object.fromEntries(BK8_NEW_MONS.map((m) => [m.id, m.goc]))[id]])?.anim).filter(Boolean);
-  const types = mobTypes.concat(npcs.map((n) => n.type).filter(Boolean)); // vật bản đồ: không có hình kho NPC
+  const _animOf = (id) => (P.mons[id] || P.mons[Object.fromEntries(BK8_NEW_MONS.map((m) => [m.id, m.goc]))[id]])?.anim;
+  const mobTypesAll = [...(bk8On ? BK8_RINGS.flatMap((R) => [...R.mons, R.boss]) : [...(zone.m || []), ...(zone.boss != null ? [zone.boss] : [])])].map(_animOf).filter(Boolean);
+  // dot26: chi tai truoc quai vanh 4 (quanh thanh) thay 56 type/336 file/59MB ca the gioi
+  // lam abort hang loat + mat than con nhan; vanh khac tai theo nhu cau qua hang doi npc-pack.
+  const mobTypes = bk8On ? [...BK8_RINGS[3].mons, BK8_RINGS[3].boss].map(_animOf).filter(Boolean) : mobTypesAll;
+  const types = mobTypesAll.concat(npcs.map((n) => n.type).filter(Boolean)); // vật bản đồ: không có hình kho NPC
   P.npc.retain(types);
   if (NPCD) NPCD.close();
   // khung Giao vật phẩm / Chọn thưởng (Dã Tẩu, hợp Sát thủ giản) không theo sang bản đồ khác: đóng (lời hứa trả null — không gửi gì). Bấm Xác nhận ở bản đồ mới là

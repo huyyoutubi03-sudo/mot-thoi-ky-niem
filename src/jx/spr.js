@@ -72,5 +72,5 @@ export function anhLoc(S, loc) {
   const cv = typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(W, H) : Object.assign(document.createElement("canvas"), { width: W, height: H });
   const g = cv.getContext("2d"); g.filter = loc; g.drawImage(S.canvas, 0, 0);
   c = cv.transferToImageBitmap ? cv.transferToImageBitmap() : cv;
-  M.set(loc, c); return c;
+  M.set(loc, c); if (M.size > 24) M.delete(M.keys().next().value); return c; // dot26 LRU tint, het nhan bo nho 132 ban atlas
 }
