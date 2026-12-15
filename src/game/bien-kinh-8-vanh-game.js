@@ -952,15 +952,15 @@ export class BienKinh8Vanh {
     };
     const noiseMacro = makeNoise(460, 230, 71), noiseMid = makeNoise(165, 82, 97), noiseFine = makeNoise(52, 26, 131);
     const noiseDetail = makeNoise(21, 11, 167), noiseMicro = makeNoise(9, 5, 211); // dot8: chi tiết cỏ/đá/bờ ở cỡ người chơi
-    const HABX = [0, 190, -190, 0, 0, 135, -135], HABY = [0, 0, 0, 95, -95, 68, -68]; // dot10 tron bai rong
+    const HABX = [0, 270, -270, 0, 0, 190, -190], HABY = [0, 0, 0, 135, -135, 95, -95]; // dot22 (giu tu dot16) feather rong het seam doc vung4
     const HABW = [1.15, 1, 1, 1, 1, .7, .7];
     const NBX = [108, -108, 0, 0, 76, -76, 76, -76], NBY = [0, 0, 54, -54, 38, 38, -38, -38]; // bán kính rộng: feather quanh thành/biên vật cản mềm dài, hết seam thẳng
     for (let gy = 0; gy < FGY; gy++) for (let gx = 0; gx < FGX; gx++) {
       const wx = x0 + gx * 32, wy = y0 + gy * 16, fo = (gy * FGX + gx) * NF;
       const macro = noiseMacro(wx, wy), mid = noiseMid(wx, wy);
       const fine = noiseFine(wx, wy);
-      const warpX = wx + (macro - .5) * 300 + (fine - .5) * 60;
-      const warpY = wy + (mid - .5) * 150 + (fine - .5) * 30;
+      const warpX = wx + (macro - .5) * 430 + (fine - .5) * 90;
+      const warpY = wy + (mid - .5) * 215 + (fine - .5) * 45;
       let mR = 0, mG = 0, mB = 0, pR = 0, pG = 0, pB = 0, hw = 0, firstHab = -1;
       let habW1 = 0, secondHab = -1, habW2 = 0;
       for (let k = 0; k < 7; k++) {
@@ -1122,7 +1122,7 @@ export class BienKinh8Vanh {
             if (waterF > .06 && waterF < .72) {
               const wet = sstep(.06, .30, waterF) * (1 - sstep(.45, .72, waterF)) * .38; // cát/bùn ướt ven bờ
               R = lerp(R, 172, wet); G = lerp(G, 152, wet); B = lerp(B, 110, wet);
-              const foam = sstep(.70, .95, detail + (micro - .5) * .45) * sstep(.12, .36, waterF) * .20; // dot12 bot dut quang thưa, khong vet cung lap
+              const foam = sstep(.58, .98, detail + (micro - .5) * .65) * sstep(.04, .55, waterF) * .20; // dot22 (giu tu dot16) bo mem het bac thang
               R = lerp(R, 236, foam); G = lerp(G, 242, foam); B = lerp(B, 230, foam); }
             else if (detail > .60 && spk > .980) { const a = .11 + micro * .08; R = lerp(R, 42, a); G = lerp(G, 66, a); B = lerp(B, 36, a); } // dot12 speckle rat thua gom cum
             else if (detail < .40 && spk < .015) { const a = .09 + detail * .07; R = lerp(R, 226, a); G = lerp(G, 214, a); B = lerp(B, 170, a); }
@@ -1151,7 +1151,7 @@ export class BienKinh8Vanh {
             const walkF = 1 - obsF;
             const feather = sstep(.02, .50, walkF + (detail - .5) * .38) * .80; // dot8: mép vật cản tan vào đất, hết seam ô thẳng // mép tan nhẹ, ô chặn vẫn nhìn ra vật cản
             if (hasHab && feather > 0) { R = lerp(R, Fv[0], feather); G = lerp(G, Fv[1], feather); B = lerp(B, Fv[2], feather); }
-            const rim = sstep(.18, .62, walkF + (mid - .5) * .2) * (ob === 3 ? .30 : .15); // bọt bờ / bìa sáng
+            const rim = sstep(.04, .78, walkF + (mid - .5) * .34) * (ob === 3 ? .30 : .15); // dot22 (giu tu dot16) bọt bờ / bìa sáng
             const rimC = OBS_RIM[ob];
             R = lerp(R, rimC[0], rim); G = lerp(G, rimC[1], rim); B = lerp(B, rimC[2], rim);
           }
@@ -1272,7 +1272,7 @@ export class BienKinh8Vanh {
       vis.sort((a, b) => a.y - b.y);
       this._visDecor = vis; this._visDecorKey = visKey;
     }
-    for (const d of vis) {
+    for (const d of vis) { if (vis.length > 240 && d.w * d.scale < 46) continue; // dot22 (giu tu dot16) LOD FPS khung dong vat
       if (!d.im.complete || !d.im.naturalWidth) continue;
       const dw = d.w * d.scale, dh = d.h * d.scale;
       if (d.island) { // dot14 dao da dang gradient nhieu buoc lech pha, het vong contour dong tam

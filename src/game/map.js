@@ -161,7 +161,7 @@ export class GameMap {
     this.origCells = this.cells;
     this.gw = nav.gw; this.gh = nav.gh; this.cw = nav.cw; this.ch = nav.ch;
     this.ox = nav.ox || 0; this.oy = nav.oy || 0; this.w = nav.w; this.h = nav.h;
-    this.grid = nav.walk; this.comp = nav.comp; this.bk8Safe = nav.safe; this.bk8City = nav.city || null; this.bk8CityDist = nav.cityDist || null;
+    this.grid = nav.walk; this.comp = nav.comp; this.bk8Safe = nav.safe; this.bk8City = nav.city || null; this.bk8CityDist = nav.cityDist || null; this.bk8Manors = nav.manors || null; this.bk8FillObjs = nav.fillObjs || null;
     this.frontierWalk = frontierWalk || null; this.frontierPath = frontierPath || null;
     this.freeCam = true; this._aStar = null;
     return this;
@@ -184,9 +184,9 @@ export class GameMap {
   // lớp che: J = objects.json { imgs: [[file, w, h]], objs: [[ảnh, x, y, ax, ay(, bx, by)]] }; chia ô OB px theo góc trên-trái
   setObjects(J, dir) {
     this.oImgs = J.imgs.map(([file, w, h]) => ({ src: dir + file, w, h, im: null }));
-    this.objs = J.objs.map(([i, x, y, ax, ay, bx, by]) => {
+    this.objs = J.objs.map(([i, x, y, ax, ay, bx, by], idx) => { // dot23: giu thu tu lop goc khi trung khoa chan
       const line = bx != null;
-      return { i, x, y, w: J.imgs[i][1], h: J.imgs[i][2], ax, ay, bx, by, line, key: line ? (ay + by) / 2 : ay };
+      return { i, x, y, w: J.imgs[i][1], h: J.imgs[i][2], ax, ay, bx, by, line, idx, key: line ? (ay + by) / 2 : ay };
     });
     this.oCell = {};
     for (const o of this.objs) { const k = Math.floor(o.x / OB) + "_" + Math.floor(o.y / OB); (this.oCell[k] = this.oCell[k] || []).push(o); }
@@ -194,6 +194,8 @@ export class GameMap {
   // vật chạm khung nhìn, xếp theo chân vật (vật lớn nhất ~ 530 px < OB: tìm thêm 1 ô về trái / lên trên)
   objectsIn(cam, vw, vh) {
     if (!this.objs) return [];
+    const _ck = Math.floor(cam.x/128)+":"+Math.floor(cam.y/128)+":"+vw+"x"+vh; // dot22 (giu tu dot16) cache FPS
+    if (this._objCacheKey === _ck) return this._objCache;
     const out = [], x0 = Math.floor(cam.x / OB) - 1, y0 = Math.floor(cam.y / OB) - 1, x1 = Math.floor((cam.x + vw) / OB), y1 = Math.floor((cam.y + vh) / OB);
     for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) for (const o of this.oCell[cx + "_" + cy] || [])
       if (o.x < cam.x + vw && o.x + o.w > cam.x && o.y < cam.y + vh && o.y + o.h > cam.y) {
@@ -207,8 +209,23 @@ export class GameMap {
           if (!keep) outer: for (let dy = -4; dy <= 4; dy++) for (let dx = -2; dx <= 2; dx++) {
             const j = this.cellOf(o.ax + dx * 24, o.ay + dy * 12); if (j >= 0 && this.bk8Safe[j]) { keep = true; break outer; } }
           if (!keep) continue; }
+        // dot22: an rao/vat nho chan loi vao trang vien (khong dung tuong/cong goc)
+        if (this.bk8Manors && o.w < 220) {
+          let chan = false;
+          for (const m of this.bk8Manors) {
+            const ax = m.yard[0], ay = m.yard[1] * 2, bx = m.street[0], by = m.street[1] * 2;
+            const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1;
+            const tt = Math.max(0, Math.min(1, ((o.ax - ax) * dx + (o.ay * 2 - ay) * dy) / L2));
+            if (Math.hypot(o.ax - (ax + dx * tt), o.ay * 2 - (ay + dy * tt)) < 78) { chan = true; break; } }
+          if (chan) continue;
+        }
         out.push(o); }
-    return out.sort((a, b) => a.key - b.key);
+    if (this.bk8FillObjs && this.oImgs) // dot22 nha/cay goc lap dat trong
+      for (const m of this.bk8FillObjs) {
+        if (m.x > cam.x + vw || m.x + 340 < cam.x || m.y > cam.y + vh || m.y + 340 < cam.y) continue;
+        out.push({ i: m.i, x: m.x, y: m.y, w: this.oImgs[m.i].w, h: this.oImgs[m.i].h,
+          ax: m.ax, ay: m.ay, bx: m.bx, by: m.by, line: m.bx != null, idx: 1e9, key: m.bx != null ? (m.ay + m.by) / 2 : m.ay }); }
+    out.sort((a, b) => a.key - b.key || a.idx - b.idx); // dot23: trung khoa chan thi dung thu tu vat goc, tranh manh tuong den lo lung o cong this._objCacheKey = _ck; this._objCache = out; return out;
   }
   // e (người / quái, chân tại e.x, e.y) đứng sau vật o -> vẽ e trước, vật che lên. Vật điểm: so với điểm chân; vật đoạn thẳng (tường,
   // hàng rào, đá): so với điểm trên đoạn chân ở cùng x (ngoài 2 đầu đoạn thì lấy đầu gần nhất) — như cách xếp của client

@@ -735,7 +735,7 @@ function expandGrid(jmo, objects = null) {
       for (let cy = Math.max(0, cy0); cy <= Math.min(gh - 1, cy1); cy++)
         for (let cx = Math.max(0, cx0); cx <= Math.min(gw - 1, cx1); cx++) {
           const i = cy * gw + cx;
-          if (safe[i] || connectorMask[i]) continue; // trail không được khoét xuyên tường/mái
+          if ((safe[i] && rad < 100) || connectorMask[i]) continue; // dot22 (giu tu dot16): nha/tuong lon chan ca trong safe, het dung tren mai
           const px = (cx - mx + .5) * jmo.cw, py = (cy - my + .5) * jmo.ch;
           if (ganCong(px, py)) continue; // lòng cổng luôn thông, mặt tường sát cổng vẫn chặn
           if (Math.hypot(px - wx, (py - wy) * 2) <= rad) { free[i] = 0; obstacle[i] = 2; }
@@ -885,6 +885,42 @@ export function worldRegionGrid(gw, gh) {
   }
   return out;
 }
+
+// dot22: tra thanh ve nguyen goc dot15 (tuong/cong/hao/cau san giu nguyen vi tri,
+// bo toan bo tuong bao/cong giua canh/duong quanh/hao/cau dot16-21).
+// Chi giu phan khong dung thanh: 8 trang vien mo loi ra vao + nha/cay lap dat
+// trong bang vat goc nhan ban. Khong ve them overlay nao.
+export function cityExtras(objects = null) {
+  const manors = [
+    { ten: "Trang viên Đông", yard: [17468, 9050], street: [17500, 9680] },
+    { ten: "Trang viên Ao Sen", yard: [15450, 8420], street: [14850, 8720] },
+    { ten: "Trang viên Tây", yard: [12330, 9240], street: [12920, 9320] },
+    { ten: "Trang viên Trung Nam", yard: [13578, 10002], street: [13578, 9580] },
+    { ten: "Trang viên Trung", yard: [14138, 9306], street: [14650, 9050] },
+    { ten: "Đền Bắc", yard: [17200, 7920], street: [17200, 8380] },
+    { ten: "Tháp Tây Bắc", yard: [13200, 8800], street: [13860, 8920] },
+    { ten: "Trang viên Đông Nam", yard: [18200, 9600], street: [17720, 9720] },
+  ];
+  const fillSpots = [[11600, 9120], [17550, 10020], [13650, 11150]]; // dot22: chi dat trong trong long thanh goc, bo 3 cum bac ngoai thanh (nha troi)
+  const TREE_IDS = new Set([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,63,64,65,75,83,95,134,138,168,188,189]);
+  const houseSrc = (objects || []).filter((o) => {
+    const i = Array.isArray(o) ? o[0] : o.i, ax = Array.isArray(o) ? o[3] : o.ax, ay = Array.isArray(o) ? o[4] : o.ay;
+    return !TREE_IDS.has(i) && Math.hypot(ax - 14600, (ay - 10950) * 2) < 340; });
+  const fillObjs = [];
+  for (const [fx, fy] of fillSpots) {
+    const dx = fx - 14600, dy = fy - 10950;
+    for (const o of houseSrc) {
+      const i = Array.isArray(o) ? o[0] : o.i;
+      fillObjs.push({ i, x: (Array.isArray(o) ? o[1] : o.x) + dx, y: (Array.isArray(o) ? o[2] : o.y) + dy,
+        ax: (Array.isArray(o) ? o[3] : o.ax) + dx, ay: (Array.isArray(o) ? o[4] : o.ay) + dy,
+        bx: (Array.isArray(o) ? o[5] : o.bx) != null ? (Array.isArray(o) ? o[5] : o.bx) + dx : null,
+        by: (Array.isArray(o) ? o[6] : o.by) != null ? (Array.isArray(o) ? o[6] : o.by) + dy : null, house: true });
+    }
+    for (const [ti, tx, ty] of [[7, -330, 40], [0, 330, 30], [63, -210, 150], [64, 230, 150], [95, 0, 210]])
+      fillObjs.push({ i: ti, x: fx + tx - 125, y: fy + ty - 260, ax: fx + tx, ay: fy + ty, bx: null, by: null, house: false });
+  }
+  return { manors, fillObjs, fillSpots };
+}
 // Bake NavMesh: vùng liên thông lớn nhất + Dijkstra đa nguồn từ khu an toàn.
 // Mở rộng: 10 vành quái x 24 bãi = 240 bãi, mỗi bãi >= diện tích thành;
 // vành 11 Châu Đại Dương trống/sương bí ẩn, diện tích ngang một vành).
@@ -933,6 +969,33 @@ export function bakeRings(jmo, opts = {}) {
         const nd = cur2 + (dx && dy ? 27 : dx ? 24 : 12), j = Y * W + X;
         if (nd < dd[j]) { dd[j] = nd; bk[nd & 255].push(j); pend++; } } }
     cityDist = { gx0, gy0, W, H, d: dd };
+  }
+
+  // dot22: loi vao 8 trang vien (khoet rao/vat chan) + chan chan nha moi lap dat trong.
+  // Khong dung tuong/cong/hao/cau goc.
+  const extras = cityExtras(opts.objects || null);
+  {
+    const carve = (x, y, r) => {
+      const gx0 = Math.max(0, Math.floor((x - r - ox) / cw)), gx1 = Math.min(gw - 1, Math.ceil((x + r - ox) / cw));
+      const gy0 = Math.max(0, Math.floor((y - r / 2 - oy) / ch)), gy1 = Math.min(gh - 1, Math.ceil((y + r / 2 - oy) / ch));
+      for (let gy = gy0; gy <= gy1; gy++) for (let gx = gx0; gx <= gx1; gx++) {
+        const px = ox + (gx + .5) * cw, py = oy + (gy + .5) * ch, i = gy * gw + gx;
+        if (Math.hypot(px - x, (py - y) * 2) <= r) {
+          free[i] = 1; safe[i] = 1; if (ex) { ex.obstacle[i] = 0; ex.trail[i] = 1; } } } };
+    for (const m of extras.manors) {
+      const d = Math.hypot(m.street[0] - m.yard[0], (m.street[1] - m.yard[1]) * 2);
+      const steps = Math.max(2, Math.ceil(d / 30));
+      for (let k = 0; k <= steps; k++)
+        carve(m.yard[0] + (m.street[0] - m.yard[0]) * k / steps,
+              m.yard[1] + (m.street[1] - m.yard[1]) * k / steps, 68);
+      carve(m.yard[0], m.yard[1], 170);
+    }
+    for (const [fx, fy] of extras.fillSpots) {
+      const gx0 = Math.max(0, Math.floor((fx - 150 - ox) / cw)), gx1 = Math.min(gw - 1, Math.ceil((fx + 150 - ox) / cw));
+      const gy0 = Math.max(0, Math.floor((fy - 90 - oy) / ch)), gy1 = Math.min(gh - 1, Math.ceil((fy + 90 - oy) / ch));
+      for (let gy = gy0; gy <= gy1; gy++) for (let gx = gx0; gx <= gx1; gx++) {
+        const px = ox + (gx + .5) * cw, py = oy + (gy + .5) * ch, i = gy * gw + gx;
+        if (Math.hypot(px - fx, (py - fy) * 2) <= 150) free[i] = 0; } }
   }
   for (let i = 0; i < n; i++) if (free[i] && safe[i]) { dist[i] = 0; buckets[0].push(i); safeCells++; pending++; }
   if (!safeCells) { const c = ((gh >> 1) * gw + (gw >> 1)); dist[c] = 0; buckets[0].push(c); pending++; }
@@ -988,7 +1051,7 @@ export function bakeRings(jmo, opts = {}) {
   }
   return { gw, gh, cw, ch, ox, oy, w: gw * cw, h: gh * ch, expanded, frontier: expanded,
     orig: { gw: jmo.gw, gh: jmo.gh, w: jmo.w, h: jmo.h, cong: jmo.cong || [] },
-    walk, grid: walk, safe, city, cityDist, dist, ring, counts, thresholds, boundary, cells, comp,
+    walk, grid: walk, safe, city, cityDist, manors: extras.manors, fillObjs: extras.fillObjs, fillSpots: extras.fillSpots, dist, ring, counts, thresholds, boundary, cells, comp,
     trail: ex ? ex.trail : new Uint8Array(n), connectorMask: ex ? ex.connectorMask : new Uint8Array(n), newLand: ex ? ex.newLand : new Uint8Array(n),
     obstacle: ex ? ex.obstacle : new Uint8Array(n), connectors: ex ? ex.connectors : [],
     safeCells, cityCells: safeCells, mainCells, maxDist: Math.max(1, maxDist) };
