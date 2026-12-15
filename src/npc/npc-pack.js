@@ -70,7 +70,9 @@ export class NpcPack {
   // ---------- tải ----------
   _sheet(fk, prio) { // dot26 hang doi tai toi da 6 file dong thoi: het abort hang loat khi vao bk8
     const c = this._load.get(fk);
-    if (c && (!c.failed || performance.now() - c.failed < RETRY_MS)) return c.p;
+    if (c && (!c.failed || performance.now() - c.failed < RETRY_MS)) { // dot33 prio day entry da xep hang len dau (cu tra promise truoc khi xet prio)
+      if (prio && c.run && this._queue) { const qi = this._queue.indexOf(c.run); if (qi > 0) { this._queue.splice(qi, 1); this._queue.unshift(c.run); } }
+      return c.p; }
     const e = { p: null, failed: 0 };
     e.p = new Promise((resolve) => {
       const run = () => { this._inflight = (this._inflight || 0) + 1;
@@ -78,6 +80,7 @@ export class NpcPack {
           .then((ab) => { const s = this._build(fk, decodeSpr(ab)); this._sheets.set(fk, s); return s; })
           .catch(() => { e.failed = performance.now(); return null; })
           .then((s) => { this._inflight--; const q = this._queue || []; if (q.length) q.shift()(); resolve(s); }); };
+      e.run = run; // dot33 de prio tim duoc trong queue
       this._queue = this._queue || [];
       if ((this._inflight || 0) < 6) run(); else if (prio) this._queue.unshift(run); else this._queue.push(run); // dot32 stand1 nhay dau hang
     });

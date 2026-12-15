@@ -490,7 +490,7 @@ body.dt .bc-chon > div > i { transform: scale(1.5); }
   text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000, 1px 1px #000, -1px -1px #000, 1px -1px #000, -1px 1px #000; }
 
 /* bản đồ nhỏ dán góc phải trên, khung chat dán góc trái dưới (src/game/hud.js, anh muốn 23/10) */
-#jxhud .jx-mmbox { position: absolute; top: 4px; right: 4px; /* dot6: chừa mép, minimap không cắt sát góc */ transform-origin: top right; pointer-events: none; }
+#jxhud .jx-mmbox { position: absolute; top: 4px; right: 12px; /* dot33 chua 12px mep phai, tieu de/toa do/Tu danh khong cat */ transform-origin: top right; pointer-events: none; }
 /* hàng biểu tượng trạng thái (技能状态列表.ini: ô 24, chữ thời gian y 21 cao 12, cỡ 12 giữa, màu 55,231,63) — x 24 / y 28 theo ảnh client */
 #jxhud .jx-stbar { position: absolute; top: 28px; left: 24px; width: 240px; height: 72px; transform-origin: top left; pointer-events: none; }
 #jxhud .jx-st { position: absolute; width: 24px; height: 33px; pointer-events: auto; }

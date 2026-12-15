@@ -138,7 +138,7 @@ function navCua(dich) {
 }
 const oCua = (nav, x, y) => { const cx = Math.floor((x - (nav.ox || 0)) / nav.cw), cy = Math.floor((y - (nav.oy || 0)) / nav.ch);
   return cx < 0 || cy < 0 || cx >= nav.gw || cy >= nav.gh ? -1 : cy * nav.gw + cx; };
-const diDuoc = (nav, x, y) => { const i = oCua(nav, x, y); return i >= 0 && nav.grid[i] === 1; };
+const diDuoc = (nav, x, y) => Number.isFinite(x) && Number.isFinite(y); // dot33 Huy: tat ca map khong vat can
 const tamO = (nav, i) => [(nav.ox || 0) + ((i % nav.gw) + .5) * nav.cw, (nav.oy || 0) + (((i / nav.gw) | 0) + .5) * nav.ch];
 function oGan(nav, x, y, r = 14) {
   const i = oCua(nav, x, y);
@@ -161,7 +161,7 @@ function diemDiDuoc(nav, x, y, r = 14) {
 }
 // đoạn thẳng a->b đi được không: duyệt đúng mọi ô đoạn thẳng đi qua (Amanatides–Woo),
 // qua đúng góc ô thì 2 ô kề cũng phải trống — cùng luật tìm đường, không cắt góc tường.
-function thangDuoc(nav, ax, ay, bx, by) {
+function thangDuoc(nav, ax, ay, bx, by) { return true; // dot33 khong vat can
   const W = nav.gw, H = nav.gh, g = nav.grid, cw = nav.cw, ch = nav.ch;
   const ok = (x, y) => x >= 0 && y >= 0 && x < W && y < H && g[y * W + x] === 1;
   const ox = nav.ox || 0, oy = nav.oy || 0;

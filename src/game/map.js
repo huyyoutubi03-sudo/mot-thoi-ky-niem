@@ -161,7 +161,7 @@ export class GameMap {
     this.origCells = this.cells;
     this.gw = nav.gw; this.gh = nav.gh; this.cw = nav.cw; this.ch = nav.ch;
     this.ox = nav.ox || 0; this.oy = nav.oy || 0; this.w = nav.w; this.h = nav.h;
-    this.grid = nav.walk; this.comp = nav.comp; this.bk8Safe = nav.safe; this.bk8City = nav.city || null; this.bk8CityDist = nav.cityDist || null; this.bk8Manors = nav.manors || null; this.bk8FillObjs = nav.fillObjs || null; this.bk8Cong = nav.orig?.cong || null; // dot28 giu vat goc doc duong cong
+    this.grid = nav.walk; this.comp = nav.comp; this.bk8Safe = nav.safe; this.bk8City = nav.city || null; this.bk8CityDist = nav.cityDist || null; this.bk8Manors = nav.manors || null; this.bk8FillObjs = nav.fillObjs || null; this.bk8Cong = nav.orig?.cong || null; this.bk8Wall = nav.wall || null; // dot33 tuong bao khep kin, cong goc nguyen
     this.frontierWalk = frontierWalk || null; this.frontierPath = frontierPath || null;
     this.freeCam = true; this._aStar = null;
     return this;
@@ -262,6 +262,19 @@ export class GameMap {
           if (chan) continue;
         }
         out.push(o); }
+    if (this.bk8Wall && this.oImgs) { // dot33 lap ho tuong bang sprite goc, bo doan cong goc/trung tuong cu
+      const idx = (f) => this.oImgs.findIndex((I) => I.src.endsWith("/" + f));
+      const pair = { "1": [idx("o/79.png"), idx("o/84.png")], "-1": [idx("o/122.png"), idx("o/121.png")] };
+      for (const sg of this.bk8Wall.segments) { if (sg.gap || sg.old) continue;
+        const mx = Math.min(sg.ax, sg.bx), my = Math.min(sg.ay, sg.by);
+        if (mx > vx + vw2 || mx + 300 < vx || my > vy + vh2 || my + 80 < vy) continue;
+        const [top, face] = pair[String(sg.dir)]; if (top < 0 || face < 0) continue;
+        const ax = Math.min(sg.ax, sg.bx), ay = sg.dir > 0 ? Math.min(sg.ay, sg.by) : Math.max(sg.ay, sg.by);
+        const bx = Math.max(sg.ax, sg.bx), by = sg.dir > 0 ? Math.max(sg.ay, sg.by) : Math.min(sg.ay, sg.by);
+        for (const [i, dy] of [[top, sg.dir > 0 ? 387 : 435], [face, sg.dir > 0 ? 137 : 300]])
+          out.push({ i, x: ax, y: ay - dy, w: this.oImgs[i].w, h: this.oImgs[i].h, ax, ay, bx, by, line: true, idx: 2e9, key: (ay + by) / 2 });
+      }
+    }
     if (this.bk8FillObjs && this.oImgs) // dot22 nha/cay goc lap dat trong
       for (const m of this.bk8FillObjs) {
         if (m.x > vx + vw2 || m.x + 340 < vx || m.y > vy + vh2 || m.y + 340 < vy) continue;
@@ -343,18 +356,17 @@ export class GameMap {
     if (this.bk8Safe) return this.bk8Safe[i] === 1;
     return !!this.anBits && ((this.anBits[i >> 3] >> (i & 7)) & 1) === 1; }
   // số vùng đi được của điểm (x, y) — 2 điểm khác số = không đi bộ tới nhau được (vd 2 bờ Phong Lăng Độ); -1 nếu ô chặn / ngoài bản đồ
-  vung(x, y) { const i = this.grid ? this.cellOf(x, y) : -1; return i >= 0 && this.grid[i] ? this.comp[i] : -1; }
+  vung(x, y) { return this.walkable(x, y) ? 0 : -1; } // dot33 khong vat can: moi diem cung mot vung
   center(i) { return [this.ox + ((i % this.gw) + 0.5) * this.cw, this.oy + (((i / this.gw) | 0) + 0.5) * this.ch]; }
 
-  walkable(x, y) {
-    if (!this.grid) return x >= 20 && y >= 20 && x <= this.w - 20 && y <= this.h - 20;
-    const i = this.cellOf(x, y);
-    if (i >= 0) return this.grid[i] === 1;
-    return !!this.frontierWalk && this.frontierWalk(x, y); // vùng vô tận ngoài biên đất vật lý
+  walkable(x, y) { // dot33 Huy: tat ca map khong vat can (chi giu hinh), di xuyen tuong/nha/nuoc
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
+    if (this.freeCam) return true; // Bien Kinh mo rong/vung vo tan
+    return x >= 0 && y >= 0 && x <= this.w && y <= this.h;
   }
 
   // khinh công bay qua được điểm (x, y): ô đi được hoặc vật cản loại nhảy (engine KNpc::NewJump chỉ dừng ở vật cản thường / bay)
-  nhayQua(x, y) {
+  nhayQua(x, y) { return this.walkable(x, y); // dot33 khong vat can
     if (!this.grid) return this.walkable(x, y);
     if (this.walkable(x, y)) return true;
     if (!this.nhayBits) return false;
@@ -369,7 +381,7 @@ export class GameMap {
   // Đường thẳng a -> b có đi được không: duyệt ĐÚNG mọi ô đoạn thẳng đi qua (Amanatides–Woo); đi chéo qua đúng góc ô thì 2 ô kề
   // cũng phải đi được (cùng luật với tìm đường). Trước đây chỉ lấy mẫu từng nửa ô nên có đoạn cắt qua góc vật cản -> nhân vật
   // chạy tới góc thì bị chặn, bỏ đường, tìm lại đúng đường cũ -> đứng khựng (tools/verify/stuck-check.js bắt được ở 12 / 20 bãi).
-  clear(ax, ay, bx, by) {
+  clear(ax, ay, bx, by) { return this.walkable(ax, ay) && this.walkable(bx, by); // dot33 khong vat can
     if (!this.grid) return this.walkable(ax, ay) && this.walkable(bx, by);
     if (this.frontierWalk && (this.cellOf(ax, ay) < 0 || this.cellOf(bx, by) < 0)) {
       const d = ldist(ax, ay, bx, by), steps = Math.max(1, Math.ceil(d / 12));
@@ -414,6 +426,7 @@ export class GameMap {
   // hoặc null nếu không tới được. maxNodes giới hạn công sức cho quái. nang > 1: A* nặng heuristic (đường có thể dài hơn chút, mở ít nút hơn nhiều — bấm NPC
   // ở xa: World.clickNpc tìm lại khi lần thường hết ngân sách)
   path(ax, ay, bx, by, maxNodes = 20000, nang = 1) {
+    return [[bx, by]]; // dot33 khong vat can: di thang moi map
     if (!this.grid) return [[bx, by]];
     if (this.frontierPath && (this.cellOf(ax, ay) < 0 || this.cellOf(bx, by) < 0))
       return this.frontierPath(ax, ay, bx, by);

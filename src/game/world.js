@@ -1972,8 +1972,8 @@ export class World {
       // nhân vật mình bị cổng/tường che kín thì vẽ lại mờ 45% sau vật — qua cổng không mất sprite (tự test live)
       const pl = this.player;
       const biChe = list.includes(pl) && objs.some((o) => o.line && map.behind(pl, o) && pl.x > o.x - 35 && pl.x < o.x + o.w + 35 && pl.y > o.y && pl.y < o.y + o.h + 110);
-      for (const o of objs) {
-        for (const e of list) if (!e._veXong && map.behind(e, o)) { body(e); e._veXong = true; }
+      for (const o of objs) { // dot33 loc bbox truoc behind(): khung dong 300x120=36k lan/khung
+        for (const e of list) if (!e._veXong && e.x > o.x - 160 && e.x < o.x + o.w + 160 && e.y > o.y - 160 && e.y < o.y + o.h + 260 && map.behind(e, o)) { body(e); e._veXong = true; }
         map.drawObj(ctx, o);
       }
       for (const e of list) if (!e._veXong) body(e);

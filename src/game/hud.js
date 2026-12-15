@@ -948,6 +948,7 @@ export class Hud {
     const info = this.M.minimap.maps[m.key];
     this.mmImg = null; this.mmFree = null;
     this._mmSig = null; this._zoneNow = null; this._toaDoLech = [0, 0]; this._mmNameFit30 = null; // dot31 setMap ghi ten dai, reset fit de drawMinimap ghi lai ten ngan
+    if (document.fonts?.ready) document.fonts.ready.then(() => { this._mmNameFit30 = null; }); // dot33 font VK nap muon doi be rong chu, refit tranh ellipsis cat ten
     if (info) { const im = new Image(); im.onload = () => { this.mmImg = im; this._mmSig = null; }; im.src = BASE + info.file; }
     // tên gốc của bãi chỉ là điểm khởi đầu: drawMinimap cập nhật lại theo vùng thật mỗi nhịp (zoneInfo),
     // không giữ "Biện Kinh" khi đã dịch chuyển ra vành 1–11 (lỗi live e7e2d9e)
@@ -1264,10 +1265,10 @@ export class Hud {
       g.fillStyle = d.c || "#ffd94e"; g.fillRect(dx2 - r, dy2 - r, r * 2 + 1, r * 2 + 1);
       labelBoxes.push([dx2 - r - 2, dy2 - r - 2, dx2 + r + 2, dy2 + r + 2]);
     }
-    for (const { d, x, y } of diemIn) {
+    for (const { d, x: x0, y: y0 } of diemIn) {
       const r = d.r || 2;
       if (!d.ten || labelsLeft <= 0 || nhanDaVe.has(d.ten)) continue;
-      if (!(x >= 8 && x <= W - 8 && y >= 8 && y <= H - 8)) continue; // dot30 nhan dai tren doi hop xuong thay vi bo nhan
+      const x = Math.max(8, Math.min(W - 8, x0)), y = Math.max(8, Math.min(H - 8, y0)); // dot33 kep diem nhan vao khung thay bo nhan sat mep phai
       if (laSuGia(d) && Math.hypot(x - hx0, y - hy0) > Math.max(W, H) * .85) continue;
       let _fs31 = 11; g.textAlign = "center"; g.textBaseline = "middle";
       g.font = `${_fs31}px "VK Sans Serif 12", "IBM Plex Mono", monospace`;

@@ -270,8 +270,8 @@ const MORE2_NEW_RINGS = [[["Cá Mập Đầu Búa", "Vịnh cá mập đầu bú
         mauPhu: shiftHex(b.mauPhu, ((j % 4) - 1.5) * 6, .02), hoaVan: hoaVan2 });
       R.mons.push(id);
       NEW_MONS.push({ id, ten, goc: gocTheoTen(ten),
-        tint: TINTS[heSt] + ` hue-rotate(${(j * 17 + ri * 29) % 70 - 35}deg)`,
-        scale: /chuồn|bướm|chim|cò|diệc/.test(ten) ? .62 + ((j * 37 + ri * 13) % 28) / 100 : /hươu|nai|linh dương/.test(ten) ? .95 + ((j * 37 + ri * 13) % 20) / 100 : .78 + ((j * 37 + ri * 13) % 55) / 100, series: { phys: 0, poison: 1, cold: 2, fire: 3 }[heSt],
+        tint: /cua|tôm|ghẹ/.test(ten.toLowerCase()) ? "sepia(1) saturate(2.6) hue-rotate(8deg) brightness(1.12)" : TINTS[heSt] + ` hue-rotate(${(j * 17 + ri * 29) % 70 - 35}deg)`, // dot33 cua vang sang ro
+        scale: /cua|tôm|ghẹ/.test(ten.toLowerCase()) ? 1.5 : /chuồn|bướm|chim|cò|diệc/.test(ten) ? .62 + ((j * 37 + ri * 13) % 28) / 100 : /hươu|nai|linh dương/.test(ten) ? .95 + ((j * 37 + ri * 13) % 20) / 100 : .78 + ((j * 37 + ri * 13) % 55) / 100, series: { phys: 0, poison: 1, cold: 2, fire: 3 }[heSt], // dot33 ho cua sprite 44x39 scale .83 than 37px nho/mat, san 1.5
         chieu: `${SKILL[heSt]} ${diaHinh.split(" ").slice(-2).join(" ")}`, heSt,
         hanhVi: { ...ARCH[(j + ri) % 4] }, roi: `nguyên liệu ${diaHinh.toLowerCase()}` });
     });
@@ -633,12 +633,19 @@ export function bakeHabitats(nav) {
     }
   }
   const boundaryMask = new Uint8Array(n); for (const i of boundary) boundaryMask[i] = 1;
-  return { habitat, seeds, counts, centers, boundary, boundaryMask, meta, cellsByHab, poi, trailMask,
+  // dot33 khong vat can: dia ly phu lan sang o chan (nuoc/tuong) de dung tren vat can van dung bai,
+  // khong them o vao pool spawn cellsByHab.
+  const habitatGeo = Int16Array.from(habitat); { const q = new Int32Array(n); let hd = 0, tl = 0;
+    for (let i = 0; i < n; i++) if (habitatGeo[i] >= 0) q[tl++] = i;
+    while (hd < tl) { const i = q[hd++], x = i % gw;
+      for (const j of [x > 0 ? i - 1 : -1, x + 1 < gw ? i + 1 : -1, i >= gw ? i - gw : -1, i + gw < n ? i + gw : -1])
+        if (j >= 0 && habitatGeo[j] < 0) { habitatGeo[j] = habitatGeo[i]; q[tl++] = j; } } }
+  return { habitat, habitatGeo, seeds, counts, centers, boundary, boundaryMask, meta, cellsByHab, poi, trailMask,
     center: [ox + cx * nav.cw, oy + cy * nav.ch] };
 }
 export function habitatAt(nav, hab, x, y) {
   const i = cellOf(nav, x, y);
-  if (i >= 0) return hab.habitat[i];
+  if (i >= 0) return (hab.habitatGeo || hab.habitat)[i];
   return nav.frontier ? frontierAt(x, y).habitat : -1;
 }
 
@@ -927,6 +934,52 @@ export function cityExtras(objects = null) {
   }
   return { manors, fillObjs, fillSpots };
 }
+
+// dot33: tuong bao khep kin khop truc tuong cu (WALL_LINES do tu o/79,o/121 dot17),
+// chi lap ho bang sprite goc, chua ho dung 4 cong GOC (khong doi cong/hao/cau).
+// Huy lenh bo va cham toan map: tuong chi la hinh, khong dong dau chan vao luoi.
+const WALL_LINES = [
+  [0.52321, -2434.3, 18091.5, 255, 1],
+  [-0.50918, 19535.7, 14600.3, 237, -1],
+  [0.50124, 5134.9, 12067.5, 255, 1],
+  [-0.52022, 14793.1, 11436.8, 237, -1],
+];
+export function cityWall(city, gates = [], objects = null) {
+  if (!city) return null;
+  const inter = (a, b) => { const x = (b[1] - a[1]) / (a[0] - b[0]); return [x, a[0] * x + a[1]]; };
+  const L = WALL_LINES;
+  const V = [inter(L[3], L[0]), inter(L[0], L[1]), inter(L[1], L[2]), inter(L[2], L[3])];
+  const cx = V.reduce((a, v) => a + v[0], 0) / 4, cy = V.reduce((a, v) => a + v[1], 0) / 4;
+  const proj = (g) => { let best = null;
+    for (let e = 0; e < 4; e++) { const a = V[e], b = V[(e + 1) % 4];
+      const vx = b[0] - a[0], vy = b[1] - a[1];
+      const t = Math.max(0, Math.min(1, ((g[0] - a[0]) * vx + (g[1] - a[1]) * vy) / (vx * vx + vy * vy)));
+      const q = [a[0] + vx * t, a[1] + vy * t], d = Math.hypot(g[0] - q[0], g[1] - q[1]);
+      if (!best || d < best.d) best = { q, d, edge: e }; }
+    return best; };
+  const gaps = gates.map((g) => { const m = (g.trong && g.ngoai) ? [(g.trong[0] + g.ngoai[0]) / 2, (g.trong[1] + g.ngoai[1]) / 2] : g;
+    const pr = proj(m); return { ten: g.ten || "Cổng", x: pr.q[0], y: pr.q[1], edge: pr.edge, d: pr.d }; });
+  const oldSegs = (objects || []).filter((o) => {
+    const i = Array.isArray(o) ? o[0] : o.i, bx = Array.isArray(o) ? o[5] : o.bx;
+    return (i === 79 || i === 121) && bx != null; })
+    .map((o) => Array.isArray(o) ? { i: o[0], ax: o[3], ay: o[4], bx: o[5], by: o[6] }
+      : { i: o.i, ax: o.ax, ay: o.ay, bx: o.bx, by: o.by });
+  const segments = [];
+  for (let e = 0; e < 4; e++) { const [m, b, anchor, step, dir] = L[e];
+    const x0 = Math.min(V[e][0], V[(e + 1) % 4][0]), x1 = Math.max(V[e][0], V[(e + 1) % 4][0]);
+    const k0 = Math.ceil((x0 - anchor) / step), k1 = Math.floor((x1 - step - anchor) / step);
+    const starts = []; for (let k = k0; k <= k1; k++) starts.push(anchor + k * step);
+    if (!starts.length || starts[0] - x0 > 40) starts.unshift(x0);
+    if (!starts.length || x1 - step - starts[starts.length - 1] > 40) starts.push(x1 - step);
+    for (const ax of starts) { const bx = ax + step;
+      const ay = m * ax + b, by = m * bx + b, mx = (ax + bx) / 2, my = (ay + by) / 2;
+      const gap = gaps.some((g) => g.edge === e && Math.hypot(mx - g.x, (my - g.y) * 1.4) < 430);
+      const old = oldSegs.some((o) => (o.i === 79) === (dir > 0)
+        && Math.min(bx, Math.max(o.ax, o.bx)) - Math.max(ax, Math.min(o.ax, o.bx)) > 60
+        && Math.abs((o.ay + o.by) / 2 - (m * (o.ax + o.bx) / 2 + b)) < 60);
+      segments.push({ ax, ay, bx, by, edge: e, dir, gap, old }); } }
+  return { cx, cy, vertices: V, gaps, segments, lines: L };
+}
 // Bake NavMesh: vùng liên thông lớn nhất + Dijkstra đa nguồn từ khu an toàn.
 // Mở rộng: 10 vành quái x 24 bãi = 240 bãi, mỗi bãi >= diện tích thành;
 // vành 11 Châu Đại Dương trống/sương bí ẩn, diện tích ngang một vành).
@@ -1045,6 +1098,12 @@ export function bakeRings(jmo, opts = {}) {
       if (!worldGrid) while (r < TOTAL_RINGS && dist[i] > thresholds[r - 1]) r++; }
     ring[i] = r; counts[r]++; if (r) cells[r].push(i);
   }
+  // dot33 khong vat can: vanh dia ly lan sang o chan, pool spawn cells giu nguyen.
+  const ringGeo = Uint8Array.from(ring); { const q = new Int32Array(n); let hd = 0, tl = 0;
+    for (let i = 0; i < n; i++) if (ringGeo[i] !== 255) q[tl++] = i;
+    while (hd < tl) { const i = q[hd++], x = i % gw;
+      for (const j of [x > 0 ? i - 1 : -1, x + 1 < gw ? i + 1 : -1, i >= gw ? i - gw : -1, i + gw < n ? i + gw : -1])
+        if (j >= 0 && ringGeo[j] === 255) { ringGeo[j] = ringGeo[i]; q[tl++] = j; } } }
   const boundary = [];
   for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
     const i = y * gw + x; if (!walk[i] || ring[i] === 0) continue;
@@ -1057,7 +1116,7 @@ export function bakeRings(jmo, opts = {}) {
   }
   return { gw, gh, cw, ch, ox, oy, w: gw * cw, h: gh * ch, expanded, frontier: expanded,
     orig: { gw: jmo.gw, gh: jmo.gh, w: jmo.w, h: jmo.h, cong: jmo.cong || [] },
-    walk, grid: walk, safe, city, cityDist, manors: extras.manors, fillObjs: extras.fillObjs, fillSpots: extras.fillSpots, dist, ring, counts, thresholds, boundary, cells, comp,
+    walk, grid: walk, safe, city, cityDist, wall: cityWall(city, jmo.cong || [], opts.objects || null), manors: extras.manors, fillObjs: extras.fillObjs, fillSpots: extras.fillSpots, dist, ring, ringGeo, counts, thresholds, boundary, cells, comp,
     trail: ex ? ex.trail : new Uint8Array(n), connectorMask: ex ? ex.connectorMask : new Uint8Array(n), newLand: ex ? ex.newLand : new Uint8Array(n),
     obstacle: ex ? ex.obstacle : new Uint8Array(n), connectors: ex ? ex.connectors : [],
     safeCells, cityCells: safeCells, mainCells, maxDist: Math.max(1, maxDist) };
@@ -1072,9 +1131,7 @@ export function cellCenter(nav, i) {
   return [(nav.ox || 0) + ((i % nav.gw) + .5) * nav.cw, (nav.oy || 0) + (((i / nav.gw) | 0) + .5) * nav.ch];
 }
 export function walkable(nav, x, y) {
-  const i = cellOf(nav, x, y);
-  if (i >= 0) return nav.walk[i] === 1;
-  return !!nav.frontier && frontierWalkable(x, y);
+  return Number.isFinite(x) && Number.isFinite(y); // dot33 Huy: tat ca map khong vat can, di xuyen moi vat/tuong/nuoc
 }
 // Tran cap quai gan thanh: sat cong cap thap, xa thanh moi leo toi dai vung (test live: cong nam cap 300+).
 export function capCapGanThanh(nav, x, y) {
@@ -1098,7 +1155,7 @@ export function capCapGanThanh(nav, x, y) {
 // <= trần vùng - BOSS_GAP, thủ lĩnh đúng trần vùng. Không có meta thì theo khoảng cách điểm,
 // vẫn kẹp trần vùng - BOSS_GAP. Vành 11 không quái -> cấp 0.
 export function capQuaiTai(nav, x, y, idx = 0, count = 8, boss = false, meta = null) {
-  const i = cellOf(nav, x, y), ring = i >= 0 && nav.ring ? nav.ring[i] : 0;
+  const i = cellOf(nav, x, y), ring = i >= 0 && nav.ring ? (nav.ringGeo || nav.ring)[i] : 0;
   if (ring === TOTAL_RINGS) return 0;
   const R = ring >= 1 && ring <= MONSTER_RINGS ? RINGS[ring - 1] : null;
   if (boss && R) return R.hi; // thủ lĩnh đúng trần dải vùng (vùng 10 = 999, vùng 7 = 700)
@@ -1116,7 +1173,7 @@ export function speciesHomes(id) {
 }
 export function ringAt(nav, x, y) {
   const i = cellOf(nav, x, y);
-  if (i >= 0) return nav.walk[i] ? nav.ring[i] : -1;
+  if (i >= 0) return (nav.ringGeo || nav.ring)[i]; // dot33 dung tren vat can van dung vanh
   return nav.frontier ? TOTAL_RINGS : -1; // ngoài biên đất vật lý = vành 11 sương bí ẩn/vô tận
 }
 export function snapWalkable(nav, x, y, maxCells = 80) {
@@ -1136,17 +1193,11 @@ export function snapWalkable(nav, x, y, maxCells = 80) {
   }
   return null;
 }
-export function clearLine(nav, ax, ay, bx, by) {
-  const d = ldist(ax, ay, bx, by), steps = Math.max(1, Math.ceil(d / 12));
-  for (let s = 0; s <= steps; s++) {
-    const t = s / steps;
-    if (!walkable(nav, ax + (bx - ax) * t, ay + (by - ay) * t)) return false;
-  }
-  return true;
-}
+export function clearLine(nav, ax, ay, bx, by) { return true; } // dot33 khong vat can
 
 // A* NavMesh + waypoint smoothing. Trần nút bảo vệ khung hình (tick budget).
 export function findPath(nav, ax, ay, bx, by, maxNodes = 60000) {
+  return [{ x: bx, y: by }]; // dot33 khong vat can: di thang
   const start = snapWalkable(nav, ax, ay), goal = snapWalkable(nav, bx, by);
   if (!start || !goal) return null;
   if (clearLine(nav, start.x, start.y, goal.x, goal.y)) return [{ x: goal.x, y: goal.y }];
