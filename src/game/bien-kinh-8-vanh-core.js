@@ -271,7 +271,7 @@ const MORE2_NEW_RINGS = [[["Cá Mập Đầu Búa", "Vịnh cá mập đầu bú
       R.mons.push(id);
       NEW_MONS.push({ id, ten, goc: gocTheoTen(ten),
         tint: /cua|tôm|ghẹ/.test(ten.toLowerCase()) ? "sepia(1) saturate(2.6) hue-rotate(8deg) brightness(1.12)" : TINTS[heSt] + ` hue-rotate(${(j * 17 + ri * 29) % 70 - 35}deg)`, // dot33 cua vang sang ro
-        scale: /cua|tôm|ghẹ/.test(ten.toLowerCase()) ? 1.5 : /chuồn|bướm|chim|cò|diệc/.test(ten) ? .62 + ((j * 37 + ri * 13) % 28) / 100 : /hươu|nai|linh dương/.test(ten) ? .95 + ((j * 37 + ri * 13) % 20) / 100 : .78 + ((j * 37 + ri * 13) % 55) / 100, series: { phys: 0, poison: 1, cold: 2, fire: 3 }[heSt], // dot33 ho cua sprite 44x39 scale .83 than 37px nho/mat, san 1.5
+        scale: /cua|tôm|ghẹ/.test(ten.toLowerCase()) ? 1.9 : /chuồn|bướm|chim|cò|diệc/.test(ten) ? .62 + ((j * 37 + ri * 13) % 28) / 100 : /hươu|nai|linh dương/.test(ten) ? .95 + ((j * 37 + ri * 13) % 20) / 100 : .78 + ((j * 37 + ri * 13) % 55) / 100, series: { phys: 0, poison: 1, cold: 2, fire: 3 }[heSt], // dot33 ho cua sprite 44x39 scale .83 than 37px nho/mat, san 1.5
         chieu: `${SKILL[heSt]} ${diaHinh.split(" ").slice(-2).join(" ")}`, heSt,
         hanhVi: { ...ARCH[(j + ri) % 4] }, roi: `nguyên liệu ${diaHinh.toLowerCase()}` });
     });
@@ -967,15 +967,15 @@ export function cityWall(city, gates = [], objects = null) {
   const segments = [];
   for (let e = 0; e < 4; e++) { const [m, b, anchor, step, dir] = L[e];
     const x0 = Math.min(V[e][0], V[(e + 1) % 4][0]), x1 = Math.max(V[e][0], V[(e + 1) % 4][0]);
-    const k0 = Math.ceil((x0 - anchor) / step), k1 = Math.floor((x1 - step - anchor) / step);
-    const starts = []; for (let k = k0; k <= k1; k++) starts.push(anchor + k * step);
-    if (!starts.length || starts[0] - x0 > 40) starts.unshift(x0);
-    if (!starts.length || x1 - step - starts[starts.length - 1] > 40) starts.push(x1 - step);
+    // dot34 chia deu doan tu dinh den dinh: chen doan dinh gay chong 110-204px bac thang,
+    // bo doan ke gay ho; spacing ~step nen sprite (rong step+6) noi lien khong chong/ho
+    const _n34 = Math.max(2, Math.round((x1 - x0) / step));
+    const starts = []; for (let k = 0; k < _n34; k++) starts.push(x0 + (x1 - step - x0) * k / (_n34 - 1));
     for (const ax of starts) { const bx = ax + step;
       const ay = m * ax + b, by = m * bx + b, mx = (ax + bx) / 2, my = (ay + by) / 2;
       const gap = gaps.some((g) => g.edge === e && Math.hypot(mx - g.x, (my - g.y) * 1.4) < 430);
-      const old = oldSegs.some((o) => (o.i === 79) === (dir > 0)
-        && Math.min(bx, Math.max(o.ax, o.bx)) - Math.max(ax, Math.min(o.ax, o.bx)) > 60
+      const old = oldSegs.some((o) => (o.i === 79) === (dir > 0) // dot34 chi suppress khi goc phu gan kin, phu mot phan thi ve lap (ho 144-170px canh cong)
+        && Math.min(bx, Math.max(o.ax, o.bx)) - Math.max(ax, Math.min(o.ax, o.bx)) >= step - 12
         && Math.abs((o.ay + o.by) / 2 - (m * (o.ax + o.bx) / 2 + b)) < 60);
       segments.push({ ax, ay, bx, by, edge: e, dir, gap, old }); } }
   return { cx, cy, vertices: V, gaps, segments, lines: L };

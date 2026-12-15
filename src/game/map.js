@@ -200,7 +200,7 @@ export class GameMap {
     const _cr = this._objCacheRect;
     if (_cr && cam.x >= _cr.x && cam.y >= _cr.y && cam.x + vw <= _cr.x + _cr.w && cam.y + vh <= _cr.y + _cr.h)
       return this._objCache;
-    const M = 64, vx = cam.x - M, vy = cam.y - M, vw2 = vw + M * 2, vh2 = vh + M * 2; // dot30 margin nho: bot ve vat ngoai khung (FPS thanh)
+    const M = 384, vx = cam.x - M, vy = cam.y - M, vw2 = vw + M * 2, vh2 = vh + M * 2; // dot30 margin nho: bot ve vat ngoai khung (FPS thanh)
     const out = [], x0 = Math.floor(vx / OB) - 1, y0 = Math.floor(vy / OB) - 1, x1 = Math.floor((vx + vw2) / OB), y1 = Math.floor((vy + vh2) / OB);
     for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) for (const o of this.oCell[cx + "_" + cy] || [])
       if (o.x < vx + vw2 && o.x + o.w > vx && o.y < vy + vh2 && o.y + o.h > vy) {
