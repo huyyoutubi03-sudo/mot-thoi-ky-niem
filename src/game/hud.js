@@ -1128,7 +1128,12 @@ export class Hud {
     // tên trên minimap theo vùng thật (tên ngắn, title đầy đủ), không giữ tên bãi lúc setMap
     if (vung && vung.ten) {
       const ne = this.mmNameEl || this.mm.querySelector(".jx-mm-name");
-      if (ne.textContent !== vung.ngan) { ne.textContent = vung.ngan; ne.style.fontSize = vung.ngan.length > 15 ? "10.5px" : vung.ngan.length > 12 ? "11px" : "12px"; } // dot28 co chu ten vung
+      if (ne.textContent !== vung.ngan) { ne.textContent = vung.ngan;
+        // dot29 do rong that: co font toi khi vua khung 112px, het ellipsis cat "V4 Trung Nguyen Lo..."
+        let _fs29 = 12; ne.style.fontSize = _fs29 + "px";
+        while (_fs29 > 9 && ne.scrollWidth > ne.clientWidth + 1) { _fs29 -= .5; ne.style.fontSize = _fs29 + "px"; }
+        if (ne.scrollWidth > ne.clientWidth + 1) { const _w29 = vung.ngan.split(" ");
+          while (_w29.length > 2 && ne.scrollWidth > ne.clientWidth + 1) { _w29.pop(); ne.textContent = _w29.join(" "); } } }
       const td = vung.ten + (vung.phu ? " — " + vung.phu : "") + " · bấm: bản đồ lớn / nhỏ (Tab)";
       if (ne.title !== td) ne.title = td;
     }
@@ -1162,7 +1167,7 @@ export class Hud {
     const ox = -this.mmView.x, oy = -this.mmView.y;
     // chữ ký khung minimap (vị trí chấm mình/quái/người/đường/điểm theo điểm ảnh): không đổi thì khỏi vẽ lại
     // toàn bộ canvas — đứng yên/đánh tại chỗ là trường hợp hay gặp nhất khi FPS thấp
-    let sigMm = `${W}x${H}|${Math.round(ox + MX(p.x))},${Math.round(oy + MY(p.y))}|${Math.round(this.mmView.x)},${Math.round(this.mmView.y)}|${s.bk8Fog ? s.bk8Fog.chunks.size : 0}|${s.path ? s.path.length : 0}`;
+    let sigMm = `${W}x${H}|${Math.round(ox + MX(p.x))},${Math.round(oy + MY(p.y))}|${Math.round(this.mmView.x)},${Math.round(this.mmView.y)}|${s.bk8Fog ? s.bk8Fog.chunks.size : 0}|${s.path ? s.path.length : 0}|${s.bk8Canvas?._miniVer || 0}|${s.path && s.path.length ? Math.round(s.path[s.path.length - 1][0]) + "," + Math.round(s.path[s.path.length - 1][1]) : ""}`; // dot29 mini tai xong dung yen cung ve lai
     const sigDiem = (dau, x, y, ten) => { const px = Math.round(ox + MX(x)), py = Math.round(oy + MY(y));
       if (px >= -8 && py >= -8 && px < W + 8 && py < H + 8) sigMm += `|${dau}${px},${py}${ten ? "," + ten : ""}`; };
     for (const m of s.mobs || []) if (m.alive) sigDiem("", m.x, m.y);
@@ -1264,7 +1269,7 @@ export class Hud {
     for (const { d, x, y } of diemIn) {
       const r = d.r || 2;
       if (!d.ten || labelsLeft <= 0 || nhanDaVe.has(d.ten)) continue;
-      if (!(x >= 8 && x <= W - 8 && y >= 16 && y <= H - 8)) continue;
+      if (!(x >= 8 && x <= W - 8 && y >= 24 && y <= H - 8)) continue; // dot29 duoi dai ten DOM 14px + nua hop nhan
       if (laSuGia(d) && Math.hypot(x - hx0, y - hy0) > Math.max(W, H) * .85) continue;
       g.font = `11px "VK Sans Serif 12", "IBM Plex Mono", monospace`; g.textAlign = "center"; g.textBaseline = "middle";
       let tw = rongNhan.get(d.ten);
@@ -1279,7 +1284,7 @@ export class Hud {
       for (const [dx3, dy3] of ungVien) {
         const cx3 = x + dx3, cy3 = y + dy3;
         const box = [cx3 - bw / 2, cy3 - bh / 2, cx3 + bw / 2, cy3 + bh / 2];
-        if (box[0] < 2 || box[2] > W - 2 || box[1] < 16 || box[3] > H - 2) continue;
+        if (box[0] < 2 || box[2] > W - 2 || box[1] < 16 || box[3] > H - 2) continue; // hop nhan duoi dai ten (box top>=16)
         if (!labelBoxes.some((b2) => box[0] < b2[2] && box[2] > b2[0] && box[1] < b2[3] && box[3] > b2[1])) { ve = { cx3, cy3, box }; break; }
       }
       if (!ve) continue;

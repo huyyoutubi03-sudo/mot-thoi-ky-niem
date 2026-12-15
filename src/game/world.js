@@ -590,9 +590,9 @@ export class World {
     // dot28: dang dung lot o chan (goc tuong dong nam) thi keo ve o trong gan nhat TRUOC khi tim duong,
     // khong de A* snap sang phia ben kia tuong roi ket im khong log
     if (!this.map.walkable(p.x, p.y) && this.map.grid) {
-      const c28 = this.map.nearestCell(p.x, p.y, 20);
+      const c28 = this.map.nearestCell(p.x, p.y, 28);
       if (c28 >= 0) { const [cx28, cy28] = this.map.center(c28);
-        if (Math.hypot(cx28 - p.x, (cy28 - p.y) * 2) <= 120) { p.x = cx28; p.y = cy28; } }
+        if (Math.hypot(cx28 - p.x, (cy28 - p.y) * 2) <= 340) { p.x = cx28; p.y = cy28; } } // dot29 dung sau o chan 222/205 van keo ra duoc
     }
     let gx = x, gy = y;
     if (!this.map.walkable(x, y)) {
@@ -617,14 +617,20 @@ export class World {
             const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py * 2 - ay) * dy) / L2));
             best = Math.min(best, Math.hypot(px - (ax + dx * t), py * 2 - (ay + dy * t))); }
           return best; };
-        let k = -1;
+        let k = -1, snapRong29 = false;
         if (inCity28 && gateD28(x, y) > 260 && this.map.bk8Safe) {
+          // dot29: dich o chan trong thanh (217/194) snap rong 340 toi o safe/hanh lang CUNG comp
+          // voi nguoi choi (khong nhay qua tuong), ban kinh 110 cu khong tim thay -> "khong snap" live.
+          snapRong29 = true;
           const cx28 = Math.floor((x - this.map.ox) / this.map.cw), cy28 = Math.floor((y - this.map.oy) / this.map.ch);
-          let bd28 = 110;
-          for (let dy = -12; dy <= 12; dy++) for (let dx = -6; dx <= 6; dx++) {
+          const pCell29 = this.map.cellOf ? this.map.cellOf(p.x, p.y) : -1;
+          const pComp29 = pCell29 >= 0 && this.map.comp ? this.map.comp[pCell29] : -1;
+          let bd28 = 340;
+          for (let dy = -29; dy <= 29; dy++) for (let dx = -15; dx <= 15; dx++) {
             const X = cx28 + dx, Y = cy28 + dy;
             if (X < 0 || Y < 0 || X >= this.map.gw || Y >= this.map.gh) continue;
             const j = Y * this.map.gw + X; if (!this.map.grid[j]) continue;
+            if (pComp29 >= 0 && this.map.comp && this.map.comp[j] !== pComp29) continue;
             const [px, py] = this.map.center(j);
             if (!this.map.bk8Safe[j] && gateD28(px, py) > 190) continue;
             const d = Math.hypot(px - x, (py - y) * 2);
@@ -633,7 +639,7 @@ export class World {
         if (k < 0) { if (p.manual) { p.path = null; p.goal = null; p.goalFar = null; p.manual = false; this.setAct(p, "stand"); }
           this.skMsg("Không tới được chỗ đó"); return false; }
         [gx, gy] = this.map.center(k);
-        if (Math.hypot(gx - x, (gy - y) * 2) > 110) { if (p.manual) { p.path = null; p.goal = null; p.goalFar = null; p.manual = false; this.setAct(p, "stand"); }
+        if (Math.hypot(gx - x, (gy - y) * 2) > (snapRong29 ? 340 : 110)) { if (p.manual) { p.path = null; p.goal = null; p.goalFar = null; p.manual = false; this.setAct(p, "stand"); }
           this.skMsg("Không tới được chỗ đó"); return false; }
       }
     }
@@ -643,6 +649,7 @@ export class World {
     // đích xa trong đất hữu hạn: tìm thẳng một lần ngân sách lớn (chặng thẳng cũ hay rơi vào ô chặn -> báo không tới oan)
     p.path = dist > 6000 && bk8 && bk8.inFinite(gx, gy) && bk8.inFinite(p.x, p.y)
       ? this.map.path(p.x, p.y, gx, gy, 600000, 5)
+      : bk8 ? this.map.path(p.x, p.y, gx, gy, 300000, 3) // dot29 bk8 heuristic nang ngay, khong thu mac dinh roi fallback (hitch A*)
       : this.map.path(p.x, p.y, gx, gy) || this.map.path(p.x, p.y, gx, gy, 300000, 3);
     if (p.path && p.path.length > 1 && this.map.clear(p.path[p.path.length - 2][0], p.path[p.path.length - 2][1], gx, gy))
       p.path[p.path.length - 1] = [gx, gy];
@@ -1113,9 +1120,9 @@ export class World {
         if (blocked28 && p.goal && (p._blockedRepath || 0) < 2) {
           // dot28: follow bi chan khong huy dich lang le nua: keo ve o trong gan nhat roi tim duong lai toi 2 lan.
           p._blockedRepath = (p._blockedRepath || 0) + 1;
-          if (!this.map.walkable(p.x, p.y) && this.map.grid) { const c = this.map.nearestCell(p.x, p.y, 20);
+          if (!this.map.walkable(p.x, p.y) && this.map.grid) { const c = this.map.nearestCell(p.x, p.y, 28);
             if (c >= 0) { const [cx, cy] = this.map.center(c);
-              if (Math.hypot(cx - p.x, (cy - p.y) * 2) <= 120) { p.x = cx; p.y = cy; } } }
+              if (Math.hypot(cx - p.x, (cy - p.y) * 2) <= 340) { p.x = cx; p.y = cy; } } } // dot29 keo ra khoi o chan sau
           const q28 = this.map.path(p.x, p.y, p.goal[0], p.goal[1], 300000, 3);
           if (q28 && q28.length) p.path = q28;
           else { p.goal = null; p.goalFar = null; p.manual = false; this.skMsg("Đường bị chặn — không tới được chỗ đó"); }
@@ -1135,8 +1142,8 @@ export class World {
     if (!busy || Math.abs(p.x - x0) + Math.abs(p.y - y0) > 0.3) { p.stuckT = 0; return; }
     if ((p.stuckT = (p.stuckT || 0) + dt) < 1.2) return;
     p.stuckT = 0;
-    if (!this.map.walkable(p.x, p.y) && this.map.grid) { const c = this.map.nearestCell(p.x, p.y, 20);
-      if (c >= 0) { const [cx, cy] = this.map.center(c); if (Math.hypot(cx - p.x, (cy - p.y) * 2) <= 96) { p.x = cx; p.y = cy; } } }
+    if (!this.map.walkable(p.x, p.y) && this.map.grid) { const c = this.map.nearestCell(p.x, p.y, 28);
+      if (c >= 0) { const [cx, cy] = this.map.center(c); if (Math.hypot(cx - p.x, (cy - p.y) * 2) <= 340) { p.x = cx; p.y = cy; } } } // dot29
     if (p.target && !p.manual) { this.boMuc(p.target); p.target = null; }
     else {
       if (p.target && ldist(p.x, p.y, p.target.x, p.target.y) <= (p.reach || 75) + (p.target.radius || 0) + 20) return; // trong tầm: chờ hồi đòn, không phải kẹt

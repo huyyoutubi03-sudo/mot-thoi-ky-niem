@@ -133,11 +133,29 @@ export class BienKinh8Vanh {
     this.minimap = this.makeMinimap();
     // dot28: minimap trong map goc dung anh mini goc (pho/ho/nha that), procedural chi ngoai map goc
     try { const _mini28 = new Image();
-      _mini28.onload = () => { const g28 = this.minimap.getContext("2d"), k28 = this.minimapScale;
+      _mini28.onload = () => { try {
+        // dot29: lay mau mini goc 584x408 (48 world/px) de mau/alpha chunk hoi tu ve art goc
+        // o bien map goc (seam ngang y=0 + tint 35% tren tile den la loi live dot28).
+        const _oc = document.createElement("canvas"); _oc.width = 584; _oc.height = 408;
+        const _og = _oc.getContext("2d"); _og.drawImage(_mini28, 0, 0, 584, 408);
+        this._origMini = { w: 584, h: 408, d: _og.getImageData(0, 0, 584, 408).data };
+        this._origVer = 1;
+        if (this.world.map) { this.world.map.miniImg = _mini28; // dot29 underlay mini thay tile den hinh thoi (drawBg da co code, chua ai gan)
+          this.world.map.bk8OrigAt = (x, y) => this._origAt(x, y); }
+        // minimap: chi phu mini o pixel co art (lum>~14), pixel den void khong de procedural
+        const _mc = document.createElement("canvas"); _mc.width = 584; _mc.height = 408;
+        const _mg = _mc.getContext("2d"); _mg.drawImage(_mini28, 0, 0, 584, 408);
+        const _mi = _mg.getImageData(0, 0, 584, 408), _md = _mi.data;
+        for (let _y29 = 0; _y29 < 408; _y29++) for (let _x29 = 0; _x29 < 584; _x29++) {
+          const k = (_y29 * 584 + _x29) * 4, _lum = (_md[k] + _md[k + 1] + _md[k + 2]) / 3;
+          const _edge29 = Math.min(_x29, _y29, 583 - _x29, 407 - _y29);
+          _md[k + 3] = Math.round(255 * sstep(6, 30, _lum) * sstep(0, 28, _edge29)); } // dot29 feather mep overlay minimap, het canh chu nhat cat ngang khung
+        _mg.putImageData(_mi, 0, 0);
+        const g28 = this.minimap.getContext("2d"), k28 = this.minimapScale;
         g28.save(); g28.globalAlpha = .94;
-        g28.drawImage(_mini28, (0 - this.nav.ox) * k28, (0 - this.nav.oy) * k28,
+        g28.drawImage(_mc, (0 - this.nav.ox) * k28, (0 - this.nav.oy) * k28,
           (this.nav.orig?.w || 28032) * k28, (this.nav.orig?.h || 19584) * k28);
-        g28.restore(); };
+        g28.restore(); this.minimap._miniVer = 1; } catch {} };
       _mini28.src = "assets/web/map/full/37/mini.jpg"; } catch {}
     // khám phá: minimap phủ sương, đi tới đâu mở tới đó; bí mật/rương không hiện trước
     this.explored = new Set(); this.discovered = new Set(); this.opened = new Set(); this.poiMsgAt = new Map();
@@ -163,6 +181,15 @@ export class BienKinh8Vanh {
   ring(x, y) { return ringAt(this.nav, x, y); }
   inFinite(x, y) { return x >= this.nav.ox && y >= this.nav.oy && x < this.nav.ox + this.nav.w && y < this.nav.oy + this.nav.h; }
   inCity(x, y) { const C = this.nav.city; return !!(C && x >= C.x0 && x <= C.x1 && y >= C.y0 && y <= C.y1); }
+  // dot29: mau art goc tai (x,y) kep trong rect map goc (ngoai bien lay mau mep -> keo dai lien mach)
+  _origAt(x, y) { const m = this._origMini; if (!m) return null;
+    // dot29 noi suy song tuyen 48 world/px: lay mau nearest tao soc doc 48px o bien bac
+    const fx = Math.max(0, Math.min(m.w - 1.001, x / 48)), fy = Math.max(0, Math.min(m.h - 1.001, y / 48));
+    const x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0, out = [0, 0, 0];
+    for (let c = 0; c < 3; c++) { const v = (xx, yy) => m.d[(yy * m.w + xx) * 4 + c];
+      out[c] = v(x0, y0) * (1 - tx) * (1 - ty) + v(x0 + 1, y0) * tx * (1 - ty) +
+        v(x0, y0 + 1) * (1 - tx) * ty + v(x0 + 1, y0 + 1) * tx * ty; }
+    return out; }
   habitat(x, y) { return habitatAt(this.nav, this.hab, x, y); }
   currentHabitat() {
     const p = this.world.player;
@@ -542,7 +569,11 @@ export class BienKinh8Vanh {
     this.decorImgOf = imgOf;
     // dot9: bố cục cụm — tâm cụm (cây lớn/đá lớn) + bụi/đá quanh chân, giữa các cụm là khoảng trống
     const footOk = (H, x, y, rad) => {
+      if (this.inCity(x, y)) return false; // dot29 decor khong moc trong khung thanh/pho goc
       if (gateDist28(this.nav.orig?.cong, x, y) < 360) return false; // dot28 decor khong moc tren duong cong goc
+      // dot29: duong dat nau art goc (220/203) khong nam trong trailMask -> doc mau mini, decor ne duong
+      const _oc29 = (x >= 0 && y >= 0 && x < (this.nav.orig?.w || 28032) && y < (this.nav.orig?.h || 19584)) ? this._origAt(x, y) : null;
+      if (_oc29 && _oc29[0] > 92 && _oc29[0] - _oc29[1] > 16 && _oc29[1] - _oc29[2] > 10 && _oc29[0] - _oc29[2] > 36) return false;
       for (let dy = -rad / 2; dy <= rad / 2; dy += 24) for (let dx = -rad; dx <= rad; dx += 48) {
         const j = cellOf(this.nav, x + dx, y + dy);
         if (j < 0 || !this.nav.walk[j] || this.nav.safe[j] || this.nav.obstacle[j] === 3 ||
@@ -1015,7 +1046,7 @@ export class BienKinh8Vanh {
     // het mang phang cho lau sau dich chuyen; may cham van it nhat 1 chunk/khung.
     const frame = this._frameNo || 0;
     if (this._bakeFrame !== frame) { this._bakeFrame = frame; this._bakeMsFrame = 0; this._bakeCountFrame = 0; }
-    if (this._bakeCountFrame >= 1) return null; // dot28: toi da 1 chunk/khung (bake that >5ms/chunk o cloud, 2 chunk = khung 40ms+)
+    if (this._bakeCountFrame >= 2 || (this._bakeCountFrame >= 1 && (this._bakeMsFrame || 0) > 3.5)) return null; // dot29 ngan sach theo ms do that: may nhanh 2 chunk, may cham 1 (FPS on dinh, het cho placeholder lau)
     const _bakeT0 = performance.now(); this._bakeCountFrame++;
     cv = document.createElement("canvas"); cv.width = 192; cv.height = 192; // texel 4px: nền mềm, nướng nhanh hơn ~44% (FPS)
     const g = cv.getContext("2d"), img = g.createImageData(192, 192), d = img.data;
@@ -1338,8 +1369,15 @@ export class BienKinh8Vanh {
             // feather ra ngoai bien goc 560: het mang phang/seam thang o mep bac + mang xam 198/210
             const _ow28 = nav.orig ? nav.orig.w : 28032, _oh28 = nav.orig ? nav.orig.h : 19584;
             const _odx28 = Math.max(-wx, 0, wx - _ow28), _ody28 = Math.max(-wy, 0, wy - _oh28);
-            const _of28 = .35 + .65 * sstep(0, 560, Math.hypot(_odx28, _ody28 * 2));
-            if (!(!navSafe[i] && trailF > .12)) alpha = Math.round(alpha * _of28);
+            const _od29 = Math.hypot(_odx28, _ody28 * 2);
+            // dot29: trong map goc alpha chi 12% (35% cu nhuom tint tren tile/mini + mang toi);
+            // feather ngoai bien 2400 iso (560 cu tao dai seam ngang sat y=0), mau hoi tu mau mep mini.
+            const _of28 = .12 + .88 * sstep(0, 560, _od29); // alpha len nhanh ngoai bien (duoi la nen phang), mau hoi tu cham 2400 o duoi
+            const _inCity29 = CITY && wx >= CITY.x0 && wx <= CITY.x1 && wy >= CITY.y0 && wy <= CITY.y1;
+            if (!(_inCity29 && !navSafe[i] && trailF > .12)) alpha = Math.round(alpha * _of28); // dot29 trail ngoai thanh trong map goc alpha thap nhu nen, het vet sang de art goc
+            if (_od29 > 0 && _od29 < 2400 && trailF <= .12 && this._origMini) { const _oc29 = this._origAt(wx, wy); // chi ngoai bien + khong nhuom duong mon
+              if (_oc29) { const _k29 = (1 - sstep(0, 2400, _od29)) * .72;
+                R = lerp(R, _oc29[0], _k29); G = lerp(G, _oc29[1], _k29); B = lerp(B, _oc29[2], _k29); } }
             // dot28: hanh lang cong/duong goc alpha ve 0 o tam duong, feather 560 hai ben:
             // duong dat ngoai cong dong nam hien nguyen art goc, khong con lop co 35% phu len.
             if (wx > CITY.x0 - 2600 && wx < CITY.x1 + 2600 && wy > CITY.y0 - 1600 && wy < CITY.y1 + 1600) {
@@ -1374,7 +1412,7 @@ export class BienKinh8Vanh {
     // tren pixel trong suot van cong alpha xanh la phu duong da goc (QA stub drawImage no-op sot).
     const _CITY27 = nav.city;
     const _trongThanh27 = _CITY27 && x0 >= _CITY27.x0 && y0 >= _CITY27.y0 && x0 + CHUNK_W <= _CITY27.x1 && y0 + CHUNK_H <= _CITY27.y1;
-    if (this.groundTex && !_trongThanh27) {
+    if (this.groundTex && (!_trongThanh27 || _cityTrail28)) { // dot29 chunk duong trong thanh cung co texture + _catMask (cu: bo overlay, stale coi nhu du mai mai)
       const _alphaGoc27 = new Uint8Array(192 * 192);
       for (let k = 0; k < 192 * 192; k++) _alphaGoc27[k] = d[k * 4 + 3];
       // dot26: apron 16 texel moi phia lay texMask that cua chunk ke (cell lookup theo toa do
@@ -1429,7 +1467,7 @@ export class BienKinh8Vanh {
         for (let k = 0; k < 192 * 192; k++) _im27.data[k * 4 + 3] = _alphaGoc27[k];
         g.putImageData(_im27, 0, 0); } } catch {} // dot28 xa thanh alpha=255 san, bo get/putImageData (FPS)
     }
-    cv._texVer = this._texVer || 0;
+    cv._texVer = this._texVer || 0; cv._origVer = this._origVer || 0; // dot29 chunk nuong truoc khi mini tai -> stale rebake
     this.groundCache.set(key, cv);
     if (this.groundCache.size > 96) this.groundCache.delete(this.groundCache.keys().next().value); // dot25 cache rong hon, it nuong lai khi di vong
     this._bakeMsFrame = (this._bakeMsFrame || 0) + (performance.now() - _bakeT0);
@@ -1449,8 +1487,8 @@ export class BienKinh8Vanh {
       const t = clamp01(.5 + (valueNoise(wx0 + x * 8, wy0 + y * 8, 120, 60, 733) - .5) * 1.15
         + (valueNoise(wx0 + x * 8, wy0 + y * 8, 34, 17, 739) - .5) * .55);
       const o = (y * 96 + x) * 4;
-      d[o] = lerp(mau[0], phu[0], t) * .97; d[o + 1] = lerp(mau[1], phu[1], t) * .97;
-      d[o + 2] = lerp(mau[2], phu[2], t) * .97;
+      d[o] = lerp(mau[0], phu[0], t) * .88; d[o + 1] = lerp(mau[1], phu[1], t) * .88; // dot29 placeholder toi ngang ban nuong, het mang sang ke chunk that
+      d[o + 2] = lerp(mau[2], phu[2], t) * .88;
       // dot27: placeholder KHONG duoc duc (alpha 255) de len tile goc trong thanh/feather:
       // alpha theo dung feather khung thanh nhu chunk that (trong thanh = 0, xa thanh = 255).
       const _C27 = this.nav && this.nav.city, _wx27 = wx0 + x * 8, _wy27 = wy0 + y * 4;
@@ -1460,7 +1498,7 @@ export class BienKinh8Vanh {
         _a27 = Math.round(255 * sstep(0, 560, Math.hypot(_dx27, _dy27 * 2))); }
       const _ow28 = this.nav.orig ? this.nav.orig.w : 28032, _oh28 = this.nav.orig ? this.nav.orig.h : 19584;
       const _odx28 = Math.max(-_wx27, 0, _wx27 - _ow28), _ody28 = Math.max(-_wy27, 0, _wy27 - _oh28);
-      let _pa28 = _a27 * (.35 + .65 * sstep(0, 560, Math.hypot(_odx28, _ody28 * 2)));
+      let _pa28 = _a27 * (.12 + .88 * sstep(0, 560, Math.hypot(_odx28, _ody28 * 2))); // dot29 placeholder alpha dung nhu chunk that
       const _gd28 = gateDist28(this.nav.orig?.cong, _wx27, _wy27); // dot28 placeholder khong phu duong cong
       if (_gd28 < 560) _pa28 *= sstep(190, 560, _gd28);
       d[o + 3] = Math.round(_pa28); } // dot28 placeholder cung alpha map goc
@@ -1533,15 +1571,19 @@ export class BienKinh8Vanh {
     // dot27 prefetch/rebake toi da 1 chunk/khung va chi khi ngan sach bake con du:
     // dot26 quet ca vong 5x5 + rebake stale moi lan texture load -> bao bake, FPS tut,
     // chunk nhin thay chua kip nuong phai dung placeholder (mang xam).
-    if ((this._bakeCountFrame || 0) === 0) { // dot28 chi khi khung chua nuong chunk thay duoc; uu tien stale TRONG khung
+    if ((this._bakeCountFrame || 0) < 2 && ((this._bakeCountFrame || 0) === 0 || (this._bakeMsFrame || 0) <= 3.5)) { // dot29 stale visible uu tien gan tam, ngan sach ms chan
       let _pf28 = 0;
       const stale28 = (cx, cy) => { const k2 = cx + ':' + cy, old2 = this.groundCache.get(k2);
-        if (!old2 || old2.cityEmpty || ((old2._catMask || 0) & (this._texLoadedMask || 0)) === (old2._texMask || 0)) return false;
+        if (!old2 || old2.cityEmpty) return false;
+        const _texStale29 = ((old2._catMask || 0) & (this._texLoadedMask || 0)) !== (old2._texMask || 0);
+        const _origStale29 = (this._origVer || 0) > 0 && (old2._origVer || 0) < this._origVer &&
+          cx * CHUNK_W < (this.nav.orig?.w || 28032) + 2400 && (cx + 1) * CHUNK_W > -2400 &&
+          cy * CHUNK_H < (this.nav.orig?.h || 19584) + 1200 && (cy + 1) * CHUNK_H > -1200;
+        if (!_texStale29 && !_origStale29) return false;
         this.groundCache.delete(k2);
         if (!this.groundChunk(cx, cy)) { this.groundCache.set(k2, old2); return false; }
         return true; };
-      for (let cy = cy0; cy <= cy1 && !_pf28; cy++) for (let cx = cx0; cx <= cx1 && !_pf28; cx++)
-        if (stale28(cx, cy)) _pf28 = 1;
+      for (const [, cx, cy] of chunkList) { if (_pf28) break; if (stale28(cx, cy)) _pf28 = 1; } // dot29 gan tam truoc
       for (let cy = cy0 - 1; cy <= cy1 + 1 && !_pf28; cy++) for (let cx = cx0 - 1; cx <= cx1 + 1 && !_pf28; cx++) {
         if (cx >= cx0 && cx <= cx1 && cy >= cy0 && cy <= cy1) continue;
         const k2 = cx + ':' + cy;
@@ -1575,7 +1617,7 @@ export class BienKinh8Vanh {
       if (d.x + dw / 2 < cam.x || d.x - dw / 2 > cam.x + vw || d.y < cam.y || d.y - dh > cam.y + vh) continue; // dot27 cull dung khung, khong submit vat ngoai man
       if (d.island) { const sp = this._islandSprite(d); // dot25: dao cache sprite, khong ve ~1400 lineTo moi khung
         if (sp) ctx.drawImage(sp.cv, d.x - sp.hw, d.y - sp.hh, sp.hw * 2, sp.hh * 2); }
-      if (vis.length <= 220) { // khung dong bo bong ellipse tung vat (FPS), cay lon van co bong trong sprite goc
+      if (vis.length <= 140) { // dot29 khung dong bo bong ellipse som hon (FPS), cay lon van co bong trong sprite goc
         ctx.fillStyle = d.tree ? "rgba(14,22,14,.07)" : "rgba(14,22,14,.05)"; // dot28 bong rat nhe, het oval xam decor
         ctx.beginPath(); ctx.ellipse(d.x + dw * .12, d.y - 2, Math.max(11, dw * (d.tree ? .30 : .22)), Math.max(4, dw * .07), 0, 0, Math.PI * 2); ctx.fill(); }
       ctx.drawImage(d.im, d.x - dw / 2, d.y - dh, dw, dh);

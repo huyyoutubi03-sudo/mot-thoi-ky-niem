@@ -224,6 +224,10 @@ export class GameMap {
               const dx28 = bx28 - ax28, dy28 = by28 - ay28, L2 = dx28 * dx28 + dy28 * dy28 || 1;
               const t28 = Math.max(0, Math.min(1, ((px28 - ax28) * dx28 + (py28 * 2 - ay28) * dy28) / L2));
               if (Math.hypot(px28 - (ax28 + dx28 * t28), py28 * 2 - (ay28 + dy28 * t28)) <= 560) { keep = true; break outer28; } } }
+          // dot29: vat nho neo tren mat duong dat nau art goc (220/203) thi bo, tuong/cong/vat lon giu nguyen
+          if (keep && !o.line && o.w < 220 && this.bk8OrigAt && o.ax >= 0 && o.ay >= 0 && o.ax < 28032 && o.ay < 19584) {
+            const _oc29 = this.bk8OrigAt(o.ax, o.ay);
+            if (_oc29 && _oc29[0] > 92 && _oc29[0] - _oc29[1] > 16 && _oc29[1] - _oc29[2] > 10 && _oc29[0] - _oc29[2] > 36) continue; }
           if (!keep) continue; }
         // dot22: an rao/vat nho chan loi vao trang vien (khong dung tuong/cong goc)
         if (this.bk8Manors && o.w < 220) {
