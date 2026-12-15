@@ -161,7 +161,7 @@ export class GameMap {
     this.origCells = this.cells;
     this.gw = nav.gw; this.gh = nav.gh; this.cw = nav.cw; this.ch = nav.ch;
     this.ox = nav.ox || 0; this.oy = nav.oy || 0; this.w = nav.w; this.h = nav.h;
-    this.grid = nav.walk; this.comp = nav.comp; this.bk8Safe = nav.safe; this.bk8City = nav.city || null; this.bk8CityDist = nav.cityDist || null; this.bk8Manors = nav.manors || null; this.bk8FillObjs = nav.fillObjs || null;
+    this.grid = nav.walk; this.comp = nav.comp; this.bk8Safe = nav.safe; this.bk8City = nav.city || null; this.bk8CityDist = nav.cityDist || null; this.bk8Manors = nav.manors || null; this.bk8FillObjs = nav.fillObjs || null; this.bk8Cong = nav.orig?.cong || null; // dot28 giu vat goc doc duong cong
     this.frontierWalk = frontierWalk || null; this.frontierPath = frontierPath || null;
     this.freeCam = true; this._aStar = null;
     return this;
@@ -213,6 +213,17 @@ export class GameMap {
             keep = gx >= 0 && gy >= 0 && gx < CD.W && gy < CD.H && CD.d[gy * CD.W + gx] <= 700; }
           if (!keep) outer: for (let dy = -4; dy <= 4; dy++) for (let dx = -2; dx <= 2; dx++) {
             const j = this.cellOf(o.ax + dx * 24, o.ay + dy * 12); if (j >= 0 && this.bk8Safe[j]) { keep = true; break outer; } }
+          if (!keep && this.bk8Cong) { // dot28: cay/bo/da doc duong ngoai cong la art goc, khong loai theo bbox safe
+            const pts28 = [[o.ax, o.ay]]; if (o.bx != null) pts28.push([o.bx, o.by], [(o.ax + o.bx) / 2, (o.ay + o.by) / 2]);
+            outer28: for (const [px28, py28] of pts28) for (const c28 of this.bk8Cong) {
+              if (!c28.trong || !c28.ngoai) continue;
+              const dx0 = c28.ngoai[0] - c28.trong[0], dy0 = (c28.ngoai[1] - c28.trong[1]) * 2, L0 = Math.hypot(dx0, dy0) || 1;
+              const ux = dx0 / L0, uy = dy0 / L0;
+              const ax28 = c28.trong[0] - ux * 160, ay28 = (c28.trong[1] - uy * 80) * 2;
+              const bx28 = c28.ngoai[0] + ux * 1900, by28 = (c28.ngoai[1] + uy * 950) * 2;
+              const dx28 = bx28 - ax28, dy28 = by28 - ay28, L2 = dx28 * dx28 + dy28 * dy28 || 1;
+              const t28 = Math.max(0, Math.min(1, ((px28 - ax28) * dx28 + (py28 * 2 - ay28) * dy28) / L2));
+              if (Math.hypot(px28 - (ax28 + dx28 * t28), py28 * 2 - (ay28 + dy28 * t28)) <= 560) { keep = true; break outer28; } } }
           if (!keep) continue; }
         // dot22: an rao/vat nho chan loi vao trang vien (khong dung tuong/cong goc)
         if (this.bk8Manors && o.w < 220) {
@@ -416,7 +427,10 @@ export class GameMap {
     for (let i = t; i !== s && i >= 0; i = thay(i) ? from[i] : -1) cells.push(i);
     cells.reverse();
     const pts = cells.map((i) => this.center(i));
-    pts[pts.length - 1] = this.walkable(bx, by) ? [bx, by] : pts[pts.length - 1];
+    if (pts.length) pts[pts.length - 1] = this.walkable(bx, by) ? [bx, by] : pts[pts.length - 1];
+    // dot28: diem dau bi chan / snap sang o khac phia tuong thi nut dau tien phai la tam o bat dau
+    // (rut gon cu phat nut khong di thang duoc -> nhan vat ket im o goc dong nam thanh)
+    if (!this.walkable(ax, ay) || (pts.length && !this.clear(ax, ay, pts[0][0], pts[0][1]))) pts.unshift(this.center(s));
     // rút gọn: từ điểm hiện tại nhảy tới điểm xa nhất còn đi thẳng được
     const out = [];
     let cx = ax, cy = ay, k = 0;

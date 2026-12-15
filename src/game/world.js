@@ -587,6 +587,13 @@ export class World {
     if (bk8 && bk8.nav && (x < bk8.nav.ox - 6000 || x > bk8.nav.ox + bk8.nav.w + 6000 || y < bk8.nav.oy - 6000 || y > bk8.nav.oy + bk8.nav.h + 6000)) {
       this.skMsg("Không tới được chỗ đó — ngoài phạm vi bản đồ"); return false;
     }
+    // dot28: dang dung lot o chan (goc tuong dong nam) thi keo ve o trong gan nhat TRUOC khi tim duong,
+    // khong de A* snap sang phia ben kia tuong roi ket im khong log
+    if (!this.map.walkable(p.x, p.y) && this.map.grid) {
+      const c28 = this.map.nearestCell(p.x, p.y, 20);
+      if (c28 >= 0) { const [cx28, cy28] = this.map.center(c28);
+        if (Math.hypot(cx28 - p.x, (cy28 - p.y) * 2) <= 120) { p.x = cx28; p.y = cy28; } }
+    }
     let gx = x, gy = y;
     if (!this.map.walkable(x, y)) {
       if (bk8 && !bk8.inFinite(x, y)) {
@@ -596,10 +603,38 @@ export class World {
         }
         if (!this.map.walkable(gx, gy)) { this.skMsg("Không tới được chỗ đó"); return false; }
       } else if (this.map.grid) {
-        const k = this.map.nearestCell(x, y, 6); // đợt3: snap ngắn, bấm mái/tường không nhảy lên sống mái
-        if (k < 0) { this.skMsg("Không tới được chỗ đó"); return false; }
+        // dot28: bam tuong/mai trong khung thanh chi snap o safe/hanh lang cong cung phia,
+        // khong nhay qua tuong ra ngoai cong (215/204). Bam ngoai khung thanh giu snap ngan cu.
+        const C28 = bk8 && bk8.nav && bk8.nav.city;
+        const inCity28 = !!(C28 && x >= C28.x0 && x <= C28.x1 && y >= C28.y0 && y <= C28.y1);
+        const gateD28 = (px, py) => { let best = 1e9;
+          for (const c of (bk8 && bk8.nav.orig && bk8.nav.orig.cong) || []) { if (!c.trong || !c.ngoai) continue;
+            const dx0 = c.ngoai[0] - c.trong[0], dy0 = (c.ngoai[1] - c.trong[1]) * 2, L0 = Math.hypot(dx0, dy0) || 1;
+            const ux = dx0 / L0, uy = dy0 / L0;
+            const ax = c.trong[0] - ux * 160, ay = (c.trong[1] - uy * 80) * 2;
+            const bx = c.ngoai[0] + ux * 1900, by = (c.ngoai[1] + uy * 950) * 2;
+            const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1;
+            const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py * 2 - ay) * dy) / L2));
+            best = Math.min(best, Math.hypot(px - (ax + dx * t), py * 2 - (ay + dy * t))); }
+          return best; };
+        let k = -1;
+        if (inCity28 && gateD28(x, y) > 260 && this.map.bk8Safe) {
+          const cx28 = Math.floor((x - this.map.ox) / this.map.cw), cy28 = Math.floor((y - this.map.oy) / this.map.ch);
+          let bd28 = 110;
+          for (let dy = -12; dy <= 12; dy++) for (let dx = -6; dx <= 6; dx++) {
+            const X = cx28 + dx, Y = cy28 + dy;
+            if (X < 0 || Y < 0 || X >= this.map.gw || Y >= this.map.gh) continue;
+            const j = Y * this.map.gw + X; if (!this.map.grid[j]) continue;
+            const [px, py] = this.map.center(j);
+            if (!this.map.bk8Safe[j] && gateD28(px, py) > 190) continue;
+            const d = Math.hypot(px - x, (py - y) * 2);
+            if (d <= bd28) { bd28 = d; k = j; } }
+        } else k = this.map.nearestCell(x, y, 6); // đợt3: snap ngắn, bấm mái/tường không nhảy lên sống mái
+        if (k < 0) { if (p.manual) { p.path = null; p.goal = null; p.goalFar = null; p.manual = false; this.setAct(p, "stand"); }
+          this.skMsg("Không tới được chỗ đó"); return false; }
         [gx, gy] = this.map.center(k);
-        if (Math.hypot(gx - x, (gy - y) * 2) > 110) { this.skMsg("Không tới được chỗ đó"); return false; }
+        if (Math.hypot(gx - x, (gy - y) * 2) > 110) { if (p.manual) { p.path = null; p.goal = null; p.goalFar = null; p.manual = false; this.setAct(p, "stand"); }
+          this.skMsg("Không tới được chỗ đó"); return false; }
       }
     }
     const dist = Math.hypot(gx - p.x, (gy - p.y) * 2);
@@ -623,7 +658,7 @@ export class World {
       }
     }
     if (!p.path) { p.goal = null; p.goalFar = null; p.manual = false; p.target = null; this.setAct(p, "stand"); this.skMsg("Không tới được chỗ đó"); return false; }
-    p.manual = true;
+    p.manual = true; p._blocked = false; p._blockedRepath = 0; // dot28 lenh moi reset chong ket
     return true;
   }
   clickMob(m) {
@@ -1074,8 +1109,20 @@ export class World {
     const x0 = p.x, y0 = p.y;
     if (p.path && p.path.length) {
       if (this.follow(p, p.path, this.tocEp != null ? this.tocEp : RUN * (1 + (p.moveSpeed || 0) / 100) * K, dt)) { p.path = null;
-        if (p.goalFar) { const g = p.goalFar; p.goalFar = null; if (!this.clickGround(g[0], g[1])) p.manual = false; }
-        else if (p.goal) { p.goal = null; p.manual = false; } } // "Tốc độ di chuyển +%": giày, ngựa; đường đua: tốc cố định (tocEp — duangua.js)
+        const blocked28 = !!p._blocked; p._blocked = false;
+        if (blocked28 && p.goal && (p._blockedRepath || 0) < 2) {
+          // dot28: follow bi chan khong huy dich lang le nua: keo ve o trong gan nhat roi tim duong lai toi 2 lan.
+          p._blockedRepath = (p._blockedRepath || 0) + 1;
+          if (!this.map.walkable(p.x, p.y) && this.map.grid) { const c = this.map.nearestCell(p.x, p.y, 20);
+            if (c >= 0) { const [cx, cy] = this.map.center(c);
+              if (Math.hypot(cx - p.x, (cy - p.y) * 2) <= 120) { p.x = cx; p.y = cy; } } }
+          const q28 = this.map.path(p.x, p.y, p.goal[0], p.goal[1], 300000, 3);
+          if (q28 && q28.length) p.path = q28;
+          else { p.goal = null; p.goalFar = null; p.manual = false; this.skMsg("Đường bị chặn — không tới được chỗ đó"); }
+        }
+        else if (p.goalFar) { const g = p.goalFar; p.goalFar = null; if (!this.clickGround(g[0], g[1])) p.manual = false; }
+        else if (p.goal) { if (blocked28) this.skMsg("Đường bị chặn — không tới được chỗ đó");
+          p.goal = null; p.manual = false; p._blockedRepath = 0; } } // "Tốc độ di chuyển +%": giày, ngựa; đường đua: tốc cố định (tocEp — duangua.js)
       this.setAct(p, "run");
     } else this.setAct(p, "stand");
     this.unstick(p, x0, y0, dt);

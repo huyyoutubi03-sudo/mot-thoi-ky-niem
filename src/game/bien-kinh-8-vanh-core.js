@@ -663,7 +663,7 @@ function expandGrid(jmo, objects = null) {
     const i0 = y * jmo.gw + x, i = (y + my) * gw + x + mx;
     free[i] = obs0[i0] ? 0 : 1; safe[i] = safe0[i0];
     // ô chặn gốc ngoài khu an toàn phải có hình vật cản (đá) khớp va chạm, không vẽ thành rừng/trống
-    if (obs0[i0] && !safe0[i0]) obstacle[i] = valueNoise(x, y, 26, 913) > .78 ? 2 : 1; // dot6: ô chặn gốc ngoài thành là rừng/đá theo noise, không toàn đá xám tạo chữ nhật
+    if (obs0[i0] && !safe0[i0]) obstacle[i] = valueNoise(x, y, 26, 913) > .93 ? 2 : 1 // dot28: da xam chi vet nho, het mang chu nhat xam vung4; // dot6: ô chặn gốc ngoài thành là rừng/đá theo noise, không toàn đá xám tạo chữ nhật
   }
   const markTrail = (x, y, r = 54) => {
     const cx0 = Math.floor((x - r - ox) / jmo.cw), cx1 = Math.floor((x + r - ox) / jmo.cw);
@@ -729,10 +729,10 @@ function expandGrid(jmo, objects = null) {
       const dx0 = c.ngoai[0] - c.trong[0], dy0 = (c.ngoai[1] - c.trong[1]) * 2;
       const L0 = Math.hypot(dx0, dy0) || 1, ux = dx0 / L0, uy = dy0 / L0;
       const ax = c.trong[0] - ux * 120, ay = (c.trong[1] - uy * 60) * 2;
-      const bx = c.ngoai[0] + ux * 720, by = (c.ngoai[1] + uy * 360) * 2, px = x, py = y * 2;
+      const bx = c.ngoai[0] + ux * 1200, by = (c.ngoai[1] + uy * 600) * 2, px = x, py = y * 2; // dot28 hanh lang tiep can dai hon
       const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1;
       const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L2));
-      return Math.hypot(px - (ax + dx * t), py - (ay + dy * t)) < 84;
+      return Math.hypot(px - (ax + dx * t), py - (ay + dy * t)) < 104; // dot28 hanh lang cong rong hon ban kinh chan tuong moi
     });
     const chanO = (wx, wy, rad = 30) => {
       if (ganCong(wx, wy)) return;
@@ -754,9 +754,9 @@ function expandGrid(jmo, objects = null) {
       if (!Number.isFinite(ax) || !Number.isFinite(ay)) continue;
       if (bx != null && by != null) { // đoạn tường/hàng rào/đá
         const d = Math.hypot(bx - ax, (by - ay) * 2), steps = Math.max(1, Math.ceil(d / 14));
-        const rad = (w >= 100 && h >= 130) ? 130 : 42; // tường/nhà lớn chặn mặt đứng; hàng rào/cây nhỏ không bít đường
+        const rad = (w >= 100 && h >= 130) ? 112 : 42; // dot28 tuong van chan mat dung, khong an het hanh lang sat tuong
         for (let k = 0; k <= steps; k++) chanO(ax + (bx - ax) * k / steps, ay + (by - ay) * k / steps, rad);
-      } else if (w >= 80 || h >= 80) chanO(ax, ay, Math.min(84, Math.max(46, w * .34))); // chân nhà/cổng lớn
+      } else if (w >= 80 || h >= 80) chanO(ax, ay, Math.min(72, Math.max(46, w * .34))); // dot28 chan nha/cong lon, khong bit loi cong
     }
   }
   // dot6: đường mòn vòng hữu cơ quanh thành (ellipse uốn noise, không vòng chữ nhật lưới)

@@ -1009,7 +1009,8 @@ export class Hud {
     else if (+z.hi > 0) phuPhan.push(`cấp quái ${+z.lo || 1}–${+z.hi}`);
     if (!phuPhan.length && z.text && z.text !== ten) phuPhan.push(z.text);
     // tên ngắn cho dòng tên minimap (khung hẹp của client): "V8 · Bắc Băng Dương" thay vì cắt chữ
-    const ngan = ring >= 1 ? `V${ring} · ${region}` : region;
+    let ngan = ring >= 1 ? `V${ring} · ${region}` : region;
+    if (ngan.length > 17) { const w = ngan.split(" "); while (w.length > 2 && w.join(" ").length > 17) w.pop(); ngan = w.join(" "); } // dot28 ten ngan vua o 112px, khong ellipsis cat chu
     return { ten, phu: phuPhan.join(" · "), ring, region, ngan };
   }
   _zoneHud(z, soQuai) {
@@ -1056,6 +1057,7 @@ export class Hud {
     const boss = [...bossTheoVanh.values()]
       .map((q) => ({ x: Math.max(8, Math.min(cw - 8, PX(q.x))), y: Math.max(15, Math.min(ch - 8, PY(q.y))) }));
     const boxes = boss.map((b) => [b.x - 15, b.y - 16, b.x + 15, b.y + 10]), legend = [];
+    boxes.push([PX(s.player.x) - 9, PY(s.player.y) - 9, PX(s.player.x) + 9, PY(s.player.y) + 9]); // dot28 giu cho cham nguoi choi
     const hep = cw < 560, fT = hep ? 12 : 15, fS = hep ? 10.5 : 12;
     // co chữ theo bề rộng thật đo được + cắt … chỉ khi đã co hết cỡ: nhãn không bao giờ tràn/cắt mép canvas
     const vuaChu = (chu, co, dam, rongToiDa) => {
@@ -1070,7 +1072,7 @@ export class Hud {
       const cx = L.u * cw, cy = L.v * ch;
       const rongToiDa = Math.max(60, cw - 24);
       const T = vuaChu(L.ring ? `${L.ring}. ${L.region}` : L.region, L.ring ? fT : fT - 2, true, rongToiDa);
-      const S2 = L.sub ? vuaChu(L.sub, fS, false, rongToiDa) : null;
+      const S2 = L.sub && cw >= 560 ? vuaChu(L.sub, fS, false, rongToiDa) : null; // dot28 canvas hep bo dong phu, het chong nhan
       const tw = Math.min(cw - 8, Math.max(T.w, S2 ? S2.w : 0) + 16), th = S2 ? 36 : 22;
       let placed = null, duPhong = null;
       for (const [ox2, oy2] of [[0,0],[0,-32],[0,32],[-88,0],[88,0],[-88,-32],[88,32],[88,-32],[-88,32],[0,-62],[0,62],[-150,0],[150,0],[-150,-44],[150,44],[0,-92],[0,92],[-190,-70],[190,70]]) {
@@ -1079,7 +1081,7 @@ export class Hud {
         const box = [x - tw / 2, y - th / 2, x + tw / 2, y + th / 2];
         if (!duPhong) duPhong = { x, y, box };
         if (!boxes.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) { placed = { x, y, box }; break; } }
-      if (!placed) placed = duPhong; // hết chỗ né thì vẫn đặt tại tâm vùng (đã clamp): đủ nhãn 1–11 + Bồng Lai, không đẩy xuống legend
+      if (!placed) { legend.push(L.region); continue; } // dot28 het cho thi vao legend footer, TUYET DOI khong dat chong
       boxes.push(placed.box);
       g.fillStyle = "rgba(6,12,16,.55)"; g.strokeStyle = "rgba(255,233,168,.28)"; g.lineWidth = 1;
       g.beginPath();
@@ -1126,7 +1128,7 @@ export class Hud {
     // tên trên minimap theo vùng thật (tên ngắn, title đầy đủ), không giữ tên bãi lúc setMap
     if (vung && vung.ten) {
       const ne = this.mmNameEl || this.mm.querySelector(".jx-mm-name");
-      if (ne.textContent !== vung.ngan) ne.textContent = vung.ngan;
+      if (ne.textContent !== vung.ngan) { ne.textContent = vung.ngan; ne.style.fontSize = vung.ngan.length > 15 ? "10.5px" : vung.ngan.length > 12 ? "11px" : "12px"; } // dot28 co chu ten vung
       const td = vung.ten + (vung.phu ? " — " + vung.phu : "") + " · bấm: bản đồ lớn / nhỏ (Tab)";
       if (ne.title !== td) ne.title = td;
     }
@@ -1145,9 +1147,10 @@ export class Hud {
     // dịch chuyển xa (nhảy > 600) vẽ ngay không chờ throttle. Đếm số lần vẽ/bỏ qua để đo FPS phần HUD.
     const nowMs = performance.now();
     const nhayXa = this._mmP && Math.hypot(p0.x - this._mmP[0], (p0.y - this._mmP[1]) * 2) > 600;
+    if (this.mmWorld && this._wmT2 && nowMs - this._wmT2 < 250) { this._mmBo = (this._mmBo || 0) + 1; return; } // dot28 ban do the gioi 4 lan/giay
     if (!this.mmWorld && !nhayXa && this._mmT && nowMs - this._mmT < 80) { this._mmBo = (this._mmBo || 0) + 1; return; }
     this._mmT = nowMs; this._mmP = [p0.x, p0.y];
-    if (this.mmWorld) { this.drawWorld(s); }
+    if (this.mmWorld) { this._wmT2 = nowMs; this.drawWorld(s); return; } // dot28 mo ban do the gioi thi khong ve minimap nho ben duoi (FPS)
     const MM = this.M.minimap, cv = this.mmCv, g = cv.getContext("2d"), k = s.bk8Scale || MM.scale, p = s.player; this.mmScaleUsed = k;
     const W = cv.width, H = cv.height, im = s.bk8Canvas || this.mmImg, iw = im ? im.width : 0, ih = im ? im.height : 0;
     const [mox, moy] = s.bk8Offset || [0, 0]; this.mmOffset = [mox, moy]; this.bk8Canvas = s.bk8Canvas || null;
@@ -1194,9 +1197,14 @@ export class Hud {
         const tg = tmp.getContext("2d"); tg.globalCompositeOperation = "source-over"; tg.clearRect(0, 0, tw, th);
         tg.drawImage(im, fx - ox, fy - oy, fw, fh, 0, 0, tw, th);
         tg.globalCompositeOperation = "destination-in";
-        const rg = tg.createRadialGradient(tw / 2, th / 2, Math.min(tw, th) * .18, tw / 2, th / 2, Math.max(tw, th) * .72);
-        rg.addColorStop(0, "rgba(0,0,0,1)"); rg.addColorStop(.72, "rgba(0,0,0,.92)"); rg.addColorStop(1, "rgba(0,0,0,0)");
-        tg.fillStyle = rg; tg.fillRect(0, 0, tw, th);
+        // dot28: mat na radial dung 1 lan dung lai, khong tao gradient moi chunk moi nhip (FPS HUD)
+        if (!this._fogMask || this._fogMask.width !== tw || this._fogMask.height !== th) {
+          const mc = document.createElement("canvas"); mc.width = tw; mc.height = th;
+          const mg2 = mc.getContext("2d");
+          const rg = mg2.createRadialGradient(tw / 2, th / 2, Math.min(tw, th) * .18, tw / 2, th / 2, Math.max(tw, th) * .72);
+          rg.addColorStop(0, "rgba(0,0,0,1)"); rg.addColorStop(.72, "rgba(0,0,0,.92)"); rg.addColorStop(1, "rgba(0,0,0,0)");
+          mg2.fillStyle = rg; mg2.fillRect(0, 0, tw, th); this._fogMask = mc; }
+        tg.drawImage(this._fogMask, 0, 0);
         g.drawImage(tmp, fx, fy, fw, fh);
       }
     }
@@ -1240,38 +1248,44 @@ export class Hud {
       .filter((q) => q.x > -8 && q.y > -8 && q.x < W + 8 && q.y < H + 8)
       .sort((a2, b2) => uuTien(a2.d) - uuTien(b2.d)
         || Math.hypot(a2.x - hx0, a2.y - hy0) - Math.hypot(b2.x - hx0, b2.y - hy0));
-    let labelsLeft = W > 160 ? 5 : 3;
-    const labelBoxes = [[hx0 - 4, hy0 - 4, hx0 + 4, hy0 + 4]]; // giữ chỗ chấm mình (vừa chấm 5×5, to hơn là nuốt nhãn boss/Sứ giả đứng cạnh)
-    const nhanDaVe = new Set(); // gộp nhãn trùng tên (nhiều POI cùng loại): chỉ nhãn gần mình nhất
-    const rongNhan = this._rongNhan || (this._rongNhan = new Map()); // đệm bề rộng chữ đã đo (FPS)
+    let labelsLeft = W > 160 ? 4 : 3; // dot28 it nhan hon, het chong
+    const labelBoxes = [[hx0 - 4, hy0 - 4, hx0 + 4, hy0 + 4]];
+    const nhanDaVe = new Set();
+    const rongNhan = this._rongNhan || (this._rongNhan = new Map());
+    // dot28: ve MOI cham truoc + nap hop cham vao va cham, nhan ve sau khong bi cham de chu
     for (const { d, x, y } of diemIn) {
       const r = d.r || 2;
-      const dx2 = uuTien(d) < 2 ? Math.max(3, Math.min(W - 4, x)) : x; // chấm thủ lĩnh/Sứ giả kẹp mép: luôn thấy hướng
+      const dx2 = uuTien(d) < 2 ? Math.max(3, Math.min(W - 4, x)) : x;
       const dy2 = uuTien(d) < 2 ? Math.max(3, Math.min(H - 4, y)) : y;
       g.fillStyle = "#000"; g.fillRect(dx2 - r - 1, dy2 - r - 1, r * 2 + 3, r * 2 + 3);
       g.fillStyle = d.c || "#ffd94e"; g.fillRect(dx2 - r, dy2 - r, r * 2 + 1, r * 2 + 1);
+      labelBoxes.push([dx2 - r - 2, dy2 - r - 2, dx2 + r + 2, dy2 + r + 2]);
+    }
+    for (const { d, x, y } of diemIn) {
+      const r = d.r || 2;
       if (!d.ten || labelsLeft <= 0 || nhanDaVe.has(d.ten)) continue;
-      // nhãn chỉ khi chấm thật nằm trong khung (không kẹp mép): nhãn kẹp mép lệch khỏi vị trí thật,
-      // đi xa/dịch chuyển là còn nhãn cũ ở mép — Sứ giả còn thêm điều kiện gần mình
-      if (!(x >= 10 && x <= W - 10 && y >= 10 && y <= H - 10)) continue;
+      if (!(x >= 8 && x <= W - 8 && y >= 16 && y <= H - 8)) continue;
       if (laSuGia(d) && Math.hypot(x - hx0, y - hy0) > Math.max(W, H) * .85) continue;
-      g.font = `12px "VK Sans Serif 12", "IBM Plex Mono", monospace`; g.textAlign = "center";
+      g.font = `11px "VK Sans Serif 12", "IBM Plex Mono", monospace`; g.textAlign = "center"; g.textBaseline = "middle";
       let tw = rongNhan.get(d.ten);
       if (tw == null) { tw = g.measureText(d.ten).width; if (rongNhan.size > 200) rongNhan.clear(); rongNhan.set(d.ten, tw); }
-      if (tw > W - 4) continue;
-      const tx = Math.max(tw / 2 + 2, Math.min(W - tw / 2 - 2, x)); // clamp trọn nhãn theo chữ đã đo
+      if (tw + 4 > W - 4) continue;
+      // dot28: thu 8 huong quanh cham, vung an toan y>=16 (duoi dai ten DOM), hop gom vien+dau
+      const bw = tw + 4, bh = 16;
+      const ungVien = [[0, -r - 10], [0, r + 10], [-bw / 2 - r - 3, 0], [bw / 2 + r + 3, 0],
+        [-bw / 2 - r - 3, -12], [bw / 2 + r + 3, -12], [-bw / 2 - r - 3, 12], [bw / 2 + r + 3, 12]];
+      if (d.duoi) ungVien.reverse();
       let ve = null;
-      for (const duoi of d.duoi ? [1, 0] : [0, 1]) {
-        const ty = duoi ? Math.min(H - 14, y + r + 3) : Math.max(14, y - r - 3);
-        const box = duoi ? [tx - tw / 2, ty - 1, tx + tw / 2, ty + 13] : [tx - tw / 2, ty - 13, tx + tw / 2, ty + 1];
-        if (box[1] < 0 || box[3] > H) continue;
-        if (!labelBoxes.some((b2) => box[0] < b2[2] && box[2] > b2[0] && box[1] < b2[3] && box[3] > b2[1])) { ve = { ty, duoi, box }; break; }
+      for (const [dx3, dy3] of ungVien) {
+        const cx3 = x + dx3, cy3 = y + dy3;
+        const box = [cx3 - bw / 2, cy3 - bh / 2, cx3 + bw / 2, cy3 + bh / 2];
+        if (box[0] < 2 || box[2] > W - 2 || box[1] < 16 || box[3] > H - 2) continue;
+        if (!labelBoxes.some((b2) => box[0] < b2[2] && box[2] > b2[0] && box[1] < b2[3] && box[3] > b2[1])) { ve = { cx3, cy3, box }; break; }
       }
       if (!ve) continue;
       labelBoxes.push(ve.box); labelsLeft--; nhanDaVe.add(d.ten);
-      g.textBaseline = ve.duoi ? "top" : "bottom";
-      g.fillStyle = "#000"; for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) g.fillText(d.ten, tx + a, ve.ty + b);
-      g.fillStyle = "#fff"; g.fillText(d.ten, tx, ve.ty);
+      g.fillStyle = "#000"; for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) g.fillText(d.ten, ve.cx3 + a, ve.cy3 + b);
+      g.fillStyle = "#fff"; g.fillText(d.ten, ve.cx3, ve.cy3);
     }
     const hx = Math.max(3, Math.min(W - 4, hx0)), hy = Math.max(3, Math.min(H - 4, hy0));
     g.fillStyle = "#000"; g.fillRect(hx - 2, hy - 2, 5, 5);
