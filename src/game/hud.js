@@ -1176,7 +1176,7 @@ export class Hud {
     }
     // sương khám phá Biện Kinh: chưa đi tới thì phủ tối, chunk đã đi vẽ lại rõ; bí mật không hiện trước
     if (im && s.bk8Fog) {
-      g.fillStyle = "rgba(8,14,18,.30)"; g.fillRect(0, 0, W, H);
+      g.fillStyle = "rgba(10,18,20,.15)"; g.fillRect(0, 0, W, H); // dot6: sương minimap nhẹ, không tối đen
       const fog = s.bk8Fog, pc = this._fogParse || (this._fogParse = new Map());
       for (const key of fog.chunks) {
         let xy = pc.get(key); if (!xy) { xy = key.split("_").map(Number); if (pc.size > 6000) pc.clear(); pc.set(key, xy); }
@@ -1184,7 +1184,17 @@ export class Hud {
         const fx = (fcx * fog.w - fog.ox) * k + ox, fy = (fcy * fog.h - fog.oy) * k + oy;
         const fw = fog.w * k, fh = fog.h * k;
         if (fx + fw < 0 || fy + fh < 0 || fx > W || fy > H) continue;
-        g.drawImage(im, fx - ox, fy - oy, fw, fh, fx, fy, fw, fh);
+        // vẽ lại chunk đã khám phá qua mặt nạ radial mềm: hết ô chữ nhật sương trên minimap
+        const tw = Math.max(2, Math.round(fw)), th = Math.max(2, Math.round(fh));
+        const tmp = this._fogTmp || (this._fogTmp = document.createElement("canvas"));
+        if (tmp.width !== tw || tmp.height !== th) { tmp.width = tw; tmp.height = th; }
+        const tg = tmp.getContext("2d"); tg.globalCompositeOperation = "source-over"; tg.clearRect(0, 0, tw, th);
+        tg.drawImage(im, fx - ox, fy - oy, fw, fh, 0, 0, tw, th);
+        tg.globalCompositeOperation = "destination-in";
+        const rg = tg.createRadialGradient(tw / 2, th / 2, Math.min(tw, th) * .18, tw / 2, th / 2, Math.max(tw, th) * .72);
+        rg.addColorStop(0, "rgba(0,0,0,1)"); rg.addColorStop(.72, "rgba(0,0,0,.92)"); rg.addColorStop(1, "rgba(0,0,0,0)");
+        tg.fillStyle = rg; tg.fillRect(0, 0, tw, th);
+        g.drawImage(tmp, fx, fy, fw, fh);
       }
     }
     if (s.path && s.path.length) {

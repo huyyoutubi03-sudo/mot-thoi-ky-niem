@@ -215,7 +215,28 @@ export class GameMap {
   drawObj(ctx, o) {
     const I = this.oImgs[o.i];
     if (!I.im) { I.im = new Image(); I.im.src = I.src; }
-    if (I.im.complete && I.im.naturalWidth) ctx.drawImage(I.im, o.x, o.y);
+    if (!(I.im.complete && I.im.naturalWidth)) return;
+    // dot6 thành: sprite gốc có matte alpha thấp hình chữ nhật dưới cây/tượng (ảnh Huy gửi).
+    // Khử matte 1 lần/vật khi bk8: cắt alpha <34, kéo cong alpha còn lại, làm trầm pixel sáng
+    // bán trong suốt thành bóng mềm — hết ô alpha chữ nhật, giữ thân vật nguyên.
+    if (this.bk8Safe && !I.clean && !I.cleanFail) {
+      try {
+        const cv = document.createElement("canvas"); cv.width = I.im.naturalWidth; cv.height = I.im.naturalHeight;
+        const g = cv.getContext("2d"); g.drawImage(I.im, 0, 0);
+        const img = g.getImageData(0, 0, cv.width, cv.height), d = img.data;
+        for (let k = 0; k < d.length; k += 4) {
+          const a = d[k + 3];
+          if (a < 34) { d[k + 3] = 0; continue; }
+          if (a < 210) {
+            d[k + 3] = Math.min(255, Math.round((a - 34) * 1.22));
+            const lum = (d[k] + d[k + 1] + d[k + 2]) / 3;
+            if (lum > 140) { const f = .52; d[k] *= f; d[k + 1] *= f; d[k + 2] *= f; }
+          }
+        }
+        g.putImageData(img, 0, 0); I.clean = cv;
+      } catch { I.cleanFail = true; }
+    }
+    ctx.drawImage(I.clean || I.im, o.x, o.y);
   }
 
   // nền trong khung nhìn (cam = góc trên-trái, vw × vh px bản đồ)

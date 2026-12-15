@@ -279,6 +279,32 @@ const MORE2_NEW_RINGS = [[["Cá Mập Đầu Búa", "Vịnh cá mập đầu bú
 }
 // Mau bai goc cung ha bao hoa nhu mau bai them: nen tu nhien, khong cau vong debug.
 for (const list of HABITATS) for (const h of list) { h.mau = shiftHex(h.mau, 0, 0); h.mauPhu = shiftHex(h.mauPhu, 0, 0); }
+// --- Hai hoa tung vanh (dot5, xem anh full tung vanh truoc khi sua) ---
+// Bang mau sau/sang rieng tung vanh: bien sau teal, Dai Tay slate, An Do turquoise am,
+// Chau A xanh ruong, Chau Phi savan vang, Bac My thong-tuyet, Nam Duong bang lam,
+// Nam My rung mua, Bac Bang trang-lam, Chau Au dong on doi. Tron mau bai ve bang mau
+// vanh de chuyen tiep mem, giu bien thien tung bai (khong phang mot mau, khong cau vong).
+export const RING_PALETTE = [
+  ["#1d5f7a", "#7fc7b8"], ["#274b73", "#8fb6c9"], ["#2a8a7f", "#cfe0a8"],
+  ["#466f36", "#8fb45c"], ["#9a6b32", "#dcb96e"], ["#3d6b4f", "#bccfa2"],
+  ["#5a7a9a", "#dfeaf2"], ["#2a6b3a", "#7cb468"], ["#7aa8c8", "#f4fafe"],
+  ["#5a7a4a", "#ccd69c"], ["#6fae9c", "#f2f8ee"],
+];
+const _hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const _rgbHex = (c) => "#" + c.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("");
+const _blendHex = (a, b, t) => { const A = _hexRgb(a), B = _hexRgb(b);
+  return _rgbHex(A.map((v, i) => v + (B[i] - v) * t)); };
+HABITATS.forEach((list, ri) => {
+  const [deep, light] = RING_PALETTE[ri], ocean = RINGS[ri].kind === "duong";
+  list.forEach((h, j) => {
+    h.mau = _blendHex(h.mau, deep, .42 + (j % 4) * .05);
+    h.mauPhu = _blendHex(h.mauPhu, light, .44 + (j % 3) * .05); // dot6 palette hài hòa: màu phụ kéo về tông vành mạnh hơn, hết mint/cyan phẳng lệch tông
+    // hoa van dat lien giua dai duong lam nen sai sinh canh (anh vanh 1-3): doi ve song/nuoc/da bien
+    if (ocean && ["hoa", "tan-cay", "gai", "tre", "la-kho", "rung-kho", "dom"].includes(h.hoaVan))
+      h.hoaVan = ["nuoc", "song", "da-bien", "gio"][j % 4];
+    if (!ocean && ri !== 3 && ["nuoc"].includes(h.hoaVan) && j % 2) h.hoaVan = "song";
+  });
+});
 export const NEW_MON_BY_ID = Object.fromEntries(NEW_MONS.map((m) => [m.id, m]));
 // Dải cấp riêng của loài thứ idx trong vành (chia đều dải vành, không chồng lấn)
 export function speciesBand(ring, idx, count) {
@@ -348,13 +374,13 @@ function valueNoise(x, y, scale, seed) {
   const a = hash2(gx, gy, seed), b = hash2(gx + 1, gy, seed), c = hash2(gx, gy + 1, seed), d = hash2(gx + 1, gy + 1, seed);
   return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
 }
-const STRANGE = [
-  { ten: "Sương trắng vô tận", mau: "#cfd8d2", mauPhu: "#ffffff", hoaVan: "suong" },
-  { ten: "Đá bay lặng", mau: "#5a5566", mauPhu: "#c9b8ff", hoaVan: "da-sang" },
-  { ten: "Hồ gương đen", mau: "#24343e", mauPhu: "#9fd4ee", hoaVan: "nuoc" },
-  { ten: "Rừng phát sáng", mau: "#1e4638", mauPhu: "#b8ffb0", hoaVan: "dom-dom" },
-  { ten: "Đồng tro đỏ", mau: "#4a2620", mauPhu: "#ff7a4a", hoaVan: "nham" },
-  { ten: "Bãi cát hát", mau: "#8f7648", mauPhu: "#ffe9a8", hoaVan: "cat-gio" },
+const STRANGE = [ // dot6: cảnh lạ Bồng Lai cùng họ sương ngọc/trân châu/vàng nhạt, không mảng tro/tím phẳng
+  { ten: "Sương trắng vô tận", mau: "#a8c8bc", mauPhu: "#f6fbf4", hoaVan: "suong" },
+  { ten: "Đá bay lặng", mau: "#7d948c", mauPhu: "#d8e8dc", hoaVan: "da-sang" },
+  { ten: "Hồ gương ngọc", mau: "#4a7a86", mauPhu: "#bfe4e2", hoaVan: "nuoc" },
+  { ten: "Rừng phát sáng", mau: "#3d6b54", mauPhu: "#c4e8b4", hoaVan: "dom-dom" },
+  { ten: "Đồng sương hồng", mau: "#8a7a6e", mauPhu: "#f0d8c0", hoaVan: "suong" },
+  { ten: "Bãi cát hát", mau: "#a8905e", mauPhu: "#f2e2b0", hoaVan: "cat-gio" },
 ];
 const _chunkCache = new Map();
 export function frontierChunk(cx, cy) {
@@ -429,20 +455,50 @@ export function bakeHabitats(nav) {
       }
       const comp = queue.slice(0, tail);
       // Khoi khong gian 40x80 o (~960x960): bai la mien lien mach, khong cat BFS lam tron loai cuc bo.
-      const khoi = new Map();
-      for (const i of comp) { const key = (((i % gw) / 40) | 0) + ":" + ((((i / gw) | 0) / 80) | 0);
+      // Khoi huu co (dot5): luoi khoi xoay theo vanh + domain-warp noise -> ranh bai uon
+      // tu nhien, het dai chu nhat thang hang trong anh full tung vanh.
+      const khoi = new Map(), rotA = r * .37, cosA = Math.cos(rotA), sinA = Math.sin(rotA);
+      for (const i of comp) { const x = i % gw, y = (i / gw) | 0;
+        const wx = x + (valueNoise(x, y, 110, 310 + r) - .5) * 44;
+        const wy = y + (valueNoise(x, y, 110, 410 + r) - .5) * 88;
+        const rx = wx * cosA - wy * 2 * sinA, ry = (wx * sinA + wy * 2 * cosA) / 2;
+        const key = Math.floor(rx / 34) + ":" + Math.floor(ry / 68);
         let a = khoi.get(key); if (!a) khoi.set(key, a = []); a.push(i); }
       for (const cells of khoi.values()) {
         if (!cells.length) continue;
         let mx = 0, my = 0;
         for (const i of cells) { mx += i % gw; my += (i / gw) | 0; }
-        chunks.push({ cells, size: cells.length, angle: Math.atan2((my / cells.length - cy) * 2, mx / cells.length - cx), owner: -1 });
+        mx /= cells.length; my /= cells.length;
+        chunks.push({ cells, size: cells.length, mx, my,
+          angle: Math.atan2((my - cy) * 2, mx - cx), owner: -1 });
       }
     }
     const total = chunks.reduce((a, c) => a + c.size, 0), target = total / k;
-    const area = new Float64Array(k), rot = ((r * 37) % 100) / 100 * Math.PI * 2;
-    chunks.sort((a, b) => a.angle - b.angle); // bãi là dải liên tục theo góc, không vụn khắp vùng (seam)
-    { let owner = 0; for (const c of chunks) { while (owner < k - 1 && area[owner] >= target) owner++; c.owner = owner; area[owner] += c.size; } }
+    const area = new Float64Array(k);
+    // Gan khoi ve hat giong xa nhau nhat (farthest-point) + can bang dien tich:
+    // bai gon huu co quanh tam rieng, khong con dai nem theo goc keo dai het vanh.
+    const seedsC = [];
+    { let first = chunks[0], bd = Infinity;
+      for (const c of chunks) { const d = Math.hypot(c.mx - cx, (c.my - cy) * 2); if (d < bd) { bd = d; first = c; } }
+      seedsC.push(first);
+      const minD = new Float64Array(chunks.length).fill(Infinity);
+      while (seedsC.length < Math.min(k, chunks.length)) {
+        const sc = seedsC[seedsC.length - 1]; let bi = -1, bv = -1;
+        for (let i = 0; i < chunks.length; i++) { const c = chunks[i];
+          const d = Math.hypot(c.mx - sc.mx, (c.my - sc.my) * 2);
+          if (d < minD[i]) minD[i] = d;
+          if (minD[i] > bv) { bv = minD[i]; bi = i; } }
+        if (bi < 0) break; seedsC.push(chunks[bi]);
+      } }
+    const order = chunks.map((c, i) => { let md = Infinity;
+      for (const sc of seedsC) md = Math.min(md, Math.hypot(c.mx - sc.mx, (c.my - sc.my) * 2));
+      return [md, i]; }).sort((a, b) => a[0] - b[0]);
+    for (const [, ci] of order) { const c = chunks[ci]; let bo = 0, bs = Infinity;
+      for (let o = 0; o < seedsC.length; o++) { const sc = seedsC[o];
+        const score = Math.hypot(c.mx - sc.mx, (c.my - sc.my) * 2) * (.62 + .76 * area[o] / target)
+          + (valueNoise(c.mx, c.my, 160, 510 + r * 7 + o) - .5) * 90;
+        if (score < bs) { bs = score; bo = o; } }
+      c.owner = bo; area[bo] += c.size; }
     // bảo đảm chuẩn thành: chuyển cụm từ bãi lớn sang bãi dưới chuẩn (giữ bãi cho >= chuẩn)
     if (nav.expanded) for (let guard = 0; guard < 400; guard++) {
       let mn = 0, mx = 0;
@@ -607,7 +663,7 @@ function expandGrid(jmo, objects = null) {
     const i0 = y * jmo.gw + x, i = (y + my) * gw + x + mx;
     free[i] = obs0[i0] ? 0 : 1; safe[i] = safe0[i0];
     // ô chặn gốc ngoài khu an toàn phải có hình vật cản (đá) khớp va chạm, không vẽ thành rừng/trống
-    if (obs0[i0] && !safe0[i0]) obstacle[i] = 2;
+    if (obs0[i0] && !safe0[i0]) obstacle[i] = valueNoise(x, y, 26, 913) > .78 ? 2 : 1; // dot6: ô chặn gốc ngoài thành là rừng/đá theo noise, không toàn đá xám tạo chữ nhật
   }
   const markTrail = (x, y, r = 54) => {
     const cx0 = Math.floor((x - r - ox) / jmo.cw), cx1 = Math.floor((x + r - ox) / jmo.cw);
@@ -697,14 +753,28 @@ function expandGrid(jmo, objects = null) {
       } else if (w >= 80 || h >= 80) chanO(ax, ay, Math.min(84, Math.max(46, w * .34))); // chân nhà/cổng lớn
     }
   }
-  // đường mòn vòng quanh map gốc + chéo góc: đi vòng khám phá không phải quay lại thành
-  for (const d of [1500, 3300, 5300, 7600, 10200, 13200]) {
-    const x0 = -d, y0 = -d, x1 = jmo.w + d, y1 = jmo.h + d;
-    trailLine(x0, y0, x1, y0, 120, d); trailLine(x1, y0, x1, y1, 120, d + 1);
-    trailLine(x1, y1, x0, y1, 120, d + 2); trailLine(x0, y1, x0, y0, 120, d + 3);
+  // dot6: đường mòn vòng hữu cơ quanh thành (ellipse uốn noise, không vòng chữ nhật lưới)
+  // + nan hoa cong ra biên; vẫn nối khám phá vòng quanh không phải quay lại thành.
+  const ccx = jmo.w / 2, ccy = jmo.h / 2;
+  for (const [ri, d] of [1500, 3300, 5300, 7600, 10200, 13200].entries()) {
+    const rx = jmo.w / 2 + d, ry = jmo.h / 2 + d / 2, seg = 72; let prev = null, first = null;
+    for (let s = 0; s <= seg; s++) {
+      const a = s / seg * Math.PI * 2;
+      const wob = 1 + (valueNoise(Math.cos(a) * 90 + ri * 37, Math.sin(a) * 90, 55, 1200 + ri) - .5) * .16
+        + Math.sin(a * 3 + ri * 1.7) * .035;
+      const pt = [ccx + Math.cos(a) * rx * wob, ccy + Math.sin(a) * ry * wob];
+      if (prev) trailLine(prev[0], prev[1], pt[0], pt[1], 90, ri * 9 + s);
+      else first = pt;
+      prev = pt;
+    }
   }
-  trailLine(0, 0, ox, oy, 180, 7); trailLine(jmo.w, 0, ox + gw * jmo.cw, oy, 180, 8);
-  trailLine(jmo.w, jmo.h, ox + gw * jmo.cw, oy + gh * jmo.ch, 180, 9); trailLine(0, jmo.h, ox, oy + gh * jmo.ch, 180, 10);
+  for (const [sx, sy, ex, ey, ph] of [[0, 0, ox, oy, 7], [jmo.w, 0, ox + gw * jmo.cw, oy, 8],
+      [jmo.w, jmo.h, ox + gw * jmo.cw, oy + gh * jmo.ch, 9], [0, jmo.h, ox, oy + gh * jmo.ch, 10],
+      [ccx, 0, ccx + 2600, oy, 11], [ccx, jmo.h, ccx - 2600, oy + gh * jmo.ch, 12]]) {
+    const mx2 = (sx + ex) / 2 + (valueNoise(ph * 31, 7, 40, 1300) - .5) * 5200;
+    const my2 = (sy + ey) / 2 + (valueNoise(7, ph * 31, 40, 1400) - .5) * 2600;
+    trailLine(sx, sy, mx2, my2, 260, ph); trailLine(mx2, my2, ex, ey, 260, ph + 20);
+  }
   // sinh đất mới: rừng/đá/nước theo nhiễu nhiều lớp, khoảng trống + đường mòn luôn đi được
   // lưới lattice nướng sẵn: lấy mẫu nhiễu bằng tra mảng, không hash lại từng ô
   const lattice = (scale, seed) => {
@@ -727,12 +797,15 @@ function expandGrid(jmo, objects = null) {
       continue;
     }
     newLand[i] = 1;
-    const nL = sample(latL, x, y), nM = sample(latM, x, y), nS = sample(latS, x, y);
-    const water = sample(latW, x, y);
+    // dot6: domain-warp + kéo dài theo hướng: rừng/đá/nước thành dải địa hình uốn,
+    // không blob oval tối rời rạc; loại vật cản theo ẩm (latW) để vùng đá/rừng liền mạch.
+    const warpX = x + (sample(latM, x, y) - .5) * 52, warpY = y + (sample(latL, x, y) - .5) * 104;
+    const nL = sample(latL, warpX * .82 + warpY * .18, warpY), nM = sample(latM, warpX, warpY * .86 + warpX * .07), nS = sample(latS, x, y);
+    const water = sample(latW, warpX * .9, warpY), moist = sample(latW, x + 300, y + 150);
     let blocked = 0, kind = 0;
     if (water > .86 && nM > .48) { blocked = 1; kind = 3; }
-    else if (nL > .80 || (nL > .74 && nM > .78)) { blocked = 1; kind = nL > .85 ? 2 : 1; }
-    else if (nM > .88 && nS > .60) { blocked = 1; kind = 1; }
+    else if (nL > .80 || (nL > .74 && nM > .78)) { blocked = 1; kind = moist < .40 ? 2 : 1; }
+    else if (nM > .88 && nS > .60) { blocked = 1; kind = moist < .34 ? 2 : 1; }
     if (x < 5 || y < 9 || x >= gw - 5 || y >= gh - 9) { blocked = nM > .90 ? 1 : 0; kind = blocked ? 1 : 0; } // mép mở ra vùng vô tận, ô chặn có hình rừng
     if (trail[i]) blocked = 0;
     free[i] = blocked ? 0 : 1; obstacle[i] = blocked ? kind : 0;
@@ -796,7 +869,21 @@ export function worldRegionGrid(gw, gh) {
       }
     }
   }
-  return grid;
+  // Bo bien uon tu nhien (dot5): warp toa do lay mau bang noise tan thap, giam warp
+  // quanh Bien Kinh (u~.70,v~.34) de cong/thanh khong doi vanh. Het canh thang polygon
+  // va dai cuc thang cut trong anh full vanh 7/9/11.
+  const out = new Uint8Array(gw * gh);
+  for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
+    const u = x / gw, v = y / gh;
+    const dc = Math.hypot(u - .70, (v - .34) * 2);
+    const damp = Math.max(0, Math.min(1, (dc - .06) / .12));
+    const wx = x + (valueNoise(x, y, 260, 811) - .5) * 52 * damp;
+    const wy = y + (valueNoise(x, y, 260, 911) - .5) * 104 * damp;
+    const X = Math.max(0, Math.min(gw - 1, Math.round(wx)));
+    const Y = Math.max(0, Math.min(gh - 1, Math.round(wy)));
+    out[y * gw + x] = grid[Y * gw + X];
+  }
+  return out;
 }
 // Bake NavMesh: vùng liên thông lớn nhất + Dijkstra đa nguồn từ khu an toàn.
 // Mở rộng: 10 vành quái x 24 bãi = 240 bãi, mỗi bãi >= diện tích thành;
