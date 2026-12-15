@@ -598,6 +598,9 @@ const bk8TestDuoc = () => chiBienKinh() && laAccTest();
 // (đất vô tận ngoài lưới hữu hạn) — null nếu không có chỗ đứng được.
 function bk8Snap(x, y) {
   const w = world; if (!w || !Number.isFinite(x) || !Number.isFinite(y)) return null;
+  // dot25: dap an toan qua mgr (thong thoang, khong tren bo tuong trang vien) truoc duong snap cu
+  if (w.bk8Mgr && w.bk8Mgr.landingPoint) { const d = w.bk8Mgr.landingPoint(x, y);
+    if (d && w.map.walkable(d.x, d.y)) return [d.x, d.y]; }
   if (w.map.walkable(x, y)) return [x, y];
   if (w.map.grid) for (const r of [24, 60, 120]) { const c = w.map.nearestCell(x, y, r); if (c >= 0) return w.map.center(c); }
   for (const r of [60, 120, 200, 320, 520, 820]) for (let a = 0; a < 16; a++) {

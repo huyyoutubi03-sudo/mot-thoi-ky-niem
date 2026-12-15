@@ -194,11 +194,16 @@ export class GameMap {
   // vật chạm khung nhìn, xếp theo chân vật (vật lớn nhất ~ 530 px < OB: tìm thêm 1 ô về trái / lên trên)
   objectsIn(cam, vw, vh) {
     if (!this.objs) return [];
-    const _ck = Math.floor(cam.x/128)+":"+Math.floor(cam.y/128)+":"+vw+"x"+vh; // dot22 (giu tu dot16) cache FPS
-    if (this._objCacheKey === _ck) return this._objCache;
-    const out = [], x0 = Math.floor(cam.x / OB) - 1, y0 = Math.floor(cam.y / OB) - 1, x1 = Math.floor((cam.x + vw) / OB), y1 = Math.floor((cam.y + vh) / OB);
+    // dot25: cache theo rect mo rong 256px quanh khung: cam di trong rect thi dung lai
+    // danh sach da sort (vat ngoai khung ve thua toi da 256px, canvas tu cat), het sort
+    // lai moi 128px khi khung dong trong thanh.
+    const _cr = this._objCacheRect;
+    if (_cr && cam.x >= _cr.x && cam.y >= _cr.y && cam.x + vw <= _cr.x + _cr.w && cam.y + vh <= _cr.y + _cr.h)
+      return this._objCache;
+    const M = 256, vx = cam.x - M, vy = cam.y - M, vw2 = vw + M * 2, vh2 = vh + M * 2;
+    const out = [], x0 = Math.floor(vx / OB) - 1, y0 = Math.floor(vy / OB) - 1, x1 = Math.floor((vx + vw2) / OB), y1 = Math.floor((vy + vh2) / OB);
     for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) for (const o of this.oCell[cx + "_" + cy] || [])
-      if (o.x < cam.x + vw && o.x + o.w > cam.x && o.y < cam.y + vh && o.y + o.h > cam.y) {
+      if (o.x < vx + vw2 && o.x + o.w > vx && o.y < vy + vh2 && o.y + o.h > vy) {
         if (this.bk8Safe) { const i = this.cellOf(o.ax, o.ay); // ngoài thành: bỏ vật gốc, dùng vật cảnh vùng
           // dot15: giu MOI vat goc cham khung thanh kin (nha/tuong/cong neo tren o chan, khong phai safe)
           const CD = this.bk8CityDist;
@@ -222,11 +227,11 @@ export class GameMap {
         out.push(o); }
     if (this.bk8FillObjs && this.oImgs) // dot22 nha/cay goc lap dat trong
       for (const m of this.bk8FillObjs) {
-        if (m.x > cam.x + vw || m.x + 340 < cam.x || m.y > cam.y + vh || m.y + 340 < cam.y) continue;
+        if (m.x > vx + vw2 || m.x + 340 < vx || m.y > vy + vh2 || m.y + 340 < vy) continue;
         out.push({ i: m.i, x: m.x, y: m.y, w: this.oImgs[m.i].w, h: this.oImgs[m.i].h,
           ax: m.ax, ay: m.ay, bx: m.bx, by: m.by, line: m.bx != null, idx: 1e9, key: m.bx != null ? (m.ay + m.by) / 2 : m.ay }); }
     out.sort((a, b) => a.key - b.key || a.idx - b.idx); // dot23: trung khoa chan thi dung thu tu vat goc, tranh manh tuong den lo lung o cong
-    this._objCacheKey = _ck; this._objCache = out; return out;
+    this._objCacheRect = { x: vx, y: vy, w: vw2, h: vh2 }; this._objCache = out; return out;
   }
   // e (người / quái, chân tại e.x, e.y) đứng sau vật o -> vẽ e trước, vật che lên. Vật điểm: so với điểm chân; vật đoạn thẳng (tường,
   // hàng rào, đá): so với điểm trên đoạn chân ở cùng x (ngoài 2 đầu đoạn thì lấy đầu gần nhất) — như cách xếp của client
