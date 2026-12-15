@@ -1009,8 +1009,7 @@ export class Hud {
     else if (+z.hi > 0) phuPhan.push(`cấp quái ${+z.lo || 1}–${+z.hi}`);
     if (!phuPhan.length && z.text && z.text !== ten) phuPhan.push(z.text);
     // tên ngắn cho dòng tên minimap (khung hẹp của client): "V8 · Bắc Băng Dương" thay vì cắt chữ
-    let ngan = ring >= 1 ? `V${ring} · ${region}` : region;
-    if (ngan.length > 17) { const w = ngan.split(" "); while (w.length > 2 && w.join(" ").length > 17) w.pop(); ngan = w.join(" "); } // dot28 ten ngan vua o 112px, khong ellipsis cat chu
+    const ngan = ring >= 1 ? `V${ring} · ${region}` : region; // dot30 khong cat ky tu (5/11 vung mat chu Duong), fit be rong that o drawMinimap
     return { ten, phu: phuPhan.join(" · "), ring, region, ngan };
   }
   _zoneHud(z, soQuai) {
@@ -1128,12 +1127,11 @@ export class Hud {
     // tên trên minimap theo vùng thật (tên ngắn, title đầy đủ), không giữ tên bãi lúc setMap
     if (vung && vung.ten) {
       const ne = this.mmNameEl || this.mm.querySelector(".jx-mm-name");
-      if (ne.textContent !== vung.ngan) { ne.textContent = vung.ngan;
-        // dot29 do rong that: co font toi khi vua khung 112px, het ellipsis cat "V4 Trung Nguyen Lo..."
+      // dot30 cache khoa fit (ten+be rong khung): refit khi doi ten/phong-thu/font, khong pop tu gay reflow moi nhip
+      const _fitKey30 = vung.ngan + "|" + ne.clientWidth;
+      if (this._mmNameFit30 !== _fitKey30) { this._mmNameFit30 = _fitKey30; ne.textContent = vung.ngan;
         let _fs29 = 12; ne.style.fontSize = _fs29 + "px";
-        while (_fs29 > 9 && ne.scrollWidth > ne.clientWidth + 1) { _fs29 -= .5; ne.style.fontSize = _fs29 + "px"; }
-        if (ne.scrollWidth > ne.clientWidth + 1) { const _w29 = vung.ngan.split(" ");
-          while (_w29.length > 2 && ne.scrollWidth > ne.clientWidth + 1) { _w29.pop(); ne.textContent = _w29.join(" "); } } }
+        while (_fs29 > 8.5 && ne.scrollWidth > ne.clientWidth + 1) { _fs29 -= .5; ne.style.fontSize = _fs29 + "px"; } }
       const td = vung.ten + (vung.phu ? " — " + vung.phu : "") + " · bấm: bản đồ lớn / nhỏ (Tab)";
       if (ne.title !== td) ne.title = td;
     }
@@ -1269,7 +1267,7 @@ export class Hud {
     for (const { d, x, y } of diemIn) {
       const r = d.r || 2;
       if (!d.ten || labelsLeft <= 0 || nhanDaVe.has(d.ten)) continue;
-      if (!(x >= 8 && x <= W - 8 && y >= 24 && y <= H - 8)) continue; // dot29 duoi dai ten DOM 14px + nua hop nhan
+      if (!(x >= 8 && x <= W - 8 && y >= 8 && y <= H - 8)) continue; // dot30 nhan dai tren doi hop xuong thay vi bo nhan
       if (laSuGia(d) && Math.hypot(x - hx0, y - hy0) > Math.max(W, H) * .85) continue;
       g.font = `11px "VK Sans Serif 12", "IBM Plex Mono", monospace`; g.textAlign = "center"; g.textBaseline = "middle";
       let tw = rongNhan.get(d.ten);

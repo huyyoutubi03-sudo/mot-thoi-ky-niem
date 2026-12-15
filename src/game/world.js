@@ -618,7 +618,7 @@ export class World {
             best = Math.min(best, Math.hypot(px - (ax + dx * t), py * 2 - (ay + dy * t))); }
           return best; };
         let k = -1, snapRong29 = false;
-        if (inCity28 && gateD28(x, y) > 260 && this.map.bk8Safe) {
+        if (inCity28 && this.map.bk8Safe) { // dot30 snap rong ca dich gan truc cong (221/203 gateD<=260 bi snap ngan 110 -> khong toi duoc)
           // dot29: dich o chan trong thanh (217/194) snap rong 340 toi o safe/hanh lang CUNG comp
           // voi nguoi choi (khong nhay qua tuong), ban kinh 110 cu khong tim thay -> "khong snap" live.
           snapRong29 = true;
@@ -632,9 +632,9 @@ export class World {
             const j = Y * this.map.gw + X; if (!this.map.grid[j]) continue;
             if (pComp29 >= 0 && this.map.comp && this.map.comp[j] !== pComp29) continue;
             const [px, py] = this.map.center(j);
-            if (!this.map.bk8Safe[j] && gateD28(px, py) > 190) continue;
             const d = Math.hypot(px - x, (py - y) * 2);
-            if (d <= bd28) { bd28 = d; k = j; } }
+            const score30 = d - (this.map.bk8Safe[j] || gateD28(px, py) <= 190 ? 60 : 0); // dot30 uu tien safe/hanh lang, van nhan o trong cung comp gan dich
+            if (d <= 340 && score30 <= bd28) { bd28 = score30; k = j; } }
         } else k = this.map.nearestCell(x, y, 6); // đợt3: snap ngắn, bấm mái/tường không nhảy lên sống mái
         if (k < 0) { if (p.manual) { p.path = null; p.goal = null; p.goalFar = null; p.manual = false; this.setAct(p, "stand"); }
           this.skMsg("Không tới được chỗ đó"); return false; }

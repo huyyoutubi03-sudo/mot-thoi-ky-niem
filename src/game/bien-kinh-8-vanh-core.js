@@ -754,9 +754,9 @@ function expandGrid(jmo, objects = null) {
       if (!Number.isFinite(ax) || !Number.isFinite(ay)) continue;
       if (bx != null && by != null) { // đoạn tường/hàng rào/đá
         const d = Math.hypot(bx - ax, (by - ay) * 2), steps = Math.max(1, Math.ceil(d / 14));
-        const rad = (w >= 100 && h >= 130) ? 112 : 42; // dot28 tuong van chan mat dung, khong an het hanh lang sat tuong
+        const rad = (w >= 100 && h >= 130) ? 64 : 36; // dot30 rad112 chan vo hinh ca duong trong dong/nam 220/203, tuong van chan theo doan
         for (let k = 0; k <= steps; k++) chanO(ax + (bx - ax) * k / steps, ay + (by - ay) * k / steps, rad);
-      } else if (w >= 80 || h >= 80) chanO(ax, ay, Math.min(72, Math.max(46, w * .34))); // dot28 chan nha/cong lon, khong bit loi cong
+      } else if (w >= 80 || h >= 80) chanO(ax, ay, Math.min(56, Math.max(40, w * .28))); // dot30 chan chan nha/cay, khong phinh va cham vo hinh
     }
   }
   // dot6: đường mòn vòng hữu cơ quanh thành (ellipse uốn noise, không vòng chữ nhật lưới)

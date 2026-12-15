@@ -200,7 +200,7 @@ export class GameMap {
     const _cr = this._objCacheRect;
     if (_cr && cam.x >= _cr.x && cam.y >= _cr.y && cam.x + vw <= _cr.x + _cr.w && cam.y + vh <= _cr.y + _cr.h)
       return this._objCache;
-    const M = 256, vx = cam.x - M, vy = cam.y - M, vw2 = vw + M * 2, vh2 = vh + M * 2;
+    const M = 64, vx = cam.x - M, vy = cam.y - M, vw2 = vw + M * 2, vh2 = vh + M * 2; // dot30 margin nho: bot ve vat ngoai khung (FPS thanh)
     const out = [], x0 = Math.floor(vx / OB) - 1, y0 = Math.floor(vy / OB) - 1, x1 = Math.floor((vx + vw2) / OB), y1 = Math.floor((vy + vh2) / OB);
     for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) for (const o of this.oCell[cx + "_" + cy] || [])
       if (o.x < vx + vw2 && o.x + o.w > vx && o.y < vy + vh2 && o.y + o.h > vy) {
@@ -224,10 +224,31 @@ export class GameMap {
               const dx28 = bx28 - ax28, dy28 = by28 - ay28, L2 = dx28 * dx28 + dy28 * dy28 || 1;
               const t28 = Math.max(0, Math.min(1, ((px28 - ax28) * dx28 + (py28 * 2 - ay28) * dy28) / L2));
               if (Math.hypot(px28 - (ax28 + dx28 * t28), py28 * 2 - (ay28 + dy28 * t28)) <= 560) { keep = true; break outer28; } } }
-          // dot29: vat nho neo tren mat duong dat nau art goc (220/203) thi bo, tuong/cong/vat lon giu nguyen
-          if (keep && !o.line && o.w < 220 && this.bk8OrigAt && o.ax >= 0 && o.ay >= 0 && o.ax < 28032 && o.ay < 19584) {
-            const _oc29 = this.bk8OrigAt(o.ax, o.ay);
-            if (_oc29 && _oc29[0] > 92 && _oc29[0] - _oc29[1] > 16 && _oc29[1] - _oc29[2] > 10 && _oc29[0] - _oc29[2] > 36) continue; }
+          // dot30 khop ve/chan: vat lon nguon chanO trong khung thanh luon ve (44 vat bi an ma van chan o 221/222)
+          const _big30 = o.line ? (o.w >= 100 && o.h >= 130) : (o.w >= 80 || o.h >= 80);
+          const _C30 = this.bk8City;
+          if (_big30 && _C30 && o.ax >= _C30.x0 && o.ax <= _C30.x1 && o.ay >= _C30.y0 && o.ay <= _C30.y1) keep = true;
+          // dot30 vat nho xa safe chi giu sat hanh lang cong <=190 (cum co/rao 220/203 gateDist415-558 phu duong)
+          if (keep && !_big30 && CD) { const gx30 = Math.floor((o.ax - this.ox) / this.cw) - CD.gx0;
+            const gy30 = Math.floor((o.ay - this.oy) / this.ch) - CD.gy0;
+            const cd30 = (gx30 >= 0 && gy30 >= 0 && gx30 < CD.W && gy30 < CD.H) ? CD.d[gy30 * CD.W + gx30] : 9999;
+            if (cd30 > 700) { let gd30 = 1e9;
+              for (const c30 of this.bk8Cong || []) { if (!c30.trong || !c30.ngoai) continue;
+                const dx0 = c30.ngoai[0] - c30.trong[0], dy0 = (c30.ngoai[1] - c30.trong[1]) * 2, L0 = Math.hypot(dx0, dy0) || 1;
+                const ux = dx0 / L0, uy = dy0 / L0, ax30 = c30.trong[0] - ux * 160, ay30 = (c30.trong[1] - uy * 80) * 2;
+                const bx30 = c30.ngoai[0] + ux * 1900, by30 = (c30.ngoai[1] + uy * 950) * 2;
+                const dx30 = bx30 - ax30, dy30 = by30 - ay30, L2 = dx30 * dx30 + dy30 * dy30 || 1;
+                const t30 = Math.max(0, Math.min(1, ((o.ax - ax30) * dx30 + (o.ay * 2 - ay30) * dy30) / L2));
+                gd30 = Math.min(gd30, Math.hypot(o.ax - (ax30 + dx30 * t30), o.ay * 2 - (ay30 + dy30 * t30))); }
+              if (gd30 > 190) continue; } }
+          // dot30 phan loai duong theo mau do that [112,100,55] + lay mau footprint, gom vat line nho
+          if (keep && o.w < 220 && this.bk8OrigAt && o.ax >= 0 && o.ay >= 0 && o.ax < 28032 && o.ay < 19584) {
+            let _road30 = false;
+            for (const [fx30, fy30] of [[o.ax, o.ay], [o.x + o.w / 2, o.y + o.h - 4], [o.ax - o.w / 4, o.ay], [o.ax + o.w / 4, o.ay]]) {
+              if (fx30 < 0 || fy30 < 0 || fx30 >= 28032 || fy30 >= 19584) continue;
+              const _oc30 = this.bk8OrigAt(fx30, fy30);
+              if (_oc30 && _oc30[0] > 85 && _oc30[0] - _oc30[1] > 6 && _oc30[1] - _oc30[2] > 25) { _road30 = true; break; } }
+            if (_road30 && !_big30) continue; }
           if (!keep) continue; }
         // dot22: an rao/vat nho chan loi vao trang vien (khong dung tuong/cong goc)
         if (this.bk8Manors && o.w < 220) {
@@ -293,7 +314,11 @@ export class GameMap {
     ctx.fillStyle = "#5c6e4a"; ctx.fillRect(0, 0, vw, vh); // fallback: không mảng đen khi ô thiếu/lỗi
     if (this.miniImg && this.miniImg.complete && this.miniImg.naturalWidth) {
       const mw = (this.origGw || 0) * this.cw, mh = (this.origGh || 0) * this.ch;
-      if (mw && mh) ctx.drawImage(this.miniImg, -cam.x, -cam.y, mw, mh); }
+      // dot30 crop mini underlay theo khung nhin + bo qua khi ngoai map goc (truoc: phong 48x ca anh moi khung, hoi quy FPS dot29)
+      if (mw && mh && cam.x < mw && cam.y < mh && cam.x + vw > 0 && cam.y + vh > 0) {
+        const sx30 = Math.max(0, cam.x), sy30 = Math.max(0, cam.y);
+        const sw30 = Math.min(vw, mw - sx30), sh30 = Math.min(vh, mh - sy30), iw30 = this.miniImg.naturalWidth, ih30 = this.miniImg.naturalHeight;
+        if (sw30 > 0 && sh30 > 0) ctx.drawImage(this.miniImg, sx30 / mw * iw30, sy30 / mh * ih30, sw30 / mw * iw30, sh30 / mh * ih30, sx30 - cam.x, sy30 - cam.y, sw30, sh30); } }
     const tx0 = Math.floor(cam.x / S), ty0 = Math.floor(cam.y / S), tx1 = Math.floor((cam.x + vw) / S), ty1 = Math.floor((cam.y + vh) / S);
     const get = (tx, ty) => {
       if (tx < 0 || ty < 0 || tx >= T.nx || ty >= T.ny) return null;
@@ -302,10 +327,15 @@ export class GameMap {
       C.set(k, im); // dùng gần đây nhất đứng cuối
       return im;
     };
+    // dot30 tile mep map goc den void (hang 0 den 100%) de len mini underlay thanh mang toi/seam:
+    // bk8 ve tile bang lighten (den = trong suot, art sang hon mini giu nguyen)
+    const _lighten30 = !!(this.miniImg && this.bk8Safe);
+    if (_lighten30) ctx.globalCompositeOperation = "lighten";
     for (let ty = ty0 - 1; ty <= ty1 + 1; ty++) for (let tx = tx0 - 1; tx <= tx1 + 1; tx++) {
       const im = get(tx, ty);
       if (im && tx >= tx0 && tx <= tx1 && ty >= ty0 && ty <= ty1 && im.complete && im.naturalWidth) ctx.drawImage(im, Math.round(tx * S - cam.x), Math.round(ty * S - cam.y));
     }
+    if (_lighten30) ctx.globalCompositeOperation = "source-over";
     // giữ vừa đủ ô quanh khung nhìn (+ vòng kề + 4 ô dư) — bộ nhớ theo cỡ màn hình (1024×768: ~20 ô × 2,25 MB đã giải)
     const keep = (tx1 - tx0 + 3) * (ty1 - ty0 + 3) + 4;
     while (C.size > keep) C.delete(C.keys().next().value);
