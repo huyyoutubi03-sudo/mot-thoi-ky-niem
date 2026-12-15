@@ -183,16 +183,16 @@ function shiftHex(hex, dh, dl) {
 }
 function gocTheoTen(ten) {
   const t = ten.toLowerCase();
-  const bang = [
-    [/hải cẩu|hải mã|hải sư|cá voi|cá heo|cá mập|cá ngựa|cá /, 18], [/mực|sứa|sao biển|bạch tuộc/, 45],
-    [/dơi/, 27], [/khỉ|vượn/, 36], [/gấu/, 15], [/(^| )hổ |báo|sư tử|puma|jaguar|linh miêu|mèo/, 3],
-    [/sói|chó/, 5], [/cáo/, 9], [/lợn|heo/, 11], [/trâu|bò|bison/, 17], [/(^| )voi |tê giác|hà mã/, 14],
+  const bang = [ // thứ tự quan trọng: họ cụ thể trước họ chung (cò/cua/chuồn từng ra rắn/nhện)
+    [/chuồn|bướm/, 24], [/chim|cú|quạ|hải âu|puffin|petrel|cánh cụt|vịt|cò|diệc|sẻ|yến|vẹt|condor|đại bàng|đà điểu|ngỗng|hạc/, 24],
+    [/cua|tôm|ghẹ|bọ cạp/, 558], [/kiến|mối|ong|ve sầu|dế|bọ ngựa|bọ /, 558], [/nhện/, 45], [/rết/, 46],
+    [/ếch|cóc/, 41], [/rắn|lươn|giun/, 21], [/dơi/, 27], [/khỉ|vượn/, 36], [/gấu/, 15],
+    [/(^| )hổ |báo|sư tử|puma|jaguar|linh miêu|mèo/, 3], [/sói|chó/, 5], [/cáo/, 9],
+    [/lợn|heo/, 11], [/trâu|bò|bison/, 17], [/(^| )voi |tê giác|hà mã/, 14],
     [/hươu|nai|linh dương|ngựa|llama|alpaca|lạc đà|tuần lộc|dê/, 42],
-    [/thỏ|sóc|chuột|chồn|cầy|lửng|lemming/, 34], [/rắn|lươn|giun/, 21],
-    [/ếch|cóc/, 41], [/rùa|ốc|sò|tatu|lười|tapir|thú ăn kiến/, 33],
-    [/cua|tôm|ghẹ|bọ cạp/, 558], [/kiến|mối|ong|bướm|chuồn|ve sầu|dế|bọ|nhện|rết|sứa|hải quỳ|sao biển|bạch tuộc|mực/, 45],
-    [/chim|cú|quạ|hải âu|puffin|petrel|cánh cụt|vịt|cò|diệc|sẻ|yến|vẹt|condor|đại bàng|đà điểu|ngỗng|hạc/, 24],
-    [/cá|hải cẩu|hải mã|hải sư|kỳ lân biển|rái cá/, 18], [/nhím/, 12],
+    [/thỏ|sóc|chuột|chồn|cầy|lửng|lemming/, 34], [/rùa|ốc|sò|tatu|lười|tapir|thú ăn kiến/, 33],
+    [/mực|sứa|sao biển|bạch tuộc|hải quỳ/, 45],
+    [/hải cẩu|hải mã|hải sư|cá voi|cá heo|cá mập|cá ngựa|cá |cá$|kỳ lân biển|rái cá/, 18], [/nhím/, 12],
   ];
   for (const [re, g] of bang) if (re.test(t)) return g;
   return 34;
@@ -250,7 +250,7 @@ const MORE2_NEW_RINGS = [[["Cá Mập Đầu Búa", "Vịnh cá mập đầu bú
       R.mons.push(id);
       NEW_MONS.push({ id, ten, goc: gocTheoTen(ten),
         tint: TINTS[heSt] + ` hue-rotate(${(j * 17 + ri * 29) % 70 - 35}deg)`,
-        scale: .78 + ((j * 37 + ri * 13) % 70) / 100, series: { phys: 0, poison: 1, cold: 2, fire: 3 }[heSt],
+        scale: /chuồn|bướm|chim|cò|diệc/.test(ten) ? .62 + ((j * 37 + ri * 13) % 28) / 100 : /hươu|nai|linh dương/.test(ten) ? .95 + ((j * 37 + ri * 13) % 20) / 100 : .78 + ((j * 37 + ri * 13) % 55) / 100, series: { phys: 0, poison: 1, cold: 2, fire: 3 }[heSt],
         chieu: `${SKILL[heSt]} ${diaHinh.split(" ").slice(-2).join(" ")}`, heSt,
         hanhVi: { ...ARCH[(j + ri) % 4] }, roi: `nguyên liệu ${diaHinh.toLowerCase()}` });
     });
@@ -546,7 +546,7 @@ export function decodeBits(b64, n) {
 }
 
 // Dựng lưới mở rộng: map gốc đặt nguyên tọa độ, đất mới sinh procedural quanh nó.
-function expandGrid(jmo) {
+function expandGrid(jmo, objects = null) {
   const mx = BK8_EXPAND.mxW, my = BK8_EXPAND.myN;
   const gw = jmo.gw + BK8_EXPAND.mxW + BK8_EXPAND.mxE, gh = jmo.gh + BK8_EXPAND.myN + BK8_EXPAND.myS, n = gw * gh;
   const ox = -mx * jmo.cw, oy = -my * jmo.ch;
@@ -607,6 +607,42 @@ function expandGrid(jmo) {
         if (X >= 0 && Y >= 0 && X < gw && Y < gh) { connectorMask[Y * gw + X] = 1; trail[Y * gw + X] = 1; }
       }
       connectors.push({ side: side.name, x: edge[0], y: edge[1], depth: best.depth });
+    }
+  }
+  // Đợt3 va chạm mái/tường/cổng: vật lớp che gốc (nhà/tường/cổng) chặn thật ngoài khu an toàn.
+  // Lưới obs gốc cho đi trên mặt tường/dải mái; objects.json chân vật + đoạn tường là nguồn chặn bổ sung.
+  // Trong safe giữ nguyên (NPC/nhà trong thành), chừa cổng + connector để không bít lối ra.
+  if (objects && objects.length) {
+    const congSeg = (jmo.cong || []).filter((c) => c.trong && c.ngoai);
+    const ganCong = (x, y) => congSeg.some((c) => { // chỉ chừa đúng lòng cổng, tường sát cổng vẫn chặn
+      const ax = c.trong[0], ay = c.trong[1] * 2, bx = c.ngoai[0], by = c.ngoai[1] * 2, px = x, py = y * 2;
+      const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1;
+      const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L2));
+      return Math.hypot(px - (ax + dx * t), py - (ay + dy * t)) < 72;
+    });
+    const chanO = (wx, wy, rad = 30) => {
+      if (ganCong(wx, wy)) return;
+      const cx0 = Math.floor((wx - rad) / jmo.cw) + mx, cx1 = Math.floor((wx + rad) / jmo.cw) + mx;
+      const cy0 = Math.floor((wy - rad / 2) / jmo.ch) + my, cy1 = Math.floor((wy + rad / 2) / jmo.ch) + my;
+      for (let cy = Math.max(0, cy0); cy <= Math.min(gh - 1, cy1); cy++)
+        for (let cx = Math.max(0, cx0); cx <= Math.min(gw - 1, cx1); cx++) {
+          const i = cy * gw + cx;
+          if (safe[i] || connectorMask[i]) continue; // trail không được khoét xuyên tường/mái
+          const px = (cx - mx + .5) * jmo.cw, py = (cy - my + .5) * jmo.ch;
+          if (ganCong(px, py)) continue; // lòng cổng luôn thông, mặt tường sát cổng vẫn chặn
+          if (Math.hypot(px - wx, (py - wy) * 2) <= rad) { free[i] = 0; obstacle[i] = 2; }
+        }
+    };
+    for (const o of objects) {
+      const ax = Array.isArray(o) ? o[3] : o.ax, ay = Array.isArray(o) ? o[4] : o.ay;
+      const bx = Array.isArray(o) ? o[5] : o.bx, by = Array.isArray(o) ? o[6] : o.by;
+      const w = Array.isArray(o) ? 0 : (o.w || 0), h = Array.isArray(o) ? 0 : (o.h || 0);
+      if (!Number.isFinite(ax) || !Number.isFinite(ay)) continue;
+      if (bx != null && by != null) { // đoạn tường/hàng rào/đá
+        const d = Math.hypot(bx - ax, (by - ay) * 2), steps = Math.max(1, Math.ceil(d / 14));
+        const rad = (w >= 100 && h >= 130) ? 130 : 42; // tường/nhà lớn chặn mặt đứng; hàng rào/cây nhỏ không bít đường
+        for (let k = 0; k <= steps; k++) chanO(ax + (bx - ax) * k / steps, ay + (by - ay) * k / steps, rad);
+      } else if (w >= 80 || h >= 80) chanO(ax, ay, Math.min(84, Math.max(46, w * .34))); // chân nhà/cổng lớn
     }
   }
   // đường mòn vòng quanh map gốc + chéo góc: đi vòng khám phá không phải quay lại thành
@@ -715,7 +751,7 @@ export function worldRegionGrid(gw, gh) {
 // vành 11 Châu Đại Dương trống/sương bí ẩn, diện tích ngang một vành).
 export function bakeRings(jmo, opts = {}) {
   const expanded = !!opts.expand;
-  const ex = expanded ? expandGrid(jmo) : null;
+  const ex = expanded ? expandGrid(jmo, opts.objects || null) : null;
   const gw = ex ? ex.gw : jmo.gw, gh = ex ? ex.gh : jmo.gh, cw = jmo.cw, ch = jmo.ch, n = gw * gh;
   const ox = ex ? ex.ox : 0, oy = ex ? ex.oy : 0;
   let free, safe;
@@ -820,14 +856,20 @@ export function capCapGanThanh(nav, x, y) {
     }
     frac = bd >= 0 ? bd / (nav.maxDist || 90420) : Math.min(1, Math.hypot(x - 15661, (y - 9985) * 2) / 65000);
   } else frac = Math.min(1, Math.hypot(x - 15661, (y - 9985) * 2) / 65000);
-  return Math.min(LEVEL_MAX, Math.round(12 + 987 * Math.pow(Math.max(0, frac), .8)));
+  return Math.min(LEVEL_MAX, Math.round(10 + 989 * Math.pow(Math.max(0, frac), 1.6))); // đợt3: leo chậm gần thành, không nhảy 100+ sát cổng
 }
 // Cấp quái theo khoảng cách geodesic (mô hình duy nhất): sát cổng thấp, xa leo dần tới 999.
 // Loài theo địa lý bãi; cấp không ép theo dải vành (thành ở vùng 4 nên ép dải = quái 301 sát cổng).
 export function capQuaiTai(nav, x, y, idx = 0, count = 8, boss = false) {
   const cap = capCapGanThanh(nav, x, y);
-  const off = count > 1 ? Math.round((idx / (count - 1) - .5) * 24) : 0;
-  return Math.max(1, Math.min(LEVEL_MAX, cap + off + (boss ? 25 : 0)));
+  const i = cellOf(nav, x, y), ring = i >= 0 && nav.ring ? nav.ring[i] : 0;
+  const R = ring >= 1 && ring <= MONSTER_RINGS ? RINGS[ring - 1] : null;
+  if (boss && R) return R.hi; // thủ lĩnh đúng trần dải vùng (vùng 10 = 999, vùng 7 = 700)
+  const off = count > 1 ? Math.round((idx / (count - 1) - .5) * 12) : 0;
+  // trần dải vùng: đông vùng 1 không còn cấp 276, tây vùng 2 không quá 200;
+  // gần thành (vùng 4 quanh Biện Kinh) giữ cấp thấp theo khoảng cách, không ép lên 301.
+  const lvl = R ? Math.min(cap + off, R.hi) : cap + off;
+  return Math.max(1, Math.min(LEVEL_MAX, lvl));
 }
 export function speciesHomes(id) {
   const out = [];

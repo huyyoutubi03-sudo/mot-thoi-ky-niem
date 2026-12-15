@@ -13,7 +13,10 @@ const EXP_TABLE = JSON.parse(fs.readFileSync(path.join(ROOT, "assets/data/char.j
 function bake() {
   if (nav) return nav;
   const full = JSON.parse(fs.readFileSync(path.join(ROOT, "assets/web/map/full/index.json"), "utf8"));
-  nav = CORE.bakeRings(full.jmo.c37, { expand: true });
+  let objects = null;
+  try { const oj = JSON.parse(fs.readFileSync(path.join(ROOT, "assets/web/map/full/37/objects.json"), "utf8"));
+    objects = oj.objs.map(([i, x, y, ax, ay, bx, by]) => ({ i, x, y, w: oj.imgs[i][1], h: oj.imgs[i][2], ax, ay, bx, by })); } catch {}
+  nav = CORE.bakeRings(full.jmo.c37, { expand: true, objects });
   hab = CORE.bakeHabitats(nav);
   return nav;
 }

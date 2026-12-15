@@ -196,16 +196,28 @@ export class Hud {
     const doi = document.createElement("div");
     doi.className = "jx-doi";
     doi.onclick = (e) => { if (e.target.closest(".jx-doi-tv") && this.cb.onDoi) this.cb.onDoi(); };
-    root.append(top, bot, chat, mm, sb, doi, nv);
+    // HUD vùng (main truyền s.zoneHud trong drawMinimap): góc trên giữa, dưới dải trên, không che minimap (game.css .jx-zonehud)
+    const zh = document.createElement("div"); zh.className = "jx-zonehud"; zh.style.display = "none";
+    root.append(top, bot, chat, mm, sb, doi, nv, zh); this.zoneEl = zh;
+    // Bản đồ thế giới: overlay gắn thẳng vào body — nằm trong #jxhud (z-index 3 + pointer-events:none) thì bị cửa sổ
+    // #jxwin (z 4) che và click xuyên qua không đóng/chạy được (lỗi live 15/12). Ở body + z 9500 + pointer-events:auto
+    // (game.css) mới chắc chắn trên mọi HUD.
+    document.querySelectorAll("body > .jx-worldmap").forEach((el) => el.remove());
     const wo = document.createElement("div"); wo.className = "jx-worldmap"; wo.style.display = "none";
-    wo.innerHTML = `<div class="jx-wm-head"><b>Bản đồ thế giới — Chiến Võ Lâm Xưa</b><span>11 vùng · 255 bãi · bấm để chạy tới</span><button type="button">Đóng</button></div><canvas></canvas><div class="jx-wm-foot"></div>`;
-    root.appendChild(wo); this.worldEl = wo;
-    wo.querySelector("button").onclick = () => this._mmButton("WorldMapBtn");
-    wo.querySelector("canvas").onclick = (e) => { const t = this._wmT; if (!t) return;
+    wo.innerHTML = `<div class="jx-wm-head"><b>Bản đồ thế giới — Chiến Võ Lâm Xưa</b><span>11 vùng · 255 bãi · bấm để chạy tới · Esc để đóng</span><button type="button">Đóng ✕</button></div><canvas></canvas><div class="jx-wm-foot"></div>`;
+    document.body.appendChild(wo); this.worldEl = wo;
+    // chặn click/chạm xuyên xuống game phía dưới overlay
+    for (const ev of ["pointerdown", "mousedown", "touchstart"]) wo.addEventListener(ev, (e) => e.stopPropagation());
+    wo.querySelector("button").onclick = (e) => { e.preventDefault(); e.stopPropagation(); this._dongWorldMap(); };
+    wo.onclick = (e) => { e.stopPropagation(); if (e.target === wo || e.target.classList.contains("jx-wm-head") || e.target.classList.contains("jx-wm-foot")) this._dongWorldMap(); }; // bấm nền đóng
+    wo.querySelector("canvas").onclick = (e) => { e.preventDefault(); e.stopPropagation(); const t = this._wmT; if (!t) return;
       const r = e.currentTarget.getBoundingClientRect();
-      const u = ((e.clientX - r.left) / r.width * t.cw - t.dx) / t.dw, v = ((e.clientY - r.top) / r.height * t.ch - t.dy) / t.dh;
-      if (u < 0 || u > 1 || v < 0 || v > 1) return;
+      const u = Math.max(0, Math.min(1, ((e.clientX - r.left) / r.width * t.cw - t.dx) / t.dw));
+      const v = Math.max(0, Math.min(1, ((e.clientY - r.top) / r.height * t.ch - t.dy) / t.dh));
+      this._dongWorldMap(); // đóng ngay trước khi main dịch chuyển/chạy tới (test), không để overlay che màn chờ
       cb.onMapClick && cb.onMapClick(t.ox + u * t.w, t.oy + v * t.h); };
+    // Esc đóng bản đồ thế giới (capture: không để game mở thêm bảng Esc phía dưới)
+    addEventListener("keydown", (e) => { if (this.mmWorld && e.key === "Escape") { e.preventDefault(); e.stopPropagation(); this._dongWorldMap(); } }, true);
     parent.appendChild(root);
     this.el = root; this.top = top; this.bot = bot; this.chatBox = chat; this.mm = mm; this.stBar = sb; this.nvBang = nv; this.doiBang = doi;
     this._nvBang(nv);
@@ -479,7 +491,7 @@ export class Hud {
     if (d) { dat(d, bc.doi, Math.round(y) + "px"); if (!bc.doi && (d.classList.contains("on") || d.classList.contains("bc-keo"))) y += d.offsetHeight * s + 4; }
     dat(nv, bc.nv, Math.round(y) + "px");
     const r = nv.getBoundingClientRect(), c = this.chatBox.getBoundingClientRect(), day = r.left < c.right && r.top < c.top ? c.top : innerHeight;
-    nv.querySelector(".jx-nv-than").style.maxHeight = Math.max(160, (day - r.top) / s - 18 - 6) + "px"; // khung chat kéo quá cao: vẫn chừa 160 (đè phần trống trên khung chat)
+    nv.querySelector(".jx-nv-than").style.maxHeight = Math.max(48, (day - r.top) / s - 18 - 6) + "px"; // không ép cao tối thiểu lớn: bảng nhiệm vụ không đè khung chat/bảng dưới (quest chồng)
   }
   setNhiemVu(nhom) {
     if (!this.nvBang) return;
@@ -908,8 +920,7 @@ export class Hud {
 
   // ---------- bản đồ nhỏ ----------
   setMap(m) {
-    this.mmMap = m; this.mmWorld = false; this.mmMode = this.mmBig ? "big" : "small";
-    if (this.worldEl) this.worldEl.style.display = "none";
+    this.mmMap = m; this._dongWorldMap(true);
     const info = this.M.minimap.maps[m.key];
     this.mmImg = null; this.mmFree = null;
     if (info) { const im = new Image(); im.onload = () => (this.mmImg = im); im.src = BASE + info.file; }
@@ -934,57 +945,111 @@ export class Hud {
       set(".jx-katbtn", () => ({ left: R.x - dx - 21 - X0 })); // ổ khóa an toàn: vẫn sát trái bản đồ nhỏ
       return;
     }
-    if (k === "WorldMapBtn") { this.mmWorld = !this.mmWorld; this.mmMode = this.mmWorld ? "world" : (this.mmBig ? "big" : "small");
-      if (this.worldEl) this.worldEl.style.display = this.mmWorld ? "flex" : "none";
-      this.msg(this.mmWorld ? "Bản đồ thế giới: 11 vùng, 255 bãi — bấm lên bản đồ để chạy tới" : "Đóng bản đồ thế giới"); return; }
+    if (k === "WorldMapBtn") { if (this.mmWorld) { this._dongWorldMap(); return; }
+      this.mmWorld = true; this.mmMode = "world";
+      if (this.worldEl) this.worldEl.style.display = "flex";
+      this.msg("Bản đồ thế giới: 11 vùng, 255 bãi — bấm lên bản đồ để chạy tới, Esc để đóng"); return; }
     const tip = { BtnFlag: "Cắm cờ: bấm lên bản đồ nhỏ để chạy tới chỗ đó", CaveMapBtn: "Bản đồ sơn động — chưa có" }[k];
     if (tip) this.msg(tip);
   }
+  // đóng bản đồ thế giới (nút Đóng / Esc / bấm nền / bấm canvas chạy tới / đổi bản đồ); im = không báo tin hệ thống
+  _dongWorldMap(im) {
+    const dangMo = this.mmWorld;
+    this.mmWorld = false; this.mmMode = this.mmBig ? "big" : "small";
+    if (this.worldEl) this.worldEl.style.display = "none";
+    if (dangMo && !im) this.msg("Đóng bản đồ thế giới");
+  }
+  // HUD vùng góc trên giữa: s.zoneHud (main truyền qua drawMinimap) — chuỗi, hoặc { ten|title|name, phu|sub|text|moTa },
+  // hoặc mảng dòng; rỗng/null = ẩn. setZoneHud là đường gọi trực tiếp tương đương.
+  setZoneHud(z) { this._zoneHud(z); }
+  _zoneHud(z) {
+    const el = this.zoneEl; if (!el) return;
+    let ten = "", phu = "";
+    if (typeof z === "string") ten = z;
+    else if (Array.isArray(z)) { ten = z[0] || ""; phu = z.slice(1).join(" · "); }
+    else if (z && typeof z === "object") { ten = z.ten || z.title || z.name || z.vung || ""; phu = z.phu || z.sub || z.text || z.moTa || z.chiTiet || ""; }
+    const sig = ten + "\n" + phu;
+    if (sig === this._zhSig) return;
+    this._zhSig = sig;
+    el.style.display = ten || phu ? "" : "none";
+    if (this.el) this.el.classList.toggle("co-zonehud", !!(ten || phu)); // dòng thuyền lùi xuống dưới HUD vùng (game.css)
+    el.innerHTML = (ten ? `<b>${esc(ten)}</b>` : "") + (phu ? `<span>${esc(phu)}</span>` : "");
+  }
   drawWorld(s) {
     const wo = this.worldEl; if (!wo || !s.bk8Canvas) return;
-    const cv = wo.querySelector("canvas"), foot = wo.querySelector(".jx-wm-foot");
-    const dpr = Math.min(2, devicePixelRatio || 1);
-    const cw = Math.min(980, innerWidth * .94), ch = Math.min(700, innerHeight * .82);
-    if (cv.width !== Math.round(cw * dpr)) { cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr);
-      cv.style.width = cw + "px"; cv.style.height = ch + "px"; }
+    const cv = wo.querySelector("canvas"), foot = wo.querySelector(".jx-wm-foot"), head = wo.querySelector(".jx-wm-head");
+    const im = s.bk8Canvas, dpr = Math.min(2, devicePixelRatio || 1);
+    // canvas vừa đúng tỉ lệ ảnh + chừa chỗ đầu/chân trang trong màn hình: bản cũ canvas cao .82 màn hình cộng đầu/chân
+    // tràn khỏi viewport (nhãn vùng 9 cắt trên, 7 cắt dưới, legend vương miện bị đẩy khỏi màn hình — lỗi live 15/12)
+    const availW = Math.min(980, Math.max(280, innerWidth - 24)), availH = Math.min(700, Math.max(200, innerHeight - 132));
+    let cw = availW, ch = cw * im.height / im.width;
+    if (ch > availH) { ch = availH; cw = ch * im.width / im.height; }
+    cw = Math.round(cw); ch = Math.round(ch);
+    if (cv.width !== Math.round(cw * dpr) || cv.height !== Math.round(ch * dpr)) {
+      cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr);
+      cv.style.width = cw + "px"; cv.style.height = ch + "px";
+      head.style.width = foot.style.width = cw + "px"; // đầu/chân thẳng hàng mép canvas, không lệch/chữ nhật thừa
+    }
     const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const im = s.bk8Canvas, sc = Math.min(cw / im.width, ch / im.height), dw = im.width * sc, dh = im.height * sc;
-    const dx = (cw - dw) / 2, dy = (ch - dh) / 2, [ox, oy] = s.bk8Offset || [0, 0];
-    this._wmT = { cw, ch, dx, dy, dw, dh, ox, oy, w: s.bk8W || 72000, h: s.bk8H || 55200 };
-    g.fillStyle = "#10202a"; g.fillRect(0, 0, cw, ch); g.drawImage(im, dx, dy, dw, dh);
-    const PX = (x) => dx + (x - ox) / this._wmT.w * dw, PY = (y) => dy + (y - oy) / this._wmT.h * dh;
-    for (const q of s.diem || []) { if (!q.boss) continue;
-      g.fillStyle = "#ff7043"; g.beginPath(); g.arc(PX(q.x), PY(q.y), 4, 0, 7); g.fill();
-      g.strokeStyle = "#000"; g.stroke(); }
-    const boxes = [], legend = [];
+    const [ox, oy] = s.bk8Offset || [0, 0];
+    this._wmT = { cw, ch, dx: 0, dy: 0, dw: cw, dh: ch, ox, oy, w: s.bk8W || 72000, h: s.bk8H || 55200 };
+    g.fillStyle = "#10202a"; g.fillRect(0, 0, cw, ch); g.drawImage(im, 0, 0, cw, ch); // không letterbox: hết chữ nhật xanh đè mép vùng
+    const PX = (x) => (x - ox) / this._wmT.w * cw, PY = (y) => (y - oy) / this._wmT.h * ch;
+    // chấm thủ lĩnh từ diem (boss / tên ♛): giữ chỗ trước để nhãn vùng né, vẽ sau nhãn cho khỏi bị chữ đè mất chấm
+    const boss = (s.diem || []).filter((q) => q.boss || /^♛/.test(q.ten || ""))
+      .map((q) => ({ x: Math.max(9, Math.min(cw - 9, PX(q.x))), y: Math.max(12, Math.min(ch - 9, PY(q.y))) }));
+    const boxes = boss.map((b) => [b.x - 15, b.y - 16, b.x + 15, b.y + 10]), legend = [];
+    const hep = cw < 560, fT = hep ? 12 : 15, fS = hep ? 10.5 : 12;
     g.textAlign = "center"; g.textBaseline = "middle";
     for (const L of s.worldLabels || []) {
-      const cx = dx + L.u * dw, cy = dy + L.v * dh;
+      const cx = L.u * cw, cy = L.v * ch;
       const title = L.ring ? `${L.ring}. ${L.region}` : L.region;
-      g.font = `bold ${L.ring ? 15 : 13}px sans-serif`;
-      const tw = Math.max(g.measureText(title).width, L.sub ? 120 : 0) + 10, th = L.sub ? 34 : 20;
+      g.font = `bold ${L.ring ? fT : fT - 2}px sans-serif`;
+      const wT = g.measureText(title).width;
+      g.font = `${fS}px sans-serif`;
+      const wS = L.sub ? g.measureText(L.sub).width : 0; // đo cả dòng phụ (bản cũ lấy 120 cố định: chữ phụ tràn hộp, đè/cắt mép)
+      const tw = Math.min(cw - 8, Math.max(wT, wS) + 16), th = L.sub ? 36 : 22;
       let placed = null;
-      for (const [ox2, oy2] of [[0,0],[0,-26],[0,26],[-70,0],[70,0],[-70,-26],[70,26],[0,-52],[0,52]]) {
-        const x = Math.max(dx + tw / 2 + 4, Math.min(dx + dw - tw / 2 - 4, cx + ox2));
-        const y = Math.max(dy + th / 2 + 4, Math.min(dy + dh - th / 2 - 4, cy + oy2));
+      for (const [ox2, oy2] of [[0,0],[0,-32],[0,32],[-88,0],[88,0],[-88,-32],[88,32],[88,-32],[-88,32],[0,-62],[0,62],[-150,0],[150,0],[-150,-44],[150,44]]) {
+        const x = Math.max(tw / 2 + 4, Math.min(cw - tw / 2 - 4, cx + ox2)); // clamp trọn nhãn trong canvas
+        const y = Math.max(th / 2 + 4, Math.min(ch - th / 2 - 4, cy + oy2));
         const box = [x - tw / 2, y - th / 2, x + tw / 2, y + th / 2];
         if (!boxes.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) { placed = { x, y, box }; break; } }
       if (!placed) { legend.push(title + (L.sub ? " — " + L.sub : "")); continue; }
       boxes.push(placed.box);
+      g.fillStyle = "rgba(6,12,16,.55)"; g.strokeStyle = "rgba(255,233,168,.28)"; g.lineWidth = 1;
+      g.beginPath();
+      if (g.roundRect) g.roundRect(placed.box[0], placed.box[1], tw, th, 4); else g.rect(placed.box[0], placed.box[1], tw, th);
+      g.fill(); g.stroke();
       g.lineWidth = 4; g.strokeStyle = "rgba(0,0,0,.85)";
+      g.font = `bold ${L.ring ? fT : fT - 2}px sans-serif`;
       g.strokeText(title, placed.x, placed.y - (L.sub ? 8 : 0));
       g.fillStyle = L.ring ? "#fff" : "#ffe680"; g.fillText(title, placed.x, placed.y - (L.sub ? 8 : 0));
-      if (L.sub) { g.font = "12px sans-serif"; g.strokeText(L.sub, placed.x, placed.y + 10);
+      if (L.sub) { g.font = `${fS}px sans-serif`; g.strokeText(L.sub, placed.x, placed.y + 10);
         g.fillStyle = "#d8e6c8"; g.fillText(L.sub, placed.x, placed.y + 10); }
     }
-    const hx = PX(s.player.x), hy = PY(s.player.y);
+    // chấm thủ lĩnh: vòng trắng + chấm cam + vương miện vẽ tay (không phụ thuộc font có glyph ♛ hay không)
+    for (const b of boss) {
+      g.fillStyle = "#fff"; g.beginPath(); g.arc(b.x, b.y, 6.5, 0, 7); g.fill();
+      g.fillStyle = "#ff7043"; g.strokeStyle = "#000"; g.lineWidth = 1.2;
+      g.beginPath(); g.arc(b.x, b.y, 4.8, 0, 7); g.fill(); g.stroke();
+      g.fillStyle = "#ffd94e"; g.beginPath(); // vương miện nhỏ trên chấm
+      g.moveTo(b.x - 5, b.y - 7); g.lineTo(b.x - 5, b.y - 12); g.lineTo(b.x - 2.5, b.y - 9); g.lineTo(b.x, b.y - 13);
+      g.lineTo(b.x + 2.5, b.y - 9); g.lineTo(b.x + 5, b.y - 12); g.lineTo(b.x + 5, b.y - 7); g.closePath(); g.fill(); g.stroke();
+    }
+    const hx = Math.max(7, Math.min(cw - 7, PX(s.player.x))), hy = Math.max(7, Math.min(ch - 7, PY(s.player.y)));
     g.fillStyle = "#fff"; g.strokeStyle = "#000"; g.lineWidth = 1.5;
     g.beginPath(); g.arc(hx, hy, 5, 0, 7); g.fill(); g.stroke();
-    foot.textContent = (legend.length ? legend.join(" · ") + " · " : "") + "♛ thủ lĩnh vùng · chấm trắng: vị trí của anh · cấp quái tăng theo khoảng cách từ Biện Kinh";
+    const footHtml = `<span class="jx-wm-dot boss"></span>♛ thủ lĩnh vùng (${boss.length}) · <span class="jx-wm-dot toi"></span>vị trí của anh`
+      + ` · cấp quái tăng theo khoảng cách từ Biện Kinh · bấm lên bản đồ để chạy tới`
+      + (legend.length ? `<br>Nhãn chưa đặt được: ${esc(legend.join(" · "))}` : "");
+    if (footHtml !== this._wmFoot) { this._wmFoot = footHtml; foot.innerHTML = footHtml; }
   }
   // vẽ mỗi khung: ảnh bản đồ nhỏ quanh người chơi + chấm quái / người chơi + đường đang đi; tọa độ client ở dưới
   drawMinimap(s) {
-    if (!this.el || !this.mmMap) return;
+    if (!this.el) return;
+    this._zoneHud(s && s.zoneHud); // HUD vùng góc trên giữa (main truyền; rỗng = ẩn)
+    if (!this.mmMap) return;
     const nowMs = performance.now();
     if (this._mmT && nowMs - this._mmT < 50 && !this.mmWorld) return;
     this._mmT = nowMs;
@@ -1038,23 +1103,44 @@ export class Hud {
     }
     // điểm đánh dấu của hoạt động (đua ngựa — duangua.js mm: hộp Đạo cụ hỗ trợ vàng, Ông chủ đường đua xanh lá): [{ x, y, c, r, ten?, duoi? }] — ten: chữ trắng viền đen
     // như tên chỗ in sẵn trên ảnh bản đồ nhỏ (anh 16/11 "Điểm xuất phát", "Đích"), trên chấm (duoi: dưới chấm — khỏi đè tên in sẵn)
+    // nhãn điểm đánh dấu: ưu tiên thủ lĩnh > Sứ giả (chỉ khi gần + trọn trong khung) > điểm còn lại gần mình trước;
+    // nhãn thử trên rồi dưới chấm, clamp trọn trong minimap, không đè nhãn khác/chấm mình (declutter — nhãn Sứ giả
+    // bản cũ bị clamp mép nên lệch khỏi chấm và hiện cả khi đã đi xa/kéo khung xem chỗ khác)
+    const hx0 = Math.round(ox + MX(p.x)), hy0 = Math.round(oy + MY(p.y));
+    const laSuGia = (d) => !!(d.suGia || /Sứ giả/.test(d.ten || ""));
+    const uuTien = (d) => (d.boss || /^♛/.test(d.ten || "") ? 0 : laSuGia(d) ? 1 : 2);
     const diemIn = (s.diem || []).map((d) => ({ d, x: Math.round(ox + MX(d.x)), y: Math.round(oy + MY(d.y)) }))
       .filter((q) => q.x > -8 && q.y > -8 && q.x < W + 8 && q.y < H + 8)
-      .sort((a2, b2) => (b2.d.boss ? 1 : 0) - (a2.d.boss ? 1 : 0));
-    let labelsLeft = W > 160 ? 5 : 3; const labelBoxes = [];
+      .sort((a2, b2) => uuTien(a2.d) - uuTien(b2.d)
+        || Math.hypot(a2.x - hx0, a2.y - hy0) - Math.hypot(b2.x - hx0, b2.y - hy0));
+    let labelsLeft = W > 160 ? 5 : 3;
+    const labelBoxes = [[hx0 - 4, hy0 - 4, hx0 + 4, hy0 + 4]]; // giữ chỗ chấm mình (vừa chấm 5×5, to hơn là nuốt nhãn boss/Sứ giả đứng cạnh)
     for (const { d, x, y } of diemIn) {
-      const r = d.r || 2; g.fillStyle = "#000"; g.fillRect(x - r - 1, y - r - 1, r * 2 + 3, r * 2 + 3); g.fillStyle = d.c || "#ffd94e"; g.fillRect(x - r, y - r, r * 2 + 1, r * 2 + 1);
-      if (d.ten && labelsLeft > 0) {
-        const ty = d.duoi ? y + r + 3 : y - r - 3; g.font = `12px "VK Sans Serif 12", "IBM Plex Mono", monospace`; g.textAlign = "center"; g.textBaseline = d.duoi ? "top" : "bottom";
-        const tw = g.measureText(d.ten).width, tx = Math.max(tw / 2 + 2, Math.min(W - tw / 2 - 2, x));
-        const box = [tx - tw / 2, ty - 12, tx + tw / 2, ty + 4];
-        if (labelBoxes.some((b2) => box[0] < b2[2] && box[2] > b2[0] && box[1] < b2[3] && box[3] > b2[1])) continue;
-        labelBoxes.push(box); labelsLeft--;
-        g.fillStyle = "#000"; for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) g.fillText(d.ten, tx + a, ty + b);
-        g.fillStyle = "#fff"; g.fillText(d.ten, tx, ty);
+      const r = d.r || 2;
+      const dx2 = uuTien(d) < 2 ? Math.max(3, Math.min(W - 4, x)) : x; // chấm thủ lĩnh/Sứ giả kẹp mép: luôn thấy hướng
+      const dy2 = uuTien(d) < 2 ? Math.max(3, Math.min(H - 4, y)) : y;
+      g.fillStyle = "#000"; g.fillRect(dx2 - r - 1, dy2 - r - 1, r * 2 + 3, r * 2 + 3);
+      g.fillStyle = d.c || "#ffd94e"; g.fillRect(dx2 - r, dy2 - r, r * 2 + 1, r * 2 + 1);
+      if (!d.ten || labelsLeft <= 0) continue;
+      if (laSuGia(d) && !(x >= 16 && x <= W - 16 && y >= 16 && y <= H - 16
+        && Math.hypot(x - hx0, y - hy0) <= Math.max(W, H) * .85)) continue; // Sứ giả: chỉ nhãn khi gần + trong khung
+      g.font = `12px "VK Sans Serif 12", "IBM Plex Mono", monospace`; g.textAlign = "center";
+      const tw = g.measureText(d.ten).width;
+      if (tw > W - 4) continue;
+      const tx = Math.max(tw / 2 + 2, Math.min(W - tw / 2 - 2, x));
+      let ve = null;
+      for (const duoi of d.duoi ? [1, 0] : [0, 1]) {
+        const ty = duoi ? Math.min(H - 14, y + r + 3) : Math.max(14, y - r - 3);
+        const box = duoi ? [tx - tw / 2, ty - 1, tx + tw / 2, ty + 13] : [tx - tw / 2, ty - 13, tx + tw / 2, ty + 1];
+        if (box[1] < 0 || box[3] > H) continue;
+        if (!labelBoxes.some((b2) => box[0] < b2[2] && box[2] > b2[0] && box[1] < b2[3] && box[3] > b2[1])) { ve = { ty, duoi, box }; break; }
       }
+      if (!ve) continue;
+      labelBoxes.push(ve.box); labelsLeft--;
+      g.textBaseline = ve.duoi ? "top" : "bottom";
+      g.fillStyle = "#000"; for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) g.fillText(d.ten, tx + a, ve.ty + b);
+      g.fillStyle = "#fff"; g.fillText(d.ten, tx, ve.ty);
     }
-    const hx0 = Math.round(ox + MX(p.x)), hy0 = Math.round(oy + MY(p.y));
     const hx = Math.max(3, Math.min(W - 4, hx0)), hy = Math.max(3, Math.min(H - 4, hy0));
     g.fillStyle = "#000"; g.fillRect(hx - 2, hy - 2, 5, 5);
     g.fillStyle = "#ffffff"; g.fillRect(hx - 1, hy - 1, 3, 3);

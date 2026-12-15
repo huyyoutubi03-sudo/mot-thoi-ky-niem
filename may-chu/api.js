@@ -390,8 +390,10 @@ function nhip(res, tk, b, trang) {
     // nhiệm vụ Võ Lâm Minh Chủ (may-chu/minh-chu.js): con quái nhiệm vụ đồng đội cùng bãi hạ giúp (như client: cả tổ đội đều tính)
     const mcd = MC.nhanDoi(h, tk.ten);
     // quái canh cây (minh-chu.js veTT / danhVe — anh 03/11 lượt 2): sát thương khi kênh tức thời chưa mở + trạng thái
-    if (Array.isArray(b.mcv)) for (const r of b.mcv.slice(0, 20)) if (Array.isArray(r)) MC.danhVe(tk.ten, r[0], r[1]);
-    ket.mcv = MC.veTT(tk.ten);
+    // bk8 (bản đồ thế giới): Hộ Vệ Hoa Viên/mcv không spawn — không nhận sát thương mcv, gửi mcv null để client gỡ con còn sót
+    if (process.env.VL_BIEN_KINH_8_VANH === "1") ket.mcv = null;
+    else { if (Array.isArray(b.mcv)) for (const r of b.mcv.slice(0, 20)) if (Array.isArray(r)) MC.danhVe(tk.ten, r[0], r[1]);
+      ket.mcv = MC.veTT(tk.ten); }
     if (mcd) { if (mcd.tin.length) ket.mcTin = mcd.tin; ket.nv = nvCua(h); ghi = true; }
     // boss thế giới (may-chu/boss-tg.js — anh 31/10): sát thương gửi kèm nhịp khi kênh WebSocket chưa mở + thưởng đang chờ (kinh nghiệm, đồ)
     if (Array.isArray(b.bst)) for (const r of b.bst.slice(0, 20)) if (Array.isArray(r)) BTG.danh(tk.ten, r[0], r[1]);
@@ -479,7 +481,7 @@ function nhip(res, tk, b, trang) {
     ket.buff = DO.buffCon(h, key);
     // Phân Thân (may-chu/phan-than.js — anh 05/11): giờ dùng trong ngày (chỉ lúc có phân thân theo ở bãi train), hết giờ thì cất hết, tiền công
     // khi người khác thuê phân thân của mình
-    const ptn = PTH.nhip(h, key, s, ghi);
+    const ptn = process.env.VL_BIEN_KINH_8_VANH === "1" ? null : PTH.nhip(h, key, s, ghi); // bk8 đóng Phân thân: nhịp không gửi pt (client khỏi gọi lại /api/phan-than)
     if (ptn) { if (ptn.pt) ket.pt = ptn.pt; if (ptn.tin.length) ket.ptTin = ptn.tin; if (ptn.tui) { ket.tui = tuiCua(h); ket.nv = nvCua(h); } if (ptn.ghi) ghi = true; }
     // bang hội đợt 2 (may-chu/bang-hoi.js nhanCho — HĐ 8.3): phiếu của ô này (không có -> null ngay, O(1)): "ra" chưa có dấu -> giao lại vào h.quaCho / kinh nghiệm (khung
     // báo quà ngay dưới), "vao" chưa có dấu -> hoàn phía bang; dấu h.bhMa ghi cùng lần ghi tài khoản này
@@ -621,7 +623,10 @@ async function xuLyApi(req, res, p) {
     NG.chan(tk, p, m, body);
     // Chi Bien Kinh (Huy 15/12/2026): hoat dong o map khac dong cua, khong tru phi/tru do truoc khi chan.
     if (process.env.VL_BIEN_KINH_8_VANH === "1" && ["/api/khu-bang","/api/phong-hoa","/api/loi-dai","/api/ti-thi","/api/dua-ngua","/api/tong-kim","/api/pld","/api/tay-tuy","/api/viem-de","/api/vuot-ai","/api/tu-lam","/api/minh-chu","/api/ruong-tb","/api/phan-than","/api/tong-kim-qt","/api/pld-qt","/api/vuot-ai-qt","/api/loi-dai-qt","/api/dua-ngua-qt","/api/phong-hoa-qt"].includes(p))
-      return loi(res, 400, "Hoạt động này đã đóng — nay chỉ còn Biện Kinh trên bản đồ thế giới", "chi-bien-kinh");
+      // Phân thân bị nhịp cũ gọi lặp: trả msg rỗng (loi:"") giữ mã chi-bien-kinh để client im lặng, không spam câu báo;
+      // hoạt động khác bấm tay mới tới nên vẫn báo rõ một câu.
+      return p === "/api/phan-than" ? loi(res, 400, "", "chi-bien-kinh")
+        : loi(res, 400, "Hoạt động này đã đóng — nay chỉ còn Biện Kinh trên bản đồ thế giới", "chi-bien-kinh");
     if (p === "/api/toi" && m === "GET") return guiJson(res, 200, thongTin(tk));
     if (p === "/api/nhip" && m === "POST") return nhip(res, tk, body, trang);
     if (p === "/api/chat" && m === "POST") return guiJson(res, 200, TG.chat(tk, body));

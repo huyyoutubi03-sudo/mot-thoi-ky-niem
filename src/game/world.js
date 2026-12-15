@@ -565,10 +565,10 @@ export class World {
         }
         if (!this.map.walkable(gx, gy)) { this.skMsg("Không tới được chỗ đó"); return false; }
       } else if (this.map.grid) {
-        const k = this.map.nearestCell(x, y, 24);
+        const k = this.map.nearestCell(x, y, 6); // đợt3: snap ngắn, bấm mái/tường không nhảy lên sống mái
         if (k < 0) { this.skMsg("Không tới được chỗ đó"); return false; }
         [gx, gy] = this.map.center(k);
-        if (Math.hypot(gx - x, (gy - y) * 2) > 260) { this.skMsg("Không tới được chỗ đó"); return false; }
+        if (Math.hypot(gx - x, (gy - y) * 2) > 110) { this.skMsg("Không tới được chỗ đó"); return false; }
       }
     }
     const dist = Math.hypot(gx - p.x, (gy - p.y) * 2);
@@ -588,7 +588,10 @@ export class World {
     const p = this.player; if (p.hp <= 0 || !m.alive) return;
     p.talkTo = null;
     p.sit = false;
-    p.target = m; p.loot = null; p.goal = null; p.path = null; p.manual = true;
+    p.target = m; p.loot = null; p.goal = null; p.manual = true; p.repath = 0;
+    const d0 = ldist(p.x, p.y, m.x, m.y);
+    p.path = d0 > 160 ? (this.map.path(p.x, p.y, m.x, m.y, this.bk8Mgr ? 300000 : 6000, this.bk8Mgr ? 3 : 1) || []) : null;
+    if (d0 > 160 && !p.path.length) this.skMsg("Quái ở chỗ bị chặn — chạy lại gần hơn rồi bấm lại");
   }
   // NPC dưới chuột (khung chọn như quái thường). coSap = false: bỏ qua NPC trông sạp chợ trời (anh 11/11 — máy tính bấm thường vào sạp = bấm đất,
   // Ctrl + chuột trái mới xem sạp: main.js mouseAct / sapDuoi); coSap = "chi": chỉ NPC trông sạp (soát 11/11: sạp đứng sát NPC thật — khung bấm chồng
@@ -662,7 +665,7 @@ export class World {
     let best = null, bd = Infinity;
     for (const m of this.mobs) {
       if (!m.alive || m.an) continue; // m.an: người phe kia đang ẩn thân (Tống Kim) — không bấm chọn được
-      const h = m.boss ? 130 : 90, w = m.boss ? 40 : 28;
+      const sc = m.bk8Scale || 1, h = (m.boss ? 130 : 90) * Math.max(1, sc), w = (m.boss ? 40 : 34) * Math.max(1, sc);
       if (Math.abs(x - m.x) < w && y < m.y + 12 && y > m.y - h) { const d = Math.abs(y - (m.y - h / 2)); if (d < bd) { bd = d; best = m; } }
     }
     return best;
@@ -1006,7 +1009,7 @@ export class World {
       p.repath = (p.repath || 0) - dt;
       if (p.repath <= 0 || !p.path || !p.path.length) {
         p.repath = 0.4;
-        const path = this.map.path(p.x, p.y, m.x, m.y, 6000);
+        const path = this.map.path(p.x, p.y, m.x, m.y, this.bk8Mgr ? 300000 : 6000, this.bk8Mgr ? 3 : 1); // bk8 map rộng: ngân sách cũ 6000 hay báo không tới oan
         if (path) p.path = path; else { p.path = []; if (!p.manual) { this.boMuc(m); p.target = null; } }
       }
     } else if (p.goal && !p.path) p.goal = null;
@@ -2049,7 +2052,7 @@ export class World {
     // số máu "còn/tối đa" một dòng trên cấp, màu thanh máu (anh 28/10: cọc đảo Tẩy Tủy "500000/500000" — mocnhan.js datCocDao soMau; rồi
     // "thêm vào cho tinh anh, thủ lĩnh, boss, tiểu boss, sát thủ, vv": trùm bãi / Thủy tặc đầu lĩnh m.boss, tinh anh / Boss Sát thủ / boss,
     // tiểu boss, sát thủ Vượt Ải m.dacBiet). Quái thường không có
-    if (m.soMau || m.boss || m.dacBiet) this.label(ctx, m.x, ly - 29, `${Math.ceil(m.hp)}/${m.hpMax}`, "#00ff00");
+    if (m.soMau || m.boss || m.dacBiet || m === this.player.target) this.label(ctx, m.x, ly - 29, `${Math.ceil(m.hp)}/${m.hpMax}`, "#00ff00");
     // ngũ hành (ui\npcbobo.ini [Series]) ngay sau tên như client: cách chữ 2 điểm, hình 18×18 đặt từ đường chân chữ − 13 (đo trên
     // ảnh client anh gửi: giữa hình ngang giữa chữ hoa); không thu nhỏ — chữ tên cũng vẽ cỡ thật
     const im = this.P.hud && this.P.hud.seriesImg(m.series);
@@ -2060,7 +2063,9 @@ export class World {
   // (đo ảnh client anh gửi, thu ×0,8: rộng 33, cao ~3,2, cách chữ ~4). Ảnh chỉ có lúc đầy máu — mất máu thì thanh ngắn dần từ phải.
   lifeBar(ctx, x, ly, k, dich) {
     const X = Math.round(x) - 20, Y = Math.round(ly) + 5, W = Math.round(41 * Math.max(0, Math.min(1, k)));
-    if (!dich) { ctx.fillStyle = "#00ff00"; ctx.fillRect(X, Y, W, 4); return; }
+    if (!dich) { ctx.fillStyle = "rgba(0,0,0,.78)"; ctx.fillRect(X - 1, Y - 1, 43, 6);
+      ctx.fillStyle = "#3a0d0d"; ctx.fillRect(X, Y, 41, 4);
+      ctx.fillStyle = "#00ff00"; ctx.fillRect(X, Y, W, 4); return; }
     // Tống Kim: thanh máu phe địch màu đỏ (anh 18/11 "cho dễ nhìn") — kiểu tkThanh: A đỏ thuần; B đỏ + nền tối thấy phần máu đã mất + viền đen; C như B, dày 5 + vệt sáng
     const kieu = this.tkThanh || "B";
     if (kieu === "A") { ctx.fillStyle = "#ff2020"; ctx.fillRect(X, Y, W, 4); return; }

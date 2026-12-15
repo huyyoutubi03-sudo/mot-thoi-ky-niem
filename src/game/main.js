@@ -193,7 +193,7 @@ async function taiKhoThat() {
   Net.wsNghe("btg", (m) => BossTG.capNhat(m.ds !== undefined ? m.ds : m.b)); // ds: mọi boss (lượt 86 — nhiều boss mỗi khung giờ); b: bản 1 boss của máy chủ cũ
   Net.wsNghe("rtb", (m) => ruongNhan(m.ds)); // Rương Thần Bí (may-chu/ruong-tb.js — anh 03/11): rương đang có, mọi bãi
   Net.wsNghe("snh", (m) => SanNhim.capNhat(m.s)); // Săn Nhím Béo Phì (sannhim.js — anh 03/11): nhím, máu chung, số con mình đã bắt hôm nay
-  Net.wsNghe("mcv", (m) => QuaiCanh.capNhat(m.s)); // quái canh cây nhiệm vụ Võ Lâm Minh Chủ (quaicanh.js — anh 03/11): máu chung, chết / sống lại
+  Net.wsNghe("mcv", (m) => { if (!chiBienKinh()) QuaiCanh.capNhat(m.s); }); // quái canh cây Võ Lâm Minh Chủ (quaicanh.js): bk8 bật thì Hộ Vệ Hoa Viên/mcv không spawn
   // chiêu của người khác cùng bãi (anh 31/10): vẽ lại ở máy mình nếu bật Trợ Thủ → Khác "Hiệu ứng chiêu của người khác" (máy yếu tắt đi), người
   // đó đứng trong 1200 quanh mình
   Net.wsNghe("chieu", (m) => {
@@ -556,6 +556,134 @@ function trongThanh37(x, y) { try { const j = P.maps.jmo.c37, b = Uint8Array.fro
   if (cx < 0 || cy < 0 || cx >= j.gw || cy >= j.gh) return false;
   const i = cy * j.gw + cx; return ((b[i >> 3] >> (i & 7)) & 1) === 1; } catch { return false; } }
 const zoneBienKinh = () => P.maps && P.maps.zones.find((z) => z.id === 37);
+// Dịch chuyển TEST bản đồ thế giới (15/12/2026): CHỈ tài khoản test1-test5 VÀ chỉ khi bk8 bật
+// (luat().bk8) — người chơi thường không dùng được, kể cả khi bk8 đang bật.
+const laAccTest = () => /^test[1-5]$/.test((Net.me && Net.me.ten) || "");
+const bk8TestDuoc = () => chiBienKinh() && laAccTest();
+// Điểm đi được gần (x, y) nhất: chính điểm đó, ô lưới gần nhất (nới dần), rồi vòng xoắn quanh đích
+// (đất vô tận ngoài lưới hữu hạn) — null nếu không có chỗ đứng được.
+function bk8Snap(x, y) {
+  const w = world; if (!w || !Number.isFinite(x) || !Number.isFinite(y)) return null;
+  if (w.map.walkable(x, y)) return [x, y];
+  if (w.map.grid) for (const r of [24, 60, 120]) { const c = w.map.nearestCell(x, y, r); if (c >= 0) return w.map.center(c); }
+  for (const r of [60, 120, 200, 320, 520, 820]) for (let a = 0; a < 16; a++) {
+    const nx = x + Math.cos(a / 16 * Math.PI * 2) * r, ny = y + Math.sin(a / 16 * Math.PI * 2) * r / 2;
+    if (w.map.walkable(nx, ny)) return [nx, ny];
+  }
+  return null;
+}
+// Tên vùng tại một điểm (msg sau dịch chuyển + zoneHud): vành + vùng + bãi/địa hình nếu biết.
+function bk8TenVung(x, y) {
+  const mgr = world && world.bk8Mgr; if (!mgr) return "Biện Kinh";
+  try {
+    if (!mgr.inFinite(x, y)) return "Vành 11 · Châu Đại Dương (sương bí ẩn)";
+    const r = mgr.ring(x, y), R = BK8_RINGS[r - 1];
+    if (!r || !R) return "Biện Kinh";
+    const h = mgr.habitat(x, y), H = h >= 0 ? mgr.hab.meta[h] : null;
+    return R.name + (H ? ` — ${H.diaHinh}` : "");
+  } catch { return "Biện Kinh"; }
+}
+// Dịch chuyển test tới (x, y) đã snap chỗ đứng được + báo tên vùng đích. false nếu không tới được.
+function bk8DichChuyen(x, y, ten) {
+  if (!bk8TestDuoc() || !world || !world.bk8Mgr) return false;
+  const d = bk8Snap(x, y);
+  if (!d || !world.teleport(d[0], d[1])) { P.hud.msg("Không tới được chỗ đó"); return false; }
+  P.hud.msg(`Dịch chuyển test tới ${ten || bk8TenVung(world.player.x, world.player.y)}`);
+  return true;
+}
+// Danh sách điểm dịch chuyển test: ưu tiên bk8Mgr.teleportPoints() nếu bản mgr có (chuẩn hoá mọi
+// dạng {ring/vung, x, y, ten/name, boss/arena} hoặc {vung:[], boss:[]}); chưa có thì tự dựng từ
+// hab.meta (POI bãi đầu mỗi vành 1-10) + bossArena(1-10) + ô giữa vành 11 (cells[11]).
+function bk8DiemDen() {
+  const mgr = world && world.bk8Mgr, vung = [], boss = [];
+  if (!mgr) return { vung, boss };
+  const chuan = (e, laBoss) => {
+    if (!e || !Number.isFinite(+e.x) || !Number.isFinite(+e.y)) return null;
+    const r = (e.ring ?? e.vung ?? e.r) | 0, R = BK8_RINGS[r - 1];
+    return { ring: r, x: +e.x, y: +e.y, ten: e.ten || e.name || (laBoss ? `Đấu trường thủ lĩnh ${R ? R.name : "vành " + r}` : R ? R.name : `Vành ${r}`) };
+  };
+  if (typeof mgr.teleportPoints === "function") {
+    try {
+      const tp = mgr.teleportPoints() || [];
+      const dsV = Array.isArray(tp) ? tp.filter((e) => !(e && (e.boss || e.arena || e.loai === "boss"))) : (tp.vung || tp.rings || []);
+      const dsB = Array.isArray(tp) ? tp.filter((e) => e && (e.boss || e.arena || e.loai === "boss")) : (tp.boss || tp.arenas || []);
+      for (const e of dsV) { const d = chuan(e, false); if (d) vung.push(d); }
+      for (const e of dsB) { const d = chuan(e, true); if (d) boss.push(d); }
+      if (vung.length && boss.length) return { vung, boss };
+      vung.length = boss.length = 0; // thiếu một nửa: dựng lại đủ từ meta, không dùng nửa vời
+    } catch {}
+  }
+  for (let r = 1; r <= 11; r++) {
+    const R = BK8_RINGS[r - 1];
+    if (r <= 10) {
+      const H = (mgr.hab.meta || []).find((h) => h.ring === r && (h.poi || []).length);
+      const q = H && (H.poi.find((p) => p.type === "landmark") || H.poi.find((p) => p.type === "viewpoint") || H.poi[0]);
+      if (q) vung.push({ ring: r, x: q.x, y: q.y, ten: `${R.name} — ${H.diaHinh}` });
+      const a = mgr.bossArena(r);
+      if (a) boss.push({ ring: r, x: a.x, y: a.y, ten: `Đấu trường thủ lĩnh ${R.name} — ${a.ten}` });
+    } else {
+      const cells = (mgr.cells && mgr.cells[11]) || [];
+      if (cells.length) { // ô đi được gần tâm vành 11 nhất (lấy mẫu, không quét hết)
+        let sx = 0, sy = 0; const step = Math.max(1, Math.floor(cells.length / 2000)), mau = [];
+        for (let k = 0; k < cells.length; k += step) { const [x, y] = mgr.cellXY(cells[k]); mau.push([x, y]); sx += x; sy += y; }
+        const cx = sx / mau.length, cy = sy / mau.length;
+        const [x, y] = mau.reduce((b, q) => (Math.hypot(q[0] - cx, (q[1] - cy) * 2) < Math.hypot(b[0] - cx, (b[1] - cy) * 2) ? q : b), mau[0]);
+        vung.push({ ring: 11, x, y, ten: R.name });
+      }
+    }
+  }
+  return { vung, boss };
+}
+// Menu hội thoại thật của Sứ giả 11 vòng (khung Say msgsel sẵn có — NPCD.choose như Dã Tẩu/Phú Quý,
+// không bịa khung mới): tiến độ nhiệm vụ + dịch chuyển test từng vùng 1-11 / đấu trường boss 1-10.
+function suGiaBk8() {
+  const q = bk8Quest(), R = BK8_RINGS[Math.min(10, q.ring || 1) - 1];
+  const tienDo = q.ring > 10
+    ? "Đã chinh phục đủ 10 vành quái; vành 11 Bồng Lai Tiên Đảo còn sương bí ẩn."
+    : `${R.name}: giết 5 quái + thủ lĩnh. Tiến độ quái ${q.kills | 0}/5${q.boss ? ", đã hạ thủ lĩnh" : ", chưa hạ thủ lĩnh"}. Cấp quái tăng theo khoảng cách từ Biện Kinh.`;
+  if (!NPCD || !hero) return P.hud.msg(`Sứ giả 11 vòng — ${tienDo}`);
+  const { vung, boss } = bk8DiemDen(), test = bk8TestDuoc();
+  const chon = (loi, opts) => NPCD.choose("msgsel", "InfoText", richText(loi, hero.name, "Sứ giả 11 vòng"), opts);
+  const menuVung = () => chon("Sứ giả 11 vòng: chọn vùng muốn tới (dịch chuyển test).",
+    [...vung.map((d) => [`Tới ${d.ten}`, () => bk8DichChuyen(d.x, d.y, d.ten)]), ["Quay lại", () => menuChinh()]]);
+  const menuBoss = () => chon("Sứ giả 11 vòng: chọn đấu trường thủ lĩnh muốn tới (dịch chuyển test).",
+    [...boss.map((d) => [`Tới ${d.ten}`, () => bk8DichChuyen(d.x, d.y, d.ten)]), ["Quay lại", () => menuChinh()]]);
+  const menuChinh = () => chon(`Sứ giả 11 vòng: ${tienDo}${test ? " Ta có thể đưa ngươi tới thẳng từng vùng để kiểm tra." : ""}`,
+    [...(test && vung.length ? [["Đi tới vùng 1-11 (test)", () => menuVung()]] : []),
+     ...(test && boss.length ? [["Đi tới đấu trường thủ lĩnh 1-10 (test)", () => menuBoss()]] : []),
+     ["Kết thúc đối thoại", null]]);
+  menuChinh();
+}
+// zoneHud cho hud.drawMinimap: ưu tiên bk8Mgr.zoneInfo nếu bản mgr có; chưa có thì tự dựng từ
+// ring()/currentHabitat()/BK8_RINGS. Giữ đệm 200 ms theo ô vị trí — drawMinimap gọi mỗi khung.
+let bk8ZoneHudCache = { luc: 0, khoa: "", v: null };
+function bk8ZoneHud() {
+  const mgr = world && world.bk8Mgr; if (!mgr) return null;
+  const p = world.player, khoa = `${Math.round(p.x / 240)}:${Math.round(p.y / 120)}`, bay = performance.now();
+  if (bk8ZoneHudCache.v && bk8ZoneHudCache.khoa === khoa && bay - bk8ZoneHudCache.luc < 200) return bk8ZoneHudCache.v;
+  let v = null;
+  if (typeof mgr.zoneInfo === "function") { try { v = mgr.zoneInfo(p.x, p.y) || mgr.zoneInfo(); } catch {} }
+  if (!v || typeof v !== "object") {
+    try {
+      const trong = mgr.inFinite(p.x, p.y), r = trong ? mgr.ring(p.x, p.y) : 11, R = BK8_RINGS[r - 1] || null;
+      const H = typeof mgr.currentHabitat === "function" ? mgr.currentHabitat() : null;
+      v = { ring: r, ten: r ? R.name : "Biện Kinh", region: r ? R.region : "Biện Kinh", name: r ? R.name : "Biện Kinh",
+        lo: R ? R.lo : 0, hi: R ? R.hi : 0, hab: H ? H.ten : null, diaHinh: H ? H.diaHinh : null,
+        frontier: !trong, text: bk8TenVung(p.x, p.y) };
+    } catch { v = null; }
+  }
+  bk8ZoneHudCache = { luc: bay, khoa, v };
+  return v;
+}
+// Bấm bản đồ thế giới / bản đồ nhỏ: đích xa > 6000 mà là acc test khi bk8 thì dịch chuyển test tới
+// điểm đi được gần đích (snap) thay vì clickGround tìm đường xa dễ kẹt; đích gần / acc thường như cũ.
+function bk8MapClick(x, y) {
+  if (!world) return;
+  const p = world.player;
+  if (world.bk8Mgr && bk8TestDuoc() && Number.isFinite(x) && Number.isFinite(y) && Math.hypot(x - p.x, (y - p.y) * 2) > 6000)
+    return bk8DichChuyen(x, y);
+  return world.clickGround(x, y);
+}
 
 // màn chờ (ảnh + thanh tải) phủ từ lúc bấm vào game tới khi giao diện dựng xong — tải bãi đầu tiên dùng tiếp màn đó (LOADING.giu).
 // Lần đầu vào game (hoặc gói tài nguyên vừa đổi): tải trước giao diện / icon / võ công của phái trên cùng màn chờ (src/game/tai-truoc.js)
@@ -803,11 +931,7 @@ async function loadZone(zone, opt, L) {
   w.onAnToan = (an) => TongKim.laTran() || laTk(zone) || laLd(zone) || laDn(zone) ? null : TongKim.laTo() ? P.hud.msg(an ? "Vào doanh trại phe mình — khu an toàn, không đánh nhau được" : "Rời doanh trại — vào trận") : P.hud.msg(an ? `Vào khu vực an toàn của ${zone.n} — trạng thái phi chiến đấu, không thể đánh nhau` : `Rời khu vực an toàn — trạng thái chiến đấu`);
   // Rương chứa đồ (vật bản đồ — script client OpenBox()): mở khung rương + cửa sổ Đồ dùng
   w.onTalk = (n) => {
-    if (n.bk8) { const q = bk8Quest(); const R = BK8_RINGS[Math.min(10, q.ring || 1) - 1];
-      if (q.ring > 10) return P.hud.msg("Sứ giả 11 vòng: đã chinh phục đủ 10 vành quái; vành 11 Bồng Lai Tiên Đảo còn sương bí ẩn.");
-      P.hud.msg(`Sứ giả 11 vòng — ${R.name}: giết 5 quái + thủ lĩnh. Tiến độ quái ${q.kills | 0}/5${q.boss ? ", đã hạ thủ lĩnh" : ", chưa hạ thủ lĩnh"}.`);
-      P.hud.msg("Bấm tên vùng xanh ở bảng Nhiệm vụ để dẫn đường; nút bản đồ thế giới xem đủ 11 vùng/255 bãi. Cấp quái tăng theo khoảng cách từ Biện Kinh.");
-      return; }
+    if (n.bk8) return suGiaBk8(); // Sứ giả 11 vòng: menu hội thoại thật (tiến độ + dịch chuyển test vùng/boss — suGiaBk8)
     if (n.viec === "ruong") return GW && GW.openStore();
     if (n.dnHop) return DuaNgua.hop(n); // đường đua (anh 16/11): hộp Đạo cụ hỗ trợ (client npc 1288 — npctoolitem.lua) — may-chu/dua-ngua.js viec "hop"
     if (n.bhVai) return khuNpc(n); // khu vực bang (đợt 4): Tổng quản / nhà tác phường, Tế Tửu, Xa phu khu, cột biểu tượng
@@ -886,8 +1010,9 @@ async function loadZone(zone, opt, L) {
   BossTG.ganWorld(w);
   SanNhim.ganWorld(w);
   ruongDat(); // Rương Thần Bí của bãi mới
-  w.onMcv = (m, v) => QuaiCanh.trung(m, v); // quái canh cây Võ Lâm Minh Chủ (quaicanh.js): sát thương gửi máy chủ
-  QuaiCanh.ganWorld(w);
+  w.onMcv = (m, v) => { if (!chiBienKinh()) QuaiCanh.trung(m, v); }; // quái canh cây Võ Lâm Minh Chủ (quaicanh.js): sát thương gửi máy chủ
+  if (chiBienKinh()) { QuaiCanh.thoat(); for (let i = w.mobs.length - 1; i >= 0; i--) if (w.mobs[i].mcv) w.mobs.splice(i, 1); } // bk8: gỡ Hộ Vệ Hoa Viên/mcv còn sót, không spawn nữa
+  else QuaiCanh.ganWorld(w);
   // luôn gửi chung: máy chủ biết trang mới (may-chu/quai-chung.js qcVao); bdv: phiên bản bản đồ bãi trang này đang có (map.json zones bdv — anh 11/11
   // Thục Cương sơn 92 đổi khung: trang chưa tải lại có bản đồ cũ không được làm chủ bãi quái chung, không thì sinh quái theo lưới cũ)
   vtCuoi = ""; // vào bãi: mốc đầu tiên gửi luôn
@@ -1236,7 +1361,7 @@ function mountHud() {
       if (k === "Auto") return toggleAuto();
       if (k === "TroThu") return TT && TT.toggle();
       if (k === "HuongDan") return HD && HD.toggle(); // Hướng dẫn hoạt động (anh 05/11 — ô 3 cột icon / ô Hoạt động bảng Giang hồ)
-      if (k === "PhanThan") return PT && PT.toggle(); // Phân Thân (anh 05/11 — ô 4 cột icon / ô Phân thân bảng Giang hồ)
+      if (k === "PhanThan") { if (chiBienKinh()) return P.hud.msg("Phân thân đã đóng — nay chỉ còn Biện Kinh trên bản đồ thế giới"); return PT && PT.toggle(); } // Phân Thân: bk8 đóng hoạt động, không mở khung/không gọi /api/phan-than
       if (k === "NhomZalo") return NZ && NZ.toggle(); // Nhóm Zalo (anh 09/11 — ô 5 cột icon / ô Nhóm Zalo bảng Giang hồ)
       if (k === "BauCua") return BC && BC.toggle(); // biểu tượng Bầu Cua (anh 10/11 lần 3 "icon đặt mọi nơi" — ô 6 cột icon / thanh dưới Tự đánh)
       if (k === "KhoaAnToan") return KAT && KAT.moKhung(); // ổ khóa an toàn (anh 10/11 — mật khẩu cấp 2): khung trạng thái + mở / khóa / đổi mật khẩu
@@ -1251,7 +1376,7 @@ function mountHud() {
     },
     onSend: sendChat,
     onKhoe: (it, e) => GW && (it ? GW._showTip(it, e) : GW._hideTip()), // rê / chạm chữ <tên đồ> của tin khoe đồ (khoeDo)
-    onMapClick: (x, y) => world && world.clickGround(x, y),
+    onMapClick: (x, y) => bk8MapClick(x, y), // đích xa > 6000 + acc test khi bk8: dịch chuyển test (snap); còn lại clickGround như cũ
     onMoi: moiTraLoi, // lời mời tổ đội: chữ trong ô tin hệ thống / biểu tượng (hud.js moiDoi)
     onGoto: diToaDo, onNhiemVu: bamNhiemVu, onDoi: () => { P.audio.ui("click"); P.win.get("team").show(); }, // bảng đội ngũ -> khung Lập nhóm
     onSlot: quickClick, onSlotMenu: quickMenu, onSlotTip: quickTip,
@@ -1381,7 +1506,7 @@ let pulsing = false, nhipLuc = -1e9, bossLuc = -1e9;
 henGio(async () => {
   if (!world || !hero || !Net.me) { trail.length = 0; return; }
   const bay = performance.now();
-  if (bay - bossLuc >= BOSS_MS) { bossLuc = bay; BossTG.tick(); SanNhim.tick(); QuaiCanh.tick(); } // boss thế giới: gửi sát thương qua kênh tức thời, máu đoán trước, bảng trên giữa màn (4 lần / giây như cũ)
+  if (bay - bossLuc >= BOSS_MS) { bossLuc = bay; BossTG.tick(); SanNhim.tick(); if (!chiBienKinh()) QuaiCanh.tick(); } // boss thế giới: gửi sát thương qua kênh tức thời, máu đoán trước, bảng trên giữa màn (4 lần / giây như cũ)
   const w = world, p = w.player;
   // chỗ + mã con đang nhắm (quái chung / Vượt Ải: mã chung cả bãi — m.vaDoi): đội viên bật "đánh cùng mục tiêu" đánh đúng con đó (theoCua)
   // mốc mang lúc game tính bước gần nhất (simDen — anh 14/11 nhảy cóc): tab ẩn game chỉ tính 4 lần / giây mà mốc lấy 20 lần / giây -> trước ghi 4 mốc cùng
@@ -1407,7 +1532,7 @@ henGio(async () => {
     const daNhan = Net.tinId != null; // lần nhịp đầu nhận lại các tin gần nhất: thông báo cũ của quản trị không hiện lại giữa màn hình
     // auto: ủy thác (may-chu/do.js); hp / mp %: bảng đội ngũ của đồng đội; vs: vòng sáng hỗ trợ đang bật — đồng đội đứng gần được hưởng (anh 29/10)
     // dv: bản danh sách món người chơi vứt ra (chung cả bãi — anh 30/10) World này đang có; khác bản máy chủ thì máy chủ gửi dc
-    const zn = zoneToi ?? w.zone.id, dv = datChung.w === w && datChung.z === zn ? datChung.v : -1, bst = BossTG.layNhip(), nst = SanNhim.layNhip(), mcv = QuaiCanh.layNhip(), vad = VaDoi.layNhip(), vdd = VdDoi.layNhip(), qcd = QuaiChung.layNhip(), phd = PhongHoa.layNhip();
+    const zn = zoneToi ?? w.zone.id, dv = datChung.w === w && datChung.z === zn ? datChung.v : -1, bst = BossTG.layNhip(), nst = SanNhim.layNhip(), mcv = chiBienKinh() ? null : QuaiCanh.layNhip(), vad = VaDoi.layNhip(), vdd = VdDoi.layNhip(), qcd = QuaiChung.layNhip(), phd = PhongHoa.layNhip();
     // chv: bản danh sách sạp chợ trời của bãi World này đang có (khác bản máy chủ thì máy chủ gửi cho — sapNhan)
     const chv = choV.w === w && choV.z === zn ? choV.v : 0;
     const dct = DoCongCu.layBaoCao(); // dò công cụ (anh 13/11): có dấu hiệu mới thì gửi kèm nhịp — máy chủ ghi cờ "Nghi dùng công cụ" cho F10, không tự xử
@@ -1503,7 +1628,7 @@ function applyServer(j, at) {
   if (j.btgThuong) BossTG.thuong(j.btgThuong);
   // Săn Nhím Béo Phì (sannhim.js — anh 03/11): trạng thái kèm nhịp + thưởng người ra đòn kết liễu
   if ("snh" in j) SanNhim.capNhat(j.snh);
-  if ("mcv" in j) QuaiCanh.capNhat(j.mcv); // quái canh cây Võ Lâm Minh Chủ
+  if ("mcv" in j && !chiBienKinh()) QuaiCanh.capNhat(j.mcv); // quái canh cây Võ Lâm Minh Chủ (bk8: không spawn Hộ Vệ Hoa Viên)
   if (j.snThuong) SanNhim.thuong(j.snThuong);
   // Vượt Ải tổ đội (may-chu/vuot-ai.js phòng): trạng thái phòng (kênh tức thời chưa mở), thưởng đám / xong ải + đồ rơi của quái chung (nằm đất ở
   // chỗ con chết — riêng mình), đội trưởng vừa báo danh cả đội -> vào ải
@@ -1637,8 +1762,9 @@ function applyServer(j, at) {
     if (GW) GW.bao(j.gmTin.map((m) => `<color=yellow>Tin của GM<color>: ${String(m.t || "")}`).join("<enter>"));
   }
   // Phân Thân (may-chu/phan-than.js — anh 05/11): giờ còn lại / phân thân đang theo (khác phiên bản thì tải đầy đủ), câu báo (hết giờ, tiền công)
-  if (j.pt && PT) PT.nhip(j.pt);
-  for (const t of j.ptTin || []) P.hud.msg(t, MAU_TIN.tien);
+  // bk8 đóng Phân thân: KHÔNG PT.nhip (nhip thấy lệch phiên bản là tai() gọi /api/phan-than mỗi nhịp -> spam lỗi chi-bien-kinh) và im lặng ptTin
+  if (j.pt && PT && !chiBienKinh()) PT.nhip(j.pt);
+  if (!chiBienKinh()) for (const t of j.ptTin || []) P.hud.msg(t, MAU_TIN.tien);
   for (const t of j.tkMat || []) P.hud.msg(t, MAU_TIN.tien); // thuốc Tống Kim mất khi rời trận / hết trận (may-chu/tong-kim.js boThuocTk — túi mới đã ở j.tui)
   // Tống Kim trận thật (anh 06/11 — may-chu/tong-kim.js ketThuc ghi h.tkTin, nhịp gửi như quà quản trị): thưởng cuối trận — câu báo + khung báo của client
   // còn ở chiến trường (bảng kết quả Chiến báo đang mở — tkchienbao.js): chỉ in dòng tin, không mở khung báo đè lên bảng (thử 06/11: khung báo mở cùng lúc
@@ -5153,7 +5279,7 @@ function loop(now) {
   fpsTick(now, performance.now() - t0);
   hud();
   const p = world.player;
-  P.hud.drawMinimap({ player: p, mobs: world.mobs, others: [...world.others.values()].filter((e) => !e.an || world.thayAn(e)), /* ẩn thân: không hiện chấm (anh 12/11) */ path: p.path, dong: world.dongMinh, tk: TongKim.laTo() && TongKim.st ? { phe: TongKim.st.phe, pheNguoi: TongKim.pheNguoi } : LoiDai.mm(), diem: [...(DuaNgua.mm() || []), ...(world.bk8Mgr ? [...world.npcs.filter((n) => n.bk8).map((n) => ({ x: n.x, y: n.y, c: "#ffd94e", r: 3, ten: "Sứ giả 11 vòng" })), ...world.bk8Mgr.minimapPoints()] : [])], bk8Canvas: world.bk8Mgr ? world.bk8Mgr.minimap : null, bk8Offset: world.bk8Mgr ? [world.bk8Mgr.nav.ox, world.bk8Mgr.nav.oy] : null, bk8Scale: world.bk8Mgr ? world.bk8Mgr.minimapScale : null, bk8Fog: world.bk8Mgr ? world.bk8Mgr.minimapFog() : null, worldLabels: world.bk8Mgr ? world.bk8Mgr.worldLabels() : [], bk8W: world.bk8Mgr ? world.bk8Mgr.nav.w : 72000, bk8H: world.bk8Mgr ? world.bk8Mgr.nav.h : 55200 }); // Tống Kim: màu chấm theo phe (hud.js); lôi đài: tuyển thủ còn sống — bên kia đỏ, bên mình xanh lá (loidai.js mm); đường đua: hộp vàng, đích xanh lá (duangua.js mm)
+  P.hud.drawMinimap({ player: p, mobs: world.mobs, others: [...world.others.values()].filter((e) => !e.an || world.thayAn(e)), /* ẩn thân: không hiện chấm (anh 12/11) */ path: p.path, dong: world.dongMinh, tk: TongKim.laTo() && TongKim.st ? { phe: TongKim.st.phe, pheNguoi: TongKim.pheNguoi } : LoiDai.mm(), diem: [...(DuaNgua.mm() || []), ...(world.bk8Mgr ? [...world.npcs.filter((n) => n.bk8).map((n) => ({ x: n.x, y: n.y, c: "#ffd94e", r: 3, ten: "Sứ giả 11 vòng" })), ...world.bk8Mgr.minimapPoints()] : [])], bk8Canvas: world.bk8Mgr ? world.bk8Mgr.minimap : null, bk8Offset: world.bk8Mgr ? [world.bk8Mgr.nav.ox, world.bk8Mgr.nav.oy] : null, bk8Scale: world.bk8Mgr ? world.bk8Mgr.minimapScale : null, bk8Fog: world.bk8Mgr ? world.bk8Mgr.minimapFog() : null, worldLabels: world.bk8Mgr ? world.bk8Mgr.worldLabels() : [], zoneHud: bk8ZoneHud(), bk8W: world.bk8Mgr ? world.bk8Mgr.nav.w : 72000, bk8H: world.bk8Mgr ? world.bk8Mgr.nav.h : 55200 }); // Tống Kim: màu chấm theo phe (hud.js); lôi đài: tuyển thủ còn sống — bên kia đỏ, bên mình xanh lá (loidai.js mm); đường đua: hộp vàng, đích xanh lá (duangua.js mm)
   if (DT) DT.tick();
   requestAnimationFrame(loop);
 }

@@ -10,6 +10,50 @@ export { RINGS, HABITATS, MONSTER_RINGS, TOTAL_RINGS, NEW_MONS, NEW_MON_BY_ID, r
 const pick = (a) => a[(Math.random() * a.length) | 0];
 const CHUNK_W = 768, CHUNK_H = 384; // chunk đất/minimap/fog: 32x32 ô
 const rgb = (hex) => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
+const clamp01 = (v) => v < 0 ? 0 : v > 1 ? 1 : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const sstep = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const _rgbCache = new Map();
+const rgbC = (hex) => { let c = _rgbCache.get(hex); if (!c) { c = rgb(hex); _rgbCache.set(hex, c); } return c; };
+// value-noise mượt theo tọa độ thế giới (không theo chunk -> không seam chunk)
+function valueNoise(x, y, sx, sy, seed) {
+  const gx = x / sx, gy = y / sy, ix = Math.floor(gx), iy = Math.floor(gy);
+  let fx = gx - ix, fy = gy - iy; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+  const a = hash2(ix, iy, seed), b = hash2(ix + 1, iy, seed), c = hash2(ix, iy + 1, seed), e = hash2(ix + 1, iy + 1, seed);
+  return a + (b - a) * fx + (c - a) * fy + (a - b - c + e) * fx * fy;
+}
+// Họa tiết nền theo habitat (hoaVan của core): trả -1..1, dương = ngả màu phụ/sáng, âm = tối/bóng.
+// Mọi họa tiết đều theo tọa độ thế giới + hash mượt, không khối chữ nhật, không lặp theo chunk.
+function hoaVan(kind, wx, wy, macro, mid, fine) {
+  switch (kind) {
+    case "hoa": case "dom": case "sen": case "oc-dao": case "dom-dom": { // đốm hoa/đốm sáng có tâm lệch hash
+      const gx = Math.floor(wx / 84), gy = Math.floor(wy / 42);
+      const cx = (gx + .25 + hash2(gx, gy, 601) * .5) * 84, cy = (gy + .25 + hash2(gx, gy, 602) * .5) * 42;
+      const dot = Math.max(0, 1 - Math.hypot(wx - cx, (wy - cy) * 2) / 27);
+      return dot * dot * 1.15 + (fine - .5) * .35; }
+    case "song": case "nuoc": case "ho-bang": case "gio": case "may": case "suong": // sóng/gió/sương uốn theo noise
+      return Math.sin((wx * .55 + wy * 1.35) / 34 + macro * 7) * .42 + (mid - .5) * .5;
+    case "gai": case "tre": case "lau-say": { // vệt gai/tre/lau chéo mảnh
+      const f = ((wx + wy * 2.4) / 30) % 1, fr = f < 0 ? f + 1 : f;
+      return Math.max(0, 1 - Math.abs(fr - .5) * 5) * .75 - .28 + (fine - .5) * .3; }
+    case "thong": case "thong-tuyet": case "tan-cay": case "la-den": case "la-kho":
+    case "rung-kho": case "doanh-trai": case "trai-go": case "trai-cat": // tán cây/lá khô: mảng blob mềm
+      return sstep(.38, .78, fine) * .95 - .42 + (mid - .5) * .35;
+    case "cat-gio": case "con-cat": case "cat-den": case "da-cat": // cồn cát dài
+      return Math.sin((wx * .8 - wy * 1.1) / 95 + macro * 5) * .5 + (fine - .5) * .28;
+    case "tuyet": case "dinh-bang": case "hang-bang": case "tuyet-da": { // tuyết: trôi mềm + điểm lấp lánh thưa
+      const sp = hash2(Math.floor(wx / 14), Math.floor(wy / 7), 701);
+      return (sp > .93 ? .85 : 0) + (macro - .5) * .55; }
+    case "bun": case "doc": case "set": case "nut-set": case "nham": { // bùn/độc/sét/nham: gân ridged-noise
+      const ridge = 1 - Math.abs(2 * mid - 1);
+      return Math.pow(ridge, 6) * .95 - .3 + (fine - .5) * .3; }
+    case "da": case "vach-da": case "hem-da": case "hang": case "mo-da": case "soi":
+    case "ben-da": case "da-bien": case "da-kho": case "da-sang": case "duong-mon": case "duong-bien": // đá: mặt facet bậc mềm
+      return (Math.floor(fine * 5) / 4 - .5) * .85 + (mid - .5) * .3;
+    default: return (fine - .5) * .7 + (mid - .5) * .35;
+  }
+}
+const POI_LABEL = { arena: "Đấu trường", landmark: "Điểm nhấn", viewpoint: "Điểm ngắm", chest: "Rương", secret: "Bí mật" };
 export class BienKinh8Vanh {
   constructor(P, world) {
     this.P = P; this.world = world;
@@ -23,7 +67,7 @@ export class BienKinh8Vanh {
       if (ms) P.mobstats.mobs[nm.id] = { ...ms, series: nm.series };
     }
     const t0 = performance.now();
-    this.nav = bakeRings(P.maps.jmo.c37, { expand: true });
+    this.nav = bakeRings(P.maps.jmo.c37, { expand: true, objects: (world.map && world.map.objs) || null }); // tường/vật lớn chặn như máy chủ
     this.hab = bakeHabitats(this.nav);
     this.bakeMs = Math.round(performance.now() - t0);
     this.cells = this.nav.cells;
@@ -79,22 +123,128 @@ export class BienKinh8Vanh {
   minimapFog() { return { chunks: this.explored, w: CHUNK_W, h: CHUNK_H, ox: this.nav.ox, oy: this.nav.oy }; }
   poiId(p) { return p.frontier ? "f:" + p.chunk + ":" + p.type : "h" + p.habitat + ":" + p.type; }
   bossArena(r) {
-    const H = this.hab.meta.find((h) => h.ring === r && h.mon === RINGS[r - 1].boss);
-    const a = H && H.poi.find((q) => q.type === "arena");
-    return a ? { x: a.x, y: a.y, ten: H.ten } : null;
+    // Luôn trả điểm cho đủ 10 vành quái: đấu trường bãi boss -> đấu trường bất kỳ trong vành
+    // -> tâm bãi boss -> trọng tâm ô vành (snap walkable). Thiếu bãi boss không còn mất chấm boss.
+    this._bossArenas = this._bossArenas || {};
+    if (this._bossArenas[r]) return this._bossArenas[r];
+    const R = RINGS[r - 1]; let out = null;
+    const H = this.hab.meta.find((h) => h.ring === r && h.mon === R.boss);
+    const a = H && (H.poi || []).find((q) => q.type === "arena");
+    if (a) out = { x: a.x, y: a.y, ten: H.ten, ring: r, region: R.region };
+    if (!out) { // đấu trường gần tâm bãi boss nhất trong cùng vành
+      const c = H ? this.hab.centers[H.global] : null; let bd = Infinity;
+      for (const h2 of this.hab.meta) { if (h2.ring !== r) continue;
+        const q = (h2.poi || []).find((z) => z.type === "arena"); if (!q) continue;
+        const d = c ? Math.hypot(q.x - c[0], (q.y - c[1]) * 2) : 0;
+        if (d < bd) { bd = d; out = { x: q.x, y: q.y, ten: h2.ten, ring: r, region: R.region }; } }
+    }
+    if (!out && H && this.hab.centers[H.global]) {
+      const c = this.hab.centers[H.global], sn = this.nearestWalkable(c[0], c[1]);
+      out = { x: sn.x, y: sn.y, ten: H.ten, ring: r, region: R.region };
+    }
+    if (!out) {
+      const cells = this.cells[r] || []; let x = 15661, y = 9985;
+      if (cells.length) { let sx = 0, sy = 0; const step = Math.max(1, Math.floor(cells.length / 2000));
+        for (let k = 0; k < cells.length; k += step) { const [px, py] = this.cellXY(cells[k]); sx += px; sy += py; }
+        const cnt = Math.ceil(cells.length / step); x = sx / cnt; y = sy / cnt; }
+      const sn = this.nearestWalkable(x, y);
+      out = { x: sn.x, y: sn.y, ten: R.region, ring: r, region: R.region };
+    }
+    this._bossArenas[r] = out;
+    return out;
   }
   minimapPoints() {
     const now = performance.now();
     if (this._mmPts && now - this._mmPtsT < 500) return this._mmPts;
     const out = [], bossAt = new Set();
-    for (let r = 1; r <= MONSTER_RINGS; r++) { const a = this.bossArena(r);
-      if (a) { bossAt.add(Math.round(a.x) + ":" + Math.round(a.y));
-        out.push({ x: a.x, y: a.y, c: "#ff7043", r: 3, boss: true, ten: `♛ Vành ${r}`, tenDay: `♛ Thủ lĩnh ${RINGS[r - 1].region} · ${a.ten}` }); } }
+    for (let r = 1; r <= MONSTER_RINGS; r++) { const a = this.bossArena(r); // đủ 10 boss, không thiếu vùng
+      bossAt.add(Math.round(a.x) + ":" + Math.round(a.y));
+      out.push({ x: a.x, y: a.y, c: "#ff7043", r: 3, boss: true, ring: r, region: RINGS[r - 1].region,
+        ten: `♛ Vành ${r}`, tenDay: `♛ Thủ lĩnh ${RINGS[r - 1].region} · ${a.ten}` }); }
     const icons = { arena: "#ff5040", landmark: "#ffd94e", viewpoint: "#7fd4ff", chest: "#ffb000", secret: "#d98aff" };
     for (const p of this.hab.poi) if (this.discovered.has(this.poiId(p)) && !bossAt.has(Math.round(p.x) + ":" + Math.round(p.y)))
-      out.push({ x: p.x, y: p.y, c: icons[p.type], r: p.type === "arena" ? 3 : 2, ten: p.type === "arena" ? "Đấu trường" : null });
+      out.push({ x: p.x, y: p.y, c: icons[p.type], r: p.type === "arena" ? 3 : 2, type: p.type, ring: p.ring,
+        ten: POI_LABEL[p.type] || null, tenDay: p.ten }); // POI đã khám phá: nhãn ngắn + tên đầy đủ
     this._mmPts = out; this._mmPtsT = now;
     return out;
+  }
+  // Thông tin vùng tại điểm: {ring, region, habitat, diaHinh, cap}. Ô chặn -> theo ô đi được gần nhất.
+  zoneInfo(x, y) {
+    if (!this.inFinite(x, y)) { const c = frontierAt(x, y);
+      return { ring: TOTAL_RINGS, region: RINGS[TOTAL_RINGS - 1].region, habitat: -1, diaHinh: c.diaHinh, cap: 0 }; }
+    let i = cellOf(this.nav, x, y);
+    if (i >= 0 && !this.nav.walk[i]) { const sn = this.nearestWalkable(x, y); x = sn.x; y = sn.y; i = cellOf(this.nav, x, y); }
+    if (i < 0) return this.zoneInfo(x, y);
+    if (this.nav.safe[i] || this.nav.ring[i] === 0)
+      return { ring: 0, region: "Biện Kinh", habitat: -1, diaHinh: "Thành Biện Kinh", cap: 0 };
+    const ring = this.nav.ring[i] >= 1 && this.nav.ring[i] <= TOTAL_RINGS ? this.nav.ring[i] : TOTAL_RINGS;
+    const hi = this.hab.habitat[i];
+    if (ring === TOTAL_RINGS)
+      return { ring, region: RINGS[ring - 1].region, habitat: -1, diaHinh: "Bồng Lai Tiên Đảo · sương bí ẩn", cap: 0 };
+    if (hi >= 0) { const H = this.hab.meta[hi];
+      return { ring, region: RINGS[ring - 1].region, habitat: hi, diaHinh: H.diaHinh,
+        cap: capQuaiTai(this.nav, x, y, H.idx, (HABITATS[ring - 1] || []).length, false) }; }
+    return { ring, region: RINGS[ring - 1].region, habitat: -1, diaHinh: RINGS[ring - 1].region,
+      cap: capCapGanThanh(this.nav, x, y) };
+  }
+  // Điểm dịch chuyển 11 vành: [{ring, region, x, y, ten, bossX, bossY}]; vành 11 = điểm sương, không boss.
+  // x,y là điểm đáp an toàn gần đấu trường (không đáp đè lên boss), cùng vành.
+  teleportPoints() {
+    if (this._teleport) return this._teleport.map((q) => ({ ...q }));
+    const out = [];
+    for (let r = 1; r <= MONSTER_RINGS; r++) {
+      const a = this.bossArena(r); let land = null;
+      outer: for (const rad of [620, 850, 1150, 1600, 2200])
+        for (let k = 0; k < 16; k++) { const ang = k / 16 * Math.PI * 2 + r;
+          const sn = this.nearestWalkable(a.x + Math.cos(ang) * rad, a.y + Math.sin(ang) * rad / 2);
+          if (Math.hypot(sn.x - a.x, (sn.y - a.y) * 2) > 480 && this.zoneInfo(sn.x, sn.y).ring === r) { land = sn; break outer; } }
+      if (!land) land = this.nearestWalkable(a.x, a.y);
+      out.push({ ring: r, region: RINGS[r - 1].region, x: land.x, y: land.y,
+        ten: `${RINGS[r - 1].region} · ${a.ten}`, bossX: a.x, bossY: a.y });
+    }
+    let fog = null;
+    const cells11 = this.cells[TOTAL_RINGS] || [];
+    if (cells11.length) { let sx = 0, sy = 0; const step = Math.max(1, Math.floor(cells11.length / 3000)); let cnt = 0;
+      for (let k = 0; k < cells11.length; k += step) { const [px, py] = this.cellXY(cells11[k]); sx += px; sy += py; cnt++; }
+      let bd = Infinity;
+      for (let k = 0; k < cells11.length; k += step) { const [px, py] = this.cellXY(cells11[k]);
+        const d = Math.hypot(px - sx / cnt, (py - sy / cnt) * 2); if (d < bd) { bd = d; fog = { x: px, y: py }; } } }
+    if (!fog) fog = this.nearestWalkable(this.nav.ox - 900, this.nav.oy + this.nav.h / 2);
+    out.push({ ring: TOTAL_RINGS, region: RINGS[TOTAL_RINGS - 1].region, x: fog.x, y: fog.y,
+      ten: "Bồng Lai Tiên Đảo · sương bí ẩn", bossX: null, bossY: null });
+    this._teleport = out;
+    return out.map((q) => ({ ...q }));
+  }
+  // Ô đi được gần nhất (iso: dy nhân 2). Trong biên: quét vòng ô; ngoài biên: xoắn ốc frontier.
+  nearestWalkable(x, y) {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return { x: 15661, y: 9985 };
+    const { nav } = this, i0 = cellOf(nav, x, y);
+    if (i0 >= 0 && nav.walk[i0]) return { x, y };
+    if (i0 < 0 && frontierWalkable(x, y)) return { x, y };
+    const dxOut = Math.max(nav.ox - x, x - (nav.ox + nav.w), 0), dyOut = Math.max(nav.oy - y, y - (nav.oy + nav.h), 0);
+    if (i0 >= 0 || Math.hypot(dxOut, dyOut * 2) <= 1400) {
+      const cx = Math.floor((x - nav.ox) / nav.cw), cy = Math.floor((y - nav.oy) / nav.ch);
+      const maxR = 340 + Math.ceil(Math.max(dxOut / nav.cw, dyOut / nav.ch));
+      for (let r = 1; r <= maxR; r++) {
+        let best = null, bd = Infinity;
+        for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+          const X = cx + dx, Y = cy + dy;
+          if (X < 0 || Y < 0 || X >= nav.gw || Y >= nav.gh) continue;
+          const j = Y * nav.gw + X; if (!nav.walk[j]) continue;
+          const d = dx * dx + dy * dy; if (d < bd) { bd = d; best = j; }
+        }
+        if (best != null) { const [px, py] = this.cellXY(best); return { x: px, y: py }; }
+      }
+    } else {
+      for (let rad = 48; rad <= 3200; rad *= 1.3) {
+        const steps = Math.max(16, Math.floor(rad / 36));
+        for (let k = 0; k < steps; k++) { const ang = k / steps * Math.PI * 2;
+          const px = x + Math.cos(ang) * rad, py = y + Math.sin(ang) * rad / 2;
+          if (frontierWalkable(px, py)) return { x: px, y: py }; }
+      }
+    }
+    return { x: 15661, y: 9985 };
   }
   worldLabels() { return this._worldLabels || []; }
   msg(s) { try { this.P.hud.msg(s); } catch {} }
@@ -104,23 +254,40 @@ export class BienKinh8Vanh {
     const W = 1500, Hh = Math.round(W * nav.h / nav.w);
     const cv = document.createElement("canvas"); cv.width = W; cv.height = Hh;
     const g = cv.getContext("2d"), img = g.createImageData(W, Hh), d = img.data;
-    const desat = (c) => { const m = (c[0] + c[1] + c[2]) / 3; return c.map((v) => Math.round(m + (v - m) * .5)); };
+    // Minimap dùng ĐÚNG bảng màu nền thật (habRgb mau/phu + obstacle/trail của groundChunk),
+    // chỉ nhuốm nhẹ màu vành 12% để đọc vùng; không còn lệch tông so với đất đang đứng.
+    const desat = (c) => { const m = (c[0] + c[1] + c[2]) / 3; return c.map((v) => Math.round(m + (v - m) * .62)); };
     const ringRgb = RINGS.map((R) => desat(rgb(R.color)));
-    const habRgb = hab.meta.map((h) => desat(rgb(h.mau)));
+    const OBS = { 1: [52, 78, 48], 2: [104, 96, 84], 3: [38, 86, 112] }; // rừng/đá/nước như groundChunk
+    const nW = Math.ceil(W / 8) + 2, nH = Math.ceil(Hh / 8) + 2, nGrid = new Float32Array(nW * nH);
+    for (let gy = 0; gy < nH; gy++) for (let gx = 0; gx < nW; gx++) nGrid[gy * nW + gx] = hash2(gx, gy, 71);
     for (let py = 0; py < Hh; py++) {
       const wy = nav.oy + (py + .5) / Hh * nav.h;
+      const ngy = py / 8, iy = Math.floor(ngy), fy = ngy - iy;
       for (let px = 0; px < W; px++) {
         const wx = nav.ox + (px + .5) / W * nav.w, o = (py * W + px) * 4;
+        const ngx = px / 8, ix = Math.floor(ngx), fx = ngx - ix;
+        const nz = lerp(lerp(nGrid[iy * nW + ix], nGrid[iy * nW + ix + 1], fx),
+                        lerp(nGrid[(iy + 1) * nW + ix], nGrid[(iy + 1) * nW + ix + 1], fx), fy);
         const i = cellOf(nav, wx, wy);
-        let c = [16, 32, 42];
+        let R = 16, G = 32, B = 42;
         if (i >= 0 && nav.walk[i]) {
-          if (nav.safe[i]) c = [214, 196, 140];
-          else if (hab.habitat[i] >= 0) { const a = habRgb[hab.habitat[i]], b = ringRgb[nav.ring[i] - 1] || a; c = a.map((v, k) => Math.round(v * .45 + b[k] * .55)); }
-          else c = ringRgb[nav.ring[i] - 1] || [90, 110, 70];
-          if (hab.trailMask[i] || nav.trail[i]) c = [222, 206, 160];
-          else if (hab.boundaryMask && hab.boundaryMask[i]) c = c.map((v) => Math.round(v * .74));
-        } else if (i >= 0) c = nav.obstacle[i] === 3 ? [36, 64, 84] : [52, 66, 48];
-        d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255;
+          if (nav.safe[i]) { R = 214; G = 196; B = 140; }
+          else if (hab.habitat[i] >= 0) {
+            const H = this.habRgb[hab.habitat[i]], t = .30 + nz * .30; // trung bình họa tiết nền
+            R = lerp(H.mau[0], H.phu[0], t); G = lerp(H.mau[1], H.phu[1], t); B = lerp(H.mau[2], H.phu[2], t);
+            const rc = ringRgb[nav.ring[i] - 1];
+            if (rc) { R = lerp(R, rc[0], .12); G = lerp(G, rc[1], .12); B = lerp(B, rc[2], .12); }
+          } else if (nav.ring[i] === TOTAL_RINGS) { const b = .92 + nz * .14; R = 168 * b; G = 196 * b; B = 188 * b; }
+          else { const b = .92 + nz * .14; R = 96 * b; G = 118 * b; B = 74 * b; }
+          if (hab.trailMask[i] || nav.trail[i] || nav.connectorMask?.[i]) {
+            R = lerp(R, 198, .62); G = lerp(G, 180, .62); B = lerp(B, 134, .62); // đường mềm như nền, không vệt sáng cứng
+          } else if (hab.boundaryMask && hab.boundaryMask[i]) { R *= .90; G *= .90; B *= .90; }
+        } else if (i >= 0) {
+          const c = OBS[nav.obstacle[i]] || OBS[1], b = .90 + nz * .18;
+          R = c[0] * b; G = c[1] * b; B = c[2] * b;
+        }
+        d[o] = R; d[o + 1] = G; d[o + 2] = B; d[o + 3] = 255;
       }
     }
     g.putImageData(img, 0, 0);
@@ -151,27 +318,32 @@ export class BienKinh8Vanh {
       return imgs.get(src); };
     this.decorImgOf = imgOf;
     for (const H of this.hab.meta) { const R = RINGS[H.ring - 1]; let placed = 0, tries = 0;
-      const arena = (H.poi || []).find((p) => p.type === "arena");
       const pool = H.mainCells && H.mainCells.length ? H.mainCells : this.habCells[H.global];
-      const want = R.kind === "duong" ? 14 : 30; // biển: ít vật cảnh đất liền, nhỏ hơn
-      while (placed < want && tries++ < 2500) {
+      const want = R.kind === "duong" ? 10 : 22; // biển: ít vật cảnh đất liền, nhỏ hơn
+      while (placed < want && tries++ < 3000) {
         const i = pool[(drand() * pool.length) | 0];
-        if (this.nav.trail[i] || this.hab.trailMask[i] || this.nav.connectorMask?.[i]) continue;
+        if (this.nav.trail[i] || this.hab.trailMask[i] || this.nav.connectorMask?.[i] || this.nav.safe[i]) continue;
         const [x, y] = this.cellXY(i);
-        if ((H.poi || []).some((q) => Math.hypot(x - q.x, (y - q.y) * 2) < 260)) continue;
+        if ((H.poi || []).some((q) => Math.hypot(x - q.x, (y - q.y) * 2) < 380)) continue; // chừa sân POI
+        // toàn bộ chân vật cảnh phải là đất đi được: không đè trail/cầu/nước/đá/rừng/thành
         let bad = false;
-        for (let dy = -2; dy <= 2 && !bad; dy++) for (let dx = -4; dx <= 4; dx++) {
-          const j = cellOf(this.nav, x + dx * 24, y + dy * 12);
-          if (j < 0 || !this.nav.walk[j] || this.nav.obstacle[j] === 3) { bad = true; break; } }
+        for (let dy = -48; dy <= 48 && !bad; dy += 24) for (let dx = -96; dx <= 96; dx += 48) {
+          const j = cellOf(this.nav, x + dx, y + dy);
+          if (j < 0 || !this.nav.walk[j] || this.nav.safe[j] || this.nav.obstacle[j] === 3 ||
+              this.nav.trail[j] || this.hab.trailMask[j] || this.nav.connectorMask?.[j]) { bad = true; break; } }
         if (bad) continue;
         const key = Math.floor(x / 256) + "_" + Math.floor(y / 256);
         let near = [];
         for (let gy = -1; gy <= 1; gy++) for (let gx = -1; gx <= 1; gx++)
           near.push(...(this.decorHash.get((Math.floor(x / 256) + gx) + "_" + (Math.floor(y / 256) + gy)) || []));
-        if (near.some((d) => Math.abs(d.x - x) < 190 && Math.abs(d.y - y) < 110)) continue;
+        if (near.some((d) => Math.abs(d.x - x) < 230 && Math.abs(d.y - y) < 130)) continue;
         const [mapId, idx] = R.decor[(H.idx + ((drand() * R.decor.length) | 0)) % R.decor.length];
         const m = imgOf(mapId, idx); if (!m) continue;
-        const d = { x, y, ring: R.ring, habitat: H.global, im: m.im, w: m.w, h: m.h, scale: (R.kind === "duong" ? .45 : .72) + drand() * .4 };
+        // scale nhỏ, trần theo kích thước ảnh: vật cảnh không còn mảng to đè nền
+        let scale = (R.kind === "duong" ? .32 : .42) + drand() * .26;
+        scale = Math.min(scale, 230 / Math.max(m.w, m.h, 1));
+        if (scale < .18) continue;
+        const d = { x, y, ring: R.ring, habitat: H.global, im: m.im, w: m.w, h: m.h, scale };
         this.decor.push(d); const cell = this.decorHash.get(key) || []; cell.push(d); this.decorHash.set(key, cell); placed++;
       } }
   }
@@ -181,13 +353,25 @@ export class BienKinh8Vanh {
     if (list) return list;
     list = [];
     if (this.decorImgOf) {
-      const c = frontierChunk(cx, cy), R = RINGS[0]; // vành 11: vật cảnh sương thưa, không quái
-      for (let i = 0; i < 7; i++) {
+      const c = frontierChunk(cx, cy), R = RINGS[0]; // vành 11: vật cảnh sương thưa, nhỏ, không quái
+      for (let i = 0; i < 9 && list.length < 5; i++) {
         const x = (cx + hash2(cx, cy, 900 + i)) * FRONTIER.w, y = (cy + hash2(cx, cy, 920 + i)) * FRONTIER.h;
-        if (!frontierWalkable(x, y) || Math.hypot(x - c.poi.x, (y - c.poi.y) * 2) < 240) continue;
+        if (Math.hypot(x - c.poi.x, (y - c.poi.y) * 2) < 340) continue; // chừa sân POI sương
+        // tránh đường mòn vô tận (cùng công thức trail của core) + chân phải đi được
+        const trailX = (cx + .5) * FRONTIER.w + Math.sin(y / FRONTIER.h * 1.7) * 90;
+        const trailY = (cy + .5) * FRONTIER.h + Math.cos(x / FRONTIER.w * 1.3) * 42;
+        if (Math.abs(x - trailX) < 130 || Math.abs((y - trailY) * 2) < 130) continue;
+        let bad = false;
+        for (const [dx, dy] of [[0, 0], [-72, 0], [72, 0], [0, -36], [0, 36], [-48, 24], [48, 24]])
+          if (!frontierWalkable(x + dx, y + dy)) { bad = true; break; }
+        if (bad) continue;
+        if (list.some((d) => Math.abs(d.x - x) < 230 && Math.abs(d.y - y) < 130)) continue;
         const [mapId, idx] = R.decor[Math.floor(hash2(cx, cy, 940 + i) * R.decor.length) % R.decor.length];
         const m = this.decorImgOf(mapId, idx); if (!m) continue;
-        list.push({ x, y, im: m.im, w: m.w, h: m.h, scale: .7 + hash2(cx, cy, 960 + i) * .6 });
+        let scale = .36 + hash2(cx, cy, 960 + i) * .24;
+        scale = Math.min(scale, 210 / Math.max(m.w, m.h, 1));
+        if (scale < .16) continue;
+        list.push({ x, y, im: m.im, w: m.w, h: m.h, scale });
       }
     }
     if (this.frontierDecor.size > 160) this.frontierDecor.clear();
@@ -394,38 +578,53 @@ export class BienKinh8Vanh {
     const p = this.world.player, d = Math.hypot(q.x - p.x, (q.y - p.y) * 2);
     const discovered = this.discovered.has(this.poiId(q));
     if ((q.type === "secret" && d > 300 && !discovered) || (q.type === "chest" && d > 560 && !discovered)) return;
+    // Màu POI lấy từ chính bãi đang đứng (mau/mauPhu) pha vật liệu: savan vàng cỏ, băng lam trắng...
+    const H = q.habitat >= 0 ? this.habRgb[q.habitat] : null;
+    const mau = H ? H.mau : rgbC(frontierAt(q.x, q.y).mau), phu = H ? H.phu : rgbC(frontierAt(q.x, q.y).mauPhu);
+    const mix = (a, b, t, al = 1) => `rgba(${Math.round(lerp(a[0], b[0], t))},${Math.round(lerp(a[1], b[1], t))},${Math.round(lerp(a[2], b[2], t))},${al})`;
+    const da = [96, 90, 82], go = [110, 82, 52];
     ctx.save();
+    // bóng + sân đất nhuốm màu phụ: POI ngồi trên nền, không nổi
+    ctx.fillStyle = "rgba(18,26,16,.26)";
+    ctx.beginPath(); ctx.ellipse(q.x, q.y + 4, q.type === "arena" ? 138 : 52, q.type === "arena" ? 30 : 15, 0, 0, Math.PI * 2); ctx.fill();
+    if (q.type !== "secret" && q.type !== "chest") {
+      ctx.fillStyle = mix(phu, mau, .45, .30);
+      ctx.beginPath(); ctx.ellipse(q.x, q.y, q.type === "arena" ? 148 : 76, q.type === "arena" ? 74 : 38, 0, 0, Math.PI * 2); ctx.fill();
+    }
     if (q.type === "arena") {
-      ctx.strokeStyle = "rgba(255,112,67,.8)"; ctx.lineWidth = 3;
+      ctx.strokeStyle = mix(phu, [255, 112, 67], .55, .85); ctx.lineWidth = 3;
       ctx.beginPath(); ctx.ellipse(q.x, q.y, 130, 65, 0, 0, Math.PI * 2); ctx.stroke();
       for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2;
         const x = q.x + Math.cos(a) * 130, y = q.y + Math.sin(a) * 65;
-        ctx.fillStyle = "#3a2c20"; ctx.fillRect(x - 3, y - 26, 6, 26);
-        ctx.fillStyle = "rgba(255,160,60,.9)"; ctx.beginPath(); ctx.arc(x, y - 32, 6, 0, Math.PI * 2); ctx.fill(); }
+        ctx.fillStyle = mix(go, mau, .35); ctx.fillRect(x - 3, y - 24, 6, 24);
+        ctx.fillStyle = mix(phu, [255, 160, 60], .5, .92); ctx.beginPath(); ctx.arc(x, y - 29, 5.5, 0, Math.PI * 2); ctx.fill(); }
     } else if (q.type === "landmark") {
-      ctx.fillStyle = "rgba(90,84,78,.95)";
-      for (const [dx, h, w] of [[-30, 70, 34], [0, 110, 40], [32, 58, 30]]) {
-        ctx.beginPath(); ctx.moveTo(q.x + dx - w / 2, q.y); ctx.lineTo(q.x + dx, q.y - h); ctx.lineTo(q.x + dx + w / 2, q.y); ctx.closePath(); ctx.fill(); }
-      ctx.fillStyle = "rgba(255,217,78,.9)"; ctx.beginPath(); ctx.arc(q.x, q.y - 118, 5, 0, Math.PI * 2); ctx.fill();
+      for (const [dx, h, w] of [[-26, 58, 30], [0, 92, 36], [28, 48, 26]]) {
+        ctx.fillStyle = mix(da, mau, .42);
+        ctx.beginPath(); ctx.moveTo(q.x + dx - w / 2, q.y); ctx.lineTo(q.x + dx, q.y - h); ctx.lineTo(q.x + dx + w / 2, q.y); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = mix(da, phu, .45, .8);
+        ctx.beginPath(); ctx.moveTo(q.x + dx, q.y - h); ctx.lineTo(q.x + dx + w / 2, q.y); ctx.lineTo(q.x + dx + 4, q.y); ctx.closePath(); ctx.fill(); }
+      ctx.fillStyle = mix(phu, [255, 217, 78], .45, .92); ctx.beginPath(); ctx.arc(q.x, q.y - 99, 4.5, 0, Math.PI * 2); ctx.fill();
     } else if (q.type === "viewpoint") {
-      ctx.fillStyle = "#6e5232"; ctx.fillRect(q.x - 30, q.y - 9, 60, 9); ctx.fillRect(q.x - 3, q.y - 86, 6, 80);
-      ctx.fillStyle = "#7fd4ff"; ctx.beginPath(); ctx.moveTo(q.x + 3, q.y - 86);
-      ctx.lineTo(q.x + 42 + Math.sin(this.t * 3) * 4, q.y - 74); ctx.lineTo(q.x + 3, q.y - 62); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = mix(go, mau, .3); ctx.fillRect(q.x - 26, q.y - 8, 52, 8); ctx.fillRect(q.x - 3, q.y - 74, 6, 70);
+      ctx.fillStyle = mix(phu, [127, 212, 255], .4);
+      ctx.beginPath(); ctx.moveTo(q.x + 3, q.y - 74);
+      ctx.lineTo(q.x + 38 + Math.sin(this.t * 3) * 4, q.y - 64); ctx.lineTo(q.x + 3, q.y - 52); ctx.closePath(); ctx.fill();
     } else if (q.type === "chest") {
       const opened = this.opened.has(this.poiId(q));
-      ctx.fillStyle = opened ? "#5b4632" : "#8a5a24"; ctx.fillRect(q.x - 20, q.y - 22, 40, 22);
-      ctx.fillStyle = opened ? "#4a3826" : "#a8742e"; ctx.fillRect(q.x - 20, q.y - (opened ? 36 : 32), 40, 12);
-      ctx.fillStyle = "#ffd94e"; ctx.fillRect(q.x - 4, q.y - 26, 8, 12);
+      ctx.fillStyle = opened ? mix(go, da, .5) : mix(go, mau, .25); ctx.fillRect(q.x - 18, q.y - 20, 36, 20);
+      ctx.fillStyle = opened ? mix(go, da, .65) : mix(go, phu, .3); ctx.fillRect(q.x - 18, q.y - (opened ? 33 : 29), 36, 11);
+      ctx.fillStyle = mix(phu, [255, 217, 78], .5); ctx.fillRect(q.x - 4, q.y - 24, 8, 11);
     } else if (q.type === "secret") {
       for (let i = 0; i < 7; i++) { const a = this.t * 1.6 + i / 7 * Math.PI * 2;
-        ctx.fillStyle = "rgba(216,138,255,.65)";
-        ctx.beginPath(); ctx.arc(q.x + Math.cos(a) * 28, q.y - 20 + Math.sin(a) * 11, 3.5, 0, Math.PI * 2); ctx.fill(); }
-      ctx.fillStyle = "rgba(70,44,96,.9)"; ctx.beginPath(); ctx.ellipse(q.x, q.y, 24, 12, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = mix(phu, [216, 138, 255], .45, .65);
+        ctx.beginPath(); ctx.arc(q.x + Math.cos(a) * 26, q.y - 18 + Math.sin(a) * 10, 3.2, 0, Math.PI * 2); ctx.fill(); }
+      ctx.fillStyle = mix(mau, [70, 44, 96], .55, .9); ctx.beginPath(); ctx.ellipse(q.x, q.y, 22, 11, 0, 0, Math.PI * 2); ctx.fill();
     }
     if ((d < 900 && discovered) || (q.type === "arena" && d < 1400)) {
       ctx.font = "bold 14px sans-serif"; ctx.textAlign = "center";
       ctx.lineWidth = 4; ctx.strokeStyle = "rgba(10,10,10,.85)";
-      const ty = q.y - (q.type === "landmark" ? 132 : q.type === "arena" ? 150 : 104);
+      const ty = q.y - (q.type === "landmark" ? 112 : q.type === "arena" ? 132 : 90);
       ctx.strokeText(q.ten, q.x, ty); ctx.fillStyle = "#ffe9a8"; ctx.fillText(q.ten, q.x, ty);
     }
     ctx.restore();
@@ -441,44 +640,226 @@ export class BienKinh8Vanh {
     this._bakeFrame = frame;
     cv = document.createElement("canvas"); cv.width = 256; cv.height = 256;
     const g = cv.getContext("2d"), img = g.createImageData(256, 256), d = img.data;
-    const { nav, hab } = this, x0 = cx * 768, y0 = cy * 384;
-    const smooth = (x, y, seed) => { // value-noise bilinear + smoothstep, không caro khối cứng
-      const gx = x / 384, gy = y / 192, ix = Math.floor(gx), iy = Math.floor(gy);
-      let fx = gx - ix, fy = gy - iy; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
-      const a = hash2(ix, iy, seed), b = hash2(ix + 1, iy, seed), c2 = hash2(ix, iy + 1, seed), e = hash2(ix + 1, iy + 1, seed);
-      return a + (b - a) * fx + (c2 - a) * fy + (a - b - c2 + e) * fx * fy;
-    };
-    let fcKey = "", fc = null;
+    const { nav, hab } = this, x0 = cx * CHUNK_W, y0 = cy * CHUNK_H;
+    const ringRgb = this._ringRgb || (this._ringRgb = RINGS.map((R) => rgbC(R.color)));
+    const gw = nav.gw, gh = nav.gh, ox = nav.ox, oy = nav.oy, cw = nav.cw, ch = nav.ch;
+    const navWalk = nav.walk, navSafe = nav.safe, navRing = nav.ring, navObs = nav.obstacle;
+    const navTrail = nav.trail, conn = nav.connectorMask, habArr = hab.habitat, trailMask = hab.trailMask;
+    const cellIdx = (x, y) => { const gx = Math.floor((x - ox) / cw), gy = Math.floor((y - oy) / ch);
+      return gx < 0 || gy < 0 || gx >= gw || gy >= gh ? -1 : gy * gw + gx; };
+    const OBS_BASE = { 1: [52, 78, 48], 2: [104, 96, 84], 3: [38, 86, 112] };
+    const OBS_PHU = { 1: [104, 140, 76], 2: [168, 156, 138], 3: [96, 160, 178] };
+    const OBS_KIND = { 1: "tan-cay", 2: "da", 3: "song" };
+    const OBS_RIM = { 1: [126, 150, 92], 2: [190, 178, 158], 3: [226, 238, 232] }; // bìa rừng/đá, bọt bờ nước
+    const fc = frontierChunk(cx, cy);
+    // sân POI hiện hình (không lộ rương/bí mật) trong chunk + lân cận
+    const pois = [];
+    if (this.inFinite(x0 + CHUNK_W / 2, y0 + CHUNK_H / 2) || this.inFinite(x0, y0) ||
+        this.inFinite(x0 + CHUNK_W, y0 + CHUNK_H))
+      for (const q of this.poiNear(x0 + CHUNK_W / 2, y0 + CHUNK_H / 2, 1200))
+        if ((q.type === "arena" || q.type === "landmark" || q.type === "viewpoint") && q.habitat >= 0)
+          pois.push({ x: q.x, y: q.y, arena: q.type === "arena", phu: this.habRgb[q.habitat].phu });
+    const fcGrid = [], fcBlobs = [], fcPois = [];
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const c2 = frontierChunk(cx + dx, cy + dy), a = rgbC(c2.mau), b = rgbC(c2.mauPhu);
+      fcGrid.push([a[0], a[1], a[2], b[0], b[1], b[2]]);
+      for (const bl of c2.blobs) fcBlobs.push(bl);
+      if (c2.poi.type !== "secret") fcPois.push({ x: c2.poi.x, y: c2.poi.y, phu: rgbC(c2.mauPhu) });
+    }
+    const trailXRow = new Float32Array(256), trailYCol = new Float32Array(256);
+    for (let k = 0; k < 256; k++) {
+      trailXRow[k] = (cx + .5) * FRONTIER.w + Math.sin((y0 + k * 1.5) / FRONTIER.h * 1.7) * 90;
+      trailYCol[k] = (cy + .5) * FRONTIER.h + Math.cos((x0 + k * 3) / FRONTIER.w * 1.3) * 42;
+    }
+    // --- trường màu/tỉ lệ trên lưới thô 33x33 (bước 24x12 world, khớp biên chunk):
+    // blend habitat (domain-warp + lấy mẫu lân cận), tỉ lệ trail/obstacle/nước/thành,
+    // màu frontier song tuyến giữa tâm chunk, blob/POI frontier. Nội suy từng pixel -> mềm, không seam.
+    // kênh: 0-2 mau, 3-5 phu, 6 có habitat, 7 trailF, 8 obsF, 9 waterF, 10 safeF, 11 kindHab,
+    //       12-14 blob premult RGB, 15 blobAmt, 16-18 poi frontier premult RGB, 19 poiAmt
+    const FGX = 33, FGY = 33, NF = 20, field = new Float32Array(FGX * FGY * NF);
+    const HABX = [0, 120, -120, 0, 0, 84, -84], HABY = [0, 0, 0, 60, -60, 42, -42];
+    const HABW = [2.2, 1, 1, 1, 1, .55, .55];
+    const NBX = [42, -42, 0, 0, 30, -30, 30, -30], NBY = [0, 0, 21, -21, 15, 15, -15, -15];
+    for (let gy = 0; gy < FGY; gy++) for (let gx = 0; gx < FGX; gx++) {
+      const wx = x0 + gx * 24, wy = y0 + gy * 12, fo = (gy * FGX + gx) * NF;
+      const macro = valueNoise(wx, wy, 460, 230, 71), mid = valueNoise(wx, wy, 165, 82, 97);
+      const fine = valueNoise(wx, wy, 52, 26, 131);
+      const warpX = wx + (macro - .5) * 300 + (fine - .5) * 60;
+      const warpY = wy + (mid - .5) * 150 + (fine - .5) * 30;
+      let mR = 0, mG = 0, mB = 0, pR = 0, pG = 0, pB = 0, hw = 0, firstHab = -1;
+      for (let k = 0; k < 7; k++) {
+        const j = cellIdx(warpX + HABX[k], warpY + HABY[k]); if (j < 0) continue;
+        const hj = habArr[j]; if (hj < 0) continue;
+        if (firstHab < 0) firstHab = hj;
+        const H = this.habRgb[hj], w = HABW[k];
+        mR += H.mau[0] * w; mG += H.mau[1] * w; mB += H.mau[2] * w;
+        pR += H.phu[0] * w; pG += H.phu[1] * w; pB += H.phu[2] * w; hw += w;
+      }
+      let trailN = 0, obsN = 0, waterN = 0, safeN = 0, totN = 0;
+      for (let k = 0; k < 8; k++) {
+        const j = cellIdx(wx + NBX[k], wy + NBY[k]); if (j < 0) continue; totN++;
+        if (trailMask[j] || (conn && conn[j]) || navTrail[j]) trailN++;
+        if (!navWalk[j]) { obsN++; if (navObs[j] === 3) waterN++; }
+        if (navSafe[j]) safeN++;
+      }
+      if (hw > 0) {
+        field[fo] = mR / hw; field[fo + 1] = mG / hw; field[fo + 2] = mB / hw;
+        field[fo + 3] = pR / hw; field[fo + 4] = pG / hw; field[fo + 5] = pB / hw; field[fo + 6] = 1;
+      } else { // ngoài biên/vành 11: màu frontier nội suy giữa tâm chunk kề
+        const uu = gx / 32 - .5, vv = gy / 32 - .5;
+        const iu = uu < 0 ? 0 : 1, iv = vv < 0 ? 0 : 1;
+        let fu = uu - (iu - 1), fv = vv - (iv - 1);
+        fu = fu * fu * (3 - 2 * fu); fv = fv * fv * (3 - 2 * fv);
+        const c00 = fcGrid[iv * 3 + iu], c10 = fcGrid[iv * 3 + iu + 1];
+        const c01 = fcGrid[(iv + 1) * 3 + iu], c11 = fcGrid[(iv + 1) * 3 + iu + 1];
+        for (let c = 0; c < 6; c++)
+          field[fo + c] = lerp(lerp(c00[c], c10[c], fu), lerp(c01[c], c11[c], fu), fv);
+        field[fo + 6] = 0;
+      }
+      field[fo + 7] = totN ? trailN / totN : 0;
+      field[fo + 8] = totN ? obsN / totN : 0;
+      field[fo + 9] = totN ? waterN / totN : 0;
+      field[fo + 10] = totN ? safeN / totN : 0;
+      field[fo + 11] = firstHab;
+      // blob vật cản frontier (premult để nội suy không tối viền)
+      let bAmt = 0, bR = 0, bG = 0, bB = 0;
+      for (let k = 0; k < fcBlobs.length; k++) {
+        const bl = fcBlobs[k], dx = wx - bl.x;
+        if (dx > bl.r * 1.35 || dx < -bl.r * 1.35) continue;
+        const dy = (wy - bl.y) * 2;
+        if (dy > bl.r * 1.35 || dy < -bl.r * 1.35) continue;
+        const nd = Math.hypot(dx / bl.r, dy / bl.r);
+        if (nd > 1.3) continue;
+        const base = OBS_BASE[bl.kind] || OBS_BASE[1], phu = OBS_PHU[bl.kind] || OBS_PHU[1];
+        const amt = sstep(1.22, .72, nd + (fine - .5) * .16) * .78;
+        const e = (nd - 1) / .09, rimC = OBS_RIM[bl.kind] || OBS_RIM[1];
+        const rim = e > -3 && e < 3 ? Math.exp(-e * e) * .32 : 0;
+        const tot = Math.min(1, amt + rim);
+        if (tot > bAmt) { bAmt = tot;
+          bR = lerp(lerp(base[0], phu[0], .45), rimC[0], rim) * tot;
+          bG = lerp(lerp(base[1], phu[1], .45), rimC[1], rim) * tot;
+          bB = lerp(lerp(base[2], phu[2], .45), rimC[2], rim) * tot; }
+      }
+      field[fo + 12] = bR; field[fo + 13] = bG; field[fo + 14] = bB; field[fo + 15] = bAmt;
+      let qAmt = 0, qR = 0, qG = 0, qB = 0;
+      for (let k = 0; k < fcPois.length; k++) {
+        const q = fcPois[k], dx = wx - q.x; if (dx > 290 || dx < -290) continue;
+        const dy = (wy - q.y) * 2; if (dy > 290 || dy < -290) continue;
+        const dq = Math.hypot(dx, dy); if (dq > 280) continue;
+        const amt = sstep(280, 85, dq + (fine - .5) * 55) * .36;
+        if (amt > qAmt) { qAmt = amt; qR = q.phu[0] * amt; qG = q.phu[1] * amt; qB = q.phu[2] * amt; }
+      }
+      field[fo + 16] = qR; field[fo + 17] = qG; field[fo + 18] = qB; field[fo + 19] = qAmt;
+    }
+    // --- noise chi tiết lưới 65x65 theo tọa độ thế giới, nội suy từng pixel
+    const NG = 65, nMacro = new Float32Array(NG * NG), nMid = new Float32Array(NG * NG), nFine = new Float32Array(NG * NG);
+    for (let gy = 0; gy < NG; gy++) for (let gx = 0; gx < NG; gx++) {
+      const wx = x0 + gx * 12, wy = y0 + gy * 6, o = gy * NG + gx;
+      nMacro[o] = valueNoise(wx, wy, 460, 230, 71);
+      nMid[o] = valueNoise(wx, wy, 165, 82, 97);
+      nFine[o] = valueNoise(wx, wy, 52, 26, 131);
+    }
+    const rowField = new Float32Array(FGX * NF), Fv = new Float32Array(NF);
     for (let py = 0; py < 256; py++) {
       const wy = y0 + py * 1.5;
+      const ngy = py / 4, iy = Math.floor(ngy), fy = ngy - iy, rowA = iy * NG, rowB = (iy + 1) * NG;
+      const fgy = py / 8, ify = Math.floor(fgy), ffy = fgy - ify;
+      for (let gx = 0; gx < FGX; gx++) {
+        const a = (ify * FGX + gx) * NF, b = ((ify + 1) * FGX + gx) * NF, o = gx * NF;
+        for (let c = 0; c < NF; c++) rowField[o + c] = field[a + c] + (field[b + c] - field[a + c]) * ffy;
+      }
       for (let px = 0; px < 256; px++) {
         const wx = x0 + px * 3, o = (py * 256 + px) * 4;
-        const i = cellOf(nav, wx, wy);
-        let c, alpha = 255;
-        const v = smooth(wx, wy, 71) * .65 + smooth(wx * 2.7, wy * 2.7, 97) * .35;
-        if (i >= 0 && nav.safe[i]) { c = [0, 0, 0]; alpha = 0; } // trong thành giữ art gốc
-        else if (i >= 0 && nav.walk[i]) {
-          const hi = hab.habitat[i];
-          if (hi >= 0) {
-            const H = this.habRgb[hi], t = .05 + v * .16;
-            c = [H.mau[0] + (H.phu[0] - H.mau[0]) * t, H.mau[1] + (H.phu[1] - H.mau[1]) * t, H.mau[2] + (H.phu[2] - H.mau[2]) * t];
-            if (hab.trailMask[i] || nav.connectorMask?.[i]) c = [198, 180, 134];
-            else if (hab.boundaryMask?.[i]) c = c.map((z) => z * .86);
-          } else if (nav.ring[i] === TOTAL_RINGS) c = [168, 196, 188].map((z) => z * (.92 + v * .14)); // Bồng Lai sương ngọc
-          else c = [96, 118, 74].map((z) => z * (.92 + v * .14));
-        } else if (i >= 0) {
-          const ob = nav.obstacle[i];
-          c = ob === 3 ? [44, 92, 116] : ob === 2 ? [104, 96, 84] : [58, 84, 52]; // nước/đá/rừng riêng
-          c = c.map((z) => z * (.9 + v * .18));
+        const ngx = px / 4, ix = Math.floor(ngx), fx = ngx - ix;
+        const macro = lerp(lerp(nMacro[rowA + ix], nMacro[rowA + ix + 1], fx), lerp(nMacro[rowB + ix], nMacro[rowB + ix + 1], fx), fy);
+        const mid = lerp(lerp(nMid[rowA + ix], nMid[rowA + ix + 1], fx), lerp(nMid[rowB + ix], nMid[rowB + ix + 1], fx), fy);
+        const fine = lerp(lerp(nFine[rowA + ix], nFine[rowA + ix + 1], fx), lerp(nFine[rowB + ix], nFine[rowB + ix + 1], fx), fy);
+        const grain = hash2(Math.floor(wx / 7), Math.floor(wy / 4), 401) - .5;
+        const fgx = px / 8, ifx = Math.floor(fgx), ffx = fgx - ifx;
+        const fa = ifx * NF, fb = (ifx + 1) * NF;
+        const i = cellIdx(wx, wy);
+        if (i >= 0) { for (let c = 0; c <= 10; c++) Fv[c] = rowField[fa + c] + (rowField[fb + c] - rowField[fa + c]) * ffx; }
+        else { for (let c = 0; c <= 5; c++) Fv[c] = rowField[fa + c] + (rowField[fb + c] - rowField[fa + c]) * ffx;
+               for (let c = 12; c < NF; c++) Fv[c] = rowField[fa + c] + (rowField[fb + c] - rowField[fa + c]) * ffx; }
+        let R = 0, G = 0, B = 0, alpha = 255;
+        if (i >= 0) {
+          const trailF = Fv[7], obsF = Fv[8], waterF = Fv[9], safeF = Fv[10], hasHab = Fv[6] > .35;
+          const centerHab = navWalk[i] ? habArr[i] : -1;
+          const kindHab = centerHab >= 0 ? centerHab : Math.round(rowField[fa + 11]);
+          if (navWalk[i] || navSafe[i]) {
+            if (hasHab && kindHab >= 0) {
+              const pat = hoaVan(hab.meta[kindHab].hoaVan, wx, wy, macro, mid, fine);
+              const t = clamp01(.10 + macro * .42 + mid * .24 + pat * .46);
+              R = lerp(Fv[0], Fv[3], t); G = lerp(Fv[1], Fv[4], t); B = lerp(Fv[2], Fv[5], t);
+              const rc = ringRgb[navRing[i] - 1]; // nhuốm nhẹ màu vùng cho liền mạch
+              if (rc && navRing[i] >= 1 && navRing[i] <= MONSTER_RINGS) {
+                const rt = .08 + macro * .08; R = lerp(R, rc[0], rt); G = lerp(G, rc[1], rt); B = lerp(B, rc[2], rt); }
+            } else if (navRing[i] === TOTAL_RINGS) { // Bồng Lai sương ngọc
+              const pat = hoaVan("suong", wx, wy, macro, mid, fine), t = clamp01(.3 + macro * .4 + pat * .3);
+              R = lerp(150, 205, t); G = lerp(185, 226, t); B = lerp(178, 218, t);
+            } else { const t = clamp01(.2 + macro * .45 + (fine - .5) * .3);
+              R = lerp(196, 222, t); G = lerp(180, 206, t); B = lerp(140, 168, t); } // đất thành/cổng
+            const br = .88 + fine * .20 + grain * .08; R *= br; G *= br; B *= br;
+            // bóng bìa vật cản đổ lên đất đi được: hết mảng chữ nhật dưới cây/đá
+            const shade = sstep(.06, .55, obsF + (fine - .5) * .28) * .34;
+            R = lerp(R, 34, shade); G = lerp(G, 46, shade); B = lerp(B, 30, shade);
+            if (!navSafe[i] && safeF > 0) { const st = safeF * .32; // mềm biên thành
+              R = lerp(R, 206, st); G = lerp(G, 190, st); B = lerp(B, 148, st); }
+          } else {
+            // --- obstacle nước/đá/rừng: họa tiết riêng + nhuốm màu habitat quanh + viền bờ/bìa
+            const ob = navObs[i] || 1, base = OBS_BASE[ob], phu = OBS_PHU[ob];
+            const pat = hoaVan(OBS_KIND[ob], wx, wy, macro, mid, fine);
+            const t = clamp01(.12 + macro * .34 + mid * .18 + pat * .38);
+            R = lerp(base[0], phu[0], t); G = lerp(base[1], phu[1], t); B = lerp(base[2], phu[2], t);
+            if (hasHab) { const tt = ob === 3 ? .16 : .30; // đá/rừng/nước khớp tông bãi (savan...)
+              R = lerp(R, Fv[0], tt); G = lerp(G, Fv[1], tt); B = lerp(B, Fv[2], tt); }
+            const br = .88 + fine * .18 + grain * .07; R *= br; G *= br; B *= br;
+            const walkF = 1 - obsF;
+            const feather = sstep(.04, .55, walkF + (fine - .5) * .32) * .42; // mép obstacle tan vào nền
+            if (hasHab && feather > 0) { R = lerp(R, Fv[0], feather); G = lerp(G, Fv[1], feather); B = lerp(B, Fv[2], feather); }
+            const rim = sstep(.18, .62, walkF + (mid - .5) * .2) * (ob === 3 ? .5 : .34); // bọt bờ / bìa sáng
+            const rimC = OBS_RIM[ob];
+            R = lerp(R, rimC[0], rim); G = lerp(G, rimC[1], rim); B = lerp(B, rimC[2], rim);
+          }
+          // --- đường mòn/cầu mềm: đậm ở tâm, vai đường tan dần, mép xói theo noise (không nổi)
+          const centerTrail = !!(trailMask[i] || (conn && conn[i]) || navTrail[i]);
+          let trailAmt = centerTrail ? .58 + trailF * .42 : trailF * .5;
+          trailAmt = clamp01(trailAmt * (.76 + fine * .42));
+          if (trailAmt > .02 && !navSafe[i]) {
+            const bridge = waterF > .32; // qua nước = cầu gỗ/đá, có vệt ván
+            let tR = 198, tG = 180, tB = 134;
+            if (hasHab) { tR = lerp(tR, Fv[3], .22); tG = lerp(tG, Fv[4], .22); tB = lerp(tB, Fv[5], .22); }
+            if (bridge) { const plank = .86 + Math.sin(wx / 15) * .10 + grain * .08;
+              tR = 152 * plank; tG = 130 * plank; tB = 98 * plank; }
+            const wear = .92 + fine * .14 + grain * .05;
+            R = lerp(R, tR * wear, trailAmt); G = lerp(G, tG * wear, trailAmt); B = lerp(B, tB * wear, trailAmt);
+          }
+          // --- sân POI tan vào nền theo màu phụ của bãi; đấu trường có vòng sân
+          for (let k = 0; k < pois.length; k++) {
+            const q = pois[k], dx = wx - q.x; if (dx > 310 || dx < -310) continue;
+            const dy = (wy - q.y) * 2; if (dy > 310 || dy < -310) continue;
+            const dq = Math.hypot(dx, dy); if (dq > 300) continue;
+            const amt = sstep(300, 90, dq + (fine - .5) * 60) * (q.arena ? .5 : .34);
+            R = lerp(R, q.phu[0], amt); G = lerp(G, q.phu[1], amt); B = lerp(B, q.phu[2], amt);
+            if (q.arena && Math.abs(dq - 132) < 60) { const e = (dq - 132) / 17, ringAmt = Math.exp(-e * e) * .45;
+              R = lerp(R, 232, ringAmt); G = lerp(G, 196, ringAmt); B = lerp(B, 140, ringAmt); }
+          }
+          if (navSafe[i]) alpha = Math.round(175 * sstep(.78, .30, safeF)); // trong thành art gốc, biên feather
         } else {
-          const fk = Math.floor(wx / 768) + ":" + Math.floor(wy / 384);
-          if (fk !== fcKey) { fcKey = fk; fc = frontierChunk(Math.floor(wx / 768), Math.floor(wy / 384)); }
-          const base = rgb(fc.mau), phu = rgb(fc.mauPhu), t = .06 + v * .15;
-          c = [base[0] + (phu[0] - base[0]) * t, base[1] + (phu[1] - base[1]) * t, base[2] + (phu[2] - base[2]) * t];
-          if (!frontierWalkable(wx, wy)) c = c.map((z) => z * .62); // vật cản frontier hiện rõ, không vô hình
-          else if (Math.abs(((wx % 768) + 768) % 768 - 384) < 46 || Math.abs(((wy % 384) + 384) % 384 - 192) < 24) c = [198, 180, 134];
+          // --- frontier/vành 11 vô tận: màu chunk blend + họa tiết + blob/POI trường + đường mòn mềm
+          const pat = hoaVan(fc.hoaVan, wx, wy, macro, mid, fine);
+          const t = clamp01(.10 + macro * .42 + mid * .24 + pat * .46);
+          R = lerp(Fv[0], Fv[3], t); G = lerp(Fv[1], Fv[4], t); B = lerp(Fv[2], Fv[5], t);
+          const br = .90 + fine * .16 + grain * .06; R *= br; G *= br; B *= br;
+          const bAmt = Fv[15];
+          if (bAmt > .01) { R = R * (1 - bAmt) + Fv[12]; G = G * (1 - bAmt) + Fv[13]; B = B * (1 - bAmt) + Fv[14]; }
+          const dTrail = Math.min(Math.abs(wx - trailXRow[py]), Math.abs((wy - trailYCol[px]) * 2));
+          const trailAmt = sstep(92, 24, dTrail + (fine - .5) * 40) * .78;
+          if (trailAmt > .02) { R = lerp(R, 198, trailAmt); G = lerp(G, 180, trailAmt); B = lerp(B, 134, trailAmt); }
+          const qAmt = Fv[19];
+          if (qAmt > .01) { R = R * (1 - qAmt) + Fv[16]; G = G * (1 - qAmt) + Fv[17]; B = B * (1 - qAmt) + Fv[18]; }
         }
-        d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = alpha;
+        d[o] = R; d[o + 1] = G; d[o + 2] = B; d[o + 3] = alpha;
       }
     }
     g.putImageData(img, 0, 0);
@@ -493,22 +874,32 @@ export class BienKinh8Vanh {
     for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
       const cv = this.groundChunk(cx, cy);
       if (cv) ctx.drawImage(cv, cx * CHUNK_W, cy * CHUNK_H, CHUNK_W, CHUNK_H);
-      else { ctx.fillStyle = "#5c6e4a"; ctx.fillRect(cx * CHUNK_W, cy * CHUNK_H, CHUNK_W, CHUNK_H); } }
-    // vật cảnh trong khung hình (spatial hash)
-    const seen = new Set();
+      else { // chunk chưa nướng kịp: màu khớp habitat/chunk tại tâm, không mảng xanh lạ
+        const mx = (cx + .5) * CHUNK_W, my = (cy + .5) * CHUNK_H, hi = this.habitat(mx, my);
+        const c = hi >= 0 ? this.habRgb[hi].mau : rgbC(frontierAt(mx, my).mau);
+        ctx.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`;
+        ctx.fillRect(cx * CHUNK_W, cy * CHUNK_H, CHUNK_W, CHUNK_H); } }
+    // vật cảnh trong khung hình (spatial hash), xếp theo y + bóng ellipse chân: ngồi trên đất
+    const seen = new Set(), vis = [];
     for (let gy = Math.floor((cam.y - 300) / 256); gy <= Math.floor((cam.y + vh + 300) / 256); gy++)
       for (let gx = Math.floor((cam.x - 300) / 256); gx <= Math.floor((cam.x + vw + 300) / 256); gx++)
         for (const d of this.decorHash.get(gx + "_" + gy) || []) {
           if (seen.has(d) || d.x < cam.x - 300 || d.x > cam.x + vw + 300 || d.y < cam.y - 300 || d.y > cam.y + vh + 300) continue;
-          seen.add(d);
-          if (d.im.complete && d.im.naturalWidth) ctx.drawImage(d.im, d.x - d.w * d.scale / 2, d.y - d.h * d.scale, d.w * d.scale, d.h * d.scale);
+          seen.add(d); vis.push(d);
         }
     for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
       if (this.inFinite((cx + .5) * CHUNK_W, (cy + .5) * CHUNK_H)) continue; // vật cảnh vô tận chỉ ngoài biên đất vật lý
-      for (const d of this.frontierDecorFor(cx, cy))
-        if (d.im.complete && d.im.naturalWidth) ctx.drawImage(d.im, d.x - d.w * d.scale / 2, d.y - d.h * d.scale, d.w * d.scale, d.h * d.scale);
+      for (const d of this.frontierDecorFor(cx, cy)) vis.push(d);
     }
-    // POI gần khung hình + bóng điểm lạ ở mép sương (gợi tò mò, chưa lộ bí mật)
+    vis.sort((a, b) => a.y - b.y);
+    for (const d of vis) {
+      if (!d.im.complete || !d.im.naturalWidth) continue;
+      const dw = d.w * d.scale, dh = d.h * d.scale;
+      ctx.fillStyle = "rgba(18,26,16,.22)";
+      ctx.beginPath(); ctx.ellipse(d.x, d.y - 2, Math.max(14, dw * .30), Math.max(5, dw * .09), 0, 0, Math.PI * 2); ctx.fill();
+      ctx.drawImage(d.im, d.x - dw / 2, d.y - dh, dw, dh);
+    }
+    // POI gần khung hình
     const p = this.world.player;
     const pois = this.inFinite(p.x, p.y) ? this.poiNear(p.x, p.y, 5600)
       : (() => { const out = [], cx = Math.floor(p.x / FRONTIER.w), cy = Math.floor(p.y / FRONTIER.h);
@@ -517,21 +908,26 @@ export class BienKinh8Vanh {
     for (const q of pois) {
       if (q.x > cam.x - 320 && q.x < cam.x + vw + 320 && q.y > cam.y - 320 && q.y < cam.y + vh + 320) this.drawPoi(ctx, q, cam, vw, vh);
     }
+    // Gợi POI chưa khám phá: CHẤM SÁNG NHỎ ở mép khung hình đúng hướng POI (bỏ nón/huy hiệu cố định góc)
     let lure = null, ld = Infinity;
     for (const q of pois) {
       if (q.type === "secret" || q.type === "chest" || this.discovered.has(this.poiId(q))) continue;
       const d = Math.hypot(q.x - p.x, (q.y - p.y) * 2);
       if (d > 1100 && d < 5200 && d < ld) { ld = d; lure = q; }
     }
-    if (lure) {
-      const ex = Math.max(cam.x + 70, Math.min(cam.x + vw - 70, lure.x));
-      const ey = Math.max(cam.y + 90, Math.min(cam.y + vh - 70, lure.y));
-      ctx.save(); ctx.globalAlpha = .34 + Math.sin(this.t * 2.2) * .1;
-      ctx.fillStyle = "#dfe9e4";
-      ctx.beginPath(); ctx.moveTo(ex - 54, ey); ctx.lineTo(ex - 16, ey - 150); ctx.lineTo(ex + 20, ey - 190);
-      ctx.lineTo(ex + 56, ey); ctx.closePath(); ctx.fill();
-      ctx.globalAlpha = .8; ctx.fillStyle = "#ffe9a8";
-      ctx.beginPath(); ctx.arc(ex + 3, ey - 168, 5, 0, Math.PI * 2); ctx.fill();
+    if (lure && (lure.x < cam.x + 40 || lure.x > cam.x + vw - 40 || lure.y < cam.y + 40 || lure.y > cam.y + vh - 40)) {
+      const ccx = cam.x + vw / 2, ccy = cam.y + vh / 2;
+      const vx = lure.x - ccx, vy = (lure.y - ccy) * 2; // hướng iso
+      const tx = vx ? (vw / 2 - 30) / Math.abs(vx) : Infinity;
+      const ty = vy ? (vh - 60) / Math.abs(vy) : Infinity; // vy đã nhân 2 nên nửa cao khung = vh-60
+      const tt = Math.min(tx, ty);
+      const ex = ccx + vx * tt, ey = ccy + (vy / 2) * tt;
+      const pulse = .55 + Math.sin(this.t * 2.6) * .25;
+      ctx.save();
+      ctx.globalAlpha = pulse * .45; ctx.fillStyle = "#ffe9a8";
+      ctx.beginPath(); ctx.arc(ex, ey, 11, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = Math.min(1, pulse + .3);
+      ctx.beginPath(); ctx.arc(ex, ey, 4, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
     }
   }
