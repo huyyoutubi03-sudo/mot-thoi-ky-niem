@@ -244,11 +244,12 @@ export class GameMap {
           // dot30 phan loai duong theo mau do that [112,100,55] + lay mau footprint, gom vat line nho
           if (keep && o.w < 220 && this.bk8OrigAt && o.ax >= 0 && o.ay >= 0 && o.ax < 28032 && o.ay < 19584) {
             let _road30 = false;
-            for (const [fx30, fy30] of [[o.ax, o.ay], [o.x + o.w / 2, o.y + o.h - 4], [o.ax - o.w / 4, o.ay], [o.ax + o.w / 4, o.ay]]) {
+            for (const [fx30, fy30] of [[o.ax, o.ay], [o.x + o.w / 2, o.y + o.h - 4], [o.ax - o.w / 4, o.ay], [o.ax + o.w / 4, o.ay],
+              [o.x + o.w * .2, o.y + o.h * .85], [o.x + o.w * .8, o.y + o.h * .85], [o.x + o.w * .35, o.y + o.h * .65], [o.x + o.w * .65, o.y + o.h * .65]]) { // dot31 mau footprint rong
               if (fx30 < 0 || fy30 < 0 || fx30 >= 28032 || fy30 >= 19584) continue;
               const _oc30 = this.bk8OrigAt(fx30, fy30);
               if (_oc30 && _oc30[0] > 85 && _oc30[0] - _oc30[1] > 6 && _oc30[1] - _oc30[2] > 25) { _road30 = true; break; } }
-            if (_road30 && !_big30) continue; }
+            if (_road30 && !o.line) continue; } // dot31 vat diem tren duong loai ke ca big
           if (!keep) continue; }
         // dot22: an rao/vat nho chan loi vao trang vien (khong dung tuong/cong goc)
         if (this.bk8Manors && o.w < 220) {
@@ -312,13 +313,8 @@ export class GameMap {
     }
     const T = this.tiles, S = T.size, C = T.cache;
     ctx.fillStyle = "#5c6e4a"; ctx.fillRect(0, 0, vw, vh); // fallback: không mảng đen khi ô thiếu/lỗi
-    if (this.miniImg && this.miniImg.complete && this.miniImg.naturalWidth) {
-      const mw = (this.origGw || 0) * this.cw, mh = (this.origGh || 0) * this.ch;
-      // dot30 crop mini underlay theo khung nhin + bo qua khi ngoai map goc (truoc: phong 48x ca anh moi khung, hoi quy FPS dot29)
-      if (mw && mh && cam.x < mw && cam.y < mh && cam.x + vw > 0 && cam.y + vh > 0) {
-        const sx30 = Math.max(0, cam.x), sy30 = Math.max(0, cam.y);
-        const sw30 = Math.min(vw, mw - sx30), sh30 = Math.min(vh, mh - sy30), iw30 = this.miniImg.naturalWidth, ih30 = this.miniImg.naturalHeight;
-        if (sw30 > 0 && sh30 > 0) ctx.drawImage(this.miniImg, sx30 / mw * iw30, sy30 / mh * ih30, sw30 / mw * iw30, sh30 / mh * ih30, sx30 - cam.x, sy30 - cam.y, sw30, sh30); } }
+    // dot31 bo mini underlay + lighten toan khung: lighten max() xoa van toi + dut mau duong +
+    // blend full-screen tut FPS; tile den void duoc chunk procedural dac phu sau (drawGround).
     const tx0 = Math.floor(cam.x / S), ty0 = Math.floor(cam.y / S), tx1 = Math.floor((cam.x + vw) / S), ty1 = Math.floor((cam.y + vh) / S);
     const get = (tx, ty) => {
       if (tx < 0 || ty < 0 || tx >= T.nx || ty >= T.ny) return null;
@@ -327,15 +323,10 @@ export class GameMap {
       C.set(k, im); // dùng gần đây nhất đứng cuối
       return im;
     };
-    // dot30 tile mep map goc den void (hang 0 den 100%) de len mini underlay thanh mang toi/seam:
-    // bk8 ve tile bang lighten (den = trong suot, art sang hon mini giu nguyen)
-    const _lighten30 = !!(this.miniImg && this.bk8Safe);
-    if (_lighten30) ctx.globalCompositeOperation = "lighten";
     for (let ty = ty0 - 1; ty <= ty1 + 1; ty++) for (let tx = tx0 - 1; tx <= tx1 + 1; tx++) {
       const im = get(tx, ty);
       if (im && tx >= tx0 && tx <= tx1 && ty >= ty0 && ty <= ty1 && im.complete && im.naturalWidth) ctx.drawImage(im, Math.round(tx * S - cam.x), Math.round(ty * S - cam.y));
     }
-    if (_lighten30) ctx.globalCompositeOperation = "source-over";
     // giữ vừa đủ ô quanh khung nhìn (+ vòng kề + 4 ô dư) — bộ nhớ theo cỡ màn hình (1024×768: ~20 ô × 2,25 MB đã giải)
     const keep = (tx1 - tx0 + 3) * (ty1 - ty0 + 3) + 4;
     while (C.size > keep) C.delete(C.keys().next().value);

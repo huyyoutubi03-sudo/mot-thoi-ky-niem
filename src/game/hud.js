@@ -947,7 +947,7 @@ export class Hud {
     this.mmMap = m; this._dongWorldMap(true);
     const info = this.M.minimap.maps[m.key];
     this.mmImg = null; this.mmFree = null;
-    this._mmSig = null; this._zoneNow = null; this._toaDoLech = [0, 0]; // đổi bản đồ: bỏ đệm vẽ/vùng/tọa độ cũ
+    this._mmSig = null; this._zoneNow = null; this._toaDoLech = [0, 0]; this._mmNameFit30 = null; // dot31 setMap ghi ten dai, reset fit de drawMinimap ghi lai ten ngan
     if (info) { const im = new Image(); im.onload = () => { this.mmImg = im; this._mmSig = null; }; im.src = BASE + info.file; }
     // tên gốc của bãi chỉ là điểm khởi đầu: drawMinimap cập nhật lại theo vùng thật mỗi nhịp (zoneInfo),
     // không giữ "Biện Kinh" khi đã dịch chuyển ra vành 1–11 (lỗi live e7e2d9e)
@@ -1129,7 +1129,7 @@ export class Hud {
       const ne = this.mmNameEl || this.mm.querySelector(".jx-mm-name");
       // dot30 cache khoa fit (ten+be rong khung): refit khi doi ten/phong-thu/font, khong pop tu gay reflow moi nhip
       const _fitKey30 = vung.ngan + "|" + ne.clientWidth;
-      if (this._mmNameFit30 !== _fitKey30) { this._mmNameFit30 = _fitKey30; ne.textContent = vung.ngan;
+      if (this._mmNameFit30 !== _fitKey30 || ne.textContent !== vung.ngan) { this._mmNameFit30 = _fitKey30; ne.textContent = vung.ngan;
         let _fs29 = 12; ne.style.fontSize = _fs29 + "px";
         while (_fs29 > 8.5 && ne.scrollWidth > ne.clientWidth + 1) { _fs29 -= .5; ne.style.fontSize = _fs29 + "px"; } }
       const td = vung.ten + (vung.phu ? " — " + vung.phu : "") + " · bấm: bản đồ lớn / nhỏ (Tab)";
@@ -1269,9 +1269,10 @@ export class Hud {
       if (!d.ten || labelsLeft <= 0 || nhanDaVe.has(d.ten)) continue;
       if (!(x >= 8 && x <= W - 8 && y >= 8 && y <= H - 8)) continue; // dot30 nhan dai tren doi hop xuong thay vi bo nhan
       if (laSuGia(d) && Math.hypot(x - hx0, y - hy0) > Math.max(W, H) * .85) continue;
-      g.font = `11px "VK Sans Serif 12", "IBM Plex Mono", monospace`; g.textAlign = "center"; g.textBaseline = "middle";
-      let tw = rongNhan.get(d.ten);
-      if (tw == null) { tw = g.measureText(d.ten).width; if (rongNhan.size > 200) rongNhan.clear(); rongNhan.set(d.ten, tw); }
+      let _fs31 = 11; g.textAlign = "center"; g.textBaseline = "middle";
+      g.font = `${_fs31}px "VK Sans Serif 12", "IBM Plex Mono", monospace`;
+      let tw = g.measureText(d.ten).width;
+      while (_fs31 > 8.5 && tw + 4 > W - 4) { _fs31 -= .5; g.font = `${_fs31}px "VK Sans Serif 12", "IBM Plex Mono", monospace`; tw = g.measureText(d.ten).width; } // dot31 co chu vua khung, khong mat nhan
       if (tw + 4 > W - 4) continue;
       // dot28: thu 8 huong quanh cham, vung an toan y>=16 (duoi dai ten DOM), hop gom vien+dau
       const bw = tw + 4, bh = 16;
@@ -1280,9 +1281,9 @@ export class Hud {
       if (d.duoi) ungVien.reverse();
       let ve = null;
       for (const [dx3, dy3] of ungVien) {
-        const cx3 = x + dx3, cy3 = y + dy3;
+        const cx3 = Math.max(bw / 2 + 2, Math.min(W - bw / 2 - 2, x + dx3)); // dot31 kep tam hop vao khung
+        const cy3 = Math.max(16 + bh / 2, Math.min(H - bh / 2 - 2, y + dy3));
         const box = [cx3 - bw / 2, cy3 - bh / 2, cx3 + bw / 2, cy3 + bh / 2];
-        if (box[0] < 2 || box[2] > W - 2 || box[1] < 16 || box[3] > H - 2) continue; // hop nhan duoi dai ten (box top>=16)
         if (!labelBoxes.some((b2) => box[0] < b2[2] && box[2] > b2[0] && box[1] < b2[3] && box[3] > b2[1])) { ve = { cx3, cy3, box }; break; }
       }
       if (!ve) continue;

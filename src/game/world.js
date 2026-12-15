@@ -2192,6 +2192,13 @@ export class World {
   drawMobBody(ctx, m) {
     const tint = (this.tkNhuom(m) ? this.mobTint(m) : "") || m.bk8Tint || ""; // trạng thái đè biến thể loài mới; bản tô màu giữ sẵn (loc)
     const r = this.P.npc.draw(ctx, m.type, tint ? { ...this.mobDrawOpt(m), loc: tint } : this.mobDrawOpt(m));
+    if (!r && m.alive) { // dot31 sheet chua tai: than tam co bong/vien, khong con nhan bay khong than
+      ctx.save(); ctx.fillStyle = "rgba(20,26,18,.45)"; ctx.beginPath();
+      ctx.ellipse(m.x, m.y - 2, 26, 9, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = m.boss ? "#8a5a34" : "#5d6b4a"; ctx.strokeStyle = "rgba(12,16,10,.85)"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(m.x, m.y - 34, 22, 30, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#e8dcc0"; ctx.beginPath(); ctx.arc(m.x, m.y - 66, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.restore(); }
     m.top = r ? Math.max(m.y - 220, r.top) : m.y - 80;
   }
   drawMobLabel(ctx, m) {
