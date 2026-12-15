@@ -184,8 +184,9 @@ function shiftHex(hex, dh, dl) {
 function gocTheoTen(ten) {
   const t = ten.toLowerCase();
   const bang = [
-    [/dơi/, 27], [/khỉ|vượn/, 36], [/gấu/, 15], [/hổ|báo|sư tử|puma|jaguar|linh miêu|mèo/, 3],
-    [/sói|chó/, 5], [/cáo/, 9], [/lợn|heo/, 11], [/trâu|bò|bison/, 17], [/voi|tê giác|hà mã/, 14],
+    [/hải cẩu|hải mã|hải sư|cá voi|cá heo|cá mập|cá ngựa|cá /, 18], [/mực|sứa|sao biển|bạch tuộc/, 45],
+    [/dơi/, 27], [/khỉ|vượn/, 36], [/gấu/, 15], [/(^| )hổ |báo|sư tử|puma|jaguar|linh miêu|mèo/, 3],
+    [/sói|chó/, 5], [/cáo/, 9], [/lợn|heo/, 11], [/trâu|bò|bison/, 17], [/(^| )voi |tê giác|hà mã/, 14],
     [/hươu|nai|linh dương|ngựa|llama|alpaca|lạc đà|tuần lộc|dê/, 42],
     [/thỏ|sóc|chuột|chồn|cầy|lửng|lemming/, 34], [/rắn|lươn|giun/, 21],
     [/ếch|cóc/, 41], [/rùa|ốc|sò|tatu|lười|tapir|thú ăn kiến/, 33],
@@ -247,7 +248,7 @@ const MORE2_NEW_RINGS = [[["Cá Mập Đầu Búa", "Vịnh cá mập đầu bú
       HABITATS[ri].push({ mon: id, ten, diaHinh, mau: shiftHex(R.color, ((j % 5) - 2) * 5, ((j % 3) - 1) * .03),
         mauPhu: shiftHex(b.mauPhu, ((j % 4) - 1.5) * 6, .02), hoaVan });
       R.mons.push(id);
-      NEW_MONS.push({ id, ten, goc: nm0 ? nm0.goc : gocTheoTen(ten),
+      NEW_MONS.push({ id, ten, goc: gocTheoTen(ten),
         tint: TINTS[heSt] + ` hue-rotate(${(j * 17 + ri * 29) % 70 - 35}deg)`,
         scale: .78 + ((j * 37 + ri * 13) % 70) / 100, series: { phys: 0, poison: 1, cold: 2, fire: 3 }[heSt],
         chieu: `${SKILL[heSt]} ${diaHinh.split(" ").slice(-2).join(" ")}`, heSt,
@@ -260,12 +261,14 @@ for (const list of HABITATS) for (const h of list) { h.mau = shiftHex(h.mau, 0, 
 export const NEW_MON_BY_ID = Object.fromEntries(NEW_MONS.map((m) => [m.id, m]));
 // Dải cấp riêng của loài thứ idx trong vành (chia đều dải vành, không chồng lấn)
 export function speciesBand(ring, idx, count) {
-  const R = RINGS[ring - 1], n = count || HABITATS[ring - 1].length, span = R.hi - R.lo + 1;
+  if (!Number.isFinite(ring) || ring < 1 || ring > MONSTER_RINGS) return null;
+  const R = RINGS[ring - 1], n = count > 0 ? count : HABITATS[ring - 1].length, span = R.hi - R.lo + 1;
+  idx = Math.max(0, Math.min(n - 1, idx | 0));
   const lo = R.lo + Math.floor(span * idx / n), hi = R.lo + Math.floor(span * (idx + 1) / n) - 1;
   return { lo, hi: Math.max(lo, hi) };
 }
 export function ringOfLevel(lvl) {
-  const L = Math.max(1, Math.min(LEVEL_MAX, lvl | 0));
+  const L = Math.max(1, Math.min(LEVEL_MAX, Number.isFinite(+lvl) ? (+lvl | 0) : 1));
   return RINGS.slice(0, MONSTER_RINGS).find((R) => L <= R.hi).ring;
 }
 // Vùng vô tận ngoài biên thuộc vành 11 sương bí ẩn: không sinh quái, không cấp quái.
@@ -353,16 +356,17 @@ export function frontierChunk(cx, cy) {
   c = { cx, cy, habitat: -1, mon: null, ten: "Bồng Lai Tiên Đảo", diaHinh: strange.ten,
     mau: strange.mau, mauPhu: strange.mauPhu, hoaVan: strange.hoaVan,
     strange: true, empty: true, blobs, poi: { type: pt, x: px, y: py, ten: `${poiTen} ${strange.ten} · Bồng Lai Tiên Đảo (vành 11)`, diaHinh: "Bồng Lai Tiên Đảo", habitat: -1, ring: 11, frontier: true, chunk: key } };
-  if (_chunkCache.size > 900) _chunkCache.clear();
+  if (_chunkCache.size > 900) { let d = 100; for (const k of _chunkCache.keys()) { _chunkCache.delete(k); if (--d <= 0) break; } }
   _chunkCache.set(key, c);
   return c;
 }
 export function frontierAt(x, y) { return frontierChunk(Math.floor(x / FRONTIER.w), Math.floor(y / FRONTIER.h)); }
 export function frontierWalkable(x, y) {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
   const c = frontierAt(x, y);
-  // đường mòn vô tận: trục dọc/ngang qua tâm chunk lệch dần theo chunk — luôn nối chunk kề
-  const trailX = (c.cx + .5) * FRONTIER.w + Math.sin(c.cy * 1.7) * 130;
-  const trailY = (c.cy + .5) * FRONTIER.h + Math.cos(c.cx * 1.3) * 70;
+  // đường mòn vô tận liên tục theo tọa độ (không nhảy ở ranh chunk)
+  const trailX = (Math.floor(x / FRONTIER.w) + .5) * FRONTIER.w + Math.sin(y / FRONTIER.h * 1.7) * 90;
+  const trailY = (Math.floor(y / FRONTIER.h) + .5) * FRONTIER.h + Math.cos(x / FRONTIER.w * 1.3) * 42;
   if (Math.abs(x - trailX) < 58 || Math.abs((y - trailY) * 2) < 58) return true;
   if (Math.hypot(x - c.poi.x, (y - c.poi.y) * 2) < 110) return true;
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++)
@@ -438,7 +442,7 @@ export function bakeHabitats(nav) {
   for (let h = 0; h < meta.length; h++) for (const i of cellsByHab[h]) { const x = i % gw;
     if ((x + 1 < gw && habitat[i + 1] >= 0 && habitat[i + 1] !== h) || (i + gw < n && habitat[i + gw] >= 0 && habitat[i + gw] !== h)) boundary.push(i); }
   // POI khám phá từng bãi + đường mòn BFS trong đúng bãi
-  const poi = [], trailMask = new Uint8Array(n), parent = new Int32Array(n), pStamp = new Int32Array(n);
+  const poi = [], poiGrid = new Map(), trailMask = new Uint8Array(n), parent = new Int32Array(n), pStamp = new Int32Array(n);
   let pGen = 0;
   const cellXY = (i) => [ox + ((i % gw) + .5) * nav.cw, oy + (((i / gw) | 0) + .5) * nav.ch];
   for (const H of meta) {
@@ -456,7 +460,7 @@ export function bakeHabitats(nav) {
         if (i + gw < n && pStamp[i + gw] !== pGen && habitat[i + gw] === H.global) { pStamp[i + gw] = pGen; queue[tail++] = i + gw; } }
       if (!bestComp || tail > bestComp.length) bestComp = queue.slice(0, tail);
     }
-    const comp = bestComp && bestComp.length ? bestComp : Int32Array.from(cells);
+    const comp = bestComp && bestComp.length ? bestComp : Int32Array.from(cells); H.mainCells = comp;
     const stride = Math.max(1, Math.floor(comp.length / 1400)), cand = [];
     for (let s = 0; s < comp.length; s += stride) {
       const i = comp[s], x = i % gw, y = (i / gw) | 0; let same = 0, tot = 0;
@@ -471,17 +475,29 @@ export function bakeHabitats(nav) {
     const dTo = (c, x, y) => Math.hypot(c.x - x, (c.y - y) * 2);
     const chosen = [];
     const choose = (scoreFn, minSep) => {
-      let best = null, bs = -Infinity;
-      for (const c of cand) {
-        if (chosen.some((o) => dTo(c, o.x, o.y) < minSep)) continue;
-        const s = scoreFn(c); if (s > bs) { bs = s; best = c; }
+      for (const sep of [minSep, minSep * .65, minSep * .4, 300]) {
+        let best = null, bs = -Infinity;
+        for (const c of cand) {
+          if (c.density < .5) continue;
+          if (chosen.some((o) => dTo(c, o.x, o.y) < sep)) continue;
+          let ganPoi = false;
+          for (let gy = -1; gy <= 1 && !ganPoi; gy++) for (let gx = -1; gx <= 1; gx++)
+            for (const o of poiGrid.get((Math.floor(c.x / 300) + gx) + ":" + (Math.floor(c.y / 150) + gy)) || [])
+              if (Math.hypot(c.x - o.x, (c.y - o.y) * 2) < 300) { ganPoi = true; break; }
+          if (ganPoi) continue;
+          const s = scoreFn(c); if (s > bs) { bs = s; best = c; }
+        }
+        if (best) { chosen.push(best); return best; }
       }
-      if (!best) best = cand[0];
+      // maximin: xa mọi điểm đã chọn nhất, không bao giờ trùng điểm
+      let best = cand[0], bd = -Infinity;
+      for (const c of cand) { const d = chosen.length ? Math.min(...chosen.map((o) => dTo(c, o.x, o.y))) : c.density;
+        if (d > bd) { bd = d; best = c; } }
       chosen.push(best); return best;
     };
     const arena = choose((c) => c.density * 2600 - dTo(c, mx, my) * .55, 0);
     const landmark = choose((c) => dTo(c, arena.x, arena.y) + c.density * 900, 1500);
-    const viewpoint = choose((c) => Math.min(dTo(c, arena.x, arena.y), dTo(c, landmark.x, landmark.y)) + (1 - c.density) * 1400, 1300);
+    const viewpoint = choose((c) => Math.min(dTo(c, arena.x, arena.y), dTo(c, landmark.x, landmark.y)) + c.density * 900, 1300);
     const chest = choose((c) => Math.min(...chosen.map((o) => dTo(c, o.x, o.y))) + c.density * 1100, 1100);
     const secret = choose((c) => Math.min(...chosen.map((o) => dTo(c, o.x, o.y))) + c.density * 1300, 1100);
     const defs = [
@@ -491,6 +507,8 @@ export function bakeHabitats(nav) {
     ];
     H.poi = defs.map(([type, c, ten]) => ({ type, habitat: H.global, ring: H.ring, ten, diaHinh: H.diaHinh, x: c.x, y: c.y, cell: c.i, hidden: type === "secret" || type === "chest" }));
     poi.push(...H.poi);
+    for (const q of H.poi) { const kk = Math.floor(q.x / 300) + ":" + Math.floor(q.y / 150);
+      let a = poiGrid.get(kk); if (!a) poiGrid.set(kk, a = []); a.push(q); }
     // BFS từ đấu trường tới mọi POI, đánh dấu đường mòn
     pGen++; let head = 0, tail = 0; queue[tail++] = arena.i; pStamp[arena.i] = pGen; parent[arena.i] = -1;
     const targets = new Set(H.poi.map((p) => p.cell)); let found = 0;
@@ -508,7 +526,8 @@ export function bakeHabitats(nav) {
       while (cur >= 0 && guard++ < n) { trailMask[cur] = 1; if (cur === arena.i) break; cur = parent[cur]; }
     }
   }
-  return { habitat, seeds, counts, centers, boundary, meta, cellsByHab, poi, trailMask,
+  const boundaryMask = new Uint8Array(n); for (const i of boundary) boundaryMask[i] = 1;
+  return { habitat, seeds, counts, centers, boundary, boundaryMask, meta, cellsByHab, poi, trailMask,
     center: [ox + cx * nav.cw, oy + cy * nav.ch] };
 }
 export function habitatAt(nav, hab, x, y) {
@@ -563,18 +582,32 @@ function expandGrid(jmo) {
     { name: "Tây", len: jmo.gh, at: (s, d) => [d, s], out: (s) => [ox, s * jmo.ch] },
     { name: "Đông", len: jmo.gh, at: (s, d) => [jmo.gw - 1 - d, s], out: (s) => [ox + gw * jmo.cw, s * jmo.ch] },
   ];
-  for (const side of sides) for (const f of [.10, .26, .42, .58, .74, .90]) {
-    const want = Math.floor(side.len * f); let best = null;
-    for (let s = Math.max(8, want - 90); s <= Math.min(side.len - 9, want + 90); s++) {
+  const connectorMask = new Uint8Array(n);
+  for (const side of sides) {
+    // 2 connector hẹp nhất mỗi cạnh (quét toàn cạnh, depth<100): chỉ khoét hành lang ±1 ô,
+    // không khoét blanket mái/tường/nước quanh mép map gốc (7.269 ô -> vài trăm ô)
+    const cands = [];
+    for (let s = 8; s < side.len - 8; s++) {
       let depth = 0;
-      while (depth < 260) { const [x, y] = side.at(s, depth); if (!obs0[y * jmo.gw + x]) break; depth++; }
-      if (!best || depth < best.depth) best = { s, depth };
+      while (depth < 100) { const [x, y] = side.at(s, depth); if (!obs0[y * jmo.gw + x]) break; depth++; }
+      if (depth < 100) cands.push({ s, depth });
     }
-    const [ex, ey] = side.at(best.s, 0), [fx, fy] = side.at(best.s, Math.min(best.depth + 8, 268));
-    const edge = [ex * jmo.cw, ey * jmo.ch], inner = [fx * jmo.cw, fy * jmo.ch], outer = side.out(best.s);
-    trailLine(outer[0], outer[1], edge[0], edge[1], 150, best.s);
-    trailLine(edge[0], edge[1], inner[0], inner[1], 0);
-    connectors.push({ side: side.name, x: edge[0], y: edge[1], depth: best.depth });
+    cands.sort((a, b) => a.depth - b.depth);
+    const chosenC = [];
+    for (const c of cands) { if (chosenC.every((o) => Math.abs(o.s - c.s) > side.len / 4)) chosenC.push(c); if (chosenC.length >= 2) break; }
+    if (!chosenC.length && cands.length) chosenC.push(cands[0]);
+    for (const best of chosenC) {
+      const [ex, ey] = side.at(best.s, 0), [fx, fy] = side.at(best.s, Math.min(best.depth + 8, 108));
+      const edge = [ex * jmo.cw, ey * jmo.ch], inner = [fx * jmo.cw, fy * jmo.ch], outer = side.out(best.s);
+      trailLine(outer[0], outer[1], edge[0], edge[1], 150, best.s);
+      for (let d = 0; d <= best.depth + 2; d++) for (let w = -1; w <= 1; w++) {
+        const horiz = side.name === "Bắc" || side.name === "Nam";
+        const [gx, gy] = side.at(best.s + (horiz ? w : 0), d);
+        const X = gx + mx + (horiz ? 0 : w), Y = gy + my;
+        if (X >= 0 && Y >= 0 && X < gw && Y < gh) { connectorMask[Y * gw + X] = 1; trail[Y * gw + X] = 1; }
+      }
+      connectors.push({ side: side.name, x: edge[0], y: edge[1], depth: best.depth });
+    }
   }
   // đường mòn vòng quanh map gốc + chéo góc: đi vòng khám phá không phải quay lại thành
   for (const d of [1500, 3300, 5300, 7600, 10200, 13200]) {
@@ -602,7 +635,7 @@ function expandGrid(jmo) {
   for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
     const i = y * gw + x;
     if (x >= mx && x < mx + jmo.gw && y >= my && y < my + jmo.gh) {
-      if (trail[i] && !safe[i] && Math.min(x - mx, y - my, mx + jmo.gw - 1 - x, my + jmo.gh - 1 - y) < 64) { free[i] = 1; obstacle[i] = 0; } // chi mo gan mep, khong pha mai/tuong/nuoc noi thanh
+      if (connectorMask[i] && !safe[i]) { free[i] = 1; obstacle[i] = 0; } // chỉ hành lang connector hẹp, không phá mái/tường/nước
       continue;
     }
     newLand[i] = 1;
@@ -616,7 +649,7 @@ function expandGrid(jmo) {
     if (trail[i]) blocked = 0;
     free[i] = blocked ? 0 : 1; obstacle[i] = blocked ? kind : 0;
   }
-  return { gw, gh, ox, oy, free, safe, trail, newLand, obstacle, connectors };
+  return { gw, gh, ox, oy, free, safe, trail, newLand, obstacle, connectors, connectorMask };
 }
 
 class Heap {
@@ -754,12 +787,13 @@ export function bakeRings(jmo, opts = {}) {
   return { gw, gh, cw, ch, ox, oy, w: gw * cw, h: gh * ch, expanded, frontier: expanded,
     orig: { gw: jmo.gw, gh: jmo.gh, w: jmo.w, h: jmo.h, cong: jmo.cong || [] },
     walk, grid: walk, safe, dist, ring, counts, thresholds, boundary, cells, comp,
-    trail: ex ? ex.trail : new Uint8Array(n), newLand: ex ? ex.newLand : new Uint8Array(n),
+    trail: ex ? ex.trail : new Uint8Array(n), connectorMask: ex ? ex.connectorMask : new Uint8Array(n), newLand: ex ? ex.newLand : new Uint8Array(n),
     obstacle: ex ? ex.obstacle : new Uint8Array(n), connectors: ex ? ex.connectors : [],
     safeCells, cityCells: safeCells, mainCells, maxDist: Math.max(1, maxDist) };
 }
 
 export function cellOf(nav, x, y) {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return -1;
   const cx = Math.floor((x - (nav.ox || 0)) / nav.cw), cy = Math.floor((y - (nav.oy || 0)) / nav.ch);
   return cx < 0 || cy < 0 || cx >= nav.gw || cy >= nav.gh ? -1 : cy * nav.gw + cx;
 }
@@ -773,11 +807,27 @@ export function walkable(nav, x, y) {
 }
 // Tran cap quai gan thanh: sat cong cap thap, xa thanh moi leo toi dai vung (test live: cong nam cap 300+).
 export function capCapGanThanh(nav, x, y) {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return 12;
   const i = cellOf(nav, x, y);
   let frac;
   if (i >= 0 && nav.dist && nav.dist[i] >= 0) frac = nav.dist[i] / (nav.maxDist || 90420);
-  else frac = Math.min(1, Math.hypot(x - 15661, y - 9985) / 65000);
+  else if (i >= 0 && nav.dist) { // ô chặn: ngoại suy từ ô biên gần nhất, không nhảy bậc Euclid
+    let bd = -1;
+    outer: for (let r = 1; r <= 24; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      const X = (i % nav.gw) + dx, Y = ((i / nav.gw) | 0) + dy;
+      if (X < 0 || Y < 0 || X >= nav.gw || Y >= nav.gh) continue;
+      const j = Y * nav.gw + X; if (nav.dist[j] >= 0) { bd = nav.dist[j]; break outer; }
+    }
+    frac = bd >= 0 ? bd / (nav.maxDist || 90420) : Math.min(1, Math.hypot(x - 15661, (y - 9985) * 2) / 65000);
+  } else frac = Math.min(1, Math.hypot(x - 15661, (y - 9985) * 2) / 65000);
   return Math.min(LEVEL_MAX, Math.round(12 + 987 * Math.pow(Math.max(0, frac), .8)));
+}
+// Cấp quái theo khoảng cách geodesic (mô hình duy nhất): sát cổng thấp, xa leo dần tới 999.
+// Loài theo địa lý bãi; cấp không ép theo dải vành (thành ở vùng 4 nên ép dải = quái 301 sát cổng).
+export function capQuaiTai(nav, x, y, idx = 0, count = 8, boss = false) {
+  const cap = capCapGanThanh(nav, x, y);
+  const off = count > 1 ? Math.round((idx / (count - 1) - .5) * 24) : 0;
+  return Math.max(1, Math.min(LEVEL_MAX, cap + off + (boss ? 25 : 0)));
 }
 export function speciesHomes(id) {
   const out = [];

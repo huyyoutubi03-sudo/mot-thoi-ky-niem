@@ -568,19 +568,18 @@ export class World {
         const k = this.map.nearestCell(x, y, 24);
         if (k < 0) { this.skMsg("Không tới được chỗ đó"); return false; }
         [gx, gy] = this.map.center(k);
-        if (Math.hypot(gx - x, (gy - y) * 2) > 700) { this.skMsg("Không tới được chỗ đó"); return false; }
+        if (Math.hypot(gx - x, (gy - y) * 2) > 260) { this.skMsg("Không tới được chỗ đó"); return false; }
       }
     }
     const dist = Math.hypot(gx - p.x, (gy - p.y) * 2);
-    let tx = gx, ty = gy; p.goalFar = null;
-    if (dist > 6000) { // dich xa di tung chang, tranh A* khong lo dung khung/crash
-      tx = p.x + (gx - p.x) / dist * 4500; ty = p.y + (gy - p.y) / dist * 4500;
-      if (!this.map.walkable(tx, ty) && this.map.grid) { const k = this.map.nearestCell(tx, ty, 30); if (k >= 0) [tx, ty] = this.map.center(k); }
-      p.goalFar = [gx, gy];
-    }
+    p.goalFar = null;
     p.target = null; p.loot = null; p.goal = [gx, gy];
-    p.path = this.map.path(p.x, p.y, tx, ty) || this.map.path(p.x, p.y, tx, ty, 140000, 2);
-    if (p.path && p.path.length && !p.goalFar) p.path[p.path.length - 1] = [gx, gy];
+    // đích xa trong đất hữu hạn: tìm thẳng một lần ngân sách lớn (chặng thẳng cũ hay rơi vào ô chặn -> báo không tới oan)
+    p.path = dist > 6000 && bk8 && bk8.inFinite(gx, gy) && bk8.inFinite(p.x, p.y)
+      ? this.map.path(p.x, p.y, gx, gy, 600000, 5)
+      : this.map.path(p.x, p.y, gx, gy) || this.map.path(p.x, p.y, gx, gy, 300000, 3);
+    if (p.path && p.path.length > 1 && this.map.clear(p.path[p.path.length - 2][0], p.path[p.path.length - 2][1], gx, gy))
+      p.path[p.path.length - 1] = [gx, gy];
     if (!p.path) { p.goal = null; p.goalFar = null; p.manual = false; p.target = null; this.setAct(p, "stand"); this.skMsg("Không tới được chỗ đó"); return false; }
     p.manual = true;
     return true;
@@ -612,7 +611,9 @@ export class World {
     const k = this.map.walkable(n.x, n.y) ? -1 : this.map.nearestCell(n.x, n.y, 12), [gx, gy] = k >= 0 ? this.map.center(k) : [n.x, n.y];
     // đường thường hết 20000 nút (thành lớn: bấm NPC từ xa ≥ 2500 ở Biện Kinh / Ba Lăng hay hỏng -> đứng im 1,2 giây rồi mở thoại từ xa — nay máy chủ chặn việc
     // của NPC khi đứng xa, soát 13/11): tìm lại A* nặng heuristic ×2, ngân sách 150000 nút (đo 13/11: mọi điểm hỏng đều ra đường, TB 4–11 ms, lâu nhất ~30 ms)
-    p.target = null; p.loot = null; p.talkTo = n; p.goal = [gx, gy]; p.path = this.map.path(p.x, p.y, gx, gy) || this.map.path(p.x, p.y, gx, gy, 140000, 2) || []; p.manual = true;
+    const duong = this.map.path(p.x, p.y, gx, gy) || this.map.path(p.x, p.y, gx, gy, 300000, 3);
+    if (!duong && Math.hypot(gx - p.x, (gy - p.y) * 2) > 160) { this.skMsg("Không tới được chỗ đó"); return; }
+    p.target = null; p.loot = null; p.talkTo = n; p.goal = [gx, gy]; p.path = duong || []; p.manual = true;
   }
   // ẩn bớt người chơi khác (anh 11/11 — người chơi kêu "về Tân Thủ Thôn lag quá"; Trợ Thủ → Khác → Hiển thị, P.settings.nguoiHien — nhớ ở máy):
   // chưa đặt / < 0 = hiện hết; n = chỉ vẽ n người gần mình nhất; 0 = ẩn hết. Đồng đội và người đang nhắm luôn hiện; trận Tống Kim luôn hiện hết.
@@ -1026,7 +1027,8 @@ export class World {
     if (!busy || Math.abs(p.x - x0) + Math.abs(p.y - y0) > 0.3) { p.stuckT = 0; return; }
     if ((p.stuckT = (p.stuckT || 0) + dt) < 1.2) return;
     p.stuckT = 0;
-    if (!this.map.walkable(p.x, p.y) && this.map.grid) { const c = this.map.nearestCell(p.x, p.y, 20); if (c >= 0) [p.x, p.y] = this.map.center(c); }
+    if (!this.map.walkable(p.x, p.y) && this.map.grid) { const c = this.map.nearestCell(p.x, p.y, 20);
+      if (c >= 0) { const [cx, cy] = this.map.center(c); if (Math.hypot(cx - p.x, (cy - p.y) * 2) <= 96) { p.x = cx; p.y = cy; } } }
     if (p.target && !p.manual) { this.boMuc(p.target); p.target = null; }
     else { if (p.manual && p.goal) this.skMsg("Đường bị chặn — không tới được chỗ đó"); p.goal = null; p.goalFar = null; p.target = null; p.manual = false; }
     p.path = null; p.repath = 0;
@@ -1401,16 +1403,17 @@ export class World {
     while (step > 0 && path.length) {
       const [tx, ty] = path[0], d = ldist(e.x, e.y, tx, ty);
       if (d > 0.01) e.dir = dirOf(tx - e.x, (ty - e.y) * 2);
-      if (d <= step) { if (this.map.walkable(tx, ty)) { e.x = tx; e.y = ty; } path.shift(); step -= d; continue; } // khong dat thang vao nuoc/mai/tuong
+      if (d <= step) { if (this.map.walkable(tx, ty) && this.map.clear(e.x, e.y, tx, ty)) { e.x = tx; e.y = ty; path.shift(); }
+        else { e._blocked = true; path.length = 0; return true; } step -= d; continue; }
       const k = step / d, nx = e.x + (tx - e.x) * k, ny = e.y + (ty - e.y) * k;
-      if (this.map.walkable(nx, ny)) { e.x = nx; e.y = ny; }
-      else if (this.map.walkable(nx, e.y)) e.x = nx;      // trượt dọc tường
-      else if (this.map.walkable(e.x, ny)) e.y = ny;
-      else { // kẹt góc cổng/tường: lách nửa bước quanh 8 hướng, còn gần đích hơn thì đi tiếp thay vì bỏ đường đứng yên
+      if (this.map.walkable(nx, ny) && this.map.clear(e.x, e.y, nx, ny)) { e.x = nx; e.y = ny; }
+      else if (this.map.walkable(nx, e.y) && this.map.clear(e.x, e.y, nx, e.y)) e.x = nx;
+      else if (this.map.walkable(e.x, ny) && this.map.clear(e.x, e.y, e.x, ny)) e.y = ny;
+      else {
         let moved = false;
         for (let a = 0; a < 8 && !moved; a++) { const g = a * Math.PI / 4, sx = e.x + Math.cos(g) * step * .6, sy = e.y + Math.sin(g) * step * .3;
-          if (this.map.walkable(sx, sy) && ldist(sx, sy, tx, ty) < d) { e.x = sx; e.y = sy; moved = true; } }
-        if (!moved) { path.length = 0; return true; }
+          if (this.map.walkable(sx, sy) && this.map.clear(e.x, e.y, sx, sy) && ldist(sx, sy, tx, ty) < d) { e.x = sx; e.y = sy; moved = true; } }
+        if (!moved) { e._blocked = true; path.length = 0; return true; }
       }
       step = 0;
     }
@@ -1425,8 +1428,9 @@ export class World {
     const L = [...this.mobs, ...this.dongMinh].filter((m) => m.alive && !m.dummy && !m.ngoai && !m.tkn && Math.abs(m.x - this.player.x) < 3400 && Math.abs(m.y - this.player.y) < 3400); // quái chung vẽ theo chủ bãi (m.ngoai): chủ bãi đã đẩy; người phe kia Tống Kim: chỗ của họ
     for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
       // 2 bot Tống Kim (anh 06/11 "đứng chụm vào hết, vèo cái chết sạch"): giãn tới BOT_GIAN, đẩy nhẹ cả lúc đang đánh (bản trước 22 điểm như quái)
-      const a = L[i], b = L[j], bb = !!(a.tkb && b.tkb && a.tkPhe === b.tkPhe), d = ldist(a.x, a.y, b.x, b.y), need = bb ? BOT_GIAN : (a.radius + b.radius) * 0.8; // cùng phe (2 phe khác nhau vẫn áp sát đánh nhau được)
-      if (d >= need) continue;
+      const a = L[i], b = L[j], bb = !!(a.tkb && b.tkb && a.tkPhe === b.tkPhe), need = bb ? BOT_GIAN : (a.radius + b.radius) * 0.8;
+      const ddx = b.x - a.x, ddy = (b.y - a.y) * 2; if (ddx * ddx + ddy * ddy >= need * need) continue;
+      const d = Math.hypot(ddx, ddy);
       const g = ((a.uid * 7 + b.uid * 13) % 16) * (Math.PI / 8), [ux, uy] = d < 0.001 ? [Math.cos(g), Math.sin(g) / 2] : [(b.x - a.x) / d, (b.y - a.y) / d];
       const push = bb ? (need - d) * 0.06 : (need - d) / 2, dx = ux * push, dy = uy * push, sat = !bb && d < need / 2;
       const day = (m) => (bb ? m.act === "run" : m.act !== "attack" || sat); // 2 bot cùng phe: chỉ con đang chạy
@@ -1704,10 +1708,12 @@ export class World {
   // đi tới (x, y) (ô vật cản -> ô đi được gần nhất), không phải bấm tay
   walkTo(x, y) {
     const p = this.player, M = this.map, k = M.walkable(x, y) ? -1 : M.nearestCell(x, y, 16), [gx, gy] = k >= 0 ? M.center(k) : [x, y];
-    // hết ngân sách thường: tìm lại nặng heuristic như clickNpc (soát 13/11); hỏng thì 2 giây sau mới thử lại cách nặng với cùng điểm đến (Trợ Thủ gọi mỗi khung)
-    let path = M.path(p.x, p.y, gx, gy);
+    const xa = Math.hypot(gx - p.x, (gy - p.y) * 2) > 6000;
+    let path = xa ? null : M.path(p.x, p.y, gx, gy);
     const H = this._dxHong;
-    if (!path && !(H && H.x === gx && H.y === gy && this.time - H.t < 2 && this.time >= H.t)) { path = M.path(p.x, p.y, gx, gy, 150000, 2); this._dxHong = path ? null : { x: gx, y: gy, t: this.time }; }
+    if (!path && !(H && H.x === gx && H.y === gy && this.time - H.t < 2 && this.time >= H.t)) {
+      path = xa ? M.path(p.x, p.y, gx, gy, 600000, 5) : M.path(p.x, p.y, gx, gy, 300000, 3);
+      this._dxHong = path ? null : { x: gx, y: gy, t: this.time }; }
     if (path) { p.goal = [gx, gy]; p.path = path; }
     return !!path;
   }
@@ -1808,7 +1814,7 @@ export class World {
       const left = new Set(list);
       // nhân vật mình bị cổng/tường che kín thì vẽ lại mờ 45% sau vật — qua cổng không mất sprite (tự test live)
       const pl = this.player;
-      const biChe = list.includes(pl) && objs.some((o) => map.behind(pl, o) && pl.x > o.x - 35 && pl.x < o.x + o.w + 35 && pl.y > o.y && pl.y < o.y + o.h + 110);
+      const biChe = list.includes(pl) && objs.some((o) => o.line && map.behind(pl, o) && pl.x > o.x - 35 && pl.x < o.x + o.w + 35 && pl.y > o.y && pl.y < o.y + o.h + 110);
       for (const o of objs) {
         for (const e of list) if (left.has(e) && map.behind(e, o)) { body(e); left.delete(e); }
         map.drawObj(ctx, o);

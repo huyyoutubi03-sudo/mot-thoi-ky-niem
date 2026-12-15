@@ -6,7 +6,7 @@
 const fs = require("fs"), path = require("path");
 const ROOT = path.join(__dirname, "..");
 const bat = () => process.env.VL_BIEN_KINH_8_VANH === "1";
-let nav = null;
+let nav = null, hab = null; const bossLast = {};
 const CORE = require("../src/game/bien-kinh-8-vanh-core.js");
 const RINGS = CORE.RINGS, MONSTER_RINGS = CORE.MONSTER_RINGS; // 10 vành quái cấp 1-999, bãi giảm dần 50→5 = 255 bãi; vành 11 trống
 const EXP_TABLE = JSON.parse(fs.readFileSync(path.join(ROOT, "assets/data/char.json"), "utf8")).exp;
@@ -14,56 +14,63 @@ function bake() {
   if (nav) return nav;
   const full = JSON.parse(fs.readFileSync(path.join(ROOT, "assets/web/map/full/index.json"), "utf8"));
   nav = CORE.bakeRings(full.jmo.c37, { expand: true });
+  hab = CORE.bakeHabitats(nav);
   return nav;
 }
 function ringAt(x, y) { return CORE.ringAt(bake(), +x || 0, +y || 0); }
 // Kiểm 1 con quái báo giết ở zone 37: đúng vành tại (x,y), đúng mẫu/cấp, đủ cấp vào vành.
 // -> { R, src } (src = bãi nguồn lấy cân bằng/rơi đồ) | null
 function kiemGiet(h, id, lvl, boss, ta, x, y, zones) {
-  if (!bat()) return null;
-  const nav = bake(), r = CORE.ringAt(nav, +x || 0, +y || 0); if (r < 1 || r > MONSTER_RINGS) return null; // vành 11 trống: mọi báo giết bị chặn
+  if (!bat() || ta) return null; // client bk8 không sinh tinh anh: báo tinh anh = giả
+  x = +x; y = +y; lvl = +lvl;
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(lvl)) return null;
+  const nav = bake(), r = CORE.ringAt(nav, x, y);
+  if (r < 1 || r > MONSTER_RINGS) return null; // vành 11/ngoài biên/safe: chặn
+  const hi = CORE.habitatAt(nav, hab, x, y); if (hi < 0) return null;
+  const H = hab.meta[hi]; if (!H || H.ring !== r || H.mon !== id) return null; // loài đúng bãi địa lý, không thay loài
   const R = RINGS[r - 1];
-  if (boss ? id !== R.boss : !(R.mons.includes(id) || CORE.speciesHomes(id).length)) return null; // gan thanh loai thay the theo tran cap
-  const trongDat = x >= nav.ox && y >= nav.oy && x < nav.ox + nav.w && y < nav.oy + nav.h;
-  if (!trongDat) return null; // ngoài biên = vành 11 sương bí ẩn, không quái
-  if (trongDat) {
-    // đúng dải cấp riêng của loài trong vành (boss = cấp cuối vành)
-    const idx = CORE.HABITATS[r - 1].findIndex((H) => H.mon === id);
-    const band = boss ? { lo: R.hi, hi: R.hi } : CORE.speciesBand(r, Math.max(0, idx));
-    const capGan = CORE.capCapGanThanh(nav, +x || 0, +y || 0);
-    const thayThe = !boss && lvl <= capGan && CORE.speciesHomes(id).some((h) => lvl >= h.band.lo && lvl <= h.band.hi);
-    if (boss ? lvl !== band.hi : !(thayThe || (lvl >= band.lo && lvl <= Math.min(band.hi, capGan)))) return null;
-  }
-  if ((h.lvl || 1) < Math.max(1, R.lo - 5) && lvl > CORE.capCapGanThanh(nav, +x || 0, +y || 0)) return null; // quai cap thap gan cong: tan thu danh duoc
+  if (boss && id !== R.boss) return null;
+  const expected = CORE.capQuaiTai(nav, x, y, H.idx, CORE.HABITATS[r - 1].length, !!boss);
+  if (Math.abs(lvl - expected) > 8) return null; // cấp theo khoảng cách, jitter client ±3
+  if (lvl > (h.lvl || 1) + 40) return null; // cổng cấp người chơi: cấp 1 không giết quái cấp cao
+  if (boss && Date.now() - (bossLast[r] || 0) < CORE.rewardForRing(r).bossRespawn * 1000) return null;
   const src = R.sources.map((z) => zones.get(z)).find(Boolean) || null;
-  return { R, src, lvl, id };
+  return { R, src, lvl, id, habitat: hi };
 }
 // Nhiệm vụ 10 vành quái: giết 5 quái + thủ lĩnh từng vành, thưởng XP + ngân lượng (server giữ h.bk8). Vành 11 chưa mở nhiệm vụ.
 const vanhTheoCap = (lvl) => CORE.ringOfLevel(+lvl || 1);
 // Nhân vật cấp cao chưa động nhiệm vụ (kills/boss = 0) thì vào thẳng vành hợp cấp —
 // cấp 200 không phải quay lại vành 1 (tự test live 14/12). Đang làm dở thì giữ nguyên.
 function chuan(h) {
-  const q = h.bk8 && typeof h.bk8 === "object" ? h.bk8 : (h.bk8 = { ring: 1, kills: 0, boss: 0, done: [] });
-  if (!Array.isArray(q.done)) q.done = [];
-  if (q.ring >= 1 && q.ring <= MONSTER_RINGS && !(q.kills | 0) && !q.boss) {
-    const R = vanhTheoCap(h.lvl);
-    if (q.ring < R && !q.done.includes(R)) q.ring = R;
+  const raw = h.bk8 && typeof h.bk8 === "object" ? h.bk8 : {};
+  const q = h.bk8 = {
+    ring: Math.max(1, Math.min(MONSTER_RINGS + 1, raw.ring | 0 || 1)),
+    kills: Math.max(0, Math.min(5, raw.kills | 0)),
+    boss: raw.boss ? 1 : 0,
+    done: Array.isArray(raw.done) ? [...new Set(raw.done.filter((r) => r >= 1 && r <= MONSTER_RINGS))] : [],
+  };
+  if (q.ring <= MONSTER_RINGS && !q.kills && !q.boss) {
+    const R = vanhTheoCap(Math.min(999, h.lvl || 1));
+    if (q.ring < R) { for (let r = q.ring; r < R; r++) if (!q.done.includes(r)) q.done.push(r); q.ring = R; }
   }
   return q;
 }
 function ghiGiet(h, R, boss) {
   const q = chuan(h);
+  if (boss) bossLast[R.ring] = Date.now();
   if (q.ring !== R.ring || q.done.includes(R.ring)) return null;
-  if (boss) q.boss = 1; else q.kills = Math.min(5, (q.kills | 0) + 1);
+  if (boss) q.boss = 1; else q.kills = Math.min(5, q.kills + 1);
   if (q.kills >= 5 && q.boss) {
-    q.done.push(R.ring); const xp = CORE.bk8Exp(R.hi, true, EXP_TABLE) * 2, gold = Math.round(200 * R.hi * CORE.rewardForRing(R.ring).gold);
+    q.done.push(R.ring);
+    const xp = Math.round(CORE.bk8Exp(R.hi, true, EXP_TABLE) * 0.25);
+    const gold = Math.min(200000, Math.round(50 * R.hi * CORE.rewardForRing(R.ring).gold));
     h.exp = (h.exp || 0) + xp; h.gold = (h.gold || 0) + gold;
     q.ring = R.ring >= MONSTER_RINGS ? MONSTER_RINGS + 1 : R.ring + 1; q.kills = 0; q.boss = 0;
-    return { xp, gold, tin: [`Hoàn thành nhiệm vụ ${R.name}: +${xp} kinh nghiệm, +${gold} ngân lượng${q.ring <= MONSTER_RINGS ? ` — tiếp theo ${RINGS[q.ring - 1].name}` : " — đã chinh phục đủ 10 vành quái; vành 11 Bồng Lai Tiên Đảo còn sương bí ẩn, phát triển sau!"}`] };
+    return { xp, gold, tin: [`Hoàn thành nhiệm vụ ${R.name}: +${xp} kinh nghiệm, +${gold} ngân lượng${q.ring <= MONSTER_RINGS ? ` — tiếp theo ${RINGS[q.ring - 1].name}` : " — đã chinh phục đủ 10 vành quái; vành 11 Bồng Lai Tiên Đảo còn sương bí ẩn!"}`] };
   }
   return { tin: [`Nhiệm vụ ${R.name}: quái ${q.kills}/5${q.boss ? ", đã hạ thủ lĩnh" : ", chưa hạ thủ lĩnh"}`] };
 }
 function trangThai(h) { const q = h ? chuan(h) : null;
-  if (!q || q.ring > MONSTER_RINGS) return q && q.ring > MONSTER_RINGS ? "Đã chinh phục đủ 10 vành quái; vành 11 Bồng Lai Tiên Đảo còn sương bí ẩn." : `Nhiệm vụ 10 vành quái: bắt đầu ở ${RINGS[0].name} (cấp ${RINGS[0].lo}–${RINGS[0].hi}), giết 5 quái + thủ lĩnh.`;
-  const R = RINGS[q.ring - 1]; return `Nhiệm vụ ${R.name} (cấp ${R.lo}–${R.hi}): quái ${q.kills | 0}/5${q.boss ? ", đã hạ thủ lĩnh" : ", chưa hạ thủ lĩnh"}.`; }
+  if (!q || q.ring > MONSTER_RINGS) return q && q.ring > MONSTER_RINGS ? "Đã chinh phục đủ 10 vành quái; vành 11 Bồng Lai Tiên Đảo còn sương bí ẩn." : `Nhiệm vụ 10 vành quái: bắt đầu ở ${RINGS[0].name}, giết 5 quái + thủ lĩnh; cấp quái tăng theo khoảng cách từ Biện Kinh.`;
+  const R = RINGS[q.ring - 1]; return `Nhiệm vụ ${R.name}: quái ${q.kills | 0}/5${q.boss ? ", đã hạ thủ lĩnh" : ", chưa hạ thủ lĩnh"}; cấp quái theo khoảng cách.`; }
 module.exports = { bat, RINGS, MONSTER_RINGS, CORE, EXP_TABLE, bake, ringAt, kiemGiet, ghiGiet, trangThai, chuan, vanhTheoCap };

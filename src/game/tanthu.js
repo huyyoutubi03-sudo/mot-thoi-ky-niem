@@ -41,9 +41,9 @@ export class TanThu {
         : auto ? { dong: [[["Đang tự đánh, cần lên cấp 10 (đang "], [String(lv), VANG], [")"]], [["Đồ rơi dưới đất: bấm vào để nhặt."]]] }
           : { dong: [[["Bấm "], nutA, [" (phím Space) để tự đánh quái"]]], dt: [["Bấm "], nutA, [" để tự đánh quái"]] })],
       ["Nhận quà cấp 10", (Array.isArray(h.thuongCap) && h.thuongCap.includes(10)) || h.fac != null, () => ({ dong: [[["Bấm "], ["Nhận quà cấp 10", XANH, "tt:thuong"], [": tiền, thuốc, Thổ Địa Phù"]]] })],
-      ["Về Ba Lăng nhập phái", h.fac != null, () => {
-        if (!oThanh) return { dong: A.phu() ? [[["Dùng "], ["Thổ Địa Phù", XANH, "tt:phu"], [" để về Ba Lăng huyện"]]] : [[["Cần Thổ Địa Phù để về thành (Tạp hóa bán)."]]] };
-        if (z.id !== BA_LANG) return { dong: [[["Tới "], nutXp, [" → Những thành thị đã đi qua → Ba Lăng huyện"]]], mui: xp };
+      ["Nhập phái tại Biện Kinh", h.fac != null, () => {
+        if (!oThanh) return { dong: A.phu() ? [[["Về Biện Kinh gặp đệ tử tiếp dẫn nhập phái"]]] : [[["Cần Thổ Địa Phù để về thành (Tạp hóa bán)."]]] };
+        if (z.id !== BA_LANG) return { dong: [[["Ở Biện Kinh gặp đệ tử tiếp dẫn nhập phái"]]], mui: xp };
         const L = (this.tiepDan = this._dsTiepDan(h, w)), dong = [["Gặp "]];
         L.slice(0, 2).forEach((n, i) => { if (i) dong.push([" hoặc "]); dong.push([n.name, XANH, "tt:n:" + i]); });
         return { dong: [dong, [["để gia nhập môn phái."]]], mui: L[0] || null };

@@ -804,7 +804,10 @@ async function loadZone(zone, opt, L) {
   // Rương chứa đồ (vật bản đồ — script client OpenBox()): mở khung rương + cửa sổ Đồ dùng
   w.onTalk = (n) => {
     if (n.bk8) { const q = bk8Quest(); const R = BK8_RINGS[Math.min(10, q.ring || 1) - 1];
-      return P.hud.msg(q.ring > 10 ? "Sứ giả 11 vòng: đại hiệp đã chinh phục đủ 10 vành quái; vành 11 Bồng Lai Tiên Đảo còn sương bí ẩn, phát triển sau!" : `Sứ giả 11 vòng: nhiệm vụ ${R.name} (cấp ${R.lo}–${R.hi}) — giết 5 quái + thủ lĩnh vành. Tiến độ: quái ${q.kills | 0}/5${q.boss ? ", đã hạ thủ lĩnh" : ", chưa hạ thủ lĩnh"}. Ra ngoài thành theo vành trên bản đồ nhỏ. 11 vùng: 1 Vạn Kình Hải Vực · 2 Thương Lan Kiếm Vực · 3 Nam Minh Hỏa Vực · 4 Trung Nguyên Long Vực · 5 Xích Diệm Sư Vực · 6 Bắc Hoang Ưng Vực · 7 Nam Cực Băng Vực · 8 Thanh Mang Lâm Vực · 9 Bắc Minh Hàn Vực · 10 Thiết Kỵ Cổ Vực · 11 Bồng Lai Tiên Đảo sương bí ẩn chưa có quái. Bấm dòng nhiệm vụ để dẫn đường tới đấu trường thủ lĩnh.`); }
+      if (q.ring > 10) return P.hud.msg("Sứ giả 11 vòng: đã chinh phục đủ 10 vành quái; vành 11 Bồng Lai Tiên Đảo còn sương bí ẩn.");
+      P.hud.msg(`Sứ giả 11 vòng — ${R.name}: giết 5 quái + thủ lĩnh. Tiến độ quái ${q.kills | 0}/5${q.boss ? ", đã hạ thủ lĩnh" : ", chưa hạ thủ lĩnh"}.`);
+      P.hud.msg("Bấm tên vùng xanh ở bảng Nhiệm vụ để dẫn đường; nút bản đồ thế giới xem đủ 11 vùng/255 bãi. Cấp quái tăng theo khoảng cách từ Biện Kinh.");
+      return; }
     if (n.viec === "ruong") return GW && GW.openStore();
     if (n.dnHop) return DuaNgua.hop(n); // đường đua (anh 16/11): hộp Đạo cụ hỗ trợ (client npc 1288 — npctoolitem.lua) — may-chu/dua-ngua.js viec "hop"
     if (n.bhVai) return khuNpc(n); // khu vực bang (đợt 4): Tổng quản / nhà tác phường, Tế Tửu, Xa phu khu, cột biểu tượng
@@ -865,7 +868,9 @@ async function loadZone(zone, opt, L) {
   // treoTick coi như còn đang ở thành và không bao giờ xét tự về thành nữa (anh 31/10 khuya "đầy kho cũng không về")
   if (FARM_KINDS.has(zone.kind)) { thanh = null; diXe = null; }
   if (zone.bang) thanh = null; // khu vực bang không có cửa hàng: bỏ việc ở thành dở dang của Trợ Thủ (giữ diXe — đi Xa phu khu tiếp) — đợt 4
-  world = w; if (bk8On) { try { w.bk8Mgr = new BienKinh8Vanh(P, w); P.hud.msg("Biện Kinh trên bản đồ thế giới: thành nhỏ ở châu Á, quái cấp 1–999 chia 10 vùng đầu, vành 11 Bồng Lai Tiên Đảo còn sương bí ẩn — gặp Sứ giả 11 vòng trong thành nhận nhiệm vụ"); } catch (e) { console.warn("Biện Kinh 11 vòng lỗi:", e); } }
+  world = w; if (bk8On) { try { LOADING.chu("Đang dựng bản đồ thế giới…"); w.bk8Mgr = new BienKinh8Vanh(P, w);
+    if (!window.__bk8Chao) { window.__bk8Chao = 1; setTimeout(() => P.hud && P.hud.msg("Biện Kinh trên bản đồ thế giới: thành nhỏ ở châu Á, 11 vùng/255 bãi, cấp quái tăng theo khoảng cách, vành 11 Bồng Lai Tiên Đảo sương bí ẩn — gặp Sứ giả 11 vòng trong thành"), 600); }
+  } catch (e) { console.warn("Biện Kinh 11 vòng lỗi:", e); } }
   if (ptTheo) w.datPhanThan(ptTheo); // Phân Thân (anh 05/11): phân thân đang theo hiện ở bãi train (nhanvatmay.js — ngoài bãi train bỏ)
   datBossSat();
   // boss thế giới máu chung (anh 31/10 — bosstg.js): sinh boss nếu đang ở bãi của nó; kênh tức thời báo bãi mới
@@ -3032,7 +3037,7 @@ function doiHud() {
 // chạy tới tọa độ client X/Y của bãi đang đứng (ô tọa độ bản đồ nhỏ, bảng nhiệm vụ)
 function diToaDo(X, Y) {
   if (!world) return;
-  if (!Number.isFinite(X) || !Number.isFinite(Y) || X < -400 || X > 800 || Y < -400 || Y > 800) { P.hud.msg(`Tọa độ ${X}/${Y} ngoài bản đồ.`); return; }
+  if (!Number.isFinite(X) || !Number.isFinite(Y) || X < -45 || X > 330 || Y < 96 || Y > 383) { P.hud.msg(`Tọa độ ${X}/${Y} ngoài bản đồ thế giới (X -45..330, Y 96..383).`); return; }
   const [x, y] = P.hud.mmMap.fromClient(X, Y);
   if (world.clickGround(x, y)) P.hud.msg(`Tìm đường tới ${X}/${Y}`);
 }
@@ -3056,16 +3061,21 @@ function nhiemVuHud() {
 // trả / chọn thưởng }]
 // nhiệm vụ 10 vành quái hợp cấp (~100 cấp/vành; máy chủ chuan() chốt thật)
 function bk8Quest() {
-  const q = { ring: 1, kills: 0, boss: 0, done: [], ...(hero.bk8 || {}) };
-  if (q.ring >= 1 && q.ring <= 10 && !(q.kills | 0) && !q.boss) q.ring = Math.max(q.ring, BK8_RINGS.slice(0, 10).find((R) => (hero.lvl || 1) <= R.hi).ring);
+  const raw = hero.bk8 && typeof hero.bk8 === "object" ? hero.bk8 : {};
+  const q = { ring: Math.max(1, Math.min(11, raw.ring | 0 || 1)), kills: Math.max(0, Math.min(5, raw.kills | 0)),
+    boss: raw.boss ? 1 : 0, done: Array.isArray(raw.done) ? [...new Set(raw.done.filter((r) => r >= 1 && r <= 10))] : [] };
+  if (q.ring <= 10 && !q.kills && !q.boss) {
+    const hop = BK8_RINGS.slice(0, 10).find((R) => Math.min(999, hero.lvl || 1) <= R.hi);
+    if (hop) q.ring = Math.max(q.ring, hop.ring);
+  }
   return q;
 }
 function nhiemVuDs() {
   const ngay = [];
   if (luat().bk8) { const q = bk8Quest(), R = BK8_RINGS[Math.min(10, q.ring || 1) - 1];
-    ngay.push({ k: "bk8", ten: "Biện Kinh 11 vòng", phu: q.ring > 10 ? "10 vành quái đã chinh phục · vành 11 sương bí ẩn" : `cấp ${R.lo}–${R.hi}`,
-      dong: q.ring > 10 ? [[["Đã chinh phục đủ 10 vành quái"]], [["Vành 11 Bồng Lai Tiên Đảo: sương bí ẩn, phát triển sau"]]] : [[[R.name, CAM, "bk8"]], [[`Quái ${q.kills | 0}/5${q.boss ? " · đã hạ thủ lĩnh" : " · chưa hạ thủ lĩnh"}`]]],
-      icon: "ms:399", hom: [Math.min(10, (q.done || []).length), 10], td: null, trang: "lam" }); }
+    ngay.push({ k: "bk8", ten: "Biện Kinh 11 vòng", phu: q.ring > 10 ? "10 vành quái đã chinh phục · vành 11 sương bí ẩn" : "cấp quái theo khoảng cách từ thành",
+      dong: q.ring > 10 ? [[["Đã chinh phục đủ 10 vành quái"]], [["Vành 11 Bồng Lai Tiên Đảo: sương bí ẩn, phát triển sau"]]] : [[[R.name, XANH, "bk8"]], [[`Quái ${q.kills | 0}/5${q.boss ? " · đã hạ thủ lĩnh" : " · chưa hạ thủ lĩnh"} — bấm tên vùng để dẫn đường`, XANH, "bk8"]]],
+      icon: "ms:399", hom: null, td: q.ring > 10 ? null : [(q.kills | 0) + (q.boss ? 1 : 0), 6], trang: "lam" }); }
   // Dã Tẩu: đang làm (bước 1) / xong chờ chọn thưởng (bước 2) — chưa nhận, đã thưởng chờ nhận tiếp: không hiện (hoạt động hằng ngày — anh 03/11 lượt 18)
   const D = hero.dtc;
   if (D && (D.buoc === 1 || D.buoc === 2)) {
@@ -3136,16 +3146,19 @@ function bamNhiemVu(k) {
   const [loai, a, X, Y] = k.split(":");
   if (loai === "bk8") {
     const q = bk8Quest(), mgr = world.bk8Mgr;
-    const arena = mgr && mgr.bossArena && mgr.bossArena(Math.min(10, q.ring || 1));
-    if (arena) { P.hud.msg(`Tìm đường tới đấu trường thủ lĩnh vùng ${q.ring} — ${arena.ten}.`); world.clickGround(arena.x, arena.y); }
-    else P.hud.msg("Nhiệm vụ Biện Kinh 11 vòng: ra cổng thành, giết 5 quái rồi hạ thủ lĩnh vùng (dấu ♛ trên bản đồ).");
-    return;
-  }
-  if (loai === "bk8") {
-    const q = bk8Quest(), mgr = world.bk8Mgr;
-    const arena = mgr && mgr.bossArena && mgr.bossArena(Math.min(10, q.ring || 1));
-    if (arena) { P.hud.msg(`Tìm đường tới đấu trường thủ lĩnh vùng ${q.ring} — ${arena.ten}.`); world.clickGround(arena.x, arena.y); }
-    else P.hud.msg("Nhiệm vụ Biện Kinh 11 vòng: ra cổng thành, giết 5 quái rồi hạ thủ lĩnh vùng (dấu ♛ trên bản đồ).");
+    if (!mgr || q.ring > 10) { P.hud.msg("Vành 11 Bồng Lai Tiên Đảo còn sương bí ẩn, chưa có quái."); return; }
+    if ((q.kills | 0) < 5) {
+      const p = world.player, habs = mgr.hab.meta.filter((H) => H.ring === q.ring);
+      let best = null, bd = Infinity;
+      for (const H of habs) { const a = (H.poi || []).find((x) => x.type === "arena") || H.poi?.[0]; if (!a) continue;
+        const d = Math.hypot(a.x - p.x, (a.y - p.y) * 2); if (d < bd) { bd = d; best = a; } }
+      if (best && world.clickGround(best.x, best.y)) P.hud.msg(`Dẫn đường tới bãi vùng ${q.ring} — giết đủ 5 quái trước.`);
+      return;
+    }
+    if (!q.boss) { const arena = mgr.bossArena(q.ring);
+      if (arena && world.clickGround(arena.x, arena.y)) P.hud.msg(`Tìm đường tới đấu trường thủ lĩnh vùng ${q.ring} — ${arena.ten}.`);
+      return; }
+    P.hud.msg("Đã đủ quái và thủ lĩnh vùng này.");
     return;
   }
   if (loai === "tt") return TD && TD.bam(a, X); // chỉ đường tân thủ (tanthu.js)
@@ -5140,7 +5153,7 @@ function loop(now) {
   fpsTick(now, performance.now() - t0);
   hud();
   const p = world.player;
-  P.hud.drawMinimap({ player: p, mobs: world.mobs, others: [...world.others.values()].filter((e) => !e.an || world.thayAn(e)), /* ẩn thân: không hiện chấm (anh 12/11) */ path: p.path, dong: world.dongMinh, tk: TongKim.laTo() && TongKim.st ? { phe: TongKim.st.phe, pheNguoi: TongKim.pheNguoi } : LoiDai.mm(), diem: [...(DuaNgua.mm() || []), ...(world.bk8Mgr ? [...world.npcs.filter((n) => n.bk8).map((n) => ({ x: n.x, y: n.y, c: "#ffd94e", r: 3, ten: "Sứ giả 11 vòng" })), ...world.bk8Mgr.minimapPoints()] : [])], bk8Canvas: world.bk8Mgr ? world.bk8Mgr.minimap : null, bk8Offset: world.bk8Mgr ? [world.bk8Mgr.nav.ox, world.bk8Mgr.nav.oy] : null, bk8Scale: world.bk8Mgr ? world.bk8Mgr.minimapScale : null, bk8Fog: world.bk8Mgr ? world.bk8Mgr.minimapFog() : null }); // Tống Kim: màu chấm theo phe (hud.js); lôi đài: tuyển thủ còn sống — bên kia đỏ, bên mình xanh lá (loidai.js mm); đường đua: hộp vàng, đích xanh lá (duangua.js mm)
+  P.hud.drawMinimap({ player: p, mobs: world.mobs, others: [...world.others.values()].filter((e) => !e.an || world.thayAn(e)), /* ẩn thân: không hiện chấm (anh 12/11) */ path: p.path, dong: world.dongMinh, tk: TongKim.laTo() && TongKim.st ? { phe: TongKim.st.phe, pheNguoi: TongKim.pheNguoi } : LoiDai.mm(), diem: [...(DuaNgua.mm() || []), ...(world.bk8Mgr ? [...world.npcs.filter((n) => n.bk8).map((n) => ({ x: n.x, y: n.y, c: "#ffd94e", r: 3, ten: "Sứ giả 11 vòng" })), ...world.bk8Mgr.minimapPoints()] : [])], bk8Canvas: world.bk8Mgr ? world.bk8Mgr.minimap : null, bk8Offset: world.bk8Mgr ? [world.bk8Mgr.nav.ox, world.bk8Mgr.nav.oy] : null, bk8Scale: world.bk8Mgr ? world.bk8Mgr.minimapScale : null, bk8Fog: world.bk8Mgr ? world.bk8Mgr.minimapFog() : null, worldLabels: world.bk8Mgr ? world.bk8Mgr.worldLabels() : [], bk8W: world.bk8Mgr ? world.bk8Mgr.nav.w : 72000, bk8H: world.bk8Mgr ? world.bk8Mgr.nav.h : 55200 }); // Tống Kim: màu chấm theo phe (hud.js); lôi đài: tuyển thủ còn sống — bên kia đỏ, bên mình xanh lá (loidai.js mm); đường đua: hộp vàng, đích xanh lá (duangua.js mm)
   if (DT) DT.tick();
   requestAnimationFrame(loop);
 }

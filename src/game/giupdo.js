@@ -16,7 +16,7 @@ const L = (a) => (a.luat && a.luat()) || {};
 
 export const MUC_GIUP = [
   { ten: "Bắt đầu chơi", dong: () => [
-    "Mới vào game cứ làm lần lượt. Bảng *Nhiệm vụ* góc trái (điện thoại: dòng dưới bản đồ nhỏ) dẫn từng bước, bấm chữ xanh để làm.",
+    "Mới vào game cứ làm lần lượt. Bảng *Nhiệm vụ* góc trái dẫn từng bước, bấm chữ xanh để dẫn đường. Nay chỉ còn Biện Kinh trên bản đồ thế giới: 11 vùng, 255 bãi; gặp *Sứ giả 11 vòng* cạnh Dã Tẩu. Cấp quái tăng theo khoảng cách từ thành, dấu *♛* là đấu trường thủ lĩnh, vành 11 Bồng Lai Tiên Đảo sương bí ẩn chưa có quái. Nút bản đồ thế giới xem toàn cảnh; nhập tọa độ X -45..330, Y 96..383.",
     "## 1. Ra bãi luyện công",
     "• Trong thành *không có quái*. Bấm *Tự đánh* (phím *Space*, hoặc chữ Tự đánh dưới bản đồ nhỏ): nhân vật tự ra cổng Biện Kinh tới bãi quanh thành.",
     "• Muốn tự chọn: ra cổng Biện Kinh, mở *bản đồ thế giới* xem 11 vùng/255 bãi, bấm lên bản đồ để chạy tới. Vùng 11 Bồng Lai Tiên Đảo sương bí ẩn, chưa có quái.",
@@ -24,8 +24,8 @@ export const MUC_GIUP = [
     "• Ở bãi bấm *Tự đánh*: nhân vật tự tìm quái để đánh. Bấm đất để đi, bấm quái để đánh tay. Đồ rơi nằm dưới đất, bấm vào để nhặt.",
     "## 3. Nhận quà cấp 10",
     "• Nút *Nhận thưởng* → *Thưởng thăng cấp*: tiền, thuốc và *Thổ Địa Phù* để về thành.",
-    "## 4. Về Ba Lăng nhập phái",
-    "• Dùng *Thổ Địa Phù* về thành, gặp *đệ tử tiếp dẫn* của phái cùng hệ với mình (mỗi hệ 2 phái). Có phái mới có võ công.",
+    "## 4. Nhập phái tại Biện Kinh",
+    "• Ở Biện Kinh gặp *đệ tử tiếp dẫn* của phái cùng hệ với mình (mỗi hệ 2 phái). Có phái mới có võ công. Ra cổng thành là vào các vùng quái quanh bản đồ thế giới.",
     "## 5. Cộng điểm, chọn chiêu",
     "• Lên cấp được điểm tiềm năng (*F3* Nhân vật, nút +) và điểm kỹ năng (*F5* Võ công, nút +).",
     "• Chọn chiêu đánh: bấm ô *T* (tay trái) ở thanh dưới, hoặc kéo chiêu từ bảng Võ công vào thanh dùng nhanh *1–9*.",

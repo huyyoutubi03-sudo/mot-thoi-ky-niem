@@ -737,9 +737,17 @@ body.dt #jxwin .nvx .bam { display: inline-block; padding: 5px 2px; margin: -5px
 .zl::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(0,0,0,0) 55%, rgba(0,0,0,.75) 100%); pointer-events: none; }
 .zl-bot { z-index: 1; }
 .zl-bot { position: absolute; left: 50%; bottom: max(28px, 5vh); transform: translateX(-50%); width: min(640px, calc(100vw - 32px)); }
-.zl-t { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; color: #f3cf7a; font-weight: 600;
+.zl-t { display: grid; grid-template-columns: minmax(0,1fr) auto; column-gap: 12px; align-items: baseline; margin-bottom: 6px; color: #f3cf7a; font-weight: 600;
   text-shadow: 0 1px 2px #000, 0 0 6px #000; font-size: 15px; }
-.zl-p { color: #fff6e0; font-variant-numeric: tabular-nums; }
+.zl-n { min-width: 0; overflow-wrap: anywhere; }
+.zl-p { color: #fff6e0; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+@media (max-width: 560px) { .zl-t { font-size: 13px; } }
+.jx-worldmap { position: fixed; inset: 0; z-index: 8500; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: rgba(4,10,14,.88); }
+.jx-wm-head { width: min(980px,94vw); display: flex; gap: 12px; align-items: center; color: #ffe9a8; font: 600 15px sans-serif; }
+.jx-wm-head span { color: #d8e6c8; font-weight: 400; font-size: 13px; }
+.jx-wm-head button { margin-left: auto; padding: 5px 14px; color: #f3cf7a; background: rgba(10,8,6,.9); border: 1px solid #c79a4a; border-radius: 3px; cursor: pointer; }
+.jx-worldmap canvas { max-width: 94vw; border: 1px solid #c79a4a; background: #10202a; cursor: pointer; }
+.jx-wm-foot { width: min(980px,94vw); color: #d8e6c8; font: 13px/1.45 sans-serif; text-align: center; }
 .zl-bar { height: 12px; border: 1px solid #c79a4a; border-radius: 3px; background: rgba(10, 8, 6, .8); box-shadow: 0 0 0 1px #000, inset 0 1px 3px #000; overflow: hidden; }
 .zl-bar i { display: block; height: 100%; width: 0; background: linear-gradient(#f6d77e, #c88a2a 55%, #9a6418); transition: width .15s linear; }
 /* nút dưới thanh tải (tải trước lần đầu: "Vào game ngay" — src/game/tai-truoc.js) */

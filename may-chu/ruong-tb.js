@@ -87,7 +87,7 @@ function quanTri(b) {
 WS.nhan("mo", (kn) => kn.gui({ t: "rtb", ds: dong() }));
 WS.nhan("vao", (kn) => kn.gui({ t: "rtb", ds: dong() }));
 // lịch (giờ Việt Nam): ra rương đúng CF.gio; rương quá CF.song phút chưa ai mở thì biến mất
-setInterval(() => {
+setInterval(() => { if (process.env.VL_BIEN_KINH_8_VANH === "1") return;
   const t = Date.now();
   const het = (r) => r.het || r.luc + CF.song * 60000; // hạn ghi lúc ra (anh 05/11 — GM đổi "Rương còn" chỉ áp dụng rương ra sau)
   if (ds.some((r) => t > het(r))) { ds = ds.filter((r) => t <= het(r)); phat(); }

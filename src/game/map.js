@@ -196,7 +196,13 @@ export class GameMap {
     if (!this.objs) return [];
     const out = [], x0 = Math.floor(cam.x / OB) - 1, y0 = Math.floor(cam.y / OB) - 1, x1 = Math.floor((cam.x + vw) / OB), y1 = Math.floor((cam.y + vh) / OB);
     for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) for (const o of this.oCell[cx + "_" + cy] || [])
-      if (o.x < cam.x + vw && o.x + o.w > cam.x && o.y < cam.y + vh && o.y + o.h > cam.y) out.push(o);
+      if (o.x < cam.x + vw && o.x + o.w > cam.x && o.y < cam.y + vh && o.y + o.h > cam.y) {
+        if (this.bk8Safe) { const i = this.cellOf(o.ax, o.ay); // ngoài thành: bỏ vật gốc, dùng vật cảnh vùng
+          let keep = i >= 0 && this.bk8Safe[i];
+          if (!keep) outer: for (let dy = -4; dy <= 4; dy++) for (let dx = -2; dx <= 2; dx++) {
+            const j = this.cellOf(o.ax + dx * 24, o.ay + dy * 12); if (j >= 0 && this.bk8Safe[j]) { keep = true; break outer; } }
+          if (!keep) continue; }
+        out.push(o); }
     return out.sort((a, b) => a.key - b.key);
   }
   // e (người / quái, chân tại e.x, e.y) đứng sau vật o -> vẽ e trước, vật che lên. Vật điểm: so với điểm chân; vật đoạn thẳng (tường,
@@ -220,6 +226,10 @@ export class GameMap {
       return;
     }
     const T = this.tiles, S = T.size, C = T.cache;
+    ctx.fillStyle = "#5c6e4a"; ctx.fillRect(0, 0, vw, vh); // fallback: không mảng đen khi ô thiếu/lỗi
+    if (this.miniImg && this.miniImg.complete && this.miniImg.naturalWidth) {
+      const mw = (this.origGw || 0) * this.cw, mh = (this.origGh || 0) * this.ch;
+      if (mw && mh) ctx.drawImage(this.miniImg, -cam.x, -cam.y, mw, mh); }
     const tx0 = Math.floor(cam.x / S), ty0 = Math.floor(cam.y / S), tx1 = Math.floor((cam.x + vw) / S), ty1 = Math.floor((cam.y + vh) / S);
     const get = (tx, ty) => {
       if (tx < 0 || ty < 0 || tx >= T.nx || ty >= T.ny) return null;
@@ -362,7 +372,10 @@ export class GameMap {
     const out = [];
     let cx = ax, cy = ay, k = 0;
     while (k < pts.length) {
-      let j = Math.min(pts.length - 1, k + 500); // cua so rut gon gioi han, tranh O(n^2) duong dai
+      let lo = k, hi = Math.min(pts.length - 1, k + 500);
+      while (lo < hi) { const mid = (lo + hi + 1) >> 1;
+        if (this.clear(cx, cy, pts[mid][0], pts[mid][1])) lo = mid; else hi = mid - 1; }
+      let j = lo;
       while (j > k && !this.clear(cx, cy, pts[j][0], pts[j][1])) j--;
       out.push(pts[j]); [cx, cy] = pts[j]; k = j + 1;
     }

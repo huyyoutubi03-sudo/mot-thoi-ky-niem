@@ -42,9 +42,9 @@ export function taoVeGL(cv2d) {
     cv.style.cssText = "position:fixed;inset:0;width:100%;height:100%;display:block;pointer-events:none;";
     cv2d.after(cv);
   } catch { return null; }
-  let gl = cv.getContext("webgl2", { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true });
+  let gl = cv.getContext("webgl2", { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: false });
   const laGL2 = !!gl;
-  if (!gl) gl = cv.getContext("webgl", { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true });
+  if (!gl) gl = cv.getContext("webgl", { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: false });
   if (!gl) { cv.remove(); return null; }
   const MAX_TEX = Math.max(4, Math.min(laGL2 ? 16 : 8, gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS) || 8));
 

@@ -37,8 +37,9 @@ export class ZoneLoading {
       this.last = f; this.next = this._pick(); this._preload(this.next); // tải sẵn ảnh lần sau -> lần sau hiện ngay
       this.bg.style.backgroundImage = `url("${BASE}${f}")`;
     }
+    this.nut(null);
     this.name.textContent = text || `Đang vào ${name}…`;
-    this.parts = []; this.k = 0; this.luc = performance.now(); this._draw();
+    this.parts = []; this.k = 0; this.luc = performance.now(); this._draw(true);
     this.el.classList.remove("out"); this.el.classList.add("on"); this.on = true;
     return this;
   }
@@ -51,17 +52,22 @@ export class ZoneLoading {
   // bãi (hình quái / nhân vật / ô ảnh) vào luôn, tải tiếp sau (main.js loadZone — anh 28/10 "thanh loading kiểm tra kĩ")
   dungYen(ms) { return new Promise((r) => { const t = setInterval(() => { if (!this.on || performance.now() - this.luc > ms) { clearInterval(t); r(); } }, 500); }); }
   // đổi dòng chữ đang hiện (tải trước lần đầu: số MB / số tệp — src/game/tai-truoc.js)
-  chu(t) { this.name.textContent = t; }
+  chu(t) { if (this._chu !== t) { this._chu = t; this.name.textContent = t; } }
   // nút dưới thanh tải (label null = ẩn): tải trước lần đầu — "Vào game ngay"
   nut(label, fn) { const b = this.nutEl; b.style.display = label ? "block" : "none"; b.textContent = label || ""; b.onclick = label ? (e) => { e.stopPropagation(); fn(); } : null; }
   track(p, w) { const set = this.part(w); return Promise.resolve(p).finally(() => set(1)); }
   // 100%: thanh đầy ngay, không chạy dần (anh 30/10 "100% nhưng không đầy thanh": xong tải là dựng giao diện ngay, trình duyệt bận -> hiệu ứng
   // chạy dần 0,15 giây đứng lại giữa chừng, chữ đã 100% mà thanh còn thiếu tới lúc màn chờ tắt)
-  _draw() {
+  _draw(force) {
+    const now = performance.now();
+    if (!force && this._ve && now - this._ve < 100) return;
+    this._ve = now;
     let all = 0, done = 0; for (const o of this.parts) { all += o.w; done += o.w * o.k; }
-    const k = (this.k = Math.max(this.k || 0, all ? done / all : 0)); // không tụt lùi khi phần ước lượng đổi sang số byte thật
+    const k = (this.k = Math.max(this.k || 0, all ? done / all : 0));
+    const w = (k * 100).toFixed(1) + "%", pc = Math.floor(k * 100) + "%";
     this.bar.style.transition = k >= 1 ? "none" : "";
-    this.bar.style.width = (k * 100).toFixed(1) + "%"; this.pct.textContent = Math.floor(k * 100) + "%";
+    if (this.bar.style.width !== w) this.bar.style.width = w;
+    if (this.pct.textContent !== pc) this.pct.textContent = pc;
   }
   end() {
     if (!this.on || this.giu) return;

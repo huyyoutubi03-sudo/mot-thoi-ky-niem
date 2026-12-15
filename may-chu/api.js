@@ -620,7 +620,7 @@ async function xuLyApi(req, res, p) {
     // (đã ghi cờ); cửa hàng, rương chứa đồ, Trợ Thủ ở thành, Tự làm kẹt: chỉ ghi
     NG.chan(tk, p, m, body);
     // Chi Bien Kinh (Huy 15/12/2026): hoat dong o map khac dong cua, khong tru phi/tru do truoc khi chan.
-    if (process.env.VL_BIEN_KINH_8_VANH === "1" && ["/api/khu-bang","/api/phong-hoa","/api/loi-dai","/api/ti-thi","/api/dua-ngua","/api/tong-kim","/api/pld","/api/tay-tuy","/api/viem-de","/api/vuot-ai"].includes(p))
+    if (process.env.VL_BIEN_KINH_8_VANH === "1" && ["/api/khu-bang","/api/phong-hoa","/api/loi-dai","/api/ti-thi","/api/dua-ngua","/api/tong-kim","/api/pld","/api/tay-tuy","/api/viem-de","/api/vuot-ai","/api/tu-lam","/api/minh-chu","/api/ruong-tb","/api/phan-than","/api/tong-kim-qt","/api/pld-qt","/api/vuot-ai-qt","/api/loi-dai-qt","/api/dua-ngua-qt","/api/phong-hoa-qt"].includes(p))
       return loi(res, 400, "Hoạt động này đã đóng — nay chỉ còn Biện Kinh trên bản đồ thế giới", "chi-bien-kinh");
     if (p === "/api/toi" && m === "GET") return guiJson(res, 200, thongTin(tk));
     if (p === "/api/nhip" && m === "POST") return nhip(res, tk, body, trang);

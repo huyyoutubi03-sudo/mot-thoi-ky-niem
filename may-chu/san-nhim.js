@@ -218,7 +218,7 @@ WS.nhan("nst", (kn, tin) => { danh(kn.ten, tin.u, tin.d, tin.k); });
 // "HH:MM" lùi p phút (qua nửa đêm thì vòng lại)
 const lui = (hm, p) => { const [h, m] = hm.split(":").map(Number), t = (((h * 60 + m - p) % 1440) + 1440) % 1440; return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`; };
 // lịch (giờ Việt Nam): báo trước, mở đợt, hết giờ; gửi trạng thái tối đa 4 lần / giây
-setInterval(() => {
+setInterval(() => { if (process.env.VL_BIEN_KINH_8_VANH === "1") return;
   const t = Date.now();
   if (D && t >= D.het) ketThuc(false);
   if (xong && t - xong.luc > XONG_GIU) { xong = null; doi = true; }

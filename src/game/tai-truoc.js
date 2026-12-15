@@ -58,10 +58,11 @@ export async function taiTruoc(L, P, hero) {
 
   const tong = can.reduce((a, f) => a + f[1], 0);
   let xong = 0, byte = 0, hong = 0, i = 0;
-  const ten = cu ? "Cập nhật tài nguyên" : "Tải tài nguyên lần đầu (chỉ 1 lần, lần sau vào ngay)"; // cu: đã tải đủ 1 lần, nay có file đổi
+  const ten = cu ? "Cập nhật tài nguyên" : "Tải tài nguyên lần đầu"; // cu: đã tải đủ 1 lần, nay có file đổi
   L.start(null, ten + "…");
   const bao = L.part(tong);
-  const ve = () => { bao(byte, tong); L.chu(`${ten}: ${mb(byte, tong)} / ${mb(tong, tong)} · ${xong} / ${can.length} tệp`); };
+  let veT = 0; const ve = () => { const now = performance.now(); if (now - veT < 100 && xong < can.length) return; veT = now;
+    bao(byte, tong); L.chu(`${ten}: ${mb(byte, tong)} / ${mb(tong, tong)} · ${xong}/${can.length} tệp`); };
   ve();
   const mot = async ([p, s, v]) => {
     try {

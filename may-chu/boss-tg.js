@@ -331,7 +331,7 @@ WS.nhan("vao", (kn) => kn.gui(tinBtg(kn.ten)));
 WS.nhan("bst", (kn, tin) => { danh(kn.ten, tin.u, tin.d); });
 
 // lịch (giờ Việt Nam), hết giờ sống, gửi trạng thái tối đa 4 lần / giây
-setInterval(() => {
+setInterval(() => { if (process.env.VL_BIEN_KINH_8_VANH === "1") return;
   const t = Date.now();
   for (const b of [...BS]) if (t >= b.het) { if (b.sk) thuongSk(b, null, true); else roi(b, false); } // siêu boss hết giờ: ½ quà (anh 18/11)
   for (const b of BS) chonMuc(b);

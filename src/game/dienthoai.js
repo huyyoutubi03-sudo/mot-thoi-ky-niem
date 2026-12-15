@@ -463,11 +463,11 @@ export class DienThoai {
       if (!c || e.pointerId !== c.id) return;
       const B = this.bdl, keo = c.keo; c = null;
       if (!B || keo || e.type !== "pointerup" || !B.k) return;
-      const r = cv.getBoundingClientRect(), H = this.H, s = H.M.minimap.scale;
+      const r = cv.getBoundingClientRect(), H = this.H, s = H.mmScaleUsed || H.M.minimap.scale, [ox, oy] = H.mmOffset || [0, 0];
       const px = B.vx + (e.clientX - r.left) / B.k, py = B.vy + (e.clientY - r.top) / B.k;
       if (px < 0 || py < 0 || px > B.iw || py > B.ih || !H.cb.onMapClick) return;
-      H.cb.onMapClick(px / s, py / s);
-      B.dich = [px / s, py / s]; this.api.P.audio.ui("click"); this._veBdl(true);
+      H.cb.onMapClick(px / s + ox, py / s + oy);
+      B.dich = [px / s + ox, py / s + oy]; this.api.P.audio.ui("click"); this._veBdl(true);
     };
     for (const t of ["pointerup", "pointercancel"]) cv.addEventListener(t, tha);
   }
@@ -476,19 +476,19 @@ export class DienThoai {
     const B = this.bdl, w = this.api.world(), H = this.H; if (!B || !w) return;
     const t = performance.now(); if (!luon && t - B.luc < 80) return; B.luc = t;
     const cv = this.bdlCv, hop = cv.parentElement, W = hop.clientWidth, Hh = hop.clientHeight; if (!W || !Hh) return;
-    const im = H.mmImg, MM = H.M.minimap, s = MM.scale, p = w.player;
+    const im = H.bk8Canvas || H.mmImg, MM = H.M.minimap, s = H.mmScaleUsed || MM.scale, [mox, moy] = H.mmOffset || [0, 0], p = w.player;
     // ảnh mới (vừa mở / đổi bãi / ảnh vừa tải xong) hoặc khung đổi cỡ: tính lại tỉ lệ, nhân vật ở giữa
     if (B.im !== im || B.W !== W || B.H !== Hh) {
       const iw = im ? im.width : W, ih = im ? im.height : Hh, vua = Math.min(W / iw, Hh / ih);
       Object.assign(B, { im, W, H: Hh, iw, ih, k: vua >= 1 ? vua : 1, keo: vua < 1 });
-      B.vx = p.x * s - W / B.k / 2; B.vy = p.y * s - Hh / B.k / 2;
+      B.vx = (p.x - mox) * s - W / B.k / 2; B.vy = (p.y - moy) * s - Hh / B.k / 2;
     }
     const vw = W / B.k, vh = Hh / B.k;
     B.vx = B.iw > vw ? Math.max(0, Math.min(B.iw - vw, B.vx)) : (B.iw - vw) / 2;
     B.vy = B.ih > vh ? Math.max(0, Math.min(B.ih - vh, B.vy)) : (B.ih - vh) / 2;
     const dpr = Math.min(2, devicePixelRatio || 1), cw = Math.round(W * dpr), ch = Math.round(Hh * dpr);
     if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
-    const g = cv.getContext("2d"), k = B.k * dpr, X = (x) => (x * s - B.vx) * k, Y = (y) => (y * s - B.vy) * k;
+    const g = cv.getContext("2d"), k = B.k * dpr, X = (x) => ((x - mox) * s - B.vx) * k, Y = (y) => ((y - moy) * s - B.vy) * k;
     g.fillStyle = "#000"; g.fillRect(0, 0, cw, ch);
     if (im) { g.imageSmoothingEnabled = true; g.drawImage(im, -B.vx * k, -B.vy * k, B.iw * k, B.ih * k); }
     if (p.path && p.path.length) {

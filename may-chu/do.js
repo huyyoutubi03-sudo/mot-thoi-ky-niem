@@ -1149,7 +1149,7 @@ function gietQuai(h, ds, ctx) {
     if (khongRoi) its.length = 0;
     kq.kn += e; kq.len += len; kq.n++;
     if (!va && !sat && !thuyen && !ptGiet && !ctx.ph) kq.nBh++;
-    if (bk8) { const q = BK8.ghiGiet(h, bk8.R, boss); if (q) { if (q.xp) { kq.kn += q.xp; kq.len += lenCap(h); } if (q.tin) (kq.tin = kq.tin || []).push(...q.tin); } } // bang hội đợt 2: quái tính cống hiến (bỏ quái ải, boss sát thủ, thuyền PLĐ, quái phân thân, quân Phong Hỏa — có nguồn riêng)
+    if (bk8 && !ptGiet && !ctx.admin) { const q = BK8.ghiGiet(h, bk8.R, boss); if (q) { if (q.xp) { kq.kn += q.xp; kq.len += lenCap(h); } if (q.tin) (kq.tin = kq.tin || []).push(...q.tin); } } // bang hội đợt 2: quái tính cống hiến (bỏ quái ải, boss sát thủ, thuyền PLĐ, quái phân thân, quân Phong Hỏa — có nguồn riêng)
     // anh 16/11 — Báo Đáp Ân Sư: Sợi chỉ màu rơi từ quái bãi luyện công cấp ≥ chiCap (tỉ lệ + trần ngày — bao-dap-an-su.js roiChi); người đánh phụ bản chung / phân thân / ủy thác không
     if (!va && !sat && !thuyen && !ptGiet && !ctx.ph && !khongRoi) { try { const ch = BD().roiChi(h, Z); if (ch) its.push(ch); } catch (e) { console.error("Báo Đáp Ân Sư — chỉ màu:", e.message); } }
     // anh 18/11 — nhiệm vụ ngày lễ (nguon-su-kien.js demGiet): quái mình tự hạ ở bãi luyện công — như Sợi chỉ màu
@@ -1279,6 +1279,7 @@ function choPhep(U, t0, t1, toiDa = Infinity) {
 }
 // cày thay khoảng [t0, t1] -> bảng tổng kết (null: không ủy thác — bãi không còn / chưa đủ cấp / hết giờ trong ngày)
 function uyThac(h, t0, t1) {
+  if (BK8.bat()) return null; // chỉ Biện Kinh: ủy thác bãi cũ đóng
   const U = h.uyThac, Z = ZONES.get(U.bai | 0);
   if (!Z || !FARM.has(Z.kind) || !(Z.m && Z.m.length) || (h.lvl || 1) < capVao(Z)) return null;
   // anh 27/10 "ủy thác cần Bạch Câu Hoàn chứ không free": chỉ cày trong số giờ Bạch Câu Hoàn còn (h.bch giây — Bạch Câu Hoàn Đặc Biệt của

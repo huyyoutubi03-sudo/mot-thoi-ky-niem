@@ -4,7 +4,7 @@
 // mỗi bãi loài >= diện tích thành, POI khám phá từng bãi, ngoài biên là vùng vô tận sinh theo chunk.
 // Unity pattern: NavMesh bake, chunk streaming, spatial hash, LOD, pool hạt, sương chân trời, fog minimap.
 import { RINGS, HABITATS, bakeRings, bakeHabitats, ringAt, habitatAt, seededRandom,
-  frontierChunk, frontierAt, frontierWalkable, speciesBand, capCapGanThanh, cellOf,
+  frontierChunk, frontierAt, frontierWalkable, speciesBand, capCapGanThanh, capQuaiTai, cellOf,
   NEW_MONS, NEW_MON_BY_ID, hash2, FRONTIER, CITY_CELLS, MONSTER_RINGS, TOTAL_RINGS, rewardForRing, HABITAT_COUNTS } from "./bien-kinh-8-vanh-core.js";
 export { RINGS, HABITATS, MONSTER_RINGS, TOTAL_RINGS, NEW_MONS, NEW_MON_BY_ID, rewardForRing, HABITAT_COUNTS };
 const pick = (a) => a[(Math.random() * a.length) | 0];
@@ -73,11 +73,6 @@ export class BienKinh8Vanh {
       const k = (cx + dx) + "_" + (cy + dy);
       if (!this.explored.has(k)) { this.explored.add(k); changed = true; }
     }
-    // chunk kề theo hướng nhìn xa: sương mở dần, không mở hết bản đồ
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const k = (cx + dx) + "_" + (cy + dy);
-      if (!this.explored.has(k) && Math.random() < .5) { this.explored.add(k); changed = true; }
-    }
     if (changed) this.saveExplore();
     return changed;
   }
@@ -89,14 +84,19 @@ export class BienKinh8Vanh {
     return a ? { x: a.x, y: a.y, ten: H.ten } : null;
   }
   minimapPoints() {
-    const out = [];
+    const now = performance.now();
+    if (this._mmPts && now - this._mmPtsT < 500) return this._mmPts;
+    const out = [], bossAt = new Set();
     for (let r = 1; r <= MONSTER_RINGS; r++) { const a = this.bossArena(r);
-      if (a) out.push({ x: a.x, y: a.y, c: "#ff7043", r: 3, boss: true, ten: `♛ Thủ lĩnh ${RINGS[r - 1].region} · ${a.ten} (cấp ${RINGS[r - 1].hi})` }); }
+      if (a) { bossAt.add(Math.round(a.x) + ":" + Math.round(a.y));
+        out.push({ x: a.x, y: a.y, c: "#ff7043", r: 3, boss: true, ten: `♛ Vành ${r}`, tenDay: `♛ Thủ lĩnh ${RINGS[r - 1].region} · ${a.ten}` }); } }
     const icons = { arena: "#ff5040", landmark: "#ffd94e", viewpoint: "#7fd4ff", chest: "#ffb000", secret: "#d98aff" };
-    for (const p of this.hab.poi) if (this.discovered.has(this.poiId(p)))
-      out.push({ x: p.x, y: p.y, c: icons[p.type], r: p.type === "arena" ? 3 : 2, ten: p.type === "arena" ? p.ten : null });
+    for (const p of this.hab.poi) if (this.discovered.has(this.poiId(p)) && !bossAt.has(Math.round(p.x) + ":" + Math.round(p.y)))
+      out.push({ x: p.x, y: p.y, c: icons[p.type], r: p.type === "arena" ? 3 : 2, ten: p.type === "arena" ? "Đấu trường" : null });
+    this._mmPts = out; this._mmPtsT = now;
     return out;
   }
+  worldLabels() { return this._worldLabels || []; }
   msg(s) { try { this.P.hud.msg(s); } catch {} }
   // ---------- minimap ----------
   makeMinimap() {
@@ -118,32 +118,24 @@ export class BienKinh8Vanh {
           else if (hab.habitat[i] >= 0) { const a = habRgb[hab.habitat[i]], b = ringRgb[nav.ring[i] - 1] || a; c = a.map((v, k) => Math.round(v * .45 + b[k] * .55)); }
           else c = ringRgb[nav.ring[i] - 1] || [90, 110, 70];
           if (hab.trailMask[i] || nav.trail[i]) c = [222, 206, 160];
-          else if (hab.boundary[i]) c = c.map((v) => Math.round(v * .74));
+          else if (hab.boundaryMask && hab.boundaryMask[i]) c = c.map((v) => Math.round(v * .74));
         } else if (i >= 0) c = nav.obstacle[i] === 3 ? [36, 64, 84] : [52, 66, 48];
         d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255;
       }
     }
     g.putImageData(img, 0, 0);
     const SX = W / nav.w, SY = Hh / nav.h;
-    g.textAlign = "center"; g.textBaseline = "middle";
+    // Nhãn vùng là metadata vector, HUD vẽ ở cỡ màn hình thật (không bake chữ vào ảnh nền)
+    this._worldLabels = [];
     for (let r = 1; r <= TOTAL_RINGS; r++) {
       const cells = this.cells[r]; if (!cells || !cells.length) continue;
       let sx = 0, sy = 0, cnt = 0; const step = Math.max(1, Math.floor(cells.length / 4000));
       for (let k = 0; k < cells.length; k += step) { sx += cells[k] % nav.gw; sy += (cells[k] / nav.gw) | 0; cnt++; }
-      const cx = (sx / cnt) * nav.cw * SX, cy = (sy / cnt) * nav.ch * SY, R = RINGS[r - 1];
-      g.font = "bold 25px sans-serif"; g.lineWidth = 5; g.strokeStyle = "rgba(0,0,0,.8)";
-      g.strokeText(String(r), cx, cy - 16); g.fillStyle = "#ffe680"; g.fillText(String(r), cx, cy - 16);
-      g.font = "bold 16px sans-serif";
-      g.strokeText(R.region, cx, cy + 6); g.fillStyle = "#fff"; g.fillText(R.region, cx, cy + 6);
-      g.font = "12px sans-serif";
-      const sub = r === TOTAL_RINGS ? "sương bí ẩn · chưa có quái" : `cấp ${R.lo}–${R.hi}`;
-      g.strokeText(sub, cx, cy + 23); g.fillStyle = "#d8e6c8"; g.fillText(sub, cx, cy + 23);
+      const R = RINGS[r - 1];
+      this._worldLabels.push({ ring: r, u: (sx / cnt) * nav.cw / nav.w, v: (sy / cnt) * nav.ch / nav.h,
+        region: R.region, sub: r === TOTAL_RINGS ? "sương bí ẩn · chưa có quái" : `${(HABITAT_COUNTS[r - 1] || 0)} bãi · cấp theo khoảng cách` });
     }
-    const bx = (15661 - nav.ox) * SX, by = (9985 - nav.oy) * SY;
-    g.fillStyle = "#ffd84e"; g.beginPath(); g.arc(bx, by, 6, 0, 7); g.fill();
-    g.strokeStyle = "#5a3a00"; g.lineWidth = 2; g.stroke();
-    g.font = "bold 14px sans-serif"; g.lineWidth = 4; g.strokeStyle = "rgba(0,0,0,.85)";
-    g.strokeText("Biện Kinh", bx, by - 13); g.fillStyle = "#ffe680"; g.fillText("Biện Kinh", bx, by - 13);
+    this._worldLabels.push({ ring: 0, u: (15661 - nav.ox) / nav.w, v: (9985 - nav.oy) / nav.h, region: "Biện Kinh", sub: "" });
     this.minimapScale = SX;
     return cv;
   }
@@ -160,18 +152,27 @@ export class BienKinh8Vanh {
     this.decorImgOf = imgOf;
     for (const H of this.hab.meta) { const R = RINGS[H.ring - 1]; let placed = 0, tries = 0;
       const arena = (H.poi || []).find((p) => p.type === "arena");
-      while (placed < 36 && tries++ < 2500) { // 255 bãi x 80 vật cảnh = giữ tổng vật cảnh như bản 80 bãi
-        const i = pick(this.habCells[H.global]);
-        if (this.nav.trail[i] || this.hab.trailMask[i]) continue;
+      const pool = H.mainCells && H.mainCells.length ? H.mainCells : this.habCells[H.global];
+      const want = R.kind === "duong" ? 14 : 30; // biển: ít vật cảnh đất liền, nhỏ hơn
+      while (placed < want && tries++ < 2500) {
+        const i = pool[(drand() * pool.length) | 0];
+        if (this.nav.trail[i] || this.hab.trailMask[i] || this.nav.connectorMask?.[i]) continue;
         const [x, y] = this.cellXY(i);
-        if (arena && Math.hypot(x - arena.x, (y - arena.y) * 2) < 300) continue;
+        if ((H.poi || []).some((q) => Math.hypot(x - q.x, (y - q.y) * 2) < 260)) continue;
+        let bad = false;
+        for (let dy = -2; dy <= 2 && !bad; dy++) for (let dx = -4; dx <= 4; dx++) {
+          const j = cellOf(this.nav, x + dx * 24, y + dy * 12);
+          if (j < 0 || !this.nav.walk[j] || this.nav.obstacle[j] === 3) { bad = true; break; } }
+        if (bad) continue;
         const key = Math.floor(x / 256) + "_" + Math.floor(y / 256);
-        const near = this.decorHash.get(key) || [];
+        let near = [];
+        for (let gy = -1; gy <= 1; gy++) for (let gx = -1; gx <= 1; gx++)
+          near.push(...(this.decorHash.get((Math.floor(x / 256) + gx) + "_" + (Math.floor(y / 256) + gy)) || []));
         if (near.some((d) => Math.abs(d.x - x) < 190 && Math.abs(d.y - y) < 110)) continue;
         const [mapId, idx] = R.decor[(H.idx + ((drand() * R.decor.length) | 0)) % R.decor.length];
         const m = imgOf(mapId, idx); if (!m) continue;
-        const d = { x, y, ring: R.ring, habitat: H.global, im: m.im, w: m.w, h: m.h, scale: .72 + drand() * .55 };
-        this.decor.push(d); near.push(d); this.decorHash.set(key, near); placed++;
+        const d = { x, y, ring: R.ring, habitat: H.global, im: m.im, w: m.w, h: m.h, scale: (R.kind === "duong" ? .45 : .72) + drand() * .4 };
+        this.decor.push(d); const cell = this.decorHash.get(key) || []; cell.push(d); this.decorHash.set(key, cell); placed++;
       } }
   }
   frontierDecorFor(cx, cy) {
@@ -180,8 +181,8 @@ export class BienKinh8Vanh {
     if (list) return list;
     list = [];
     if (this.decorImgOf) {
-      const c = frontierChunk(cx, cy), R = RINGS[TOTAL_RINGS - 1]; if (!R.decor.length) { this.frontierDecor.set(key, list); return list; } // vành 11 trống: không vật cảnh quái
-      for (let i = 0; i < 16; i++) {
+      const c = frontierChunk(cx, cy), R = RINGS[0]; // vành 11: vật cảnh sương thưa, không quái
+      for (let i = 0; i < 7; i++) {
         const x = (cx + hash2(cx, cy, 900 + i)) * FRONTIER.w, y = (cy + hash2(cx, cy, 920 + i)) * FRONTIER.h;
         if (!frontierWalkable(x, y) || Math.hypot(x - c.poi.x, (y - c.poi.y) * 2) < 240) continue;
         const [mapId, idx] = R.decor[Math.floor(hash2(cx, cy, 940 + i) * R.decor.length) % R.decor.length];
@@ -195,7 +196,8 @@ export class BienKinh8Vanh {
   }
   // ---------- sinh quái ----------
   spotInHabitat(h, near, minD = 500, maxD = 2600) {
-    for (let k = 0; k < 140; k++) { const i = pick(this.habCells[h]), [x, y] = this.cellXY(i);
+    const pool = this.hab.meta[h].mainCells?.length ? this.hab.meta[h].mainCells : this.habCells[h];
+    for (let k = 0; k < 140; k++) { const i = pool[(Math.random() * pool.length) | 0], [x, y] = this.cellXY(i);
       const d = Math.hypot(x - near[0], (y - near[1]) * 2);
       if (d >= minD && d <= maxD && !this.world.mobs.some((m) => m.alive && Math.hypot(m.x - x, (m.y - y) * 2) < 90)) return [x, y]; }
     return null;
@@ -234,21 +236,14 @@ export class BienKinh8Vanh {
     if (!at) at = this.spotInHabitat(H.global, [p.x, p.y], boss ? 0 : 500, boss ? 1e9 : 2600);
     if (!at && !boss) for (const alt of inRing) { at = this.spotInHabitat(alt.global, [p.x, p.y]); if (at) { H = alt; break; } }
     if (!at) return null;
-    // cấp theo dải riêng của loài trong vành; ngoài biên đất vật lý leo theo độ sâu tới 999
-    if (!this.inFinite(at[0], at[1])) return null; // ngoài biên = vành 11, không quái
-    const capGan = capCapGanThanh(this.nav, at[0], at[1]);
-    let idx = HABITATS[H.ring - 1].findIndex((x) => x.mon === H.mon && x.ten === H.ten);
-    let band = speciesBand(H.ring, Math.max(0, idx));
-    if (!boss && capGan < band.lo) {
-      // Gan thanh tran cap thap hon dai vung dia ly: thay loai vung hop cap de ten/sprite/dai cap khop.
-      const rCap = Math.max(1, Math.min(MONSTER_RINGS, Math.ceil(capGan / 100)));
-      const list = this.hab.meta.filter((h) => h.ring === rCap);
-      const pickH = list.find((h) => { const b = speciesBand(h.ring, h.idx); return capGan >= b.lo - 4 && capGan <= b.hi + 4; }) || list[0];
-      if (pickH) { H = pickH; idx = H.idx; band = speciesBand(H.ring, idx); }
-    }
-    const lvl = boss ? RINGS[r - 1].hi : Math.max(1, Math.min(band.hi, Math.min(capGan, band.lo + ((Math.random() * (band.hi - band.lo + 1)) | 0))));
-    const m = w.spawnMob(boss, 0, { id: H.mon, lvl, at, src: RINGS[r - 1].sources[0], bk8: true });
-    if (m) { m.bk8 = r; m.bk8Habitat = H.global; m.bk8DiaHinh = H.diaHinh; m.home = at;
+    // Loài theo địa lý bãi (biển không tràn đất liền), cấp theo khoảng cách geodesic:
+    // sát cổng thấp, xa leo dần; thủ lĩnh = trần tại đấu trường +25.
+    if (!this.inFinite(at[0], at[1])) return null;
+    const lvl = capQuaiTai(this.nav, at[0], at[1], H.idx, HABITATS[H.ring - 1].length, boss)
+      + (boss ? 0 : ((Math.random() * 7) | 0) - 3);
+    const lvlClamp = Math.max(1, Math.min(999, lvl));
+    const m = w.spawnMob(boss, 0, { id: H.mon, lvl: lvlClamp, at, src: RINGS[r - 1].sources[0], bk8: true });
+    if (m) { m.bk8 = r; m.bk8Ring = r; m.bk8Habitat = H.global; m.bk8DiaHinh = H.diaHinh; m.home = at;
       const nm = NEW_MON_BY_ID[H.mon];
       if (nm) { // hình biến thể + chiêu/hành vi riêng của loài mới
         m.name = nm.ten; m.bk8Tint = nm.tint; m.bk8Scale = nm.scale * (boss ? 1.25 : 1);
@@ -267,7 +262,8 @@ export class BienKinh8Vanh {
     const w = this.world, p = w.player;
     for (const m of w.mobs) {
       if (!m.bk8 || !m.alive) continue;
-      if (this.ring(m.x, m.y) === TOTAL_RINGS || !this.inFinite(m.x, m.y)) {
+      const rr = this.ring(m.x, m.y);
+      if (rr === TOTAL_RINGS || !this.inFinite(m.x, m.y) || (m.bk8Ring && rr !== m.bk8Ring && !m.aggro)) {
         if (m.boss && m.home) { m.x = m.home[0]; m.y = m.home[1]; m.path = null; m.aggro = false; m.target = null; }
         else { m.alive = false; m.hp = 0; }
       }
@@ -340,10 +336,16 @@ export class BienKinh8Vanh {
     if ((this.spawnT -= dt) <= 0) { this.spawnT = .7;
       w.mobs = w.mobs.filter((m) => !m.bk8 || m.boss || !m.alive || m.aggro || m === p.target || Math.hypot(m.x - p.x, (m.y - p.y) * 2) <= 3400);
       this.fill();
-      for (let r = 1; r <= MONSTER_RINGS; r++) if (!w.mobs.some((m) => m.alive && m.boss && m.bk8 === r) && (this.bossT[r] -= .7) <= 0) { this.bossT[r] = rewardForRing(r).bossRespawn; this.spawnBoss(r, true); } }
+      for (let r = 1; r <= MONSTER_RINGS; r++) {
+        const aliveBoss = w.mobs.some((m) => m.alive && m.boss && m.bk8 === r);
+        if (aliveBoss) { this.bossT[r] = rewardForRing(r).bossRespawn; this._bossSeen = this._bossSeen || {}; this._bossSeen[r] = true; }
+        else if (!this._bossSeen?.[r]) { this.spawnBoss(r, true); }
+        else if ((this.bossT[r] -= .7) <= 0) { this.bossT[r] = rewardForRing(r).bossRespawn; this.spawnBoss(r, true); } } }
     const r = this.ring(p.x, p.y);
-    if (r >= 1 && this.particles.length < 90 && Math.random() < .5)
-      this.particles.push({ x: p.x + (Math.random() - .5) * 1600, y: p.y + (Math.random() - .5) * 800, t: 0, life: 2 + Math.random() * 3, ring: r, s: 1 + Math.random() * 2.5 });
+    this._pAcc = (this._pAcc || 0) + dt * 14;
+    while (this._pAcc >= 1) { this._pAcc--;
+      if (r >= 1 && r <= TOTAL_RINGS && this.particles.length < 70)
+        this.particles.push({ x: p.x + (Math.random() - .5) * 1600, y: p.y + (Math.random() - .5) * 800, t: 0, life: 2 + Math.random() * 3, ring: r, kind: RINGS[r - 1].particle, s: 1 + Math.random() * 2.5 }); }
     for (const q of this.particles) { q.t += dt; q.x += Math.sin(this.t + q.y) * 12 * dt; q.y -= 8 * dt; }
     this.particles = this.particles.filter((q) => q.t < q.life);
   }
@@ -364,7 +366,7 @@ export class BienKinh8Vanh {
       const discoverD = q.type === "secret" ? 220 : q.type === "chest" ? 420 : q.type === "viewpoint" ? 500 : 650;
       if (d < discoverD && !this.discovered.has(id)) {
         this.discovered.add(id); this.saveExplore();
-        if (now - this.lastPoiMsg >= 2) { this.lastPoiMsg = now;
+        if (now - this.lastPoiMsg >= 6) { this.lastPoiMsg = now;
           this.msg(q.type === "secret" ? `Phát hiện bí mật: ${q.ten}!` : q.type === "chest" ? `Thấy ${q.ten} — lại sát để mở.` : q.type === "arena" ? `Đấu trường ${q.ten} — thủ lĩnh trấn giữ, dấu ♛ trên bản đồ.` : `Khám phá: ${q.ten}`); }
         if (q.type === "viewpoint") this.reveal(q.x, q.y, true);
       }
@@ -372,8 +374,8 @@ export class BienKinh8Vanh {
         this.opened.add(id); this.saveExplore();
         this.msg(`Đã mở ${q.ten} — dấu ấn khám phá đã ghi trên bản đồ nhỏ.`);
       }
-      if (d < 240 && (this.poiMsgAt.get(id) || -99) < now - 45) {
-        this.poiMsgAt.set(id, now);
+      if (d < 240 && now - this.lastPoiMsg >= 6 && (this.poiMsgAt.get(id) || -99) < now - 45) {
+        this.poiMsgAt.set(id, now); this.lastPoiMsg = now;
         if (q.type === "arena") this.msg(`${q.ten} — thủ lĩnh bãi này trấn giữ tại đây.`);
         else if (q.type === "viewpoint") this.msg(`${q.ten} — sương quanh vùng này đã tan trên bản đồ nhỏ.`);
         else if (q.type === "landmark") this.msg(`${q.ten} — điểm nhấn của ${q.diaHinh || q.ten}.`);
@@ -420,10 +422,10 @@ export class BienKinh8Vanh {
         ctx.beginPath(); ctx.arc(q.x + Math.cos(a) * 28, q.y - 20 + Math.sin(a) * 11, 3.5, 0, Math.PI * 2); ctx.fill(); }
       ctx.fillStyle = "rgba(70,44,96,.9)"; ctx.beginPath(); ctx.ellipse(q.x, q.y, 24, 12, 0, 0, Math.PI * 2); ctx.fill();
     }
-    if (d < 900 && discovered) {
+    if ((d < 900 && discovered) || (q.type === "arena" && d < 1400)) {
       ctx.font = "bold 14px sans-serif"; ctx.textAlign = "center";
       ctx.lineWidth = 4; ctx.strokeStyle = "rgba(10,10,10,.85)";
-      const ty = q.y - (q.type === "landmark" ? 132 : q.type === "arena" ? 88 : 104);
+      const ty = q.y - (q.type === "landmark" ? 132 : q.type === "arena" ? 150 : 104);
       ctx.strokeText(q.ten, q.x, ty); ctx.fillStyle = "#ffe9a8"; ctx.fillText(q.ten, q.x, ty);
     }
     ctx.restore();
@@ -433,36 +435,48 @@ export class BienKinh8Vanh {
     const key = cx + ":" + cy;
     let cv = this.groundCache.get(key);
     if (cv) { this.groundCache.delete(key); this.groundCache.set(key, cv); return cv; }
+    // tối đa 1 chunk mới/khung hình: khung sau mới dựng tiếp, tránh khựng
+    const frame = this._frameNo || 0;
+    if (this._bakeFrame === frame) return null;
+    this._bakeFrame = frame;
     cv = document.createElement("canvas"); cv.width = 256; cv.height = 256;
     const g = cv.getContext("2d"), img = g.createImageData(256, 256), d = img.data;
     const { nav, hab } = this, x0 = cx * 768, y0 = cy * 384;
+    const smooth = (x, y, seed) => { // value-noise bilinear + smoothstep, không caro khối cứng
+      const gx = x / 384, gy = y / 192, ix = Math.floor(gx), iy = Math.floor(gy);
+      let fx = gx - ix, fy = gy - iy; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+      const a = hash2(ix, iy, seed), b = hash2(ix + 1, iy, seed), c2 = hash2(ix, iy + 1, seed), e = hash2(ix + 1, iy + 1, seed);
+      return a + (b - a) * fx + (c2 - a) * fy + (a - b - c2 + e) * fx * fy;
+    };
     let fcKey = "", fc = null;
     for (let py = 0; py < 256; py++) {
       const wy = y0 + py * 1.5;
       for (let px = 0; px < 256; px++) {
         const wx = x0 + px * 3, o = (py * 256 + px) * 4;
         const i = cellOf(nav, wx, wy);
-        let c, alpha;
-        if (i >= 0 && nav.walk[i]) {
+        let c, alpha = 255;
+        const v = smooth(wx, wy, 71) * .65 + smooth(wx * 2.7, wy * 2.7, 97) * .35;
+        if (i >= 0 && nav.safe[i]) { c = [0, 0, 0]; alpha = 0; } // trong thành giữ art gốc
+        else if (i >= 0 && nav.walk[i]) {
           const hi = hab.habitat[i];
           if (hi >= 0) {
-            const H = this.habRgb[hi];
-            const v = hash2(Math.floor(wx / 192), Math.floor(wy / 96), 71); // vung mau lon, mem
-            const t = 0.08 + v * 0.22;
+            const H = this.habRgb[hi], t = .05 + v * .16;
             c = [H.mau[0] + (H.phu[0] - H.mau[0]) * t, H.mau[1] + (H.phu[1] - H.mau[1]) * t, H.mau[2] + (H.phu[2] - H.mau[2]) * t];
-            alpha = nav.ring[i] === 0 ? 0 : (nav.newLand[i] ? 242 : 64); // dat goc chi phu mau nhe len anh map that
-            if (hab.trailMask[i]) { c = [196, 178, 132]; alpha = nav.newLand[i] ? 235 : 110; }
-            else if (hab.boundary[i]) alpha = Math.max(alpha, 105);
-          } else { c = [96, 118, 74]; alpha = nav.newLand[i] ? 242 : 0; }
-        } else if (i >= 0) { c = [70, 92, 58]; alpha = nav.newLand[i] ? 235 : 0; }
-        else {
+            if (hab.trailMask[i] || nav.connectorMask?.[i]) c = [198, 180, 134];
+            else if (hab.boundaryMask?.[i]) c = c.map((z) => z * .86);
+          } else if (nav.ring[i] === TOTAL_RINGS) c = [168, 196, 188].map((z) => z * (.92 + v * .14)); // Bồng Lai sương ngọc
+          else c = [96, 118, 74].map((z) => z * (.92 + v * .14));
+        } else if (i >= 0) {
+          const ob = nav.obstacle[i];
+          c = ob === 3 ? [44, 92, 116] : ob === 2 ? [104, 96, 84] : [58, 84, 52]; // nước/đá/rừng riêng
+          c = c.map((z) => z * (.9 + v * .18));
+        } else {
           const fk = Math.floor(wx / 768) + ":" + Math.floor(wy / 384);
           if (fk !== fcKey) { fcKey = fk; fc = frontierChunk(Math.floor(wx / 768), Math.floor(wy / 384)); }
-          const base = rgb(fc.mau), phu = rgb(fc.mauPhu);
-          const v = hash2(Math.floor(wx / 192), Math.floor(wy / 96), 71), t = 0.1 + v * 0.2;
+          const base = rgb(fc.mau), phu = rgb(fc.mauPhu), t = .06 + v * .15;
           c = [base[0] + (phu[0] - base[0]) * t, base[1] + (phu[1] - base[1]) * t, base[2] + (phu[2] - base[2]) * t];
-          alpha = 238;
-          if (frontierWalkable(wx, wy) && Math.abs(wx - ((Math.floor(wx / 768) + .5) * 768 + Math.sin(Math.floor(wy / 384) * 1.7) * 130)) < 58) { c = [196, 178, 132]; alpha = 230; }
+          if (!frontierWalkable(wx, wy)) c = c.map((z) => z * .62); // vật cản frontier hiện rõ, không vô hình
+          else if (Math.abs(((wx % 768) + 768) % 768 - 384) < 46 || Math.abs(((wy % 384) + 384) % 384 - 192) < 24) c = [198, 180, 134];
         }
         d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = alpha;
       }
@@ -475,8 +489,11 @@ export class BienKinh8Vanh {
   drawGround(ctx, cam, vw, vh) {
     const cx0 = Math.floor(cam.x / CHUNK_W), cx1 = Math.floor((cam.x + vw) / CHUNK_W);
     const cy0 = Math.floor(cam.y / CHUNK_H), cy1 = Math.floor((cam.y + vh) / CHUNK_H);
-    for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++)
-      ctx.drawImage(this.groundChunk(cx, cy), cx * CHUNK_W, cy * CHUNK_H, CHUNK_W, CHUNK_H);
+    this._frameNo = (this._frameNo || 0) + 1;
+    for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
+      const cv = this.groundChunk(cx, cy);
+      if (cv) ctx.drawImage(cv, cx * CHUNK_W, cy * CHUNK_H, CHUNK_W, CHUNK_H);
+      else { ctx.fillStyle = "#5c6e4a"; ctx.fillRect(cx * CHUNK_W, cy * CHUNK_H, CHUNK_W, CHUNK_H); } }
     // vật cảnh trong khung hình (spatial hash)
     const seen = new Set();
     for (let gy = Math.floor((cam.y - 300) / 256); gy <= Math.floor((cam.y + vh + 300) / 256); gy++)
