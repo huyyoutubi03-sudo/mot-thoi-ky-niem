@@ -33,8 +33,11 @@ function kiemGiet(h, id, lvl, boss, ta, x, y, zones) {
   const H = hab.meta[hi]; if (!H || H.ring !== r || H.mon !== id) return null; // loài đúng bãi địa lý, không thay loài
   const R = RINGS[r - 1];
   if (boss && id !== R.boss) return null;
-  const expected = CORE.capQuaiTai(nav, x, y, H.idx, CORE.HABITATS[r - 1].length, !!boss);
-  if (Math.abs(lvl - expected) > 8) return null; // cấp theo khoảng cách, jitter client ±3
+  if (boss && lvl !== R.hi) return null; // thủ lĩnh đúng trần vùng, không hơn không kém
+  if (!boss && lvl > R.hi - CORE.BOSS_GAP) return null; // quái thường luôn thấp hơn boss ít nhất BOSS_GAP cấp
+  const expected = CORE.capQuaiTai(nav, x, y, H.idx, CORE.HABITATS[r - 1].length, !!boss, H);
+  if (Math.abs(lvl - expected) > 6) return null; // cấp trong dải hẹp của bãi, jitter client ±2
+  if (!boss && H.levelLo != null && (lvl < H.levelLo - 3 || lvl > H.levelHi + 3)) return null;
   if (lvl > (h.lvl || 1) + 40) return null; // cổng cấp người chơi: cấp 1 không giết quái cấp cao
   if (boss && Date.now() - (bossLast[r] || 0) < CORE.rewardForRing(r).bossRespawn * 1000) return null;
   const src = R.sources.map((z) => zones.get(z)).find(Boolean) || null;
@@ -76,4 +79,5 @@ function ghiGiet(h, R, boss) {
 function trangThai(h) { const q = h ? chuan(h) : null;
   if (!q || q.ring > MONSTER_RINGS) return q && q.ring > MONSTER_RINGS ? "Đã chinh phục đủ 10 vành quái; vành 11 Bồng Lai Tiên Đảo còn sương bí ẩn." : `Nhiệm vụ 10 vành quái: bắt đầu ở ${RINGS[0].name}, giết 5 quái + thủ lĩnh; cấp quái tăng theo khoảng cách từ Biện Kinh.`;
   const R = RINGS[q.ring - 1]; return `Nhiệm vụ ${R.name}: quái ${q.kills | 0}/5${q.boss ? ", đã hạ thủ lĩnh" : ", chưa hạ thủ lĩnh"}; cấp quái theo khoảng cách.`; }
-module.exports = { bat, RINGS, MONSTER_RINGS, CORE, EXP_TABLE, bake, ringAt, kiemGiet, ghiGiet, trangThai, chuan, vanhTheoCap };
+module.exports = { bat, RINGS, MONSTER_RINGS, CORE, EXP_TABLE, bake, ringAt, kiemGiet, ghiGiet, trangThai, chuan, vanhTheoCap,
+  BOSS_GAP: CORE.BOSS_GAP, CITY_TELEPORT: CORE.CITY_TELEPORT, clampHp: CORE.clampHp };

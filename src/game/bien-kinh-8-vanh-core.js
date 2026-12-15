@@ -134,6 +134,17 @@ export const HABITATS = [
 // kích thước (scale) + hiệu ứng hệ chiêu (heSt); chỉ số/hành vi/đồ rơi riêng.
 // hanhVi: toc = tốc chạy, mau = máu, st = sát thương, ne = né, tam = tầm đánh thêm.
 export const LEVEL_MAX = 999;
+export const BOSS_GAP = 5; // quái thường luôn thấp hơn thủ lĩnh vùng ít nhất 5 cấp; boss = đúng trần vùng
+// Điểm về thành Biện Kinh cho menu Sứ giả: khóa cố định "ve-thanh-bien-kinh", ring 0, đáp giữa thành an toàn.
+export const CITY_TELEPORT = { id: "ve-thanh-bien-kinh", key: "ve-thanh-bien-kinh", ring: 0,
+  region: "Biện Kinh", ten: "Về thành Biện Kinh", x: 15661, y: 9985, bossX: null, bossY: null, city: true };
+// Kẹp máu mọi đường spawn/hồi: hp không bao giờ vượt hpMax (thanh máu không tràn >100%).
+export function clampHp(m) {
+  if (!m) return m;
+  m.hpMax = Math.max(1, Math.round(m.hpMax || 1));
+  m.hp = Math.max(0, Math.min(m.hpMax, Math.round(m.hp ?? m.hpMax)));
+  return m;
+}
 export const NEW_MONS = [
   { id:9001, ten:"Thỏ Trắng Đồng Cỏ", goc:34, tint:"brightness(1.5) saturate(0.25)", scale:0.85, series:1, chieu:"Nhảy Đá Sau", heSt:"phys", hanhVi:{toc:1.35,mau:0.8,st:0.85,ne:1.3,tam:0}, roi:"thảo dược, da thỏ" },
   { id:9002, ten:"Bướm Hoa Phấn", goc:24, tint:"sepia(1) saturate(3) hue-rotate(290deg) brightness(1.15)", scale:0.7, series:1, chieu:"Phấn Mê", heSt:"poison", hanhVi:{toc:1.2,mau:0.7,st:0.9,ne:1.5,tam:60}, roi:"phấn hoa, cánh bướm" },
@@ -143,7 +154,7 @@ export const NEW_MONS = [
   { id:9006, ten:"Dê Núi Xám", goc:42, tint:"saturate(0.35) brightness(1.05)", scale:1.1, series:4, chieu:"Húc Vách Đá", heSt:"phys", hanhVi:{toc:1.15,mau:1.2,st:1.2,ne:0.95,tam:0}, roi:"sừng dê núi" },
   { id:9007, ten:"Quạ Đá Đen", goc:26, tint:"brightness(0.55) saturate(0.6)", scale:0.9, series:0, chieu:"Mổ Mắt Đá", heSt:"phys", hanhVi:{toc:1.25,mau:0.85,st:1.1,ne:1.4,tam:80}, roi:"lông quạ đen" },
   { id:9008, ten:"Gấu Đồi Nâu", goc:15, tint:"sepia(1) saturate(2.2) hue-rotate(-15deg) brightness(0.85)", scale:1.35, series:4, chieu:"Vả Đồi Đất", heSt:"phys", hanhVi:{toc:0.85,mau:1.7,st:1.35,ne:0.85,tam:0}, roi:"mật gấu, da gấu" },
-  { id:9009, ten:"Rắn Đá Vằn", goc:591, tint:"sepia(1) saturate(2.5) hue-rotate(55deg)", scale:1.0, series:1, chieu:"Cắn Độc Vằn", heSt:"poison", hanhVi:{toc:1.1,mau:1.0,st:1.25,ne:1.15,tam:20}, roi:"nanh rắn, mật rắn" },
+  { id:9009, ten:"Rắn Đá Vằn", goc:21, tint:"sepia(1) saturate(2.5) hue-rotate(55deg)", scale:1.0, series:1, chieu:"Cắn Độc Vằn", heSt:"poison", hanhVi:{toc:1.1,mau:1.0,st:1.25,ne:1.15,tam:20}, roi:"nanh rắn, mật rắn" },
   { id:9010, ten:"Dơi Hang Tím", goc:27, tint:"sepia(1) saturate(3) hue-rotate(230deg) brightness(0.8)", scale:0.8, series:2, chieu:"Hút Máu Đêm", heSt:"poison", hanhVi:{toc:1.4,mau:0.8,st:1.1,ne:1.45,tam:40}, roi:"cánh dơi tím" },
   { id:9011, ten:"Ếch Độc Đầm Sen", goc:41, tint:"sepia(1) saturate(3.5) hue-rotate(65deg)", scale:0.95, series:1, chieu:"Phun Độc Sen", heSt:"poison", hanhVi:{toc:1.05,mau:1.1,st:1.2,ne:1.1,tam:120}, roi:"da ếch độc, hạt sen" },
   { id:9012, ten:"Bọ Cạp Cát Vàng", goc:558, tint:"sepia(1) saturate(3) hue-rotate(15deg) brightness(1.1)", scale:1.05, series:4, chieu:"Chích Độc Cát", heSt:"poison", hanhVi:{toc:0.95,mau:1.25,st:1.3,ne:1.0,tam:10}, roi:"đuôi bọ cạp vàng" },
@@ -181,18 +192,26 @@ function shiftHex(hex, dh, dl) {
   const rgb = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
   return "#" + rgb.map((v) => Math.round((v + m) * 255).toString(16).padStart(2, "0")).join("");
 }
-function gocTheoTen(ten) {
+// Bảng loài -> sprite gốc (goc) theo họ thật; thứ tự = họ cụ thể trước họ chung.
+// Đợt4 sửa sai họ: cá heo từng ra heo(11), cá voi ra voi(14), cá ngựa ra hươu(42),
+// cá chuồn/cá bướm ra chim(24), sứa sư tử ra báo(3), "trắng" dính substring "rắn" ra rắn(21),
+// mực/sứa/bạch tuộc/sao biển/hải quỳ ra nhện(45), ngọc trai/linh cẩu/rồng/quỷ ra linh miêu(34).
+// Sprite gốc: 3 báo, 5 sói, 9 hồ ly, 11 heo, 12 nhím, 14 voi, 15 gấu, 17 trâu, 18 cá sấu (thú nước),
+// 19 thằn lằn, 21 rắn, 24 chim điêu, 27 dơi, 33 hoán hùng (vỏ/chậm), 34 linh miêu (thú nhỏ),
+// 36 khỉ, 40 tuyết quái, 41 cóc, 42 hươu, 45 nhện, 46 rết, 558 bọ cạp (chân khớp).
+export function gocTheoTen(ten) {
   const t = ten.toLowerCase();
-  const bang = [ // thứ tự quan trọng: họ cụ thể trước họ chung (cò/cua/chuồn từng ra rắn/nhện)
-    [/chuồn|bướm/, 24], [/chim|cú|quạ|hải âu|puffin|petrel|cánh cụt|vịt|cò|diệc|sẻ|yến|vẹt|condor|đại bàng|đà điểu|ngỗng|hạc/, 24],
-    [/cua|tôm|ghẹ|bọ cạp/, 558], [/kiến|mối|ong|ve sầu|dế|bọ ngựa|bọ /, 558], [/nhện/, 45], [/rết/, 46],
-    [/ếch|cóc/, 41], [/rắn|lươn|giun/, 21], [/dơi/, 27], [/khỉ|vượn/, 36], [/gấu/, 15],
-    [/(^| )hổ |báo|sư tử|puma|jaguar|linh miêu|mèo/, 3], [/sói|chó/, 5], [/cáo/, 9],
-    [/lợn|heo/, 11], [/trâu|bò|bison/, 17], [/(^| )voi |tê giác|hà mã/, 14],
+  const bang = [
+    [/^cá |^cá$|hải cẩu|hải sư|hải mã|kỳ lân biển|rái cá|mực|sứa|bạch tuộc/, 18], // thú nước trước mọi họ trên cạn
+    [/sao biển|hải quỳ|ngọc trai|(^| )ốc( |$)|(^| )sò( |$)|rùa|tatu|lười|tapir|thú ăn kiến/, 33],
+    [/chuồn chuồn|bướm/, 24], [/chim|cú|quạ|hải âu|puffin|petrel|cánh cụt|vịt|cò|diệc|sẻ|yến|vẹt|condor|đại bàng|đà điểu|ngỗng|hạc/, 24],
+    [/cua|tôm|ghẹ|bọ cạp/, 558], [/kiến|mối|ong|ve sầu|dế|bọ ngựa|^bọ /, 558], [/nhện/, 45], [/rết/, 46],
+    [/ếch|cóc/, 41], [/(^| )rắn( |$)|lươn|giun/, 21], [/dơi/, 27], [/khỉ|vượn/, 36], [/gấu/, 15],
+    [/(^| )hổ( |$)|báo|sư tử|puma|jaguar|linh miêu|mèo/, 3], [/sói|chó|linh cẩu/, 5], [/cáo/, 9],
     [/hươu|nai|linh dương|ngựa|llama|alpaca|lạc đà|tuần lộc|dê/, 42],
-    [/thỏ|sóc|chuột|chồn|cầy|lửng|lemming/, 34], [/rùa|ốc|sò|tatu|lười|tapir|thú ăn kiến/, 33],
-    [/mực|sứa|sao biển|bạch tuộc|hải quỳ/, 45],
-    [/hải cẩu|hải mã|hải sư|cá voi|cá heo|cá mập|cá ngựa|cá |cá$|kỳ lân biển|rái cá/, 18], [/nhím/, 12],
+    [/lợn|heo/, 11], [/trâu|bò|bison/, 17], [/(^| )voi( |$)|tê giác|hà mã/, 14],
+    [/thỏ|sóc|chuột|chồn|cầy|lửng|lemming|hải ly/, 34], [/nhím/, 12],
+    [/rồng/, 19], [/quỷ/, 40],
   ];
   for (const [re, g] of bang) if (re.test(t)) return g;
   return 34;
@@ -245,8 +264,10 @@ const MORE2_NEW_RINGS = [[["Cá Mập Đầu Búa", "Vịnh cá mập đầu bú
       const b = base[j % base.length];
       const nm0 = NEW_MONS.find((m) => m.id === b.mon);
       const id = nextId++;
+      // thú biển sâu (bạch tuộc/sứa) không mang họa tiết hang/sương cạn: nền nước khớp loài
+      const hoaVan2 = /bạch tuộc|sứa/i.test(ten) ? "nuoc" : hoaVan;
       HABITATS[ri].push({ mon: id, ten, diaHinh, mau: shiftHex(R.color, ((j % 5) - 2) * 5, ((j % 3) - 1) * .03),
-        mauPhu: shiftHex(b.mauPhu, ((j % 4) - 1.5) * 6, .02), hoaVan });
+        mauPhu: shiftHex(b.mauPhu, ((j % 4) - 1.5) * 6, .02), hoaVan: hoaVan2 });
       R.mons.push(id);
       NEW_MONS.push({ id, ten, goc: gocTheoTen(ten),
         tint: TINTS[heSt] + ` hue-rotate(${(j * 17 + ri * 29) % 70 - 35}deg)`,
@@ -361,13 +382,19 @@ export function frontierChunk(cx, cy) {
   return c;
 }
 export function frontierAt(x, y) { return frontierChunk(Math.floor(x / FRONTIER.w), Math.floor(y / FRONTIER.h)); }
+// Khoảng cách tới đường mòn vô tận: lưới đường uốn sin LIÊN TỤC qua biên chunk
+// (đợt4: công thức cũ lấy tâm chunk chứa điểm nên đường nhảy 768 ở ranh chunk = tường vô hình seam).
+export function trailDistFrontier(x, y) {
+  const sinT = Math.sin(y / FRONTIER.h * 1.7) * 90;
+  const dx = Math.abs(x - (Math.round((x - sinT) / FRONTIER.w) * FRONTIER.w + sinT));
+  const cosT = Math.cos(x / FRONTIER.w * 1.3) * 42;
+  const dy = Math.abs((y - (Math.round((y - cosT) / FRONTIER.h) * FRONTIER.h + cosT)) * 2);
+  return Math.min(dx, dy);
+}
 export function frontierWalkable(x, y) {
   if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
   const c = frontierAt(x, y);
-  // đường mòn vô tận liên tục theo tọa độ (không nhảy ở ranh chunk)
-  const trailX = (Math.floor(x / FRONTIER.w) + .5) * FRONTIER.w + Math.sin(y / FRONTIER.h * 1.7) * 90;
-  const trailY = (Math.floor(y / FRONTIER.h) + .5) * FRONTIER.h + Math.cos(x / FRONTIER.w * 1.3) * 42;
-  if (Math.abs(x - trailX) < 58 || Math.abs((y - trailY) * 2) < 58) return true;
+  if (trailDistFrontier(x, y) < 58) return true;
   if (Math.hypot(x - c.poi.x, (y - c.poi.y) * 2) < 110) return true;
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++)
     for (const b of frontierChunk(c.cx + dx, c.cy + dy).blobs)
@@ -438,6 +465,27 @@ export function bakeHabitats(nav) {
     const d = Math.hypot(x - medoid[h][0], (y - medoid[h][1]) * 2);
     if (d < medoid[h][2]) medoid[h] = [medoid[h][0], medoid[h][1], d, x, y]; }
   medoid.forEach((m, h) => { centers[h] = [m[3] || m[0], m[4] || m[1]]; meta[h].area = counts[h]; });
+  // Dải cấp hẹp từng bãi (đợt4): bãi xếp hạng theo khoảng cách geodesic tâm bãi tới thành,
+  // tâm dải tăng dần theo khoảng cách, pha dần từ cấp-theo-khoảng-cách (gần cổng thấp)
+  // sang dải cấp của vùng (xa thành đúng vùng); bề rộng dải 6-16 cấp, trần dải <= boss - BOSS_GAP.
+  for (let r = 1; r <= MONSTER_RINGS; r++) {
+    const R = RINGS[r - 1], list = meta.filter((H) => H.ring === r);
+    for (const H of list) { const c = centers[H.global]; H.capCenter = capCapGanThanh(nav, c[0], c[1]); }
+    list.sort((a, b) => a.capCenter - b.capCenter || a.global - b.global);
+    const hiEff = R.hi - BOSS_GAP, n = list.length;
+    const W = Math.max(6, Math.min(16, Math.round((hiEff - R.lo) / Math.max(1, n - 1) * 1.8)));
+    let prev = 1;
+    list.forEach((H, k) => {
+      H.distRank = k;
+      const ringCenter = n > 1 ? R.lo + (hiEff - R.lo) * k / (n - 1) : hiEff;
+      const t = Math.max(0, Math.min(1, (H.capCenter - 60) / 200)), w = t * t * (3 - 2 * t);
+      let eff = H.capCenter + (ringCenter - H.capCenter) * w;
+      eff = Math.max(prev, Math.min(hiEff, Math.max(1, eff))); prev = eff;
+      H.levelCenter = Math.round(eff);
+      H.levelHi = Math.min(hiEff, Math.max(1, Math.round(eff + W / 2)));
+      H.levelLo = Math.max(1, Math.min(H.levelHi, H.levelHi - W));
+    });
+  }
   const boundary = [];
   for (let h = 0; h < meta.length; h++) for (const i of cellsByHab[h]) { const x = i % gw;
     if ((x + 1 < gw && habitat[i + 1] >= 0 && habitat[i + 1] !== h) || (i + gw < n && habitat[i + gw] >= 0 && habitat[i + gw] !== h)) boundary.push(i); }
@@ -474,11 +522,13 @@ export function bakeHabitats(nav) {
     const [mx, my] = centers[H.global];
     const dTo = (c, x, y) => Math.hypot(c.x - x, (c.y - y) * 2);
     const chosen = [];
-    const choose = (scoreFn, minSep) => {
-      for (const sep of [minSep, minSep * .65, minSep * .4, 300]) {
+    // POI phải nằm sâu trong đúng bãi (density = tỉ lệ ô cùng bãi quanh điểm): nhãn/cảnh khớp địa hình,
+    // không đặt POI nước/savan ở ranh bãi khác. Chỉ hạ ngưỡng khi bãi quá hẹp không còn điểm đạt.
+    const choose = (scoreFn, minSep, minDen = .68) => {
+      for (const den of [minDen, .55, .42]) for (const sep of [minSep, minSep * .65, minSep * .4, 300]) {
         let best = null, bs = -Infinity;
         for (const c of cand) {
-          if (c.density < .5) continue;
+          if (c.density < den) continue;
           if (chosen.some((o) => dTo(c, o.x, o.y) < sep)) continue;
           let ganPoi = false;
           for (let gy = -1; gy <= 1 && !ganPoi; gy++) for (let gx = -1; gx <= 1; gx++)
@@ -495,7 +545,7 @@ export function bakeHabitats(nav) {
         if (d > bd) { bd = d; best = c; } }
       chosen.push(best); return best;
     };
-    const arena = choose((c) => c.density * 2600 - dTo(c, mx, my) * .55, 0);
+    const arena = choose((c) => c.density * 2600 - dTo(c, mx, my) * .55, 0, .72);
     const landmark = choose((c) => dTo(c, arena.x, arena.y) + c.density * 900, 1500);
     const viewpoint = choose((c) => Math.min(dTo(c, arena.x, arena.y), dTo(c, landmark.x, landmark.y)) + c.density * 900, 1300);
     const chest = choose((c) => Math.min(...chosen.map((o) => dTo(c, o.x, o.y))) + c.density * 1100, 1100);
@@ -556,6 +606,8 @@ function expandGrid(jmo, objects = null) {
   for (let y = 0; y < jmo.gh; y++) for (let x = 0; x < jmo.gw; x++) {
     const i0 = y * jmo.gw + x, i = (y + my) * gw + x + mx;
     free[i] = obs0[i0] ? 0 : 1; safe[i] = safe0[i0];
+    // ô chặn gốc ngoài khu an toàn phải có hình vật cản (đá) khớp va chạm, không vẽ thành rừng/trống
+    if (obs0[i0] && !safe0[i0]) obstacle[i] = 2;
   }
   const markTrail = (x, y, r = 54) => {
     const cx0 = Math.floor((x - r - ox) / jmo.cw), cx1 = Math.floor((x + r - ox) / jmo.cw);
@@ -681,7 +733,7 @@ function expandGrid(jmo, objects = null) {
     if (water > .86 && nM > .48) { blocked = 1; kind = 3; }
     else if (nL > .80 || (nL > .74 && nM > .78)) { blocked = 1; kind = nL > .85 ? 2 : 1; }
     else if (nM > .88 && nS > .60) { blocked = 1; kind = 1; }
-    if (x < 5 || y < 9 || x >= gw - 5 || y >= gh - 9) blocked = nM > .90 ? 1 : 0; // mép mở ra vùng vô tận
+    if (x < 5 || y < 9 || x >= gw - 5 || y >= gh - 9) { blocked = nM > .90 ? 1 : 0; kind = blocked ? 1 : 0; } // mép mở ra vùng vô tận, ô chặn có hình rừng
     if (trail[i]) blocked = 0;
     free[i] = blocked ? 0 : 1; obstacle[i] = blocked ? kind : 0;
   }
@@ -858,18 +910,21 @@ export function capCapGanThanh(nav, x, y) {
   } else frac = Math.min(1, Math.hypot(x - 15661, (y - 9985) * 2) / 65000);
   return Math.min(LEVEL_MAX, Math.round(10 + 989 * Math.pow(Math.max(0, frac), 1.6))); // đợt3: leo chậm gần thành, không nhảy 100+ sát cổng
 }
-// Cấp quái theo khoảng cách geodesic (mô hình duy nhất): sát cổng thấp, xa leo dần tới 999.
-// Loài theo địa lý bãi; cấp không ép theo dải vành (thành ở vùng 4 nên ép dải = quái 301 sát cổng).
-export function capQuaiTai(nav, x, y, idx = 0, count = 8, boss = false) {
-  const cap = capCapGanThanh(nav, x, y);
+// Cấp quái theo dải hẹp của bãi (meta.levelLo..levelHi nướng ở bakeHabitats, tăng dần theo
+// khoảng cách tâm bãi): trong cùng bãi chênh tối đa bề rộng dải (6-16), quái thường luôn
+// <= trần vùng - BOSS_GAP, thủ lĩnh đúng trần vùng. Không có meta thì theo khoảng cách điểm,
+// vẫn kẹp trần vùng - BOSS_GAP. Vành 11 không quái -> cấp 0.
+export function capQuaiTai(nav, x, y, idx = 0, count = 8, boss = false, meta = null) {
   const i = cellOf(nav, x, y), ring = i >= 0 && nav.ring ? nav.ring[i] : 0;
+  if (ring === TOTAL_RINGS) return 0;
   const R = ring >= 1 && ring <= MONSTER_RINGS ? RINGS[ring - 1] : null;
   if (boss && R) return R.hi; // thủ lĩnh đúng trần dải vùng (vùng 10 = 999, vùng 7 = 700)
-  const off = count > 1 ? Math.round((idx / (count - 1) - .5) * 12) : 0;
-  // trần dải vùng: đông vùng 1 không còn cấp 276, tây vùng 2 không quá 200;
-  // gần thành (vùng 4 quanh Biện Kinh) giữ cấp thấp theo khoảng cách, không ép lên 301.
-  const lvl = R ? Math.min(cap + off, R.hi) : cap + off;
-  return Math.max(1, Math.min(LEVEL_MAX, lvl));
+  if (meta && meta.levelLo != null && meta.ring === ring) {
+    const drift = (capCapGanThanh(nav, x, y) - (meta.capCenter || 0)) * .12; // trong bãi leo nhẹ theo khoảng cách
+    return Math.max(meta.levelLo, Math.min(meta.levelHi, Math.round(meta.levelCenter + drift)));
+  }
+  const cap = capCapGanThanh(nav, x, y);
+  return Math.max(1, Math.min(R ? R.hi - BOSS_GAP : LEVEL_MAX, cap));
 }
 export function speciesHomes(id) {
   const out = [];

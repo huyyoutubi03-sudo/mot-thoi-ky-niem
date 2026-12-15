@@ -170,7 +170,7 @@ async function taiKhoThat() {
     P.phongHoa = phData; PhongHoa.D = phData;
     if (full) mergeFullMaps(maps, hud, full);
     if (skillTip) setTextColors(skillTip.colors); // tên màu <color=…> của chữ client = bảng màu engine
-    Object.assign(P, { jx, npc, maps, mons: mons.mons, reach: mons.reach, chr, only: (pack && pack.server) || null, factions: skills.factions, skillDb: noiCapChieu(suaVoCong(skills.skills)),skillIcon: skIcons.skills, skillTip, npcDlg, mapNpcs, vatBanDo, trangThai, npcThem, pld: pldData, satThu: satData, vuotAi: vaData, tayTuy: ttData, luyenKy: (lkData && lkData.ky) || {}, tin: (tinData && tinData.tin) || [], ungHo: (tinData && tinData.ungHo) || null, audio, ui, hud, win, mobstats, fx, roi, vc, revive, maplist, settings: loadSettings(), dev: { speed: 1 } });
+    Object.assign(P, { jx, npc, maps, mons: mons.mons, reach: mons.reach, chr, only: (pack && pack.server) || null, factions: skills.factions, skillDb: noiCapChieu(suaVoCong(skills.skills)),skillIcon: skIcons.skills, skillTip, npcDlg, mapNpcs, vatBanDo, trangThai, npcThem, pld: pldData, satThu: satData, vuotAi: vaData, tayTuy: ttData, luyenKy: (lkData && lkData.ky) || {}, tin: (tinData && tinData.tin) || [], ungHo: (tinData && tinData.ungHo) || null, audio, ui, hud, win, mobstats, fx, roi, vc, revive, maplist, settings: loadSettings(), dev: { speed: 1 } }); bocHudMsg(); // dedupe toast hệ thống ngay từ lúc có hud
     datLuyen(P.skillDb, P.factions); // chiêu luyện (sách 90 / 120 có cờ luyện) — rules.js LUYEN
     P.audio.setVolume("music", P.settings.music / 100); P.audio.setVolume("sfx", P.settings.sound / 100); if (P.settings.muted) P.audio.setMuted(true); applyBright();
     // con trỏ chuột của client (assets/ui/hud/cursor) cho cả trang; trên quái đổi sang con trỏ tấn công
@@ -551,6 +551,40 @@ const START_ZONE = 53;
 // Ba Lang + moi map quai/hoat dong khac bi chan o cong gotoZone, nhan vat o map khac tu ve Bien Kinh.
 const chiBienKinh = () => !!(luat() && luat().bk8);
 const TAM_BIEN_KINH = [15661, 9985]; // canh Da Tau, khu an toan giua thanh
+// Dedupe thông báo hệ thống (toast/chat hệ thống): bỏ câu rỗng (gây toast dính), câu trùng
+// trong 4 giây chỉ hiện 1 lần, nhóm "hoạt động đã đóng/phân thân đã đóng" gộp 60 giây.
+// Tin chỉ ở thẻ Khác (kinh nghiệm/tiền, tham số thứ 3 = true) không dedupe.
+const hudMsgDaHien = new Map();
+function bocHudMsg() {
+  if (!P.hud || P.hud._daBocMsg) return;
+  P.hud._daBocMsg = 1;
+  for (const ten of ["msg", "canh"]) {
+    const goc = P.hud[ten];
+    if (typeof goc !== "function") continue;
+    P.hud[ten] = function (t, ...con) {
+      const chu = typeof t === "string" ? t : Array.isArray(t) ? t.map((x) => (Array.isArray(x) ? x[0] : "")).join("") : "";
+      if (!chu.trim()) return;
+      if (con[1] !== true) {
+        const dong = /đã đóng|chi-bien-kinh|chỉ còn Biện Kinh/i.test(chu);
+        const khoa = dong ? ten + ":da-dong" : ten + ":" + chu, bay = performance.now(), han = dong ? 60000 : 4000;
+        const truoc = hudMsgDaHien.get(khoa); if (truoc != null && bay - truoc < han) return; // performance.now() nhỏ lúc mới mở trang không được coi là vừa hiện
+        hudMsgDaHien.set(khoa, bay);
+        if (hudMsgDaHien.size > 300) for (const [k, v] of hudMsgDaHien) if (bay - v > 60000) hudMsgDaHien.delete(k);
+      }
+      return goc.call(P.hud, t, ...con);
+    };
+  }
+}
+let bk8TenHienTai = "Biện Kinh", hudMapArgs = null, hudMapLuc = 0; // tên vùng HUD hiện tại (cập nhật khi dịch chuyển/đổi vùng)
+function capNhatTenMap(force) {
+  if (!hudMapArgs || !world || !world.bk8Mgr || !P.hud || !P.hud.setMap) return;
+  const bay = performance.now();
+  if (!force && bay - hudMapLuc < 250) return;
+  hudMapLuc = bay;
+  const ten = bk8TenVung(world.player.x, world.player.y);
+  bk8TenHienTai = ten;
+  if (hudMapArgs.name !== ten) { hudMapArgs = { ...hudMapArgs, name: ten }; P.hud.setMap(hudMapArgs); }
+}
 function trongThanh37(x, y) { try { const j = P.maps.jmo.c37, b = Uint8Array.from(atob(j.an), (c) => c.charCodeAt(0));
   const cx = Math.floor(x / j.cw), cy = Math.floor(y / j.ch);
   if (cx < 0 || cy < 0 || cx >= j.gw || cy >= j.gh) return false;
@@ -588,7 +622,9 @@ function bk8DichChuyen(x, y, ten) {
   if (!bk8TestDuoc() || !world || !world.bk8Mgr) return false;
   const d = bk8Snap(x, y);
   if (!d || !world.teleport(d[0], d[1])) { P.hud.msg("Không tới được chỗ đó"); return false; }
-  P.hud.msg(`Dịch chuyển test tới ${ten || bk8TenVung(world.player.x, world.player.y)}`);
+  bk8ZoneHudCache = { luc: 0, khoa: "", v: null }; // HUD vùng đọc lại ngay, không giữ tên vùng cũ
+  capNhatTenMap(true);
+  P.hud.msg(ten === "Biện Kinh" ? "Về thành Biện Kinh" : `Dịch chuyển test tới ${ten || bk8TenVung(world.player.x, world.player.y)}`);
   return true;
 }
 // Danh sách điểm dịch chuyển test: ưu tiên bk8Mgr.teleportPoints() nếu bản mgr có (chuẩn hoá mọi
@@ -596,21 +632,37 @@ function bk8DichChuyen(x, y, ten) {
 // hab.meta (POI bãi đầu mỗi vành 1-10) + bossArena(1-10) + ô giữa vành 11 (cells[11]).
 function bk8DiemDen() {
   const mgr = world && world.bk8Mgr, vung = [], boss = [];
-  if (!mgr) return { vung, boss };
+  let home = { x: TAM_BIEN_KINH[0], y: TAM_BIEN_KINH[1], ten: "Biện Kinh" };
+  if (!mgr) return { vung, boss, home };
+  // Điểm về thành do core/mgr cung cấp nếu có (homePoint/townPoint/… hoặc mục ring 0 trong
+  // teleportPoints); chưa có thì tâm thành hiện hành TAM_BIEN_KINH (15661, 9985).
+  for (const fn of ["homePoint", "townPoint", "veThanhPoint", "diemVeThanh"]) {
+    if (typeof mgr[fn] !== "function") continue;
+    try { const h = mgr[fn](); if (h && Number.isFinite(+h.x) && Number.isFinite(+h.y)) { home = { x: +h.x, y: +h.y, ten: "Biện Kinh" }; break; } } catch {}
+  }
   const chuan = (e, laBoss) => {
     if (!e || !Number.isFinite(+e.x) || !Number.isFinite(+e.y)) return null;
     const r = (e.ring ?? e.vung ?? e.r) | 0, R = BK8_RINGS[r - 1];
-    return { ring: r, x: +e.x, y: +e.y, ten: e.ten || e.name || (laBoss ? `Đấu trường thủ lĩnh ${R ? R.name : "vành " + r}` : R ? R.name : `Vành ${r}`) };
+    return { ring: r, x: +e.x, y: +e.y, bossX: Number.isFinite(+e.bossX) ? +e.bossX : null, bossY: Number.isFinite(+e.bossY) ? +e.bossY : null,
+      ten: laBoss ? `Đấu trường thủ lĩnh ${e.region || (R ? R.region : "vành " + r)}${e.ten ? " — " + e.ten : ""}`
+        : e.ten || e.name || (R ? R.name : `Vành ${r}`) };
   };
   if (typeof mgr.teleportPoints === "function") {
     try {
       const tp = mgr.teleportPoints() || [];
-      const dsV = Array.isArray(tp) ? tp.filter((e) => !(e && (e.boss || e.arena || e.loai === "boss"))) : (tp.vung || tp.rings || []);
-      const dsB = Array.isArray(tp) ? tp.filter((e) => e && (e.boss || e.arena || e.loai === "boss")) : (tp.boss || tp.arenas || []);
+      const ds = Array.isArray(tp) ? tp : [...(tp.vung || tp.rings || []), ...(tp.boss || tp.arenas || [])];
+      const hTp = (!Array.isArray(tp) && (tp.home || tp.town || tp.veThanh)) || ds.find((e) => e && ((e.ring | 0) === 0 || e.loai === "home" || e.loai === "thanh" || e.home));
+      if (hTp && Number.isFinite(+hTp.x) && Number.isFinite(+hTp.y)) home = { x: +hTp.x, y: +hTp.y, ten: "Biện Kinh" };
+      const dsV = ds.filter((e) => e && !e.boss && !e.arena && e.loai !== "boss" && (e.ring | 0) !== 0 && e.loai !== "home" && e.loai !== "thanh");
+      const dsB = ds.filter((e) => e && (e.boss || e.arena || e.loai === "boss"));
       for (const e of dsV) { const d = chuan(e, false); if (d) vung.push(d); }
       for (const e of dsB) { const d = chuan(e, true); if (d) boss.push(d); }
-      if (vung.length && boss.length) return { vung, boss };
-      vung.length = boss.length = 0; // thiếu một nửa: dựng lại đủ từ meta, không dùng nửa vời
+      // teleportPoints của mgr: mỗi vành 1 điểm đáp an toàn (x,y) + bossX/bossY là chỗ boss —
+      // menu đấu trường đáp ở điểm an toàn đó, không đáp chồng lên boss.
+      if (!boss.length) for (const d of vung) if (d.bossX != null && d.ring >= 1 && d.ring <= 10)
+        boss.push({ ring: d.ring, x: d.x, y: d.y, ten: `Đấu trường thủ lĩnh ${BK8_RINGS[d.ring - 1].region} — ${d.ten}` });
+      if (vung.length) return { vung, boss, home };
+      vung.length = boss.length = 0;
     } catch {}
   }
   for (let r = 1; r <= 11; r++) {
@@ -620,7 +672,7 @@ function bk8DiemDen() {
       const q = H && (H.poi.find((p) => p.type === "landmark") || H.poi.find((p) => p.type === "viewpoint") || H.poi[0]);
       if (q) vung.push({ ring: r, x: q.x, y: q.y, ten: `${R.name} — ${H.diaHinh}` });
       const a = mgr.bossArena(r);
-      if (a) boss.push({ ring: r, x: a.x, y: a.y, ten: `Đấu trường thủ lĩnh ${R.name} — ${a.ten}` });
+      if (a) boss.push({ ring: r, x: a.x, y: a.y, ten: `Đấu trường thủ lĩnh ${R.name} — ${a.ten}` }); // world.teleport tự lách khỏi boss
     } else {
       const cells = (mgr.cells && mgr.cells[11]) || [];
       if (cells.length) { // ô đi được gần tâm vành 11 nhất (lấy mẫu, không quét hết)
@@ -632,7 +684,7 @@ function bk8DiemDen() {
       }
     }
   }
-  return { vung, boss };
+  return { vung, boss, home };
 }
 // Menu hội thoại thật của Sứ giả 11 vòng (khung Say msgsel sẵn có — NPCD.choose như Dã Tẩu/Phú Quý,
 // không bịa khung mới): tiến độ nhiệm vụ + dịch chuyển test từng vùng 1-11 / đấu trường boss 1-10.
@@ -642,7 +694,7 @@ function suGiaBk8() {
     ? "Đã chinh phục đủ 10 vành quái; vành 11 Bồng Lai Tiên Đảo còn sương bí ẩn."
     : `${R.name}: giết 5 quái + thủ lĩnh. Tiến độ quái ${q.kills | 0}/5${q.boss ? ", đã hạ thủ lĩnh" : ", chưa hạ thủ lĩnh"}. Cấp quái tăng theo khoảng cách từ Biện Kinh.`;
   if (!NPCD || !hero) return P.hud.msg(`Sứ giả 11 vòng — ${tienDo}`);
-  const { vung, boss } = bk8DiemDen(), test = bk8TestDuoc();
+  const { vung, boss, home } = bk8DiemDen(), test = bk8TestDuoc();
   const chon = (loi, opts) => NPCD.choose("msgsel", "InfoText", richText(loi, hero.name, "Sứ giả 11 vòng"), opts);
   const menuVung = () => chon("Sứ giả 11 vòng: chọn vùng muốn tới (dịch chuyển test).",
     [...vung.map((d) => [`Tới ${d.ten}`, () => bk8DichChuyen(d.x, d.y, d.ten)]), ["Quay lại", () => menuChinh()]]);
@@ -651,6 +703,7 @@ function suGiaBk8() {
   const menuChinh = () => chon(`Sứ giả 11 vòng: ${tienDo}${test ? " Ta có thể đưa ngươi tới thẳng từng vùng để kiểm tra." : ""}`,
     [...(test && vung.length ? [["Đi tới vùng 1-11 (test)", () => menuVung()]] : []),
      ...(test && boss.length ? [["Đi tới đấu trường thủ lĩnh 1-10 (test)", () => menuBoss()]] : []),
+     ...(test ? [["Về thành Biện Kinh", () => bk8DichChuyen(home.x, home.y, "Biện Kinh")]] : []),
      ["Kết thúc đối thoại", null]]);
   menuChinh();
 }
@@ -663,6 +716,12 @@ function bk8ZoneHud() {
   if (bk8ZoneHudCache.v && bk8ZoneHudCache.khoa === khoa && bay - bk8ZoneHudCache.luc < 200) return bk8ZoneHudCache.v;
   let v = null;
   if (typeof mgr.zoneInfo === "function") { try { v = mgr.zoneInfo(p.x, p.y) || mgr.zoneInfo(); } catch {} }
+  if (v && typeof v === "object") { // zoneInfo mgr trả {ring, region, diaHinh, cap} — bổ sung ten/name/text/lo/hi cho HUD đọc đúng vùng
+    const r = v.ring | 0, R = BK8_RINGS[r - 1] || null;
+    v = { ...v, ring: r, ten: v.ten || v.name || (R ? R.name : "Biện Kinh"), name: v.name || v.ten || (R ? R.name : "Biện Kinh"),
+      region: v.region || (R ? R.region : "Biện Kinh"), diaHinh: v.diaHinh || (R ? R.region : "Thành Biện Kinh"),
+      lo: v.lo ?? (R ? R.lo : 0), hi: v.hi ?? (R ? R.hi : 0), text: v.text || bk8TenVung(p.x, p.y) };
+  }
   if (!v || typeof v !== "object") {
     try {
       const trong = mgr.inFinite(p.x, p.y), r = trong ? mgr.ring(p.x, p.y) : 11, R = BK8_RINGS[r - 1] || null;
@@ -672,6 +731,7 @@ function bk8ZoneHud() {
         frontier: !trong, text: bk8TenVung(p.x, p.y) };
     } catch { v = null; }
   }
+  if (v && v.text) bk8TenHienTai = v.text;
   bk8ZoneHudCache = { luc: bay, khoa, v };
   return v;
 }
@@ -1336,7 +1396,12 @@ function npcApi() {
 function setHudMap() {
   const m = P.maps.maps[world.zone.map], c = m && m.client, reg = c && c.region ? c.region : [0, 0], s = P.maps.scale;
   const fromClient = (X, Y) => [((X + 0.5) * 256 - reg[0] * 512) * s, (((Y + 0.5) * 512 - reg[1] * 1024) / 2) * s];
-  P.hud.setMap({ key: world.zone.map, name: world.zone.n + (world.chung ? " (chung)" : ""), toClient: (x, y) => [Math.floor((reg[0] * 512 + x / s) / 256), Math.floor((reg[1] * 1024 + (2 * y) / s) / 512)], fromClient });
+  // Tọa độ hiển thị quy đổi ở nguồn: không âm (bản đồ thế giới đi ra ngoài biên gốc tọa độ cũ).
+  // Tên map bk8 là vùng hiện tại, không cố định "Biện Kinh" (capNhatTenMap đổi khi dịch chuyển/đi xa).
+  const ten = world.bk8Mgr ? bk8TenVung(world.player.x, world.player.y) : world.zone.n + (world.chung ? " (chung)" : "");
+  bk8TenHienTai = ten;
+  hudMapArgs = { key: world.zone.map, name: ten, toClient: (x, y) => [Math.max(0, Math.floor((reg[0] * 512 + x / s) / 256)), Math.max(0, Math.floor((reg[1] * 1024 + (2 * y) / s) / 512))], fromClient };
+  P.hud.setMap(hudMapArgs);
   world.fromClient = fromClient; // Trợ Thủ tự đánh theo tọa độ
 }
 
@@ -1552,7 +1617,7 @@ henGio(async () => {
     if (j.dc && world === w && w.zone.id === zn) { w.datChung(j.dc.ds); Object.assign(datChung, { w, z: zn, v: j.dc.v }); }
     if (j.cho && world === w && w.zone.id === zn) { Object.assign(choV, { w, z: zn, v: j.cho.v }); sapNhan(w, j.cho.ds); }
     if (j.dat && world === w && w.zone.id === bai) for (const v of j.dat) w.drop(v.x, v.y, { g: v.g, tuoi: v.tuoi || 0.01, ...(v.tien ? { gold: v.tien } : { item: v }) });
-    if (hudMounted) for (const m of j.tin) { P.hud.chat(m.ch, m.name, m.text, false, m.it ? khoeThem(m.it) : null); if (m.qt && daNhan) loaThongBao(m.text); } // qt: thông báo của quản trị (bảng quản trị); it: món khoe
+    if (hudMounted) for (const m of j.tin) { if (!String(m.text || "").trim()) continue; P.hud.chat(m.ch, m.name, m.text, false, m.it ? khoeThem(m.it) : null); if (m.qt && daNhan) loaThongBao(m.text); } // qt: thông báo của quản trị (bảng quản trị); it: món khoe; tin rỗng bỏ qua
     if (P.hud.setBauCua) P.hud.setBauCua(j.bcua || null); if (DT) DT.setBauCua(j.bcua || null); // biểu tượng Bầu Cua (anh 10/11 lần 3 — may-chu/bau-cua.js nhipCon)
     if (j.km && KAT) KAT.capNhat(j.km); // ổ khóa an toàn: máy chủ khởi động lại / khóa lại ở thẻ khác -> trang này khóa lại (may-chu/bao-mat.js trangThai)
     applyServer(j, extra && extra.at);
@@ -5240,7 +5305,8 @@ function simulate(now) {
   while (el > 1e-6) { const d = Math.min(STEP, el); world.update(d); el -= d; if (hudMounted && (uong += d) >= 0.25) { uong = 0; autoDrink(); } }
   simDen = now;
 }
-let looping = false, veLuc = 0;
+let looping = false, veLuc = 0, mmLuc = 0;
+const mmOthers = [], mmDiem = [], mmOffset = [0, 0]; // mảng minimap dùng lại, không cấp phát mỗi khung
 // cửa sổ không đang dùng (anh 03/11 "treo có 1 con tụt fps … phóng to lên con khác cũng tụt" — đo: 1 khung chỉ ~2,5 ms ở 1887 × 994, 75 quái;
 // tụt vì nhiều cửa sổ game trên 1 máy cùng vẽ hết tốc độ, Edge / Windows hãm cửa sổ treo): mất focus thì vẽ tối đa khungNen khung / giây
 // (Trợ Thủ → Khác, nhớ ở máy này; 0 = như cửa sổ đang dùng) — trận đấu vẫn theo thời gian thật (simulate bù), chỉ bớt vẽ để nhường máy
@@ -5279,7 +5345,20 @@ function loop(now) {
   fpsTick(now, performance.now() - t0);
   hud();
   const p = world.player;
-  P.hud.drawMinimap({ player: p, mobs: world.mobs, others: [...world.others.values()].filter((e) => !e.an || world.thayAn(e)), /* ẩn thân: không hiện chấm (anh 12/11) */ path: p.path, dong: world.dongMinh, tk: TongKim.laTo() && TongKim.st ? { phe: TongKim.st.phe, pheNguoi: TongKim.pheNguoi } : LoiDai.mm(), diem: [...(DuaNgua.mm() || []), ...(world.bk8Mgr ? [...world.npcs.filter((n) => n.bk8).map((n) => ({ x: n.x, y: n.y, c: "#ffd94e", r: 3, ten: "Sứ giả 11 vòng" })), ...world.bk8Mgr.minimapPoints()] : [])], bk8Canvas: world.bk8Mgr ? world.bk8Mgr.minimap : null, bk8Offset: world.bk8Mgr ? [world.bk8Mgr.nav.ox, world.bk8Mgr.nav.oy] : null, bk8Scale: world.bk8Mgr ? world.bk8Mgr.minimapScale : null, bk8Fog: world.bk8Mgr ? world.bk8Mgr.minimapFog() : null, worldLabels: world.bk8Mgr ? world.bk8Mgr.worldLabels() : [], zoneHud: bk8ZoneHud(), bk8W: world.bk8Mgr ? world.bk8Mgr.nav.w : 72000, bk8H: world.bk8Mgr ? world.bk8Mgr.nav.h : 55200 }); // Tống Kim: màu chấm theo phe (hud.js); lôi đài: tuyển thủ còn sống — bên kia đỏ, bên mình xanh lá (loidai.js mm); đường đua: hộp vàng, đích xanh lá (duangua.js mm)
+  if (now - mmLuc >= 50) { // bản đồ nhỏ 20 lần/giây là đủ mượt, bớt vẽ + cấp phát mỗi khung
+    mmLuc = now;
+    capNhatTenMap();
+    mmOthers.length = 0;
+    for (const e of world.others.values()) if (!e.an || world.thayAn(e)) mmOthers.push(e); // ẩn thân: không hiện chấm (anh 12/11)
+    mmDiem.length = 0;
+    for (const d of DuaNgua.mm() || []) mmDiem.push(d);
+    if (world.bk8Mgr) {
+      for (const n of world.npcs) if (n.bk8) mmDiem.push({ x: n.x, y: n.y, c: "#ffd94e", r: 3, ten: "Sứ giả 11 vòng" });
+      for (const d of world.bk8Mgr.minimapPoints()) mmDiem.push(d);
+      mmOffset[0] = world.bk8Mgr.nav.ox; mmOffset[1] = world.bk8Mgr.nav.oy;
+    }
+    P.hud.drawMinimap({ player: p, mobs: world.mobs, others: mmOthers, path: p.path, dong: world.dongMinh, tk: TongKim.laTo() && TongKim.st ? { phe: TongKim.st.phe, pheNguoi: TongKim.pheNguoi } : LoiDai.mm(), diem: mmDiem, bk8Canvas: world.bk8Mgr ? world.bk8Mgr.minimap : null, bk8Offset: world.bk8Mgr ? mmOffset : null, bk8Scale: world.bk8Mgr ? world.bk8Mgr.minimapScale : null, bk8Fog: world.bk8Mgr ? world.bk8Mgr.minimapFog() : null, worldLabels: world.bk8Mgr ? world.bk8Mgr.worldLabels() : [], zoneHud: bk8ZoneHud(), bk8W: world.bk8Mgr ? world.bk8Mgr.nav.w : 72000, bk8H: world.bk8Mgr ? world.bk8Mgr.nav.h : 55200 }); // Tống Kim: màu chấm theo phe (hud.js); lôi đài: tuyển thủ còn sống — bên kia đỏ, bên mình xanh lá (loidai.js mm); đường đua: hộp vàng, đích xanh lá (duangua.js mm)
+  }
   if (DT) DT.tick();
   requestAnimationFrame(loop);
 }
@@ -5298,6 +5377,7 @@ function fpsTick(now, drawMs) {
   // + vì sao ít khung (anh 03/11): cửa sổ không dùng (khungNen) / trình duyệt chỉ gọi vẽ ít lần (rafHz — Edge / Windows hãm, không phải game)
   rsTick(f, (fps.logic + fps.draw) / fps.n);
   fpsEl.textContent = `FPS ${Math.round(f)} · ${(1000 / f).toFixed(1)} ms · logic ${(fps.logic / fps.n).toFixed(1)} ms · vẽ ${(fps.draw / fps.n).toFixed(1)} ms · quái ${world.mobs.filter((m) => m.alive).length}`
+    + ` · vẽ ${world._veN || 0}/${world._veTong || 0}`
     + (rs < 1 ? ` · nét ${Math.round(rs * 100)}%` : "")
     + (khungNenNay() ? ` · cửa sổ không dùng: tối đa ${khungNen}` : "") + (rafHz && rafHz < 30 ? ` · trình duyệt chỉ cho ${rafHz} lần / giây` : "");
   fpsEl.classList.toggle("low", f < 30);
@@ -5343,7 +5423,7 @@ function hud() {
   if (GW && GW.storeOpen) { const p0 = world.player, gan = world.npcs.reduce((d, n) => (n.viec === "ruong" ? Math.min(d, ldist(p0.x, p0.y, n.x, n.y)) : d), Infinity); if (gan > 220) GW.W.get("store").hide(); }
   (mocNhan = mocNhan || new MocNhanPanel(P)).update(world, false, !!(GW && GW.W.get("shop").visible)); // bảng mộc nhân: hiện khi đứng gần (ẩn khi mở cửa hàng — cùng góc trái)
   const p = world.player, need = P.chr.exp[hero.lvl - 1] || 1;
-  P.hud.update({ lvl: hero.lvl, life: p.hp, lifeMax: p.hpMax, mana: p.mp, manaMax: p.mpMax, stamina: p.st, staminaMax: p.stMax, exp: hero.exp || 0, expMax: need, rank: hangCap ?? "?" });
+  P.hud.update({ lvl: hero.lvl, life: Math.max(0, Math.min(p.hpMax, p.hp)), lifeMax: p.hpMax, mana: Math.max(0, Math.min(p.mpMax, p.mp)), manaMax: p.mpMax, stamina: Math.max(0, Math.min(p.stMax, p.st)), staminaMax: p.stMax, exp: hero.exp || 0, expMax: need, rank: hangCap ?? "?" });
 }
 
 // ---------- lưu ----------

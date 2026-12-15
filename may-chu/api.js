@@ -168,11 +168,28 @@ const trongGame = new Map(); // tên tài khoản -> tên nhân vật đang chơ
 const sai = new Map();    // "địa chỉ|tài khoản" -> { n, den } (khóa theo cả tài khoản: 1 người gõ sai không khóa người khác cùng địa chỉ)
 
 const diaChi = (req) => req.headers["cf-connecting-ip"] || req.socket.remoteAddress || "?"; // qua Cloudflare Tunnel: địa chỉ thật của người chơi
+// Sạch câu báo trước khi gửi: bỏ msg/loi rỗng (client biến loi:"" thành "Máy chủ báo lỗi 400"
+// lặp mỗi nhịp -> toast dính), mảng tin chuỗi bỏ rỗng + trùng lặp trong cùng một đáp án.
+function sachTin(obj) {
+  if (!obj || typeof obj !== "object" || Array.isArray(obj)) return obj;
+  for (const k of Object.keys(obj)) {
+    const v = obj[k];
+    if ((k === "msg" || k === "loi") && typeof v === "string" && !v.trim()) { delete obj[k]; continue; }
+    if (Array.isArray(v) && v.length && v.every((x) => typeof x === "string") && (k === "tin" || k === "tinVa" || /Tin$|Bao$/.test(k))) {
+      const thay = new Set(), ds = [];
+      for (const t of v) { const chu = t.trim(); if (chu && !thay.has(chu)) { thay.add(chu); ds.push(t); } }
+      obj[k] = ds;
+    }
+  }
+  return obj;
+}
 function guiJson(res, code, obj, head = {}) {
   res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...head });
-  res.end(JSON.stringify(obj));
+  res.end(JSON.stringify(sachTin(obj)));
 }
-const loi = (res, code, msg, ma) => guiJson(res, code, ma ? { loi: msg, ma } : { loi: msg });
+const loi = (res, code, msg, ma) => guiJson(res, code,
+  typeof msg === "string" && msg.trim() ? (ma ? { loi: msg, ma } : { loi: msg }) : { ...(ma ? { ma } : {}), im: 1 });
+const DONG_LUC = new Map(); // "tài khoản|đường" -> lúc báo hoạt động đã đóng gần nhất (chống spam lặp)
 
 function docBody(req) {
   return new Promise((ok, no) => {
@@ -622,11 +639,16 @@ async function xuLyApi(req, res, p) {
     // (đã ghi cờ); cửa hàng, rương chứa đồ, Trợ Thủ ở thành, Tự làm kẹt: chỉ ghi
     NG.chan(tk, p, m, body);
     // Chi Bien Kinh (Huy 15/12/2026): hoat dong o map khac dong cua, khong tru phi/tru do truoc khi chan.
-    if (process.env.VL_BIEN_KINH_8_VANH === "1" && ["/api/khu-bang","/api/phong-hoa","/api/loi-dai","/api/ti-thi","/api/dua-ngua","/api/tong-kim","/api/pld","/api/tay-tuy","/api/viem-de","/api/vuot-ai","/api/tu-lam","/api/minh-chu","/api/ruong-tb","/api/phan-than","/api/tong-kim-qt","/api/pld-qt","/api/vuot-ai-qt","/api/loi-dai-qt","/api/dua-ngua-qt","/api/phong-hoa-qt"].includes(p))
-      // Phân thân bị nhịp cũ gọi lặp: trả msg rỗng (loi:"") giữ mã chi-bien-kinh để client im lặng, không spam câu báo;
-      // hoạt động khác bấm tay mới tới nên vẫn báo rõ một câu.
-      return p === "/api/phan-than" ? loi(res, 400, "", "chi-bien-kinh")
-        : loi(res, 400, "Hoạt động này đã đóng — nay chỉ còn Biện Kinh trên bản đồ thế giới", "chi-bien-kinh");
+    if (process.env.VL_BIEN_KINH_8_VANH === "1" && ["/api/khu-bang","/api/phong-hoa","/api/loi-dai","/api/ti-thi","/api/dua-ngua","/api/tong-kim","/api/pld","/api/tay-tuy","/api/viem-de","/api/vuot-ai","/api/tu-lam","/api/minh-chu","/api/ruong-tb","/api/phan-than","/api/tong-kim-qt","/api/pld-qt","/api/vuot-ai-qt","/api/loi-dai-qt","/api/dua-ngua-qt","/api/phong-hoa-qt"].includes(p)) {
+      // Phân thân bị nhịp cũ gọi lặp: trả 200 không msg (pt null, im:1) — client im lặng thật,
+      // không còn loi:"" biến thành "Máy chủ báo lỗi 400" spam mỗi nhịp.
+      if (p === "/api/phan-than") return guiJson(res, 200, { pt: null, ma: "chi-bien-kinh", im: 1 });
+      // Hoạt động khác: báo rõ lần đầu, lặp lại trong 30 giây cùng tài khoản/đường thì gắn
+      // im:1/lap:1 để client gộp toast, không gửi câu báo lặp gây dính màn hình.
+      const khoa = tk.ten + "|" + p, bay = Date.now(), lap = bay - (DONG_LUC.get(khoa) || 0) < 30000;
+      if (!lap) { DONG_LUC.set(khoa, bay); if (DONG_LUC.size > 2000) for (const [k, v] of DONG_LUC) if (bay - v > 30000) DONG_LUC.delete(k); }
+      return guiJson(res, 400, { loi: "Hoạt động này đã đóng — nay chỉ còn Biện Kinh trên bản đồ thế giới", ma: "chi-bien-kinh", ...(lap ? { im: 1, lap: 1 } : {}) });
+    }
     if (p === "/api/toi" && m === "GET") return guiJson(res, 200, thongTin(tk));
     if (p === "/api/nhip" && m === "POST") return nhip(res, tk, body, trang);
     if (p === "/api/chat" && m === "POST") return guiJson(res, 200, TG.chat(tk, body));

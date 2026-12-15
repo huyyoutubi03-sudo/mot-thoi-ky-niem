@@ -509,6 +509,19 @@ export class World {
   teleport(x, y) {
     const p = this.player;
     if (!this.map.walkable(x, y)) { if (!this.map.grid) return false; const c = this.map.nearestCell(x, y, 40); if (c < 0) return false; [x, y] = this.map.center(c); }
+    // Đáp dịch chuyển (đấu trường thủ lĩnh / Sứ giả / bản đồ thế giới): điểm đáp có boss/quái/người
+    // khác đứng sẵn thì lách sang ô trống gần nhất, không đáp chồng thân + nhãn lên nhau.
+    const coThucThe = (nx, ny) => {
+      for (const m of this.mobs) if (m.alive && ldist(nx, ny, m.x, m.y) < Math.max(72, (m.radius || 20) + 48)) return true;
+      for (const e of this.others.values()) if (ldist(nx, ny, e.x, e.y) < 64) return true;
+      return false;
+    };
+    if (coThucThe(x, y)) {
+      outer: for (const r of [80, 120, 175, 250, 350]) for (let a = 0; a < 16; a++) {
+        const nx = x + Math.cos(a / 16 * Math.PI * 2) * r, ny = y + Math.sin(a / 16 * Math.PI * 2) * r / 2;
+        if (this.map.walkable(nx, ny) && !coThucThe(nx, ny)) { x = nx; y = ny; break outer; }
+      }
+    }
     p.x = x; p.y = y; p.path = null; p.goal = null; p.target = null; p.manual = false; p.stuckT = 0;
     // dịch chuyển (hồi sinh hậu doanh Tống Kim, bẫy cổng, Xa phu cùng bản đồ…) chấm dứt khinh công / lướt đang dở — trước đó nhịp sau jumpTick đặt lại
     // chỗ theo đường nhảy cũ (anh 16/11: "bị giết xong có báo về… mà nhân vật vẫn hồi sinh tại chỗ" — chết giữa lúc nhảy khinh công)
@@ -546,6 +559,24 @@ export class World {
     nguaLuc = t; h.rideOff = !on; this.applyLooks();
     return true;
   }
+  // Đường tới quái đang nhắm: tới thẳng con quái; quái đứng đúng ô chặn / biên seam (đấu trường,
+  // mép habitat) thì tới vòng điểm quanh nó trong tầm đánh — đánh được thì không báo bị chặn oan.
+  // dayDu=false: chỉ thử đường thẳng (nhịp tìm lại 0,4 s, tránh quét vòng A* liên tục khi kẹt thật).
+  duongToiQuai(m, dayDu = true) {
+    const p = this.player;
+    const path = this.map.path(p.x, p.y, m.x, m.y, this.bk8Mgr ? 300000 : 6000, this.bk8Mgr ? 3 : 1);
+    if (path && path.length) return path;
+    if (!dayDu) return null;
+    const reach = Math.max(90, (p.reach || 75) + (m.radius || 0));
+    for (const r of [reach * 0.7, reach, reach * 1.5]) for (let a = 0; a < 8; a++) {
+      const nx = m.x + Math.cos(a / 8 * Math.PI * 2) * r, ny = m.y + Math.sin(a / 8 * Math.PI * 2) * r / 2;
+      if (!this.map.walkable(nx, ny)) continue;
+      if (this.map.clear(p.x, p.y, nx, ny)) return [[nx, ny]];
+      const q = this.map.path(p.x, p.y, nx, ny, this.bk8Mgr ? 60000 : 6000, 3);
+      if (q && q.length) return q;
+    }
+    return null;
+  }
   clickGround(x, y) {
     const p = this.player;
     p.talkTo = null; p.sit = false;
@@ -580,6 +611,17 @@ export class World {
       : this.map.path(p.x, p.y, gx, gy) || this.map.path(p.x, p.y, gx, gy, 300000, 3);
     if (p.path && p.path.length > 1 && this.map.clear(p.path[p.path.length - 2][0], p.path[p.path.length - 2][1], gx, gy))
       p.path[p.path.length - 1] = [gx, gy];
+    if (!p.path && bk8) {
+      // Biên seam/vùng: ô đích nhìn trống, đi được mà A* không nối được (comp/biên chunk) thì
+      // tới điểm đi được gần đích nhất trong 260 thay vì đứng kẹt + báo không tới oan. Mọi điểm
+      // thay đều walkable + có đường thật, không nới va chạm tường thành/nước.
+      outer: for (const r of [80, 160, 260]) for (let a = 0; a < 12; a++) {
+        const nx = gx + Math.cos(a / 12 * Math.PI * 2) * r, ny = gy + Math.sin(a / 12 * Math.PI * 2) * r / 2;
+        if (!this.map.walkable(nx, ny)) continue;
+        const q = this.map.clear(p.x, p.y, nx, ny) ? [[nx, ny]] : this.map.path(p.x, p.y, nx, ny, 60000, 3);
+        if (q && q.length) { gx = nx; gy = ny; p.goal = [gx, gy]; p.path = q; break outer; }
+      }
+    }
     if (!p.path) { p.goal = null; p.goalFar = null; p.manual = false; p.target = null; this.setAct(p, "stand"); this.skMsg("Không tới được chỗ đó"); return false; }
     p.manual = true;
     return true;
@@ -588,10 +630,14 @@ export class World {
     const p = this.player; if (p.hp <= 0 || !m.alive) return;
     p.talkTo = null;
     p.sit = false;
+    // Cả hai trong khu an toàn: báo đúng nguyên nhân, không nhắm + không báo "bị chặn" sai.
+    if (p.an && this.map.an(m.x, m.y)) { p.target = null; p.path = null; this.skMsg("Khu vực an toàn — không thể chiến đấu"); return; }
     p.target = m; p.loot = null; p.goal = null; p.manual = true; p.repath = 0;
-    const d0 = ldist(p.x, p.y, m.x, m.y);
-    p.path = d0 > 160 ? (this.map.path(p.x, p.y, m.x, m.y, this.bk8Mgr ? 300000 : 6000, this.bk8Mgr ? 3 : 1) || []) : null;
-    if (d0 > 160 && !p.path.length) this.skMsg("Quái ở chỗ bị chặn — chạy lại gần hơn rồi bấm lại");
+    const d0 = ldist(p.x, p.y, m.x, m.y), trongTam = d0 <= (p.reach || 75) + (m.radius || 0) + 20;
+    // Trong tầm đánh hoặc tìm được đường (kể cả vòng quanh quái ở seam) thì im lặng đánh;
+    // toast chỉ khi thật sự không có đường nào tới được vòng quanh quái.
+    p.path = trongTam ? null : this.duongToiQuai(m) || [];
+    if (!trongTam && !p.path.length) this.skMsg("Quái ở chỗ bị chặn — chạy lại gần hơn rồi bấm lại");
   }
   // NPC dưới chuột (khung chọn như quái thường). coSap = false: bỏ qua NPC trông sạp chợ trời (anh 11/11 — máy tính bấm thường vào sạp = bấm đất,
   // Ctrl + chuột trái mới xem sạp: main.js mouseAct / sapDuoi); coSap = "chi": chỉ NPC trông sạp (soát 11/11: sạp đứng sát NPC thật — khung bấm chồng
@@ -833,17 +879,26 @@ export class World {
     this.time += dt; if (this.bk8Mgr) this.bk8Mgr.tick(dt);
     this.updateHero(dt);
     this.demHao();
-    for (const m of this.mobs) this.updateMob(m, dt);
-    for (const m of this.dongMinh) this.updateMob(m, dt);
-    this.separate();
-    // quái chết: mờ dần rồi bỏ; giữ đủ số quái
-    this.mobs = this.mobs.filter((m) => m.alive || m.coc || m.tkb || m.tkn || m.deadT < 2.5); // cọc đảo Tẩy Tủy giữ lại để mọc lại; bot / người phe kia Tống Kim: tongkim.js giữ danh sách
-    if (this.dongMinh.length) this.dongMinh = this.dongMinh.filter((m) => m.alive || m.tkb || m.deadT < 2.5);
+    // Quái xa ngoài khung hình, không đuổi/đánh/trúng trạng thái: cập nhật gộp 5 lần/giây
+    // (cộng dồn dt) thay vì 30 lần/giây — giảm logic khi bản đồ thế giới đông quái.
+    const pp = this.player, capNhatQuai = (m) => {
+      const xa = m.alive && !m.aggro && !m.boss && m !== pp.target && m.act !== "attack" && m.act !== "hurt"
+        && !m.poison && !((m.stunUntil || 0) > this.time) && (Math.abs(m.x - pp.x) > 1900 || Math.abs(m.y - pp.y) > 950);
+      if (xa) { m._xaDt = (m._xaDt || 0) + dt; if (m._xaDt < 0.2) return; this.updateMob(m, m._xaDt); m._xaDt = 0; }
+      else { const d = dt + (m._xaDt || 0); m._xaDt = 0; this.updateMob(m, d); }
+    };
+    for (const m of this.mobs) capNhatQuai(m);
+    for (const m of this.dongMinh) capNhatQuai(m);
+    this._sepT = (this._sepT || 0) + dt;
+    if (this._sepT >= 0.08) { this.separate(Math.min(2.4, this._sepT * 30)); this._sepT = 0; }
+    // quái chết: mờ dần rồi bỏ; giữ đủ số quái (lọc tại chỗ, không cấp mảng mới mỗi nhịp)
+    { let w = 0; for (let r = 0; r < this.mobs.length; r++) { const m = this.mobs[r]; if (m.alive || m.coc || m.tkb || m.tkn || m.deadT < 2.5) this.mobs[w++] = m; } this.mobs.length = w; }
+    if (this.dongMinh.length) { let w = 0; for (let r = 0; r < this.dongMinh.length; r++) { const m = this.dongMinh[r]; if (m.alive || m.tkb || m.deadT < 2.5) this.dongMinh[w++] = m; } this.dongMinh.length = w; }
     if (this.diem && !this.suKien && (this._xaT = (this._xaT || 0) + dt) > 2) { this._xaT = 0; this.boQuaiXa(); }
     if (this.respawnT == null) this.respawnT = 0;
-    const alive = this.mobs.filter((m) => m.alive && !m.boss).length;
+    let alive = 0; for (const m of this.mobs) if (m.alive && !m.boss) alive++;
     if (alive < this.cap && !this.dev.noSpawn && !this.suKien && !this.bk8 && this.zone.m && this.zone.m.length) { this.respawnT -= dt; if (this.respawnT <= 0) { this.spawnMob(false); this.respawnT = rnd(...RESPAWN) / Math.max(1, this.cap - alive); } }
-    for (const n of this.npcs) n.t += dt;
+    for (const n of this.npcs) if (Math.abs(n.x - pp.x) < 2200 && Math.abs(n.y - pp.y) < 1200) n.t += dt; // NPC xa ngoài khung: không cần nhịp hình đứng
     for (const e of this.others.values()) this.updateOther(e, dt);
     for (const e of this.ptKhac.values()) this.updateOther(e, dt);
     if (this.phanThan.length) this.capNhatPhanThan(dt);
@@ -852,8 +907,8 @@ export class World {
     if (this.shots.length) this.updateShots(dt);
     if (this.P.vc) this.vcUpdate(dt);
     for (const f of this.fxs) f.t += dt;
-    if (this.fxs.length) this.fxs = this.fxs.filter((f) => f.t < f.dur);
-    this.texts = this.texts.filter((t) => t.t < 1.1);
+    if (this.fxs.length) { let w = 0; for (let r = 0; r < this.fxs.length; r++) if (this.fxs[r].t < this.fxs[r].dur) this.fxs[w++] = this.fxs[r]; this.fxs.length = w; }
+    { let w = 0; for (let r = 0; r < this.texts.length; r++) if (this.texts[r].t < 1.1) this.texts[w++] = this.texts[r]; this.texts.length = w; }
   }
 
   // đếm hao mòn: ra đòn = atkN tăng (đòn thường + chiêu); vùng bản đồ client 512 × 1024 logic = 512 × scale điểm bản đồ web mỗi chiều
@@ -1009,7 +1064,10 @@ export class World {
       p.repath = (p.repath || 0) - dt;
       if (p.repath <= 0 || !p.path || !p.path.length) {
         p.repath = 0.4;
-        const path = this.map.path(p.x, p.y, m.x, m.y, this.bk8Mgr ? 300000 : 6000, this.bk8Mgr ? 3 : 1); // bk8 map rộng: ngân sách cũ 6000 hay báo không tới oan
+        // Quét vòng quanh quái (seam/ô chặn) tối đa 1 lần/2 s; các nhịp 0,4 s còn lại chỉ đường thẳng.
+        const dayDu = !p._duongQuaiT || this.time - p._duongQuaiT > 2;
+        if (dayDu) p._duongQuaiT = this.time;
+        const path = this.duongToiQuai(m, dayDu);
         if (path) p.path = path; else { p.path = []; if (!p.manual) { this.boMuc(m); p.target = null; } }
       }
     } else if (p.goal && !p.path) p.goal = null;
@@ -1033,7 +1091,12 @@ export class World {
     if (!this.map.walkable(p.x, p.y) && this.map.grid) { const c = this.map.nearestCell(p.x, p.y, 20);
       if (c >= 0) { const [cx, cy] = this.map.center(c); if (Math.hypot(cx - p.x, (cy - p.y) * 2) <= 96) { p.x = cx; p.y = cy; } } }
     if (p.target && !p.manual) { this.boMuc(p.target); p.target = null; }
-    else { if (p.manual && p.goal) this.skMsg("Đường bị chặn — không tới được chỗ đó"); p.goal = null; p.goalFar = null; p.target = null; p.manual = false; }
+    else {
+      if (p.target && ldist(p.x, p.y, p.target.x, p.target.y) <= (p.reach || 75) + (p.target.radius || 0) + 20) return; // trong tầm: chờ hồi đòn, không phải kẹt
+      if (p.manual && p.goal) this.skMsg("Đường bị chặn — không tới được chỗ đó");
+      else if (p.manual && p.target) this.skMsg("Quái ở chỗ bị chặn — chạy lại gần hơn rồi bấm lại");
+      p.goal = null; p.goalFar = null; p.target = null; p.manual = false;
+    }
     p.path = null; p.repath = 0;
   }
 
@@ -1406,36 +1469,61 @@ export class World {
     while (step > 0 && path.length) {
       const [tx, ty] = path[0], d = ldist(e.x, e.y, tx, ty);
       if (d > 0.01) e.dir = dirOf(tx - e.x, (ty - e.y) * 2);
-      if (d <= step) { if (this.map.walkable(tx, ty) && this.map.clear(e.x, e.y, tx, ty)) { e.x = tx; e.y = ty; path.shift(); }
-        else { e._blocked = true; path.length = 0; return true; } step -= d; continue; }
+      // Nút seam bị chặn: nút sau đi thẳng được thì bỏ nút seam ngay, không trượt vòng quanh nó.
+      if (!this.map.walkable(tx, ty) && path.length > 1 && this.map.walkable(path[1][0], path[1][1]) && this.map.clear(e.x, e.y, path[1][0], path[1][1])) { path.shift(); continue; }
+      if (!this.map.walkable(tx, ty) && path.length === 1 && d < 36) { path.shift(); continue; }
+      if (d <= step) {
+        if (this.map.walkable(tx, ty) && this.map.clear(e.x, e.y, tx, ty)) { e.x = tx; e.y = ty; path.shift(); step -= d; continue; }
+        // Nút đường nằm đúng biên seam/ô chặn mà ô quanh trống: nút sau đi thẳng được thì bỏ
+        // nút seam; không thì trượt tới điểm trống gần nút nhất. Mọi bước vẫn qua walkable+clear
+        // nên không xuyên tường thành/nước thật — chỉ hết kẹt ở biên nhìn trống.
+        if (path.length > 1 && this.map.walkable(path[1][0], path[1][1]) && this.map.clear(e.x, e.y, path[1][0], path[1][1])) { path.shift(); continue; }
+        let moved = false;
+        for (const r of [24, 48, 80]) {
+          for (let a = 0; a < 12 && !moved; a++) {
+            const sx = tx + Math.cos(a / 12 * Math.PI * 2) * r, sy = ty + Math.sin(a / 12 * Math.PI * 2) * r / 2;
+            if (this.map.walkable(sx, sy) && this.map.clear(e.x, e.y, sx, sy) && ldist(e.x, e.y, sx, sy) <= Math.max(step, r)) { e.x = sx; e.y = sy; moved = true; }
+          }
+          if (moved) break;
+        }
+        if (moved) { path.shift(); step = 0; continue; }
+        if (d < 36) { path.shift(); step = 0; continue; } // đã sát nút đích bị chặn: coi như tới nơi gần nhất
+        e._blocked = true; path.length = 0; return true;
+      }
       const k = step / d, nx = e.x + (tx - e.x) * k, ny = e.y + (ty - e.y) * k;
       if (this.map.walkable(nx, ny) && this.map.clear(e.x, e.y, nx, ny)) { e.x = nx; e.y = ny; }
-      else if (this.map.walkable(nx, e.y) && this.map.clear(e.x, e.y, nx, e.y)) e.x = nx;
-      else if (this.map.walkable(e.x, ny) && this.map.clear(e.x, e.y, e.x, ny)) e.y = ny;
+      else if (Math.abs(nx - e.x) > 0.01 && ldist(nx, e.y, tx, ty) < d && this.map.walkable(nx, e.y) && this.map.clear(e.x, e.y, nx, e.y)) e.x = nx;
+      else if (Math.abs(ny - e.y) > 0.01 && ldist(e.x, ny, tx, ty) < d && this.map.walkable(e.x, ny) && this.map.clear(e.x, e.y, e.x, ny)) e.y = ny; // bước trục phải nhích thật + gần đích hơn, ny=y/trượt ngược là kẹt seam
       else {
         let moved = false;
         for (let a = 0; a < 8 && !moved; a++) { const g = a * Math.PI / 4, sx = e.x + Math.cos(g) * step * .6, sy = e.y + Math.sin(g) * step * .3;
           if (this.map.walkable(sx, sy) && this.map.clear(e.x, e.y, sx, sy) && ldist(sx, sy, tx, ty) < d) { e.x = sx; e.y = sy; moved = true; } }
+        if (!moved) {
+          // Trượt dọc biên seam: thử bước ngang/dọc dài hơn một chút quanh góc ô trước khi bỏ đường.
+          for (const [sx, sy] of [[e.x + step, e.y], [e.x - step, e.y], [e.x, e.y + step / 2], [e.x, e.y - step / 2]])
+            if (!moved && this.map.walkable(sx, sy) && this.map.clear(e.x, e.y, sx, sy) && ldist(sx, sy, tx, ty) < d + step) { e.x = sx; e.y = sy; moved = true; }
+        }
         if (!moved) { e._blocked = true; path.length = 0; return true; }
       }
       step = 0;
     }
     return !path.length;
   }
-
   // Tách quái chồng lên nhau (đẩy nhẹ theo logic). Mộc nhân / cọc thử không bị đẩy nên bỏ khỏi phép so từng cặp (đảo Tẩy Tủy có 486 cọc).
   // Anh 01/11 ("quái kẹt nhau" — từng cặp sói đứng trùng khít): 2 con đuổi cùng 1 đường dừng đúng 1 điểm nút (follow đặt thẳng vào điểm) ->
   // cách nhau 0, bản trước bỏ qua cặp đó (không có hướng đẩy) nên trùng mãi. Nay trùng khít thì đẩy theo hướng lấy từ mã 2 con; đang đánh mà
   // chồng quá nửa thân cũng đẩy (trước con đang đánh không bị đẩy)
-  separate() {
-    const L = [...this.mobs, ...this.dongMinh].filter((m) => m.alive && !m.dummy && !m.ngoai && !m.tkn && Math.abs(m.x - this.player.x) < 3400 && Math.abs(m.y - this.player.y) < 3400); // quái chung vẽ theo chủ bãi (m.ngoai): chủ bãi đã đẩy; người phe kia Tống Kim: chỗ của họ
+  separate(scale = 1) {
+    const L = this._sepL || (this._sepL = []); L.length = 0;
+    for (const m of this.mobs) if (m.alive && !m.dummy && !m.ngoai && !m.tkn && Math.abs(m.x - this.player.x) < 3400 && Math.abs(m.y - this.player.y) < 3400) L.push(m);
+    for (const m of this.dongMinh) if (m.alive && !m.dummy && !m.ngoai && !m.tkn && Math.abs(m.x - this.player.x) < 3400 && Math.abs(m.y - this.player.y) < 3400) L.push(m); // quái chung vẽ theo chủ bãi (m.ngoai): chủ bãi đã đẩy; người phe kia Tống Kim: chỗ của họ
     for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
       // 2 bot Tống Kim (anh 06/11 "đứng chụm vào hết, vèo cái chết sạch"): giãn tới BOT_GIAN, đẩy nhẹ cả lúc đang đánh (bản trước 22 điểm như quái)
       const a = L[i], b = L[j], bb = !!(a.tkb && b.tkb && a.tkPhe === b.tkPhe), need = bb ? BOT_GIAN : (a.radius + b.radius) * 0.8;
       const ddx = b.x - a.x, ddy = (b.y - a.y) * 2; if (ddx * ddx + ddy * ddy >= need * need) continue;
       const d = Math.hypot(ddx, ddy);
       const g = ((a.uid * 7 + b.uid * 13) % 16) * (Math.PI / 8), [ux, uy] = d < 0.001 ? [Math.cos(g), Math.sin(g) / 2] : [(b.x - a.x) / d, (b.y - a.y) / d];
-      const push = bb ? (need - d) * 0.06 : (need - d) / 2, dx = ux * push, dy = uy * push, sat = !bb && d < need / 2;
+      const push = bb ? (need - d) * 0.06 * scale : (need - d) / 2, dx = ux * push, dy = uy * push, sat = !bb && d < need / 2; // gọi thưa hơn (0,08 s): bot đẩy bù theo scale
       const day = (m) => (bb ? m.act === "run" : m.act !== "attack" || sat); // 2 bot cùng phe: chỉ con đang chạy
       if (day(a) && this.map.walkable(a.x - dx, a.y - dy)) { a.x -= dx; a.y -= dy; }
       if (day(b) && this.map.walkable(b.x + dx, b.y + dy)) { b.x += dx; b.y += dy; }
@@ -1781,15 +1869,27 @@ export class World {
       ctx.beginPath(); ctx.ellipse(cf.x, cf.y, r, r / 2, 0, 0, Math.PI * 2); ctx.stroke();
     }
     // vật rơi nằm trên mặt đất: vẽ trước mọi thân (tên vẽ cùng tên người / quái)
+    // Culling luật vẽ: chỉ thực thể trong khung hình (+ lề hình cao) mới vào danh sách vẽ;
+    // mảng dùng lại qua các khung, không spread/filter cấp phát mới mỗi khung.
     const inView = (e) => e.x > cam.x - 200 && e.x < cam.x + vw + 200 && e.y > cam.y - 60 && e.y < cam.y + vh + 250;
-    const drops = this.drops.filter((d) => !d.picked && inView(d));
+    const drops = this._dropsVe || (this._dropsVe = []); drops.length = 0;
+    for (const d of this.drops) if (!d.picked && inView(d)) drops.push(d);
     for (const d of drops) d.top = this.P.roi.draw(ctx, d.id, d.t, d.x, d.y);
     // ẩn bớt người chơi khác + phân thân của họ (nguoiHien) / sạp hàng — NPC trông sạp (anSap) — Trợ Thủ → Khác → Hiển thị (anh 11/11 "về Tân Thủ
     // Thôn lag quá"): không vẽ thân, tên, vòng sáng của người đang ẩn
     const hien = this.nguoiHien(), anSap = !!this.P.settings.anSap;
-    const nguoi = [...this.others.values()].filter((e) => (!hien || hien.has(e.name)) && (!e.an || this.thayAn(e))), ptK = hien ? [...this.ptKhac.values()].filter((e) => hien.has(e.chu)) : this.ptKhac.values();
-    // Tống Kim: người phe kia (e.tkn) đã vẽ ở others — bỏ bản để chọn mục tiêu; bot chết quá 2,5 giây thì ẩn tới lúc hồi sinh
-    const list = [...this.mobs, ...this.dongMinh, ...(anSap ? this.npcs.filter((n) => !n.sap) : this.npcs), ...nguoi, ...ptK, ...this.phanThan, this.player].filter((e) => !e.tkn && !(e.tkb && !e.alive && e.deadT > 2.5) && !(AN.bot && e.tkb && !e.tkq) && !(AN.quan && e.tkq) && e.x > cam.x - 200 && e.x < cam.x + vw + 200 && e.y > cam.y - 60 && e.y < cam.y + vh + 250).sort((a, b) => a.y - b.y);
+    const list = this._listVe || (this._listVe = []); list.length = 0;
+    const themVe = (e) => { if (!e.tkn && !(e.tkb && !e.alive && e.deadT > 2.5) && !(AN.bot && e.tkb && !e.tkq) && !(AN.quan && e.tkq) && inView(e)) list.push(e); };
+    for (const e of this.mobs) themVe(e);
+    for (const e of this.dongMinh) themVe(e);
+    for (const e of this.npcs) if (!(anSap && e.sap)) themVe(e);
+    for (const e of this.others.values()) if ((!hien || hien.has(e.name)) && (!e.an || this.thayAn(e))) themVe(e);
+    for (const e of this.ptKhac.values()) if (!hien || hien.has(e.chu)) themVe(e);
+    for (const e of this.phanThan) themVe(e);
+    themVe(this.player);
+    list.sort((a, b) => a.y - b.y);
+    this._veN = list.length; // số thực thể thật sự vẽ khung này (dòng FPS main.js + bằng chứng culling)
+    this._veTong = this.mobs.length + this.dongMinh.length + this.npcs.length + this.others.size + this.ptKhac.size + this.phanThan.length + 1;
     // bóng tự vẽ cho quái mà hình client không vẽ sẵn bóng (npc.json types[k].shadow) — anh duyệt 23/10; tắt được trong Tùy chỉnh.
     // Vẽ trước mọi thân: bóng nằm trên mặt đất, không đè lên con khác.
     if (this.P.settings.mobShadow) for (const e of list) if (e.kind === "mob" && (!e.tkb || e.tkq) && !(this.P.npc.type(e.type) || {}).shadow) this.P.npc.drawShadow(ctx, e.type, this.mobDrawOpt(e)); // quân NPC Tống Kim (tkq): bóng như quái
@@ -1814,15 +1914,15 @@ export class World {
     };
     const objs = !AN.vat && map.objectsIn ? map.objectsIn(cam, vw, vh) : [];
     if (objs.length) {
-      const left = new Set(list);
+      for (const e of list) e._veXong = false;
       // nhân vật mình bị cổng/tường che kín thì vẽ lại mờ 45% sau vật — qua cổng không mất sprite (tự test live)
       const pl = this.player;
       const biChe = list.includes(pl) && objs.some((o) => o.line && map.behind(pl, o) && pl.x > o.x - 35 && pl.x < o.x + o.w + 35 && pl.y > o.y && pl.y < o.y + o.h + 110);
       for (const o of objs) {
-        for (const e of list) if (left.has(e) && map.behind(e, o)) { body(e); left.delete(e); }
+        for (const e of list) if (!e._veXong && map.behind(e, o)) { body(e); e._veXong = true; }
         map.drawObj(ctx, o);
       }
-      for (const e of list) if (left.has(e)) body(e);
+      for (const e of list) if (!e._veXong) body(e);
       if (biChe) this.drawHeroBody(ctx, pl, fxSau, .45);
     } else for (const e of list) body(e);
     if (fxSau && fxSau.length) this.P.jx.veFxSau(ctx, fxSau); // fx vũ khí/ngựa gom một lượt lighter
@@ -1830,14 +1930,15 @@ export class World {
     if (!this.hero.auto || this.hero.auto.hien.tenVat) for (const d of drops) if (d.top != null) this.label(ctx, d.x, d.top - 4, d.name, d.color);
     if (this.bk8Mgr) this.bk8Mgr.drawParticles(ctx, cam, vw, vh);
     if (this.bk8Mgr) this.bk8Mgr.drawFog(ctx, cam, vw, vh); // sương chân trời phủ cảnh xa, nhãn vẫn vẽ sau nên đọc rõ
-    if (!AN.ten) for (const e of list) e.kind === "hero" || e.kind === "other" || (e.tkb && !e.tkq) ? this.drawHeroLabel(ctx, e) : e.kind === "npc" ? this.drawNpcLabel(ctx, e) : this.drawMobLabel(ctx, e);
+    if (!AN.ten) { this._declutterNhan(list); for (const e of list) e.kind === "hero" || e.kind === "other" || (e.tkb && !e.tkq) ? this.drawHeroLabel(ctx, e) : e.kind === "npc" ? this.drawNpcLabel(ctx, e) : this.drawMobLabel(ctx, e); }
     if (this.chiDan) this.veChiDan(ctx, this.chiDan); // chỉ đường tân thủ (tanthu.js)
     if (this.veThem) this.veThem(ctx, jxText); // lớp vẽ thêm của hoạt động trên cảnh (đua ngựa — duangua.js veDem: đồng hồ đếm ngược trên 2 cổng Hậu doanh, anh 16/11)
-    for (const s of this.shots) this.P.fx.drawFly(ctx, s.id, s.dx, s.dy, s.t, s.x, s.y);
-    for (const f of this.fxs) this.P.fx.draw(ctx, f.id, f.t, f.e.x, f.e.y);
+    for (const s of this.shots) if (inView(s)) this.P.fx.drawFly(ctx, s.id, s.dx, s.dy, s.t, s.x, s.y);
+    for (const f of this.fxs) if (f.e && inView(f.e)) this.P.fx.draw(ctx, f.id, f.t, f.e.x, f.e.y);
     // chữ
     ctx.textAlign = "center"; ctx.lineJoin = "round";
     for (const t of this.texts) {
+      if (!inView(t)) continue;
       ctx.globalAlpha = Math.min(1, 1.6 - t.t * 1.4);
       jxText(ctx, t.s, t.x, t.y, t.color, t.big ? 16 : 13);
     }
@@ -1913,7 +2014,7 @@ export class World {
     // Mọi trạng thái (đi bộ/cưỡi ngựa/ngồi/đánh/chết/nhảy): đỉnh hình có thể thiếu hoặc lệch khi sprite chưa nạp/đổi ngựa,
     // kẹp nhãn vào dải trên đầu để không mất nhãn hoặc bay khỏi nhân vật.
     const top0 = Number.isFinite(p.top) ? p.top : p.y - 90;
-    const top = Math.max(p.y - 175, Math.min(p.y - 55, top0)), S = this.P.settings, ny = top - (life ? NAME_UP : 8);
+    const top = Math.max(p.y - 175, Math.min(p.y - 55, top0)), S = this.P.settings, ny = top - (life ? NAME_UP : 8) + (p._nhanDy || 0);
     // ẩn thân: tên ghi "(Ẩn thân)" như client (KNpc::PaintInfo nối "(隐)" sau tên)
     // màu tên theo phe đang theo (PHE_MAU — người khác: cp máy chủ gửi; mình: pheMinh)
     const mauTen = (other ? p.qt : this.laQt) ? QT_MAU : PHE_MAU[other ? p.cp | 0 : this.pheMinh()] || "#ffffff";
@@ -1978,7 +2079,7 @@ export class World {
     ctx.lineJoin = "round"; ctx.lineWidth = 3; ctx.strokeStyle = "rgba(40,20,0,.9)"; ctx.stroke(); ctx.fillStyle = "#ffd84e"; ctx.fill(); ctx.restore();
   }
   drawNpcLabel(ctx, n) {
-    this.label(ctx, n.x, (n.top ?? n.y - 90) - 6, n.name, n.bk8 ? "#ffd94e" : n.obj ? "#ffffff" : "#ffe680");
+    this.label(ctx, n.x, (n.top ?? n.y - 90) - 6 + (n._nhanDy || 0), n.name, n.bk8 ? "#ffd94e" : n.obj ? "#ffffff" : "#ffe680");
     if (n.bk8) this.veChiDan(ctx, n); // mũi tên vàng nhấp nhô: Sứ giả 8 vành dễ thấy giữa thành
     if (n.qc) this.veBangHieu(ctx, n.x, (n.top ?? n.y - 90) - 20, n.qc); // NPC trông sạp chợ trời (main.js sapTick): bảng hiệu lời rao của chủ sạp
   }
@@ -2045,14 +2146,15 @@ export class World {
     // Huy lệnh 22:03 ngày 14/12/2026: mọi quái/boss hiện cấp độ, Cấp trên — tên dưới theo chuẩn cũ.
     // Tên trắng (thủ lĩnh cam, tinh anh xanh dương); ngũ hành sau tên; thanh máu xanh luôn hiện dưới tên.
     // boss thế giới (Boss Hoàng Kim — bosstg.js): tiền tố vàng + tên đỏ (boss Sát thủ / thủ lĩnh: cam)
-    const ly = top - NAME_UP, w = m.btg || m.tenBtg ? this.label2(ctx, m.x, ly, [m.sk ? "Siêu boss sự kiện - " : "Boss Hoàng Kim - ", BTG_TIEN], [m.name + this.mobStatus(m), BTG_MAU])
+    const ly = top - NAME_UP + (m._nhanDy || 0), w = m.btg || m.tenBtg ? this.label2(ctx, m.x, ly, [m.sk ? "Siêu boss sự kiện - " : "Boss Hoàng Kim - ", BTG_TIEN], [m.name + this.mobStatus(m), BTG_MAU])
       : this.label(ctx, m.x, ly, m.name + this.mobStatus(m), m.mauTen || (m.nhim ? NHIM_MAU : m.boss || m.sat || m.vaBoss || m.mcv ? "#ffb74d" : m.ta ? TA_MAU : "#ffffff")); // nhím Săn Nhím: vàng; Phong Hỏa: m.mauTen (phonghoa.js)
     this.label(ctx, m.x, ly - 14, `${m.boss ? "♛ Thủ lĩnh · " : ""}Cấp ${Math.max(1, m.lvl | 0 || 1)}`, m.boss ? "#ffb74d" : "#ffe680");
-    this.lifeBar(ctx, m.x, ly, m.hp / m.hpMax, !!m.tkq && this.tkDichVe(m)); // quân NPC Tống Kim phe kia: thanh đỏ
+    const hpMax = Math.max(1, Math.round(m.hpMax || 1)), hpCon = Math.max(0, Math.min(hpMax, Math.ceil(m.hp || 0))); // HP hiện không vượt max, không âm
+    this.lifeBar(ctx, m.x, ly, hpCon / hpMax, !!m.tkq && this.tkDichVe(m)); // quân NPC Tống Kim phe kia: thanh đỏ
     // số máu "còn/tối đa" một dòng trên cấp, màu thanh máu (anh 28/10: cọc đảo Tẩy Tủy "500000/500000" — mocnhan.js datCocDao soMau; rồi
     // "thêm vào cho tinh anh, thủ lĩnh, boss, tiểu boss, sát thủ, vv": trùm bãi / Thủy tặc đầu lĩnh m.boss, tinh anh / Boss Sát thủ / boss,
     // tiểu boss, sát thủ Vượt Ải m.dacBiet). Quái thường không có
-    if (m.soMau || m.boss || m.dacBiet || m === this.player.target) this.label(ctx, m.x, ly - 29, `${Math.ceil(m.hp)}/${m.hpMax}`, "#00ff00");
+    if (m.soMau || m.boss || m.dacBiet || m === this.player.target) this.label(ctx, m.x, ly - 29, `${hpCon}/${hpMax}`, "#00ff00");
     // ngũ hành (ui\npcbobo.ini [Series]) ngay sau tên như client: cách chữ 2 điểm, hình 18×18 đặt từ đường chân chữ − 13 (đo trên
     // ảnh client anh gửi: giữa hình ngang giữa chữ hoa); không thu nhỏ — chữ tên cũng vẽ cỡ thật
     const im = this.P.hud && this.P.hud.seriesImg(m.series);
@@ -2083,6 +2185,27 @@ export class World {
     return !!(n && n.tkPhe !== T.phe);
   }
 
+  // Nhãn boss/người/quái đứng gần: giữ chỗ cho mình + mục tiêu + boss, nhãn còn lại lách lên
+  // từng 16 điểm (tối đa 64) khi anchor cách nhau < 96 ngang / < 30 dọc — không chồng che nhau.
+  // Mảng tọa độ đã đặt dùng lại qua các khung, không cấp phát mới.
+  _declutterNhan(list) {
+    for (const e of list) e._nhanDy = 0;
+    if (list.length < 2) return;
+    const X = this._nhanX || (this._nhanX = []), Y = this._nhanY || (this._nhanY = []);
+    X.length = 0; Y.length = 0;
+    const dat = (e) => {
+      const y0 = (e.top ?? e.y - 80) - NAME_UP; let dy = 0;
+      for (let k = 0; k < 5; k++) {
+        let trung = false;
+        for (let i = 0; i < X.length; i++) if (Math.abs(X[i] - e.x) < 96 && Math.abs(Y[i] - (y0 - dy)) < 30) { trung = true; break; }
+        if (!trung) break;
+        if (k < 4) dy += 16; // tối đa lách 64 điểm
+      }
+      e._nhanDy = -dy; X.push(e.x); Y.push(y0 - dy);
+    };
+    for (const e of list) if (e === this.player || e === this.player.target || e.boss) dat(e);
+    for (const e of list) if (!(e === this.player || e === this.player.target || e.boss)) dat(e);
+  }
   // chữ giữa tại (x, y = đường chân chữ); trả về bề ngang chữ
   label(ctx, x, y, s, color) {
     ctx.textAlign = "center";

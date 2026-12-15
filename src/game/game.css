@@ -211,9 +211,9 @@ body.dt .jx-menu.jx-nguoi div { padding: 10px 16px; }
 /* bản đồ nhỏ (小地图_小.ini) */
 #jxhud .jx-mm canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
 #jxhud .jx-mm-shadow { pointer-events: none; }
-#jxhud .jx-mm-name { cursor: pointer; line-height: 14px; white-space: nowrap; overflow: hidden; text-shadow: 1px 1px #000; }
+#jxhud .jx-mm-name { cursor: pointer; line-height: 14px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 1px 1px #000; } /* tên ngắn V8 · … (hud.js) vừa khung, title đầy đủ */
 #jxhud .jx-mm-name:hover { color: rgb(0,255,255) !important; }
-#jxhud .jx-mm-pos { cursor: pointer; text-align: center; line-height: 14px; text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000; }
+#jxhud .jx-mm-pos { cursor: pointer; text-align: center; line-height: 14px; white-space: nowrap; overflow: visible; text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000; }
 #jxhud .jx-mm-pos:hover { color: rgb(255,255,0) !important; }
 #jxhud .jx-mm-input { position: absolute; display: none; font: 13px/14px var(--jx); color: rgb(0,255,255); background: rgba(0,0,0,.75); border: 1px solid rgb(255,0,0); outline: 0; padding: 0 2px; text-align: center; }
 #jxhud .jx-auto { cursor: pointer; text-align: right; line-height: 13px; color: #9fe36a; text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000;
@@ -557,7 +557,7 @@ body.bc-dang-keo, body.bc-dang-keo * { cursor: move !important; user-select: non
 #jxhud .jx-mmbox > *, #jxhud .jx-chatbox > * { position: absolute; pointer-events: auto; }
 #jxhud .jx-mmbox > .jx-mm-shadow { pointer-events: none; }
 /* dòng đếm giờ thuyền Phong Lăng Độ (hud.js setThuyen) — kiểu dòng tin chạy client 新闻消息来了.ini: y 30, chữ 14 màu 255,253,122, nền đen trong 80/255 */
-#jxhud .jx-thuyen { position: absolute; top: 30px; left: 50%; transform: translateX(-50%); padding: 2px 11px; white-space: nowrap; pointer-events: none;
+#jxhud .jx-thuyen { position: absolute; top: 30px; left: 50%; transform: translateX(-50%); padding: 2px 11px; max-width: min(92vw, 720px); box-sizing: border-box; text-align: center; overflow-wrap: anywhere; pointer-events: none;
   font: 14px/16px "JX ASF 14", var(--jx); color: rgb(255,253,122); background: rgba(0,0,0,.31); text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000; }
 #jxhud .jx-mmbox > .jx-mm-input { display: none; }
 #jxwin .jw-clip { position: absolute; overflow: hidden; }
@@ -747,14 +747,14 @@ body.dt #jxwin .nvx .bam { display: inline-block; padding: 5px 2px; margin: -5px
    + pointer-events:auto — bản cũ nằm trong #jxhud pointer-events:none nên bấm vùng/nút Đóng xuyên qua, phải reload (15/12) */
 .jx-worldmap { position: fixed; inset: 0; z-index: 9500; display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: 8px; padding: 10px; box-sizing: border-box; background: rgba(4,10,14,.88); pointer-events: auto; }
-.jx-wm-head { flex: none; width: min(980px,94vw); display: flex; gap: 12px; align-items: center; color: #ffe9a8; font: 600 15px sans-serif; }
+.jx-wm-head { flex: none; width: min(980px,94vw); max-width: calc(100vw - 24px); box-sizing: border-box; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; color: #ffe9a8; font: 600 15px sans-serif; }
 .jx-wm-head span { color: #d8e6c8; font-weight: 400; font-size: 13px; }
 .jx-wm-head button { flex: none; margin-left: auto; min-height: 32px; padding: 5px 16px; color: #f3cf7a; background: rgba(10,8,6,.95);
   border: 1px solid #c79a4a; border-radius: 3px; cursor: pointer; pointer-events: auto; position: relative; z-index: 1; }
 .jx-wm-head button:hover { color: #fff6e0; border-color: #f6d77e; }
 .jx-worldmap canvas { flex: none; max-width: calc(100vw - 24px); max-height: calc(100dvh - 132px); border: 1px solid #c79a4a;
   background: #10202a; cursor: pointer; pointer-events: auto; touch-action: manipulation; }
-.jx-wm-foot { flex: none; width: min(980px,94vw); max-height: 64px; overflow: auto; color: #d8e6c8; font: 13px/1.45 sans-serif; text-align: center; }
+.jx-wm-foot { flex: none; width: min(980px,94vw); max-width: calc(100vw - 24px); box-sizing: border-box; overflow-wrap: anywhere; max-height: 64px; overflow: auto; color: #d8e6c8; font: 13px/1.45 sans-serif; text-align: center; }
 .jx-wm-dot { display: inline-block; width: 9px; height: 9px; margin-right: 4px; border-radius: 50%; vertical-align: -1px; box-shadow: 0 0 0 1px #000; }
 .jx-wm-dot.boss { background: #ff7043; box-shadow: 0 0 0 2px #fff, 0 0 0 3px #000; }
 .jx-wm-dot.toi { background: #fff; }
@@ -763,10 +763,10 @@ body.dt #jxwin .nvx .bam { display: inline-block; padding: 5px 2px; margin: -5px
   max-width: min(520px, calc(100vw - 380px)); min-width: 180px; box-sizing: border-box; padding: 4px 16px 5px; text-align: center;
   background: rgba(6,12,16,.62); border: 1px solid rgba(199,154,74,.55); border-radius: 3px; color: #ffe9a8;
   font: 13px/16px var(--jx); text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000; }
-#jxhud .jx-zonehud b { display: block; font-size: 15px; line-height: 18px; font-weight: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#jxhud .jx-zonehud span { display: block; color: #d8e6c8; font-size: 12px; line-height: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#jxhud .jx-zonehud b { display: block; font-size: 15px; line-height: 18px; font-weight: normal; overflow-wrap: anywhere; } /* xuống dòng thay vì cắt chữ … */
+#jxhud .jx-zonehud span { display: block; color: #d8e6c8; font-size: 12px; line-height: 15px; overflow-wrap: anywhere; }
 #jxhud.co-zonehud .jx-thuyen { top: 78px; } /* dòng thuyền xuống dưới HUD vùng, không chồng */
-@media (max-width: 900px) { #jxhud .jx-zonehud { max-width: min(420px, 52vw); min-width: 0; padding: 3px 10px 4px; } }
+@media (max-width: 900px) { #jxhud .jx-zonehud { max-width: calc(100vw - 16px); min-width: 0; padding: 3px 10px 4px; } #jxhud .jx-zonehud b { font-size: 13px; line-height: 16px; } #jxhud .jx-zonehud span { font-size: 11px; line-height: 14px; } .jx-wm-head { font-size: 13px; } .jx-wm-head span { font-size: 12px; } }
 body.dt #jxhud .jx-zonehud { top: 72px; max-width: calc(100vw - 16px); } /* điện thoại: dưới thanh trên của #dt */
 .zl-bar { height: 12px; border: 1px solid #c79a4a; border-radius: 3px; background: rgba(10, 8, 6, .8); box-shadow: 0 0 0 1px #000, inset 0 1px 3px #000; overflow: hidden; }
 .zl-bar i { display: block; height: 100%; width: 0; background: linear-gradient(#f6d77e, #c88a2a 55%, #9a6418); transition: width .15s linear; }

@@ -321,10 +321,16 @@ export class Hud {
       addEventListener("pointermove", mv); addEventListener("pointerup", up);
     };
     const posEl = mm.querySelector(".jx-mm-pos"), posIn = mm.querySelector(".jx-mm-input");
+    this.mmNameEl = nameEl; this.mmPosEl = posEl; // đệm phần tử: drawMinimap gọi mỗi khung, khỏi querySelector lại (FPS)
     posEl.onclick = () => { posIn.style.display = "block"; posIn.value = ""; posIn.placeholder = posEl.textContent; posIn.focus(); };
     posIn.onkeydown = (e) => {
       e.stopPropagation();
-      if (e.key === "Enter") { const m = /^\s*(-?\d+)\s*[\/ ,.]\s*(-?\d+)\s*$/.exec(posIn.value); if (m && cb.onGoto) cb.onGoto(+m[1], +m[2]); else if (posIn.value.trim()) this.msg("Tọa độ ghi dạng 200/200"); hidePos(); }
+      // tọa độ hiển thị trên map mở rộng đã cộng lệch không âm (_toaDoLech — drawMinimap): nhập theo số đang hiện thì trừ lệch
+      // về tọa độ client gốc cho onGoto; nhập số âm (kiểu cũ) thì giữ nguyên, không trừ lệch
+      if (e.key === "Enter") { const m = /^\s*(-?\d+)\s*[\/ ,.]\s*(-?\d+)\s*$/.exec(posIn.value);
+        if (m && cb.onGoto) { const [lx, ly] = this._toaDoLech || [0, 0];
+          cb.onGoto(+m[1] < 0 ? +m[1] : +m[1] - lx, +m[2] < 0 ? +m[2] : +m[2] - ly); }
+        else if (posIn.value.trim()) this.msg("Tọa độ ghi dạng 200/200"); hidePos(); }
       if (e.key === "Escape") hidePos();
     };
     // ẩn ngay (không đợi mất focus — trang ẩn / chưa focus được thì sự kiện blur không tới)
@@ -680,6 +686,14 @@ export class Hud {
   msg(text, mau, nhan = false) {
     if (!this.el) return;
     const parts = Array.isArray(text) ? text : null;
+    // chống spam/dính toast: cùng một nội dung lặp lại trong 4 giây chỉ hiện 1 lần (dòng nhận exp/tiền nhan
+    // chỉ gộp khi trùng hệt trong 0,8 giây — số tiền/exp khác nhau vẫn hiện đủ); mỗi lần gộp cũng khỏi vẽ lại chat
+    const khoaTin = (parts ? parts.map(([t]) => t).join("") : String(text)) + "|" + (nhan ? 1 : 0);
+    const bayTin = performance.now(), hanTin = nhan ? 800 : 4000;
+    this._tinGan = this._tinGan || new Map();
+    if (bayTin - (this._tinGan.get(khoaTin) || -1e9) < hanTin) { this._tinGop = (this._tinGop || 0) + 1; return; }
+    this._tinGan.set(khoaTin, bayTin);
+    if (this._tinGan.size > 120) for (const [k, t] of this._tinGan) if (bayTin - t > 4000) this._tinGan.delete(k);
     if (this.tab !== "Khác" && (this.tab !== "Tất cả" || nhan)) this.tinMoi = true;
     this.chat("TIN", "", parts ? parts.map(([t]) => t).join("") : text, false, { parts, mau, ...(nhan ? { nhan: 1 } : {}) });
   }
@@ -725,10 +739,20 @@ export class Hud {
   // câu cảnh báo (thiếu nội lực, sai vũ khí, đang cưỡi ngựa, không dùng được Thổ Địa Phù…): ô tin hệ thống dưới khung chat, chữ đỏ, giữ tối đa theo ini
   canh(text) {
     if (!this.el) return;
+    // chống spam/dính: câu cảnh báo trùng trong 4 giây chỉ hiện 1 lần; tối đa 4 dòng cảnh báo cùng lúc,
+    // mỗi dòng tự hết hạn sau 6 giây (dòng lời mời .moi không bị đụng tới)
+    const bay = performance.now();
+    this._canhGan = this._canhGan || new Map();
+    if (bay - (this._canhGan.get(text) || -1e9) < 4000) { this._tinGop = (this._tinGop || 0) + 1; return; }
+    this._canhGan.set(text, bay);
+    if (this._canhGan.size > 80) for (const [k, t] of this._canhGan) if (bay - t > 4000) this._canhGan.delete(k);
     const box = this.chatBox.querySelector(".jx-sys"), d = document.createElement("div");
-    d.textContent = text; d.style.color = "rgb(255,112,96)";
+    d.className = "jx-canh"; d.textContent = text; d.style.color = "rgb(255,112,96)";
     box.appendChild(d);
-    while (box.children.length > this.M.chat.sys.max) box.firstChild.remove();
+    const dongCanh = [...box.querySelectorAll(":scope > .jx-canh")];
+    while (dongCanh.length > 4) dongCanh.shift().remove();
+    while (box.children.length > this.M.chat.sys.max) { const f = box.querySelector(":scope > .jx-canh") || box.firstChild; f.remove(); }
+    setTimeout(() => d.remove(), 6000); // tự hết hạn, không dính mãi che HUD
     box.scrollTop = box.scrollHeight;
   }
   // ---------- trung tâm tin hệ thống: lời mời tổ đội (client 系统消息.ini KUiSysMsgCentre + ô tin hệ thống HitText — anh 06/11 "làm thông báo pt
@@ -923,8 +947,12 @@ export class Hud {
     this.mmMap = m; this._dongWorldMap(true);
     const info = this.M.minimap.maps[m.key];
     this.mmImg = null; this.mmFree = null;
-    if (info) { const im = new Image(); im.onload = () => (this.mmImg = im); im.src = BASE + info.file; }
-    this.mm.querySelector(".jx-mm-name").textContent = m.name;
+    this._mmSig = null; this._zoneNow = null; this._toaDoLech = [0, 0]; // đổi bản đồ: bỏ đệm vẽ/vùng/tọa độ cũ
+    if (info) { const im = new Image(); im.onload = () => { this.mmImg = im; this._mmSig = null; }; im.src = BASE + info.file; }
+    // tên gốc của bãi chỉ là điểm khởi đầu: drawMinimap cập nhật lại theo vùng thật mỗi nhịp (zoneInfo),
+    // không giữ "Biện Kinh" khi đã dịch chuyển ra vành 1–11 (lỗi live e7e2d9e)
+    const ne = this.mmNameEl || this.mm.querySelector(".jx-mm-name");
+    ne.textContent = m.name; ne.title = m.name + " — bấm: bản đồ lớn / nhỏ (Tab)";
   }
   _mmButton(k) {
     if (k === "SwitchBtn") { if (this.mmWorld) return;
@@ -959,19 +987,42 @@ export class Hud {
     if (this.worldEl) this.worldEl.style.display = "none";
     if (dangMo && !im) this.msg("Đóng bản đồ thế giới");
   }
-  // HUD vùng góc trên giữa: s.zoneHud (main truyền qua drawMinimap) — chuỗi, hoặc { ten|title|name, phu|sub|text|moTa },
-  // hoặc mảng dòng; rỗng/null = ẩn. setZoneHud là đường gọi trực tiếp tương đương.
+  // HUD vùng góc trên giữa: s.zoneHud (main truyền qua drawMinimap mỗi khung, từ bk8Mgr.zoneInfo(x, y) tại
+  // vị trí thật) — dạng thật của zoneInfo là { ring, region, habitat, diaHinh, cap } (bien-kinh-8-vanh-game.js),
+  // bản cũ chỉ đọc ten/name/phu/text nên rỗng, HUD/minimap cứ giữ tên bãi "Biện Kinh" (lỗi live e7e2d9e).
+  // Cũng nhận chuỗi / mảng dòng / { ten|title|name|region, phu|sub|text|diaHinh, ring, cap, lo, hi }.
+  // soQuai: số quái sống thuộc đúng vành hiện tại (drawMinimap lọc theo bk8Ring; vành 0/11 = 0).
   setZoneHud(z) { this._zoneHud(z); }
-  _zoneHud(z) {
+  _zoneParse(z) {
+    if (!z) return null;
+    if (typeof z === "string") return { ten: z, phu: "", ring: null, region: z, ngan: z };
+    if (Array.isArray(z)) return { ten: z[0] || "", phu: z.slice(1).join(" · "), ring: null, region: z[0] || "", ngan: z[0] || "" };
+    if (typeof z !== "object") return null;
+    const ring = Number.isFinite(+z.ring) && z.ring != null ? +z.ring : Number.isFinite(+z.vanh) && z.vanh != null ? +z.vanh : null;
+    const region = z.region || z.ten || z.title || z.name || z.vung || "";
+    const ten = !region ? (z.text || "") : ring >= 1 && !/^Vành\s*\d+/.test(region) ? `Vành ${ring} · ${region}` : region;
+    const phuPhan = [];
+    const bai = z.diaHinh || z.hab || z.tenBai || z.phu || z.sub || z.moTa || z.chiTiet || "";
+    if (bai && bai !== region && !ten.includes(bai)) phuPhan.push(bai);
+    if (ring === 11) phuPhan.push(bai && bai.includes("sương") ? "không có quái" : "sương bí ẩn · không có quái");
+    else if (+z.cap > 0) phuPhan.push(`cấp quái ~${Math.round(+z.cap)}`);
+    else if (+z.hi > 0) phuPhan.push(`cấp quái ${+z.lo || 1}–${+z.hi}`);
+    if (!phuPhan.length && z.text && z.text !== ten) phuPhan.push(z.text);
+    // tên ngắn cho dòng tên minimap (khung hẹp của client): "V8 · Bắc Băng Dương" thay vì cắt chữ
+    const ngan = ring >= 1 ? `V${ring} · ${region}` : region;
+    return { ten, phu: phuPhan.join(" · "), ring, region, ngan };
+  }
+  _zoneHud(z, soQuai) {
     const el = this.zoneEl; if (!el) return;
-    let ten = "", phu = "";
-    if (typeof z === "string") ten = z;
-    else if (Array.isArray(z)) { ten = z[0] || ""; phu = z.slice(1).join(" · "); }
-    else if (z && typeof z === "object") { ten = z.ten || z.title || z.name || z.vung || ""; phu = z.phu || z.sub || z.text || z.moTa || z.chiTiet || ""; }
+    const v = this._zoneParse(z);
+    this._zoneNow = v; // vùng thật hiện tại: tên minimap + đếm quái dùng chung, không đệm tên map cũ
+    let ten = v ? v.ten : "", phu = v ? v.phu : "";
+    if (v && soQuai != null) phu = (phu ? phu + " · " : "") + `quái trong vùng: ${soQuai}`;
     const sig = ten + "\n" + phu;
     if (sig === this._zhSig) return;
     this._zhSig = sig;
     el.style.display = ten || phu ? "" : "none";
+    el.title = [ten, phu].filter(Boolean).join(" — ");
     if (this.el) this.el.classList.toggle("co-zonehud", !!(ten || phu)); // dòng thuyền lùi xuống dưới HUD vùng (game.css)
     el.innerHTML = (ten ? `<b>${esc(ten)}</b>` : "") + (phu ? `<span>${esc(phu)}</span>` : "");
   }
@@ -995,38 +1046,51 @@ export class Hud {
     this._wmT = { cw, ch, dx: 0, dy: 0, dw: cw, dh: ch, ox, oy, w: s.bk8W || 72000, h: s.bk8H || 55200 };
     g.fillStyle = "#10202a"; g.fillRect(0, 0, cw, ch); g.drawImage(im, 0, 0, cw, ch); // không letterbox: hết chữ nhật xanh đè mép vùng
     const PX = (x) => (x - ox) / this._wmT.w * cw, PY = (y) => (y - oy) / this._wmT.h * ch;
-    // chấm thủ lĩnh từ diem (boss / tên ♛): giữ chỗ trước để nhãn vùng né, vẽ sau nhãn cho khỏi bị chữ đè mất chấm
-    const boss = (s.diem || []).filter((q) => q.boss || /^♛/.test(q.ten || ""))
-      .map((q) => ({ x: Math.max(9, Math.min(cw - 9, PX(q.x))), y: Math.max(12, Math.min(ch - 9, PY(q.y))) }));
+    // chấm thủ lĩnh từ diem (boss / tên ♛): gộp trùng theo vành (đủ 10, không chấm đôi), clamp trọn cả
+    // vương miện trong canvas (y ≥ 15: vương miện cao 13); giữ chỗ trước để nhãn vùng né, vẽ sau nhãn
+    const bossTheoVanh = new Map();
+    for (const q of s.diem || []) if (q.boss || /^♛/.test(q.ten || "")) {
+      const khoa = q.ring != null ? "v" + q.ring : Math.round(q.x) + ":" + Math.round(q.y);
+      if (!bossTheoVanh.has(khoa)) bossTheoVanh.set(khoa, q);
+    }
+    const boss = [...bossTheoVanh.values()]
+      .map((q) => ({ x: Math.max(8, Math.min(cw - 8, PX(q.x))), y: Math.max(15, Math.min(ch - 8, PY(q.y))) }));
     const boxes = boss.map((b) => [b.x - 15, b.y - 16, b.x + 15, b.y + 10]), legend = [];
     const hep = cw < 560, fT = hep ? 12 : 15, fS = hep ? 10.5 : 12;
+    // co chữ theo bề rộng thật đo được + cắt … chỉ khi đã co hết cỡ: nhãn không bao giờ tràn/cắt mép canvas
+    const vuaChu = (chu, co, dam, rongToiDa) => {
+      let c = co, t = String(chu || "");
+      g.font = `${dam ? "bold " : ""}${c}px sans-serif`;
+      while (c > 9 && g.measureText(t).width > rongToiDa) { c -= 0.5; g.font = `${dam ? "bold " : ""}${c}px sans-serif`; }
+      while (t.length > 4 && g.measureText(t).width > rongToiDa) t = t.slice(0, -2).trimEnd() + "…";
+      return { t, c, w: g.measureText(t).width };
+    };
     g.textAlign = "center"; g.textBaseline = "middle";
     for (const L of s.worldLabels || []) {
       const cx = L.u * cw, cy = L.v * ch;
-      const title = L.ring ? `${L.ring}. ${L.region}` : L.region;
-      g.font = `bold ${L.ring ? fT : fT - 2}px sans-serif`;
-      const wT = g.measureText(title).width;
-      g.font = `${fS}px sans-serif`;
-      const wS = L.sub ? g.measureText(L.sub).width : 0; // đo cả dòng phụ (bản cũ lấy 120 cố định: chữ phụ tràn hộp, đè/cắt mép)
-      const tw = Math.min(cw - 8, Math.max(wT, wS) + 16), th = L.sub ? 36 : 22;
-      let placed = null;
-      for (const [ox2, oy2] of [[0,0],[0,-32],[0,32],[-88,0],[88,0],[-88,-32],[88,32],[88,-32],[-88,32],[0,-62],[0,62],[-150,0],[150,0],[-150,-44],[150,44]]) {
-        const x = Math.max(tw / 2 + 4, Math.min(cw - tw / 2 - 4, cx + ox2)); // clamp trọn nhãn trong canvas
+      const rongToiDa = Math.max(60, cw - 24);
+      const T = vuaChu(L.ring ? `${L.ring}. ${L.region}` : L.region, L.ring ? fT : fT - 2, true, rongToiDa);
+      const S2 = L.sub ? vuaChu(L.sub, fS, false, rongToiDa) : null;
+      const tw = Math.min(cw - 8, Math.max(T.w, S2 ? S2.w : 0) + 16), th = S2 ? 36 : 22;
+      let placed = null, duPhong = null;
+      for (const [ox2, oy2] of [[0,0],[0,-32],[0,32],[-88,0],[88,0],[-88,-32],[88,32],[88,-32],[-88,32],[0,-62],[0,62],[-150,0],[150,0],[-150,-44],[150,44],[0,-92],[0,92],[-190,-70],[190,70]]) {
+        const x = Math.max(tw / 2 + 4, Math.min(cw - tw / 2 - 4, cx + ox2)); // clamp trọn nhãn trong canvas theo chữ đã đo
         const y = Math.max(th / 2 + 4, Math.min(ch - th / 2 - 4, cy + oy2));
         const box = [x - tw / 2, y - th / 2, x + tw / 2, y + th / 2];
+        if (!duPhong) duPhong = { x, y, box };
         if (!boxes.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) { placed = { x, y, box }; break; } }
-      if (!placed) { legend.push(title + (L.sub ? " — " + L.sub : "")); continue; }
+      if (!placed) placed = duPhong; // hết chỗ né thì vẫn đặt tại tâm vùng (đã clamp): đủ nhãn 1–11 + Bồng Lai, không đẩy xuống legend
       boxes.push(placed.box);
       g.fillStyle = "rgba(6,12,16,.55)"; g.strokeStyle = "rgba(255,233,168,.28)"; g.lineWidth = 1;
       g.beginPath();
       if (g.roundRect) g.roundRect(placed.box[0], placed.box[1], tw, th, 4); else g.rect(placed.box[0], placed.box[1], tw, th);
       g.fill(); g.stroke();
       g.lineWidth = 4; g.strokeStyle = "rgba(0,0,0,.85)";
-      g.font = `bold ${L.ring ? fT : fT - 2}px sans-serif`;
-      g.strokeText(title, placed.x, placed.y - (L.sub ? 8 : 0));
-      g.fillStyle = L.ring ? "#fff" : "#ffe680"; g.fillText(title, placed.x, placed.y - (L.sub ? 8 : 0));
-      if (L.sub) { g.font = `${fS}px sans-serif`; g.strokeText(L.sub, placed.x, placed.y + 10);
-        g.fillStyle = "#d8e6c8"; g.fillText(L.sub, placed.x, placed.y + 10); }
+      g.font = `bold ${T.c}px sans-serif`;
+      g.strokeText(T.t, placed.x, placed.y - (S2 ? 8 : 0));
+      g.fillStyle = L.ring ? "#fff" : "#ffe680"; g.fillText(T.t, placed.x, placed.y - (S2 ? 8 : 0));
+      if (S2) { g.font = `${S2.c}px sans-serif`; g.strokeText(S2.t, placed.x, placed.y + 10);
+        g.fillStyle = "#d8e6c8"; g.fillText(S2.t, placed.x, placed.y + 10); }
     }
     // chấm thủ lĩnh: vòng trắng + chấm cam + vương miện vẽ tay (không phụ thuộc font có glyph ♛ hay không)
     for (const b of boss) {
@@ -1047,12 +1111,42 @@ export class Hud {
   }
   // vẽ mỗi khung: ảnh bản đồ nhỏ quanh người chơi + chấm quái / người chơi + đường đang đi; tọa độ client ở dưới
   drawMinimap(s) {
-    if (!this.el) return;
-    this._zoneHud(s && s.zoneHud); // HUD vùng góc trên giữa (main truyền; rỗng = ẩn)
+    if (!this.el || !s || !s.player) return;
+    // vùng thật + đếm quái đúng vành hiện tại (bk8Ring của quái; vành 0 Biện Kinh / 11 Bồng Lai = 0,
+    // không lấy số quái còn sót của vành trước) — cập nhật TRƯỚC throttle để dịch chuyển là HUD đổi ngay
+    const p0 = s.player, vung = this._zoneParse(s.zoneHud);
+    let soQuai = null;
+    if (vung && vung.ring != null) {
+      soQuai = 0;
+      if (vung.ring >= 1 && vung.ring <= 10) for (const m of s.mobs || [])
+        if (m.alive && !m.boss && (m.bk8Ring === vung.ring || (m.bk8Ring == null && Math.hypot(m.x - p0.x, (m.y - p0.y) * 2) <= 2600))) soQuai++;
+    }
+    this._zoneHud(s.zoneHud, soQuai);
     if (!this.mmMap) return;
+    // tên trên minimap theo vùng thật (tên ngắn, title đầy đủ), không giữ tên bãi lúc setMap
+    if (vung && vung.ten) {
+      const ne = this.mmNameEl || this.mm.querySelector(".jx-mm-name");
+      if (ne.textContent !== vung.ngan) ne.textContent = vung.ngan;
+      const td = vung.ten + (vung.phu ? " — " + vung.phu : "") + " · bấm: bản đồ lớn / nhỏ (Tab)";
+      if (ne.title !== td) ne.title = td;
+    }
+    // tọa độ hiển thị không âm: map mở rộng (bk8Offset) thì cộng lệch từ góc tây-bắc của lưới mở rộng,
+    // nhập tọa độ trừ lệch lại (mount — posIn); ngoài lưới (frontier) clamp về 0
+    const [CX, CY] = this.mmMap.toClient(p0.x, p0.y);
+    if (s.bk8Offset) {
+      const [gx, gy] = this.mmMap.toClient(s.bk8Offset[0], s.bk8Offset[1]);
+      this._toaDoLech = [Math.max(0, -gx), Math.max(0, -gy)];
+    }
+    const [lx, ly] = this._toaDoLech || [0, 0];
+    const toaDo = `${Math.max(0, CX + lx)}/${Math.max(0, CY + ly)}`;
+    const posEl = this.mmPosEl || this.mm.querySelector(".jx-mm-pos");
+    if (posEl.textContent !== toaDo) posEl.textContent = toaDo; // chỉ ghi DOM khi đổi
+    // throttle vẽ canvas: 80 ms/nhịp (trước 50 ms) + bỏ qua khi khung hình minimap không đổi (đứng yên);
+    // dịch chuyển xa (nhảy > 600) vẽ ngay không chờ throttle. Đếm số lần vẽ/bỏ qua để đo FPS phần HUD.
     const nowMs = performance.now();
-    if (this._mmT && nowMs - this._mmT < 50 && !this.mmWorld) return;
-    this._mmT = nowMs;
+    const nhayXa = this._mmP && Math.hypot(p0.x - this._mmP[0], (p0.y - this._mmP[1]) * 2) > 600;
+    if (!this.mmWorld && !nhayXa && this._mmT && nowMs - this._mmT < 80) { this._mmBo = (this._mmBo || 0) + 1; return; }
+    this._mmT = nowMs; this._mmP = [p0.x, p0.y];
     if (this.mmWorld) { this.drawWorld(s); }
     const MM = this.M.minimap, cv = this.mmCv, g = cv.getContext("2d"), k = s.bk8Scale || MM.scale, p = s.player; this.mmScaleUsed = k;
     const W = cv.width, H = cv.height, im = s.bk8Canvas || this.mmImg, iw = im ? im.width : 0, ih = im ? im.height : 0;
@@ -1063,8 +1157,23 @@ export class Hud {
     this.mmView = { x: iw > W ? vx : (iw - W) / 2, y: ih > H ? vy : (ih - H) / 2 };
     if (F) { F.x = this.mmView.x; F.y = this.mmView.y; } // kéo quá mép: dừng ở mép (kéo ngược lại là đi ngay)
     const ox = -this.mmView.x, oy = -this.mmView.y;
+    // chữ ký khung minimap (vị trí chấm mình/quái/người/đường/điểm theo điểm ảnh): không đổi thì khỏi vẽ lại
+    // toàn bộ canvas — đứng yên/đánh tại chỗ là trường hợp hay gặp nhất khi FPS thấp
+    let sigMm = `${W}x${H}|${Math.round(ox + MX(p.x))},${Math.round(oy + MY(p.y))}|${Math.round(this.mmView.x)},${Math.round(this.mmView.y)}|${s.bk8Fog ? s.bk8Fog.chunks.size : 0}|${s.path ? s.path.length : 0}`;
+    const sigDiem = (dau, x, y, ten) => { const px = Math.round(ox + MX(x)), py = Math.round(oy + MY(y));
+      if (px >= -8 && py >= -8 && px < W + 8 && py < H + 8) sigMm += `|${dau}${px},${py}${ten ? "," + ten : ""}`; };
+    for (const m of s.mobs || []) if (m.alive) sigDiem("", m.x, m.y);
+    for (const o of s.others || []) sigDiem("o", o.x, o.y);
+    for (const d of s.diem || []) sigDiem("d", d.x, d.y, d.ten || "");
+    if (sigMm === this._mmSig && !this.mmWorld) { this._mmBo = (this._mmBo || 0) + 1; return; }
+    this._mmSig = sigMm; this._mmVe = (this._mmVe || 0) + 1;
     g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
-    if (im) g.drawImage(im, Math.round(ox), Math.round(oy));
+    // chỉ vẽ phần ảnh nền trong khung xem (bản cũ vẽ cả ảnh 1500×~1150 rồi để canvas cắt — tốn nhất phần HUD)
+    if (im) {
+      const sx = Math.max(0, this.mmView.x), sy = Math.max(0, this.mmView.y);
+      const sw = Math.min(W, iw - sx), sh = Math.min(H, ih - sy);
+      if (sw > 0 && sh > 0) g.drawImage(im, sx, sy, sw, sh, sx - this.mmView.x, sy - this.mmView.y, sw, sh);
+    }
     // sương khám phá Biện Kinh: chưa đi tới thì phủ tối, chunk đã đi vẽ lại rõ; bí mật không hiện trước
     if (im && s.bk8Fog) {
       g.fillStyle = "rgba(8,14,18,.30)"; g.fillRect(0, 0, W, H);
@@ -1086,18 +1195,23 @@ export class Hud {
     // Tống Kim (anh 06/11 "như client: quân chấm hồng nhạt, phe ta chấm xanh lá, quân địch màu đỏ"): s.tk = { phe, pheNguoi } — quân NPC (tkq) hồng nhạt,
     // bot / người phe kia đỏ, bot / người phe mình xanh lá (s.dong = World.dongMinh)
     const TK = s.tk, HONG = "#ffb3d1", XANH = "#35e05a";
+    const trongKhung = (x, y) => x >= -4 && y >= -4 && x < W + 4 && y < H + 4; // chấm ngoài khung: khỏi vẽ (quái vành khác còn sót)
     for (const m of s.mobs) {
       if (!m.alive) continue;
+      const mx2 = Math.round(ox + MX(m.x)), my2 = Math.round(oy + MY(m.y));
+      if (!trongKhung(mx2, my2)) continue;
       g.fillStyle = TK && m.tkq ? HONG : m.boss || m.sat ? "#ffb000" : "#ff3030"; // trùm / Boss Sát thủ: chấm cam to
       const r = m.boss || m.sat ? 2 : 1;
-      g.fillRect(Math.round(ox + MX(m.x)) - r, Math.round(oy + MY(m.y)) - r, r * 2 + 1, r * 2 + 1);
+      g.fillRect(mx2 - r, my2 - r, r * 2 + 1, r * 2 + 1);
     }
-    if (TK) for (const m of s.dong || []) { if (!m.alive) continue; g.fillStyle = m.tkq ? HONG : XANH; g.fillRect(Math.round(ox + MX(m.x)) - 1, Math.round(oy + MY(m.y)) - 1, 3, 3); }
+    if (TK) for (const m of s.dong || []) { if (!m.alive) continue; const x = Math.round(ox + MX(m.x)), y = Math.round(oy + MY(m.y));
+      if (!trongKhung(x, y)) continue; g.fillStyle = m.tkq ? HONG : XANH; g.fillRect(x - 1, y - 1, 3, 3); }
     // người chơi khác cùng bản đồ (máy chủ chung): chấm xanh dương viền đen (Tống Kim: phe mình xanh lá — phe kia đã vẽ đỏ ở mobs)
     for (const o of s.others || []) {
       let c = "#4fc3ff";
       if (TK) { const ph = TK.pheNguoi && TK.pheNguoi.get(o.name); if (ph != null && ph !== TK.phe) continue; c = XANH; }
       const x = Math.round(ox + MX(o.x)), y = Math.round(oy + MY(o.y));
+      if (!trongKhung(x, y)) continue;
       g.fillStyle = "#000"; g.fillRect(x - 2, y - 2, 5, 5);
       g.fillStyle = c; g.fillRect(x - 1, y - 1, 3, 3);
     }
@@ -1115,19 +1229,24 @@ export class Hud {
         || Math.hypot(a2.x - hx0, a2.y - hy0) - Math.hypot(b2.x - hx0, b2.y - hy0));
     let labelsLeft = W > 160 ? 5 : 3;
     const labelBoxes = [[hx0 - 4, hy0 - 4, hx0 + 4, hy0 + 4]]; // giữ chỗ chấm mình (vừa chấm 5×5, to hơn là nuốt nhãn boss/Sứ giả đứng cạnh)
+    const nhanDaVe = new Set(); // gộp nhãn trùng tên (nhiều POI cùng loại): chỉ nhãn gần mình nhất
+    const rongNhan = this._rongNhan || (this._rongNhan = new Map()); // đệm bề rộng chữ đã đo (FPS)
     for (const { d, x, y } of diemIn) {
       const r = d.r || 2;
       const dx2 = uuTien(d) < 2 ? Math.max(3, Math.min(W - 4, x)) : x; // chấm thủ lĩnh/Sứ giả kẹp mép: luôn thấy hướng
       const dy2 = uuTien(d) < 2 ? Math.max(3, Math.min(H - 4, y)) : y;
       g.fillStyle = "#000"; g.fillRect(dx2 - r - 1, dy2 - r - 1, r * 2 + 3, r * 2 + 3);
       g.fillStyle = d.c || "#ffd94e"; g.fillRect(dx2 - r, dy2 - r, r * 2 + 1, r * 2 + 1);
-      if (!d.ten || labelsLeft <= 0) continue;
-      if (laSuGia(d) && !(x >= 16 && x <= W - 16 && y >= 16 && y <= H - 16
-        && Math.hypot(x - hx0, y - hy0) <= Math.max(W, H) * .85)) continue; // Sứ giả: chỉ nhãn khi gần + trong khung
+      if (!d.ten || labelsLeft <= 0 || nhanDaVe.has(d.ten)) continue;
+      // nhãn chỉ khi chấm thật nằm trong khung (không kẹp mép): nhãn kẹp mép lệch khỏi vị trí thật,
+      // đi xa/dịch chuyển là còn nhãn cũ ở mép — Sứ giả còn thêm điều kiện gần mình
+      if (!(x >= 10 && x <= W - 10 && y >= 10 && y <= H - 10)) continue;
+      if (laSuGia(d) && Math.hypot(x - hx0, y - hy0) > Math.max(W, H) * .85) continue;
       g.font = `12px "VK Sans Serif 12", "IBM Plex Mono", monospace`; g.textAlign = "center";
-      const tw = g.measureText(d.ten).width;
+      let tw = rongNhan.get(d.ten);
+      if (tw == null) { tw = g.measureText(d.ten).width; if (rongNhan.size > 200) rongNhan.clear(); rongNhan.set(d.ten, tw); }
       if (tw > W - 4) continue;
-      const tx = Math.max(tw / 2 + 2, Math.min(W - tw / 2 - 2, x));
+      const tx = Math.max(tw / 2 + 2, Math.min(W - tw / 2 - 2, x)); // clamp trọn nhãn theo chữ đã đo
       let ve = null;
       for (const duoi of d.duoi ? [1, 0] : [0, 1]) {
         const ty = duoi ? Math.min(H - 14, y + r + 3) : Math.max(14, y - r - 3);
@@ -1136,7 +1255,7 @@ export class Hud {
         if (!labelBoxes.some((b2) => box[0] < b2[2] && box[2] > b2[0] && box[1] < b2[3] && box[3] > b2[1])) { ve = { ty, duoi, box }; break; }
       }
       if (!ve) continue;
-      labelBoxes.push(ve.box); labelsLeft--;
+      labelBoxes.push(ve.box); labelsLeft--; nhanDaVe.add(d.ten);
       g.textBaseline = ve.duoi ? "top" : "bottom";
       g.fillStyle = "#000"; for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) g.fillText(d.ten, tx + a, ve.ty + b);
       g.fillStyle = "#fff"; g.fillText(d.ten, tx, ve.ty);
@@ -1144,14 +1263,13 @@ export class Hud {
     const hx = Math.max(3, Math.min(W - 4, hx0)), hy = Math.max(3, Math.min(H - 4, hy0));
     g.fillStyle = "#000"; g.fillRect(hx - 2, hy - 2, 5, 5);
     g.fillStyle = "#ffffff"; g.fillRect(hx - 1, hy - 1, 3, 3);
-    if (hx !== hx0 || hy !== hy0) { // đang ở vùng vô tận ngoài minimap: chấm kẹp mép + chữ gợi mở
+    if (hx !== hx0 || hy !== hy0) { // đang ở vùng vô tận ngoài minimap: chấm kẹp mép + chữ gợi mở (clamp trọn trong khung)
       g.font = `11px "VK Sans Serif 12", monospace`; g.textAlign = "center";
-      g.fillStyle = "#000"; g.fillText("vô tận", hx, hy - 7);
-      g.fillStyle = "#ffe9a8"; g.fillText("vô tận", hx, hy - 8);
+      const tx2 = Math.max(20, Math.min(W - 20, hx)), ty2 = Math.max(12, Math.min(H - 4, hy - 8));
+      g.fillStyle = "#000"; g.fillText("vô tận", tx2, ty2 + 1);
+      g.fillStyle = "#ffe9a8"; g.fillText("vô tận", tx2, ty2);
     }
-    const [X, Y] = this.mmMap.toClient(p.x, p.y), t = `${X}/${Y}`;
-    const pos = this.mm.querySelector(".jx-mm-pos");
-    if (pos.textContent !== t) pos.textContent = t;
+    // tọa độ + tên vùng đã cập nhật ở đầu drawMinimap (trước throttle) — không ghi DOM lại ở đây
   }
 }
 
