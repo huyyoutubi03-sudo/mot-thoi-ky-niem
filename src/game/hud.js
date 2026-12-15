@@ -1177,10 +1177,13 @@ export class Hud {
     // sương khám phá Biện Kinh: chưa đi tới thì phủ tối, chunk đã đi vẽ lại rõ; bí mật không hiện trước
     if (im && s.bk8Fog) {
       g.fillStyle = "rgba(10,18,20,.15)"; g.fillRect(0, 0, W, H); // dot6: sương minimap nhẹ, không tối đen
-      const fog = s.bk8Fog, pc = this._fogParse || (this._fogParse = new Map());
-      for (const key of fog.chunks) {
-        let xy = pc.get(key); if (!xy) { xy = key.split("_").map(Number); if (pc.size > 6000) pc.clear(); pc.set(key, xy); }
-        const [fcx, fcy] = xy;
+      const fog = s.bk8Fog;
+      // dot27: chi quet chunk suong trong khung xem (truoc quet toan bo explored toi 4000
+      // chunk + tao radial gradient moi chunk moi nhip ve -> ton FPS HUD)
+      const _fcx0 = Math.floor((this.mmView.x / k + mox) / fog.w) - 1, _fcx1 = Math.floor(((this.mmView.x + W) / k + mox) / fog.w) + 1;
+      const _fcy0 = Math.floor((this.mmView.y / k + moy) / fog.h) - 1, _fcy1 = Math.floor(((this.mmView.y + H) / k + moy) / fog.h) + 1;
+      for (let fcy = _fcy0; fcy <= _fcy1; fcy++) for (let fcx = _fcx0; fcx <= _fcx1; fcx++) {
+        if (!fog.chunks.has(fcx + "_" + fcy)) continue;
         const fx = (fcx * fog.w - fog.ox) * k + ox, fy = (fcy * fog.h - fog.oy) * k + oy;
         const fw = fog.w * k, fh = fog.h * k;
         if (fx + fw < 0 || fy + fh < 0 || fx > W || fy > H) continue;
