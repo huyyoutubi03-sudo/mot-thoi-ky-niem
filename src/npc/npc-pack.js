@@ -68,7 +68,7 @@ export class NpcPack {
   }
 
   // ---------- tải ----------
-  _sheet(fk) { // dot26 hang doi tai toi da 6 file dong thoi: het abort hang loat khi vao bk8
+  _sheet(fk, prio) { // dot26 hang doi tai toi da 6 file dong thoi: het abort hang loat khi vao bk8
     const c = this._load.get(fk);
     if (c && (!c.failed || performance.now() - c.failed < RETRY_MS)) return c.p;
     const e = { p: null, failed: 0 };
@@ -79,7 +79,7 @@ export class NpcPack {
           .catch(() => { e.failed = performance.now(); return null; })
           .then((s) => { this._inflight--; const q = this._queue || []; if (q.length) q.shift()(); resolve(s); }); };
       this._queue = this._queue || [];
-      if ((this._inflight || 0) < 6) run(); else this._queue.push(run);
+      if ((this._inflight || 0) < 6) run(); else if (prio) this._queue.unshift(run); else this._queue.push(run); // dot32 stand1 nhay dau hang
     });
     this._load.set(fk, e);
     return e.p;
@@ -95,7 +95,7 @@ export class NpcPack {
     const T = this.type(type);
     if (!T) return false;
     const list = act ? [this.act(type, act)] : Object.values(T.acts);
-    const r = await Promise.all(list.filter(Boolean).map((A) => this._sheet(A.file)));
+    const r = await Promise.all(list.filter(Boolean).map((A) => this._sheet(A.file, act === "stand1" || act === "fightStand")));
     return r.every(Boolean);
   }
 
@@ -122,7 +122,7 @@ export class NpcPack {
     const k = opt.frame != null ? Math.min(n - 1, Math.max(0, opt.frame | 0)) : this.frameAt(type, actName, opt.t || 0);
     const idx = this.row(F, opt.dir || 0) * n + k;
     const r = S.rects[idx];
-    if (!r) return null;
+    if (!r || !r.w || !r.h) return null; // dot32 rect rong = chua co than, de fallback ve than tam
     const sc = opt.scale || 1;
     const dx = Math.round(opt.x + (r.ox - F.anchor[0]) * sc), dy = Math.round(opt.y + (r.oy - F.anchor[1]) * sc);
     const pa = ctx.globalAlpha, ps = ctx.imageSmoothingEnabled;

@@ -163,7 +163,7 @@ export const NEW_MONS = [
   { id:9015, ten:"Cú Băng Lam", goc:24, tint:"sepia(1) saturate(3) hue-rotate(175deg)", scale:0.95, series:2, chieu:"Vuốt Băng Lam", heSt:"cold", hanhVi:{toc:1.3,mau:0.9,st:1.25,ne:1.45,tam:90}, roi:"lông cú băng" },
   { id:9016, ten:"Gấu Băng Vương", goc:15, tint:"brightness(1.45) saturate(0.5) hue-rotate(170deg)", scale:1.55, series:2, chieu:"Vả Băng Vương", heSt:"cold", hanhVi:{toc:0.8,mau:2.0,st:1.5,ne:0.8,tam:0}, roi:"mật gấu băng, vuốt băng" },
   { id:9017, ten:"Sói Băng Xanh", goc:7, tint:"sepia(1) saturate(2.5) hue-rotate(165deg) brightness(1.1)", scale:1.05, series:2, chieu:"Cắn Sói Băng", heSt:"cold", hanhVi:{toc:1.3,mau:1.1,st:1.3,ne:1.2,tam:0}, roi:"nanh sói băng" },
-  { id:9018, ten:"Cua Đá Đen", goc:558, tint:"brightness(0.6) saturate(1.6) hue-rotate(-20deg)", scale:1.25, series:4, chieu:"Kẹp Đá Đen", heSt:"phys", hanhVi:{toc:0.75,mau:1.8,st:1.4,ne:0.85,tam:0}, roi:"càng cua đá đen" },
+  { id:9018, ten:"Cua Đá Đen", goc:558, tint:"brightness(0.85) saturate(1.5) hue-rotate(-20deg)", scale:1.6, series:4, chieu:"Kẹp Đá Đen", heSt:"phys", hanhVi:{toc:0.75,mau:1.8,st:1.4,ne:0.85,tam:0}, roi:"càng cua đá đen" },
   { id:9019, ten:"Rồng Biển Cát", goc:19, tint:"sepia(1) saturate(2.8) hue-rotate(140deg)", scale:1.45, series:3, chieu:"Phun Lửa Biển Cát", heSt:"fire", hanhVi:{toc:1.0,mau:1.9,st:1.55,ne:0.95,tam:140}, roi:"vảy rồng biển, sừng cát" },
   { id:9020, ten:"Quỷ Tro Đỏ", goc:40, tint:"sepia(1) saturate(4) hue-rotate(-35deg) brightness(0.95)", scale:1.3, series:3, chieu:"Tro Đỏ Thiêu Hồn", heSt:"fire", hanhVi:{toc:1.15,mau:1.6,st:1.6,ne:1.1,tam:60}, roi:"tro quỷ đỏ, than hồn" },
 ];

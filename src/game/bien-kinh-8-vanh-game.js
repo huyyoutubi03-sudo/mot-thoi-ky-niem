@@ -150,7 +150,7 @@ export class BienKinh8Vanh {
         // dot30 decor dat truoc khi mini ve chua ne duong nau -> loc lai trong map goc
         if (this.decor && this.decor.length) { const _keep30=[];
           for (const d of this.decor) { const oc=(d.x>=0&&d.y>=0&&d.x<28032&&d.y<19584)?this._origAt(d.x,d.y):null;
-            if (oc && oc[0]>92 && oc[0]-oc[1]>16 && oc[1]-oc[2]>10 && oc[0]-oc[2]>36) continue; _keep30.push(d); }
+            if (oc && oc[0]>72 && oc[0]-oc[1]>4 && oc[1]-oc[2]>20) continue; _keep30.push(d); }
           if (_keep30.length!==this.decor.length) { this.decor=_keep30; this.decorHash=new Map();
             for (const d of this.decor) { const k=Math.floor(d.x/256)+"_"+Math.floor(d.y/256);
               if(!this.decorHash.has(k))this.decorHash.set(k,[]); this.decorHash.get(k).push(d); }
@@ -586,7 +586,7 @@ export class BienKinh8Vanh {
       if (gateDist28(this.nav.orig?.cong, x, y) < 360) return false; // dot28 decor khong moc tren duong cong goc
       // dot29: duong dat nau art goc (220/203) khong nam trong trailMask -> doc mau mini, decor ne duong
       const _oc29 = (x >= 0 && y >= 0 && x < (this.nav.orig?.w || 28032) && y < (this.nav.orig?.h || 19584)) ? this._origAt(x, y) : null;
-      if (_oc29 && _oc29[0] > 92 && _oc29[0] - _oc29[1] > 16 && _oc29[1] - _oc29[2] > 10 && _oc29[0] - _oc29[2] > 36) return false;
+      if (_oc29 && _oc29[0] > 72 && _oc29[0] - _oc29[1] > 4 && _oc29[1] - _oc29[2] > 20) return false; // dot32 nguong duong nau do that, cu R-G>16 khong bao gio khop
       for (let dy = -rad / 2; dy <= rad / 2; dy += 24) for (let dx = -rad; dx <= rad; dx += 48) {
         const j = cellOf(this.nav, x + dx, y + dy);
         if (j < 0 || !this.nav.walk[j] || this.nav.safe[j] || this.nav.obstacle[j] === 3 ||
@@ -769,7 +769,7 @@ export class BienKinh8Vanh {
     const lvlClamp = boss ? RINGS[H.ring - 1].hi
       : Math.max(H.levelLo || 1, Math.min(H.levelHi || (RINGS[H.ring - 1].hi - BOSS_GAP),
           baseLvl + ((Math.random() * 5) | 0) - 2));
-    if (w.P && w.P.npc) w.P.npc.ensure(H.mon, "stand1"); // dot31 uu tien than dung truoc moi act
+    if (w.P && w.P.npc) w.P.npc.ensure((NEW_MON_BY_ID[H.mon]||{}).goc || H.mon, "stand1"); // dot31 uu tien than dung truoc moi act
     const m = w.spawnMob(boss, 0, { id: H.mon, lvl: lvlClamp, at, src: RINGS[r - 1].sources[0], bk8: true });
     if (m) { m.bk8 = r; m.bk8Ring = r; m.bk8Habitat = H.global; m.bk8DiaHinh = H.diaHinh; m.home = at;
       const nm = NEW_MON_BY_ID[H.mon];
@@ -1298,7 +1298,7 @@ export class BienKinh8Vanh {
             // nền có khối, không mảng phẳng (chuẩn hình ảnh VL1)
             const light = .90 + macro * .12 + (mid - .5) * .10 + (fine - .5) * .08 + (detail - .5) * .15 + (micro - .5) * .09
               + Math.sin((wx - wy * 2) / 1400) * .025; // giu nguyen cong thuc sang goc
-            const br = light + grain * .06 + (hash2(px + cx * 192, py + cy * 192, 977) - .5) * .17; R *= br; G *= br; B *= br; // dot31 hat van tung texel
+            const br = light + (grain - .5) * .23; // dot32 bo hash tung texel (FPS bake), van grain san R *= br; G *= br; B *= br; // dot31 hat van tung texel
             // dot8: bụi cỏ/sỏi/hoa + bọt bờ nước theo sinh cảnh, hạt thật ở cỡ người chơi
             // dot9: speckle thưa + gom cụm theo detail-noise (không chấm đều), bờ nước có dải cát ướt + bọt
             const spk = micro * .62 + grain + .19; // dot25: speckle tu noise san co, bo hash2 tung pixel (bake nhanh hon)
@@ -1398,11 +1398,15 @@ export class BienKinh8Vanh {
             // tren fill #5c6e4a o-liu phang dai bac 165/216). Art that trong orig alpha=0 nguyen.
             const _art31 = Math.max(Fv[22] || 0, navSafe[i] ? 1 : 0);
             if (_od29 === 0) { alpha = Math.round(alpha * (1 - sstep(.08, .92, _art31)));
-              if (_art31 > .03 && trailF <= .12 && this._origMini) { const _oc31 = this._origAt(wx, wy);
-                if (_oc31) { const _k31 = _art31 * .45; R = lerp(R, _oc31[0], _k31); G = lerp(G, _oc31[1], _k31); B = lerp(B, _oc31[2], _k31); } } } // dot31 hoi tu mau bien art
-            if (_od29 > 0 && _od29 < 900 && trailF <= .12 && this._origMini) { const _oc29 = this._origAt(wx, wy);
-              if (_oc29) { const _k29 = (1 - sstep(0, 900, _od29)) * .38;
-                R = lerp(R, _oc29[0], _k29); G = lerp(G, _oc29[1], _k29); B = lerp(B, _oc29[2], _k29); } }
+              if (this._origMini) { const _ocA32 = this._origAt(wx, wy); // dot32 alpha theo ART that do tu mini: dai dem hab=-1 co art cay co -> tile goc hien, void den moi dac
+                if (_ocA32) alpha = Math.round(alpha * (1 - sstep(10, 30, (_ocA32[0] + _ocA32[1] + _ocA32[2]) / 3))); }
+              if (trailF <= .12 && this._origMini) { const _oc31 = this._origAt(Math.max(160, Math.min(_ow28 - 160, wx)), Math.max(160, Math.min(_oh28 - 160, wy)));
+                if (_oc31) { const _edge32 = Math.min(wx, wy * 2, _ow28 - wx, (_oh28 - wy) * 2);
+                  const _k31 = Math.max(_art31 * .45, (1 - _art31) * (1 - sstep(0, 700, _edge32)) * .85); // dot32 doi xung hai phia bien y=0
+                  R = lerp(R, _oc31[0], _k31); G = lerp(G, _oc31[1], _k31); B = lerp(B, _oc31[2], _k31); } } } // dot31 hoi tu mau bien art
+            if (_od29 > 0 && _od29 < 1100 && trailF <= .12 && this._origMini) { const _oc29 = this._origAt(Math.max(160, Math.min(_ow28 - 160, wx)), Math.max(160, Math.min(_oh28 - 160, wy))); // dot32 mau dich = art that gan nhat, khong phai void kep bien toi
+              if (_oc29) { const _k29 = (1 - sstep(0, 1100, _od29)) * .85;
+                R = lerp(R, _oc29[0], _k29); G = lerp(G, _oc29[1], _k29); B = lerp(B, _oc29[2], _k29); const _sp32 = 1 + (hash2(px + cx * 192, py + cy * 192, 977) - .5) * .12 * (1 - sstep(0, 900, _od29)); R *= _sp32; G *= _sp32; B *= _sp32; } } // dot32 hat sac dai bien khop van tile phia nam
             // dot28: hanh lang cong/duong goc alpha ve 0 o tam duong, feather 560 hai ben:
             // duong dat ngoai cong dong nam hien nguyen art goc, khong con lop co 35% phu len.
             if (_od29 === 0 && wx > CITY.x0 - 2600 && wx < CITY.x1 + 2600 && wy > CITY.y0 - 1600 && wy < CITY.y1 + 1600) {
@@ -1587,7 +1591,7 @@ export class BienKinh8Vanh {
       chunkList.push([Math.hypot((cx + .5) * CHUNK_W - (cam.x + vw / 2), ((cy + .5) * CHUNK_H - (cam.y + vh / 2)) * 2), cx, cy]);
     chunkList.sort((a, b) => a[0] - b[0]);
     this._phNewFrame = 0; // dot27 ngan sach tao placeholder moi/khung
-    const _sm31 = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; // dot31 van sac + raster re hon upscale mem
+    const _sm31 = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true; // dot32 placeholder 96x48 keo mem, chunk that van sac nho grain
     for (const [, cx, cy] of chunkList) {
       const cv = this.groundChunk(cx, cy);
       if (cv && cv.cityEmpty) continue; // dot27 tile goc trong thanh hien nguyen

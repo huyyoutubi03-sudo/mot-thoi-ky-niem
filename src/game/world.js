@@ -470,7 +470,7 @@ export class World {
     if (opt.sat) { m.sat = opt.sat; m.name = opt.ten || m.name; m.dacBiet = true; } // Boss Sát thủ: tên cam như trùm
     if (this.quaiVC) this.ganVoCong(m); // quái có võ công (bản mẫu — vocong.js)
     this.mobs.push(m);
-    this.P.npc.ensure(m.type);
+    this.P.npc.ensure(m.type, "stand1"); // dot32 chi than dung truoc, het ngap hang doi 6 file/loai
     return m;
   }
 

@@ -242,13 +242,13 @@ export class GameMap {
                 gd30 = Math.min(gd30, Math.hypot(o.ax - (ax30 + dx30 * t30), o.ay * 2 - (ay30 + dy30 * t30))); }
               if (gd30 > 190) continue; } }
           // dot30 phan loai duong theo mau do that [112,100,55] + lay mau footprint, gom vat line nho
-          if (keep && o.w < 220 && this.bk8OrigAt && o.ax >= 0 && o.ay >= 0 && o.ax < 28032 && o.ay < 19584) {
+          if (keep && this.bk8OrigAt && o.ax >= 0 && o.ay >= 0 && o.ax < 28032 && o.ay < 19584) {
             let _road30 = false;
             for (const [fx30, fy30] of [[o.ax, o.ay], [o.x + o.w / 2, o.y + o.h - 4], [o.ax - o.w / 4, o.ay], [o.ax + o.w / 4, o.ay],
               [o.x + o.w * .2, o.y + o.h * .85], [o.x + o.w * .8, o.y + o.h * .85], [o.x + o.w * .35, o.y + o.h * .65], [o.x + o.w * .65, o.y + o.h * .65]]) { // dot31 mau footprint rong
               if (fx30 < 0 || fy30 < 0 || fx30 >= 28032 || fy30 >= 19584) continue;
               const _oc30 = this.bk8OrigAt(fx30, fy30);
-              if (_oc30 && _oc30[0] > 85 && _oc30[0] - _oc30[1] > 6 && _oc30[1] - _oc30[2] > 25) { _road30 = true; break; } }
+              if (_oc30 && _oc30[0] > 72 && _oc30[0] - _oc30[1] > 4 && _oc30[1] - _oc30[2] > 20) { _road30 = true; break; } }
             if (_road30 && !o.line) continue; } // dot31 vat diem tren duong loai ke ca big
           if (!keep) continue; }
         // dot22: an rao/vat nho chan loi vao trang vien (khong dung tuong/cong goc)
@@ -265,6 +265,8 @@ export class GameMap {
     if (this.bk8FillObjs && this.oImgs) // dot22 nha/cay goc lap dat trong
       for (const m of this.bk8FillObjs) {
         if (m.x > vx + vw2 || m.x + 340 < vx || m.y > vy + vh2 || m.y + 340 < vy) continue;
+        if (this.bk8OrigAt && m.ax >= 0 && m.ay >= 0 && m.ax < 28032 && m.ay < 19584) { const _oc32 = this.bk8OrigAt(m.ax, m.ay);
+          if (_oc32 && _oc32[0] > 72 && _oc32[0] - _oc32[1] > 4 && _oc32[1] - _oc32[2] > 20) continue; } // dot32 fillObjs cung ne duong
         out.push({ i: m.i, x: m.x, y: m.y, w: this.oImgs[m.i].w, h: this.oImgs[m.i].h,
           ax: m.ax, ay: m.ay, bx: m.bx, by: m.by, line: m.bx != null, idx: 1e9, key: m.bx != null ? (m.ay + m.by) / 2 : m.ay }); }
     out.sort((a, b) => a.key - b.key || a.idx - b.idx); // dot23: trung khoa chan thi dung thu tu vat goc, tranh manh tuong den lo lung o cong
