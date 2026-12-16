@@ -254,6 +254,7 @@ export class GameMap {
         // dot39: an manh tuong goc lech truc tuong bao 70..1100px (tuong doi SE, stub lo lung
         // ngoai cong Dong, lop trong NW lech 150px) - chi module tuong, khong dung cong/hao/cau
         // tren truc (d<=70 giu nguyen) va khong dung vat khac.
+        if ((([473,476,485,486].includes(o.i) && o.ax > 15800 && o.ax < 16400) || ([79,84].includes(o.i) && o.ax > 16250 && o.ax < 16450))) continue; // dot50 an thap le giua canh Dong-Nam + module B lech (tuong doi/hao cut audit44 A2), tuong A goc tren truc con nguyen
         if (this.bk8Wall && this.bk8Wall.lines &&
             [77,78,79,80,81,82,84,85,86,87,88,89,118,119,120,121,122,170,174,473,476,485,486].includes(o.i)) {
           let dMin = 1e9;
@@ -281,9 +282,9 @@ export class GameMap {
         const top = sg.ay + Math.min(...sg.stack.map(([, dy]) => dy));
         const bot = Math.max(sg.ay, sg.by) + 8;
         if (sg.ax > vx + vw2 || sg.bx < vx || top > vy + vh2 || bot < vy) continue;
-        sg.stack.forEach(([f, dy], si40) => {
+        sg.stack.forEach(([f, dy, dx50], si40) => {
           const i = idxCache[f] ?? (idxCache[f] = idx(f)); if (i < 0) return;
-          out.push({ i, x: sg.ax, y: sg.ay + dy, w: this.oImgs[i].w, h: this.oImgs[i].h,
+          out.push({ i, x: sg.ax + (dx50 || 0), y: sg.ay + dy, w: this.oImgs[i].w, h: this.oImgs[i].h,
             ax: sg.ax, ay: sg.ay, bx: sg.bx, by: sg.by, line: true, idx: 2e9 + si40, key: (sg.ay + sg.by) / 2 }); // dot40 thu tu lop stack on dinh nhu goc
         });
       }

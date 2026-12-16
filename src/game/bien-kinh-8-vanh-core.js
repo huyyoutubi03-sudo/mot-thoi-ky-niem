@@ -993,7 +993,7 @@ export function cityWall(city, gates = [], objects = null) {
   const CYCLE = { "1": 680, "-1": 476 };
   const MOD_ID = { 77: "A", 79: "B", 81: "C", 119: "D", 121: "E" }; // sprite nhan dien module goc
   const COVER_IDS = new Set([77,78,79,80,81,82,84,85,86,87,88,89,90,91,92,93,94,
-    108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,170,171,172,173,174,175,
+    108,109,110,111,112,113,114,115,116,117,118,119,121,122,170,171,172,173,174,175,
     213,214,215,216,219,220,473,476,481,482,483,484,485,486,487,488,489,490,491,492,493]);
   const objs = (objects || []).map((o) => Array.isArray(o)
     ? { i: o[0], x: o[1], y: o[2], ax: o[3], ay: o[4], bx: o[5], by: o[6] }
@@ -1004,6 +1004,7 @@ export function cityWall(city, gates = [], objects = null) {
     const covered = [], origMods = [];
     for (const o of objs) {
       if (o.bx == null || !COVER_IDS.has(o.i)) continue;
+      if ([77,78,79,84,473,476,485,486].includes(o.i) && o.ax > 15800 && o.ax < 16450) continue; // dot50 module lech thap le khong tinh cover, fill D/E lap kin
       const mx = (o.ax + o.bx) / 2, my = (o.ay + o.by) / 2;
       if (Math.abs(my - (m * mx + b)) / Math.hypot(m, 1) >= 70) continue; // chi vat tren truc canh nay
       const a = Math.min(o.ax, o.bx), bb = Math.max(o.ax, o.bx);
@@ -1076,6 +1077,19 @@ export function cityWall(city, gates = [], objects = null) {
     if (dup) continue;
     segments.push({ ax: a.ax, ay, bx: a.bx, by, edge: sg.edge, dir: sg.dir, mod: a.mod, stack: a.stack, gap: false, old: false, aux: true });
   }
+  // dot50 (Huy 01:27 17/12: 4 goc phai co thap nhu khoanh do): thap goc goc o/473+476+485+486
+  // (goc Nam da co san dung kit nay tai V2, khong dat trung). Dat cung kit tai Bac/Dong/Tay,
+  // neo day thap tai dinh V nhu goc Nam (kit span x-179..x+289, y-558..y+33).
+  // Cat segment/aux vuot dinh >30px (stub B2 goc Dong 145, E 71, B goc Tay 118, E goc Bac 94):
+  // thap goc che khop, het mat cat phang tho qua goc.
+  const kept50 = segments.filter((sg) => {
+    const xa = Math.min(V[sg.edge][0], V[(sg.edge + 1) % 4][0]), xb = Math.max(V[sg.edge][0], V[(sg.edge + 1) % 4][0]);
+    return sg.ax >= xa - 30 && sg.bx <= xb + 30; });
+  segments.length = 0; segments.push(...kept50);
+  for (const vi of [0, 1, 3]) { const [vx0, vy0] = V[vi];
+    const vx = vx0 + (vi === 3 ? 70 : 0), vy = vy0; // dot50 Bac nhô khoi mat trong, Tay sat khoi B
+    segments.push({ ax: vx - 179, ay: vy, bx: vx + 289, by: vy + 33, edge: 9, dir: 0, mod: "THAP" + vi, gap: false, old: false, tower50: true,
+      stack: [["o/473.png", -558, 0], ["o/476.png", -558, 216], ["o/485.png", -267, 0], ["o/486.png", -267, 216]] }); }
   segments.sort((a, bb) => a.edge - bb.edge || a.ax - bb.ax);
   return { cx, cy, vertices: V, gaps, segments, holes, lines: L };
 }
