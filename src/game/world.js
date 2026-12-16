@@ -1981,7 +1981,7 @@ export class World {
         map.drawObj(ctx, o);
       }
       for (const e of list) if (!e._veXong) body(e);
-      if (biChe) this.drawHeroBody(ctx, pl, fxSau, .45);
+      if (biChe) this.drawHeroBody(ctx, pl, fxSau, .78); // dot42 ghost .45 tren vom cong Bac toi chi con manh ao live41 -> .78 ro than van trong
     } else for (const e of list) body(e);
     if (fxSau && fxSau.length) this.P.jx.veFxSau(ctx, fxSau); // fx vũ khí/ngựa gom một lượt lighter
     if (vc && !AN.fx) this.vcDraw(ctx); // đạn võ công đang bay + hình vận công / trúng / tan

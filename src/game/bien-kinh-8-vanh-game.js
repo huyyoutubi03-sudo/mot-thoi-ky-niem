@@ -1447,7 +1447,7 @@ export class BienKinh8Vanh {
             // duong dat ngoai cong dong nam hien nguyen art goc, khong con lop co 35% phu len.
             if (_od29 === 0 && wx > CITY.x0 - 2600 && wx < CITY.x1 + 2600 && wy > CITY.y0 - 1600 && wy < CITY.y1 + 1600) {
               const _gd28 = gateDist28(nav.orig?.cong, wx, wy);
-              if (_gd28 < 720) alpha = Math.max(Math.round(255 * sstep(.25, .75, _void35)),
+              if (_gd28 < 720) alpha = Math.max(Math.round(255 * sstep(.35, .65, _void35)),
                 Math.round(alpha * sstep(300, 720, _gd28))); } } // dot35 hanh lang cong khong khoet den o void
           else if (CD) { const gx = gxC - CD.gx0, gy = gyC - CD.gy0;
             const dc = (gx >= 0 && gy >= 0 && gx < CD.W && gy < CD.H ? CD.d[gy * CD.W + gx] : 4000)
@@ -1507,7 +1507,7 @@ export class BienKinh8Vanh {
           if (_id27) _maskCnt27[(my * 28 + mx) * 11 + _id27]++; }
       const _want40 = Object.entries(TEX_ID).map(([cat, id]) => { let cnt = 0;
         for (let k = 0; k < 28 * 28; k++) cnt += _maskCnt27[k * 11 + id]; return [cat, id, cnt]; })
-        .filter((c) => c[2] >= 2048).sort((a, b) => b[2] - a[2]).slice(0, 2); // dot40 muon top2 co dinh, khong cat theo dt/tai
+        .filter((c) => c[2] >= 128).sort((a, b) => b[2] - a[2]).slice(0, 6); // dot42 moi cat co mat (mask apron lien tuc qua bien): top2 dot40 lam chunk ke lech tong thang canh chu nhat xanh live41
       cv._texWant = _want40.reduce((m2, c) => m2 | (1 << c[1]), 0);
       const _cats31 = _want40.filter((c) => this.groundTex[c[0]]);
       cv._texMask = _cats31.reduce((m2, c) => m2 | (1 << c[1]), 0); // lop DA ve; stale chi khi texture muon da tai ma chua ve (hoi tu, het rebake vinh vien dot38)
@@ -1702,7 +1702,7 @@ export class BienKinh8Vanh {
     }
     const lodMin = vis.length > 260 ? 92 : vis.length > 170 ? 62 : vis.length > 110 ? 40 : 0; // dot33 LOD som hon khi dong cay/quai (FPS 24-28 live)
     let _decorArea31 = 0; // dot41 ngan sach decor thich ung dt: khung cham cat overdraw (FPS live40 14-27, ve 32-67ms)
-    const _decorBudget31 = vw * vh * ((this._dt35 || 16) > 50 ? .07 : (this._dt35 || 16) > 34 ? .12 : .22);
+    const _decorBudget31 = vw * vh * ((this._dt35 || 16) > 50 ? .045 : (this._dt35 || 16) > 34 ? .08 : .22);
     for (const d of vis) { if (d.w * d.scale < lodMin) continue;
       if (!d.im.complete || !d.im.naturalWidth) continue;
       const dw = d.w * d.scale, dh = d.h * d.scale;
@@ -1711,7 +1711,7 @@ export class BienKinh8Vanh {
       if (_decorArea31 > _decorBudget31) continue;
       if (d.island) { const sp = this._islandSprite(d); // dot25: dao cache sprite, khong ve ~1400 lineTo moi khung
         if (sp) ctx.drawImage(sp.cv, d.x - sp.hw, d.y - sp.hh, sp.hw * 2, sp.hh * 2); }
-      if (vis.length <= 140) { // dot29 khung dong bo bong ellipse som hon (FPS), cay lon van co bong trong sprite goc
+      if (vis.length <= 80 && (this._dt35 || 16) <= 34) { // dot42 bo bong ellipse khi khung cham/dong (FPS live41 16-32)
         ctx.fillStyle = d.tree ? "rgba(14,22,14,.07)" : "rgba(14,22,14,.05)"; // dot28 bong rat nhe, het oval xam decor
         ctx.beginPath(); ctx.ellipse(d.x + dw * .12, d.y - 2, Math.max(11, dw * (d.tree ? .30 : .22)), Math.max(4, dw * .07), 0, 0, Math.PI * 2); ctx.fill(); }
       ctx.drawImage(d.im, d.x - dw / 2, d.y - dh, dw, dh);
