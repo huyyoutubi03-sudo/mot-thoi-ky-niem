@@ -76,6 +76,7 @@ server.listen(PORT, HOST, () => {
   console.log(n ? `${n} tài khoản. Thêm tài khoản: Tao_Tai_Khoan.bat` : "Chưa có tài khoản nào — bấm Tao_Tai_Khoan.bat để tạo (tài khoản đầu tiên là quản trị).");
   saoLuu(); setInterval(saoLuu, 24 * 3600 * 1000);
   try { require("./may-chu/bot-tu-duy").batDau(); } catch (e) { console.error("[bot-tu-duy]", e.message); } // dàn bot mới, lớp riêng, mặc định tắt
+  try { require("./may-chu/bot-kiem-thanh").batDau(); } catch (e) { console.error("[bot-kiem-thanh]", e.message); } // 10 bot kiểm thành, mặc định tắt (VL_BOT_KIEM_THANH=1)
   if (!process.argv.includes("--no-open")) {
     const [cmd, args] = process.platform === "win32" ? ["cmd", ["/c", "start", "", url]] : process.platform === "darwin" ? ["open", [url]] : ["xdg-open", [url]];
     execFile(cmd, args, () => {});
