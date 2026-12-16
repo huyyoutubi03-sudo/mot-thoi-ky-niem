@@ -974,39 +974,92 @@ export function cityWall(city, gates = [], objects = null) {
     return best; };
   const gaps = gates.map((g) => { const m = (g.trong && g.ngoai) ? [(g.trong[0] + g.ngoai[0]) / 2, (g.trong[1] + g.ngoai[1]) / 2] : g;
     const pr = proj(m); return { ten: g.ten || "Cổng", x: pr.q[0], y: pr.q[1], edge: pr.edge, d: pr.d }; });
-  const oldSegs = (objects || []).filter((o) => {
-    const i = Array.isArray(o) ? o[0] : o.i, bx = Array.isArray(o) ? o[5] : o.bx;
-    return (i === 79 || i === 121) && bx != null; })
-    .map((o) => Array.isArray(o) ? { i: o[0], x: o[1], ax: o[3], ay: o[4], bx: o[5], by: o[6], w: o[0] === 79 ? 261 : 243 }
-      : { i: o.i, x: o.x, ax: o.ax, ay: o.ay, bx: o.bx, by: o.by, w: o.w || (o.i === 79 ? 261 : 243) });
-  // dot35 LAP-GIUA: dot34 chia deu dinh->dinh + suppress >=step-12 lam 0 doan bi suppress,
-  // 15/15 tuong cu tren truc bi ve chong lech pha (2 hang lo chau mai, cao 520->604px).
-  // Nay: khoang da phu = sprite tuong cu tren truc + span cong goc; chi lap khoang ho >=140
-  // bang sprite butt overlap 10px hai dau. Tuong cu/cong/hao/cau giu nguyen vi tri.
+  // dot39: tuong goc la chuoi MODULE lap lai, khong phai 1 sprite lap deu.
+  // dir+1 (canh NE/SW): A=o/78+77 (217) -> B=o/79+84 (261) -> C=o/81+88+86 (212),
+  //   start offset trong chu ky 680 la 0/217/463 (do tu vi tri goc tren truc).
+  // dir-1 (canh SE/NW): D=o/119+174 (239) -> E=o/122+121 (243), start cach 238, chu ky 476.
+  // dy = sprite.y - ay goc (ay nam tren truc tuong tai ax). Dot35-38 chi tinh o/79+121
+  // la "da phu" nen doan lap chong len module A/C/D goc (tuong doi, lech bac, seam cot)
+  // va rai deu n doan tren lo ho lam spacing lech step (khe/chong). Nay: da phu = MOI
+  // sprite tuong/cong/goc tren truc, lap bang dung chuoi module, pha theo module goc
+  // ke lo ho, spacing co dinh nhu goc. Cong/hao/cau goc giu nguyen, khong doi.
+  const MODS = {
+    "1": [ { mod: "A", off: 0, w: 217, stack: [["o/78.png", -277], ["o/77.png", -160]] },
+           { mod: "B", off: 217, w: 261, stack: [["o/79.png", -387], ["o/84.png", -137]] },
+           { mod: "C", off: 463, w: 212, stack: [["o/81.png", -482], ["o/88.png", -340], ["o/86.png", -115]] } ],
+    "-1": [ { mod: "D", off: 0, w: 239, stack: [["o/119.png", -556], ["o/174.png", -300]] },
+            { mod: "E", off: 238, w: 243, stack: [["o/122.png", -435], ["o/121.png", -300]] } ],
+  };
+  const CYCLE = { "1": 680, "-1": 476 };
+  const MOD_ID = { 77: "A", 79: "B", 81: "C", 119: "D", 121: "E" }; // sprite nhan dien module goc
+  const COVER_IDS = new Set([77,78,79,80,81,82,84,85,86,87,88,89,90,91,92,93,94,
+    108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,170,171,172,173,174,175,
+    213,214,215,216,219,220,473,476,481,482,483,484,485,486,487,488,489,490,491,492,493]);
+  const objs = (objects || []).map((o) => Array.isArray(o)
+    ? { i: o[0], x: o[1], y: o[2], ax: o[3], ay: o[4], bx: o[5], by: o[6] }
+    : { i: o.i, x: o.x, y: o.y, ax: o.ax, ay: o.ay, bx: o.bx, by: o.by });
   const segments = [], holes = [];
-  for (let e = 0; e < 4; e++) { const [m, b, anchor, step, dir] = L[e];
+  for (let e = 0; e < 4; e++) { const [m, b, , , dir] = L[e];
     const x0 = Math.min(V[e][0], V[(e + 1) % 4][0]), x1 = Math.max(V[e][0], V[(e + 1) % 4][0]);
-    const covered = [];
-    for (const o of oldSegs) {
-      if ((o.i === 79) !== (dir > 0)) continue;
-      if (Math.abs((o.ay + o.by) / 2 - (m * (o.ax + o.bx) / 2 + b)) >= 60) continue; // chi tuong cu tren truc
-      const a = Math.max(x0, o.x), bb = Math.min(x1, o.x + o.w);
-      if (bb > a) covered.push([a, bb]); }
-    for (const g of gaps) if (g.edge === e) covered.push([Math.max(x0, g.x - 360), Math.min(x1, g.x + 360)]);
+    const covered = [], origMods = [];
+    for (const o of objs) {
+      if (o.bx == null || !COVER_IDS.has(o.i)) continue;
+      const mx = (o.ax + o.bx) / 2, my = (o.ay + o.by) / 2;
+      if (Math.abs(my - (m * mx + b)) / Math.hypot(m, 1) >= 70) continue; // chi vat tren truc canh nay
+      const a = Math.min(o.ax, o.bx), bb = Math.max(o.ax, o.bx);
+      if (bb < x0 - 320 || a > x1 + 320) continue;
+      covered.push([a, bb]);
+      if (MOD_ID[o.i]) origMods.push({ mod: MOD_ID[o.i], ax: o.ax });
+    }
     covered.sort((a, bb) => a[0] - bb[0]);
     const merged = [];
     for (const iv of covered) { const last = merged[merged.length - 1];
-      if (last && iv[0] <= last[1]) last[1] = Math.max(last[1], iv[1]); else merged.push([...iv]); }
+      if (last && iv[0] <= last[1] + 2) last[1] = Math.max(last[1], iv[1]); else merged.push([...iv]); }
     const spans = []; let cur = x0;
     for (const [a, bb] of merged) { if (a > cur) spans.push([cur, a]); cur = Math.max(cur, bb); }
     if (cur < x1) spans.push([cur, x1]);
+    const mods = MODS[String(dir)], cyc = CYCLE[String(dir)];
+    const overlapCovered = (s, en) => merged.reduce((t, [a, bb]) =>
+      t + Math.max(0, Math.min(en, bb) - Math.max(s, a)), 0);
     for (const [hs, he] of spans) { const hole = he - hs; holes.push({ edge: e, hs, he, hole });
-      if (hole < 140) continue; // lo nho flank cong/goc: vat flank goc phu, lap se chong
-      const n = Math.max(1, Math.round((hole + 20) / step));
-      for (let k = 0; k < n; k++) {
-        const ax = n === 1 ? (hs + he - step) / 2 : hs - 10 + (hole + 20 - step) * k / (n - 1);
-        const bx = ax + step, ay = m * ax + b, by = m * bx + b;
-        segments.push({ ax, ay, bx, by, edge: e, dir, gap: false, old: false }); } } }
+      if (hole < 60) continue; // khe nho giua module goc: flank goc da phu
+      // pha theo module goc ke lo ho (trai neu co, khong thi phai), di tiep chuoi A-B-C / D-E
+      const left = origMods.filter((o) => o.ax < hs).sort((a, bb) => bb.ax - a.ax)[0];
+      const right = origMods.filter((o) => o.ax >= he - 1).sort((a, bb) => a.ax - bb.ax)[0];
+      const ref = left || right;
+      if (!ref) continue;
+      const refMod = mods.find((M) => M.mod === ref.mod);
+      let phase = ref.ax - refMod.off; // start chu ky chua module tham chieu
+      const collect = (ph) => { const out = [];
+        const k0 = Math.floor((hs - 340 - ph) / cyc), k1 = Math.ceil((he - ph) / cyc);
+        for (let k = k0; k <= k1; k++) for (const M of mods) {
+          const ax = ph + k * cyc + M.off, bx = ax + M.w;
+          if (bx <= hs || ax >= he) continue; // chi module cham lo ho (ke ca vuot dinh goc de noi goc)
+          if (overlapCovered(ax, bx) > 34) continue; // khong chong len tuong/cong goc (butt <=34 nhu goc)
+          out.push({ M, ax, bx });
+        }
+        return out.sort((a, bb) => a.ax - bb.ax); };
+      let picked = collect(phase);
+      // Module dau lo bi loai vi chong vat flank (vd D sau o/120 cuoi NW) de khe >60:
+      // doi pha cho module ke tiep bat dau sat mep lo, giu spacing chuoi module.
+      if (picked.length && picked[0].ax - hs > 60) {
+        const first = picked[0];
+        phase += (hs - 10) - first.ax;
+        picked = collect(phase);
+      }
+      // Module D dau lo vuot dinh goc >100 (goc Tay: stack cao 556 lo lung thanh stub):
+      // bo module vuot, dich pha cho module ke bat dau sat dinh goc.
+      if (picked.length > 1 && picked[0].ax < hs - 100 && picked[1].ax - hs < 90) {
+        phase += (hs + 10) - picked[1].ax;
+        picked = collect(phase).filter((p) => p.ax >= hs - 20);
+      }
+      // Module vuot dinh goc qua xa trong khi module truoc da toi sat dinh: bo, het stub thua o goc.
+      picked = picked.filter((p, i) => !(p.bx - he > 120 && i > 0 && picked[i - 1].bx >= he - 40));
+      for (const { M, ax, bx } of picked) {
+        const ay = m * ax + b, by = m * bx + b;
+        segments.push({ ax, ay, bx, by, edge: e, dir, mod: M.mod, stack: M.stack, gap: false, old: false });
+      } } }
+  segments.sort((a, bb) => a.edge - bb.edge || a.ax - bb.ax);
   return { cx, cy, vertices: V, gaps, segments, holes, lines: L };
 }
 // Bake NavMesh: vùng liên thông lớn nhất + Dijkstra đa nguồn từ khu an toàn.

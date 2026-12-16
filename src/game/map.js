@@ -251,6 +251,18 @@ export class GameMap {
               if (_oc30 && _oc30[0] > 72 && _oc30[0] - _oc30[1] > 4 && _oc30[1] - _oc30[2] > 20) { _road30 = true; break; } }
             if (_road30 && !o.line) continue; } // dot31 vat diem tren duong loai ke ca big
           if (!keep) continue; }
+        // dot39: an manh tuong goc lech truc tuong bao 70..1100px (tuong doi SE, stub lo lung
+        // ngoai cong Dong, lop trong NW lech 150px) - chi module tuong, khong dung cong/hao/cau
+        // tren truc (d<=70 giu nguyen) va khong dung vat khac.
+        if (this.bk8Wall && this.bk8Wall.lines &&
+            [77,78,79,80,81,82,84,85,86,87,88,89,118,119,120,121,122,170,174,473,476,485,486].includes(o.i)) {
+          let dMin = 1e9;
+          for (const [m39, b39] of this.bk8Wall.lines) {
+            const d39 = Math.abs(o.ay - (m39 * o.ax + b39)) / Math.hypot(m39, 1);
+            if (d39 < dMin) dMin = d39;
+          }
+          if (dMin > 70 && dMin < 1100 && !(o.i === 120 && dMin > 300)) continue;
+        }
         // dot22: an rao/vat nho chan loi vao trang vien (khong dung tuong/cong goc)
         if (this.bk8Manors && o.w < 220) {
           let chan = false;
@@ -262,19 +274,18 @@ export class GameMap {
           if (chan) continue;
         }
         out.push(o); }
-    if (this.bk8Wall && this.oImgs) { // dot33 lap ho tuong bang sprite goc, bo doan cong goc/trung tuong cu
+    if (this.bk8Wall && this.oImgs) { // dot39 lap ho bang chuoi module goc A/B/C, D/E (stack sprite + dy nhu vi tri goc)
       const idx = (f) => this.oImgs.findIndex((I) => I.src.endsWith("/" + f));
-      const pair = { "1": [idx("o/79.png"), idx("o/84.png")], "-1": [idx("o/122.png"), idx("o/121.png")] };
-      for (const sg of this.bk8Wall.segments) { if (sg.gap || sg.old) continue;
-        // dot35 cull theo bbox sprite that (dinh my-387/435, day maxAy): cu my+80 lam mat dai tuong mep tren
-        const mx = Math.min(sg.ax, sg.bx), _top35 = (sg.dir > 0 ? Math.min(sg.ay, sg.by) - 387 : Math.max(sg.ay, sg.by) - 435);
-        const _bot35 = Math.max(sg.ay, sg.by);
-        if (mx > vx + vw2 || mx + 300 < vx || _top35 > vy + vh2 || _bot35 < vy) continue;
-        const [top, face] = pair[String(sg.dir)]; if (top < 0 || face < 0) continue;
-        const ax = Math.min(sg.ax, sg.bx), ay = sg.dir > 0 ? Math.min(sg.ay, sg.by) : Math.max(sg.ay, sg.by);
-        const bx = Math.max(sg.ax, sg.bx), by = sg.dir > 0 ? Math.max(sg.ay, sg.by) : Math.min(sg.ay, sg.by);
-        for (const [i, dy] of [[top, sg.dir > 0 ? 387 : 435], [face, sg.dir > 0 ? 137 : 300]])
-          out.push({ i, x: ax, y: ay - dy, w: this.oImgs[i].w, h: this.oImgs[i].h, ax, ay, bx, by, line: true, idx: 2e9, key: (ay + by) / 2 });
+      const idxCache = {};
+      for (const sg of this.bk8Wall.segments) { if (sg.gap || sg.old || !sg.stack) continue;
+        const top = sg.ay + Math.min(...sg.stack.map(([, dy]) => dy));
+        const bot = Math.max(sg.ay, sg.by) + 8;
+        if (sg.ax > vx + vw2 || sg.bx < vx || top > vy + vh2 || bot < vy) continue;
+        for (const [f, dy] of sg.stack) {
+          const i = idxCache[f] ?? (idxCache[f] = idx(f)); if (i < 0) continue;
+          out.push({ i, x: sg.ax, y: sg.ay + dy, w: this.oImgs[i].w, h: this.oImgs[i].h,
+            ax: sg.ax, ay: sg.ay, bx: sg.bx, by: sg.by, line: true, idx: 2e9, key: (sg.ay + sg.by) / 2 });
+        }
       }
     }
     if (this.bk8FillObjs && this.oImgs) // dot22 nha/cay goc lap dat trong
