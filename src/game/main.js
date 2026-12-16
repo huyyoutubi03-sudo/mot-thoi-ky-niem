@@ -621,9 +621,11 @@ function bk8TenVung(x, y) {
   } catch { return "Biện Kinh"; }
 }
 // Dịch chuyển test tới (x, y) đã snap chỗ đứng được + báo tên vùng đích. false nếu không tới được.
-function bk8DichChuyen(x, y, ten) {
+function bk8DichChuyen(x, y, ten, dapDungDiem) {
   if (!bk8TestDuoc() || !world || !world.bk8Mgr) return false;
-  const d = bk8Snap(x, y);
+  // dot45 kiem thanh: dap dung diem vao NGOAI hao canh bot, khong bk8Snap/landingPoint
+  // keo nguoc len mat tuong/trong thanh (Huy 18:45 16/12/2026 anh 224/197 tren mat tuong).
+  const d = dapDungDiem ? [x, y] : bk8Snap(x, y);
   if (!d || !world.teleport(d[0], d[1])) { P.hud.msg("Không tới được chỗ đó"); return false; }
   bk8ZoneHudCache = { luc: 0, khoa: "", v: null }; // HUD vùng đọc lại ngay, không giữ tên vùng cũ
   capNhatTenMap(true); save(); // dot37 luu vi tri ngay sau dich chuyen test, reload khong phu thuoc pagehide
@@ -691,54 +693,54 @@ function bk8DiemDen() {
 }
 // Menu hội thoại thật của Sứ giả 11 vòng (khung Say msgsel sẵn có — NPCD.choose như Dã Tẩu/Phú Quý,
 // không bịa khung mới): tiến độ nhiệm vụ + dịch chuyển test từng vùng 1-11 / đấu trường boss 1-10.
-// 45 bot kiểm thành đứng giáp vòng tường (41 vòng tường cách 767-849 + 4 cổng gốc) (Huy 16/12/2026, may-chu/bot-kiem-thanh.js cùng tọa độ):
-// vào màn hình từng bot = dịch chuyển test tới đúng chỗ bot đứng, camera/bake/nhãn như bot thấy.
+// 45 bot kiểm thành đứng NGOÀI hào/bờ ngoài (41 vòng tường cách 767-849 + 4 cổng gốc; dot45 doi them 200px vuong goc ra ngoai, tong ~550px tu truc tuong) (Huy 16/12/2026, may-chu/bot-kiem-thanh.js cùng tọa độ bot):
+// vào màn hình từng bot = dịch chuyển test tới điểm vào ngoài hào cạnh bot (2 số cuối, lệch dọc tường 160px, đáp đúng điểm không snap lên mặt tường), camera/bake/nhãn như bot thấy.
 const DIEM_KIEM_THANH = [
-  ["Bot 1 · Cạnh Đông Bắc 1/9 · Góc Bắc", 16908, 6014, "Cạnh Đông Bắc"],
-  ["Bot 2 · Cạnh Đông Bắc 2/9", 17438, 6291, "Cạnh Đông Bắc"],
-  ["Bot 3 · Cạnh Đông Bắc 3/9", 17968, 6569, "Cạnh Đông Bắc"],
-  ["Bot 4 · Cạnh Đông Bắc 4/9", 18498, 6846, "Cạnh Đông Bắc"],
-  ["Bot 5 · Cạnh Đông Bắc 5/9", 19028, 7123, "Cạnh Đông Bắc"],
-  ["Bot 6 · Cạnh Đông Bắc 6/9", 19558, 7401, "Cạnh Đông Bắc"],
-  ["Bot 7 · Cạnh Đông Bắc 7/9", 20088, 7678, "Cạnh Đông Bắc"],
-  ["Bot 8 · Cạnh Đông Bắc 8/9", 20618, 7955, "Cạnh Đông Bắc"],
-  ["Bot 9 · Cạnh Đông Bắc 9/9", 21148, 8233, "Cạnh Đông Bắc"],
-  ["Bot 10 · Cạnh Đông Nam 1/12 · Góc Đông", 21673, 8893, "Cạnh Đông Nam"],
-  ["Bot 11 · Cạnh Đông Nam 2/12", 21088, 9191, "Cạnh Đông Nam"],
-  ["Bot 12 · Cạnh Đông Nam 3/12", 20502, 9489, "Cạnh Đông Nam"],
-  ["Bot 13 · Cạnh Đông Nam 4/12", 19916, 9787, "Cạnh Đông Nam"],
-  ["Bot 14 · Cạnh Đông Nam 5/12", 19330, 10086, "Cạnh Đông Nam"],
-  ["Bot 15 · Cạnh Đông Nam 6/12", 18745, 10384, "Cạnh Đông Nam"],
-  ["Bot 16 · Cạnh Đông Nam 7/12", 18159, 10682, "Cạnh Đông Nam"],
-  ["Bot 17 · Cạnh Đông Nam 8/12", 17573, 10980, "Cạnh Đông Nam"],
-  ["Bot 18 · Cạnh Đông Nam 9/12", 16987, 11279, "Cạnh Đông Nam"],
-  ["Bot 19 · Cạnh Đông Nam 10/12", 16402, 11577, "Cạnh Đông Nam"],
-  ["Bot 20 · Cạnh Đông Nam 11/12", 15816, 11875, "Cạnh Đông Nam"],
-  ["Bot 21 · Cạnh Đông Nam 12/12", 15230, 12173, "Cạnh Đông Nam"],
-  ["Bot 22 · Cạnh Tây Nam 1/8 · Góc Nam", 13863, 12473, "Cạnh Tây Nam"],
-  ["Bot 23 · Cạnh Tây Nam 2/8", 13263, 12173, "Cạnh Tây Nam"],
-  ["Bot 24 · Cạnh Tây Nam 3/8", 12663, 11872, "Cạnh Tây Nam"],
-  ["Bot 25 · Cạnh Tây Nam 4/8", 12064, 11571, "Cạnh Tây Nam"],
-  ["Bot 26 · Cạnh Tây Nam 5/8", 11464, 11271, "Cạnh Tây Nam"],
-  ["Bot 27 · Cạnh Tây Nam 6/8", 10864, 10970, "Cạnh Tây Nam"],
-  ["Bot 28 · Cạnh Tây Nam 7/8", 10265, 10669, "Cạnh Tây Nam"],
-  ["Bot 29 · Cạnh Tây Nam 8/8", 9665, 10369, "Cạnh Tây Nam"],
-  ["Bot 30 · Cạnh Tây Bắc 1/12 · Góc Tây", 9058, 9683, "Cạnh Tây Bắc"],
-  ["Bot 31 · Cạnh Tây Bắc 2/12", 9646, 9378, "Cạnh Tây Bắc"],
-  ["Bot 32 · Cạnh Tây Bắc 3/12", 10234, 9072, "Cạnh Tây Bắc"],
-  ["Bot 33 · Cạnh Tây Bắc 4/12", 10822, 8766, "Cạnh Tây Bắc"],
-  ["Bot 34 · Cạnh Tây Bắc 5/12", 11410, 8460, "Cạnh Tây Bắc"],
-  ["Bot 35 · Cạnh Tây Bắc 6/12", 11998, 8154, "Cạnh Tây Bắc"],
-  ["Bot 36 · Cạnh Tây Bắc 7/12", 12586, 7848, "Cạnh Tây Bắc"],
-  ["Bot 37 · Cạnh Tây Bắc 8/12", 13174, 7543, "Cạnh Tây Bắc"],
-  ["Bot 38 · Cạnh Tây Bắc 9/12", 13762, 7237, "Cạnh Tây Bắc"],
-  ["Bot 39 · Cạnh Tây Bắc 10/12", 14350, 6931, "Cạnh Tây Bắc"],
-  ["Bot 40 · Cạnh Tây Bắc 11/12", 14938, 6625, "Cạnh Tây Bắc"],
-  ["Bot 41 · Cạnh Tây Bắc 12/12", 15526, 6319, "Cạnh Tây Bắc"],
-  ["Bot 42 · Cổng Bắc", 19315, 7328, "4 cổng gốc"],
-  ["Bot 43 · Cổng Đông", 15424, 12017, "4 cổng gốc"],
-  ["Bot 44 · Cổng Nam", 12345, 11748, "4 cổng gốc"],
-  ["Bot 45 · Cổng Tây", 11690, 8374, "4 cổng gốc"],
+  ["Bot 1 · Cạnh Đông Bắc 1/9 · Góc Bắc", 17001, 5837, "Cạnh Đông Bắc", 17143, 5911],
+  ["Bot 2 · Cạnh Đông Bắc 2/9", 17531, 6114, "Cạnh Đông Bắc", 17673, 6188],
+  ["Bot 3 · Cạnh Đông Bắc 3/9", 18061, 6392, "Cạnh Đông Bắc", 18203, 6466],
+  ["Bot 4 · Cạnh Đông Bắc 4/9", 18591, 6669, "Cạnh Đông Bắc", 18733, 6743],
+  ["Bot 5 · Cạnh Đông Bắc 5/9", 19121, 6946, "Cạnh Đông Bắc", 19263, 7020],
+  ["Bot 6 · Cạnh Đông Bắc 6/9", 19651, 7224, "Cạnh Đông Bắc", 19793, 7298],
+  ["Bot 7 · Cạnh Đông Bắc 7/9", 20181, 7501, "Cạnh Đông Bắc", 20323, 7575],
+  ["Bot 8 · Cạnh Đông Bắc 8/9", 20711, 7778, "Cạnh Đông Bắc", 20853, 7852],
+  ["Bot 9 · Cạnh Đông Bắc 9/9", 21241, 8056, "Cạnh Đông Bắc", 21383, 8130],
+  ["Bot 10 · Cạnh Đông Nam 1/12 · Góc Đông", 21764, 9071, "Cạnh Đông Nam", 21621, 9144],
+  ["Bot 11 · Cạnh Đông Nam 2/12", 21179, 9369, "Cạnh Đông Nam", 21036, 9442],
+  ["Bot 12 · Cạnh Đông Nam 3/12", 20593, 9667, "Cạnh Đông Nam", 20450, 9740],
+  ["Bot 13 · Cạnh Đông Nam 4/12", 20007, 9965, "Cạnh Đông Nam", 19864, 10038],
+  ["Bot 14 · Cạnh Đông Nam 5/12", 19421, 10264, "Cạnh Đông Nam", 19278, 10337],
+  ["Bot 15 · Cạnh Đông Nam 6/12", 18836, 10562, "Cạnh Đông Nam", 18693, 10635],
+  ["Bot 16 · Cạnh Đông Nam 7/12", 18250, 10860, "Cạnh Đông Nam", 18107, 10933],
+  ["Bot 17 · Cạnh Đông Nam 8/12", 17664, 11158, "Cạnh Đông Nam", 17521, 11231],
+  ["Bot 18 · Cạnh Đông Nam 9/12", 17078, 11457, "Cạnh Đông Nam", 16935, 11530],
+  ["Bot 19 · Cạnh Đông Nam 10/12", 16493, 11755, "Cạnh Đông Nam", 16350, 11828],
+  ["Bot 20 · Cạnh Đông Nam 11/12", 15907, 12053, "Cạnh Đông Nam", 15764, 12126],
+  ["Bot 21 · Cạnh Đông Nam 12/12", 15321, 12351, "Cạnh Đông Nam", 15178, 12424],
+  ["Bot 22 · Cạnh Tây Nam 1/8 · Góc Nam", 13773, 12652, "Cạnh Tây Nam", 13630, 12580],
+  ["Bot 23 · Cạnh Tây Nam 2/8", 13173, 12352, "Cạnh Tây Nam", 13030, 12280],
+  ["Bot 24 · Cạnh Tây Nam 3/8", 12573, 12051, "Cạnh Tây Nam", 12430, 11979],
+  ["Bot 25 · Cạnh Tây Nam 4/8", 11974, 11750, "Cạnh Tây Nam", 11831, 11678],
+  ["Bot 26 · Cạnh Tây Nam 5/8", 11374, 11450, "Cạnh Tây Nam", 11231, 11378],
+  ["Bot 27 · Cạnh Tây Nam 6/8", 10774, 11149, "Cạnh Tây Nam", 10631, 11077],
+  ["Bot 28 · Cạnh Tây Nam 7/8", 10175, 10848, "Cạnh Tây Nam", 10032, 10776],
+  ["Bot 29 · Cạnh Tây Nam 8/8", 9575, 10548, "Cạnh Tây Nam", 9432, 10476],
+  ["Bot 30 · Cạnh Tây Bắc 1/12 · Góc Tây", 8966, 9506, "Cạnh Tây Bắc", 9108, 9432],
+  ["Bot 31 · Cạnh Tây Bắc 2/12", 9554, 9201, "Cạnh Tây Bắc", 9696, 9127],
+  ["Bot 32 · Cạnh Tây Bắc 3/12", 10142, 8895, "Cạnh Tây Bắc", 10284, 8821],
+  ["Bot 33 · Cạnh Tây Bắc 4/12", 10730, 8589, "Cạnh Tây Bắc", 10872, 8515],
+  ["Bot 34 · Cạnh Tây Bắc 5/12", 11318, 8283, "Cạnh Tây Bắc", 11460, 8209],
+  ["Bot 35 · Cạnh Tây Bắc 6/12", 11906, 7977, "Cạnh Tây Bắc", 12048, 7903],
+  ["Bot 36 · Cạnh Tây Bắc 7/12", 12494, 7671, "Cạnh Tây Bắc", 12636, 7597],
+  ["Bot 37 · Cạnh Tây Bắc 8/12", 13082, 7366, "Cạnh Tây Bắc", 13224, 7292],
+  ["Bot 38 · Cạnh Tây Bắc 9/12", 13670, 7060, "Cạnh Tây Bắc", 13812, 6986],
+  ["Bot 39 · Cạnh Tây Bắc 10/12", 14258, 6754, "Cạnh Tây Bắc", 14400, 6680],
+  ["Bot 40 · Cạnh Tây Bắc 11/12", 14846, 6448, "Cạnh Tây Bắc", 14988, 6374],
+  ["Bot 41 · Cạnh Tây Bắc 12/12", 15434, 6142, "Cạnh Tây Bắc", 15576, 6068],
+  ["Bot 42 · Cổng Bắc", 19408, 7151, "4 cổng gốc", 19550, 7225],
+  ["Bot 43 · Cổng Đông", 15515, 12195, "4 cổng gốc", 15372, 12268],
+  ["Bot 44 · Cổng Nam", 12255, 11927, "4 cổng gốc", 12112, 11855],
+  ["Bot 45 · Cổng Tây", 11598, 8197, "4 cổng gốc", 11740, 8123],
 ];
 function suGiaBk8() {
   const q = bk8Quest(), R = BK8_RINGS[Math.min(10, q.ring || 1) - 1];
@@ -753,13 +755,13 @@ function suGiaBk8() {
   const menuBoss = () => chon("Sứ giả 11 vòng: chọn đấu trường thủ lĩnh muốn tới (dịch chuyển test).",
     [...boss.map((d) => [`Tới ${d.ten}`, () => bk8DichChuyen(d.x, d.y, d.ten)]), ["Quay lại", () => menuChinh()]]);
   const menuKiemThanhNhom = (nhom) => chon(`Kiểm thành ${nhom}: chọn bot để vào màn hình bot đó.`,
-    [...DIEM_KIEM_THANH.filter((d) => d[3] === nhom).map(([ten, x, y]) => [ten, () => bk8DichChuyen(x, y, ten)]), ["Quay lại", () => menuKiemThanh()]]);
-  const menuKiemThanh = () => chon("Kiểm thành: 45 bot giáp tường bao kín 4 cạnh/4 cổng/4 góc, chọn cạnh để vào màn hình từng bot.",
+    [...DIEM_KIEM_THANH.filter((d) => d[3] === nhom).map(([ten, x, y, , ex, ey]) => [ten, () => bk8DichChuyen(ex, ey, ten, true)]), ["Quay lại", () => menuKiemThanh()]]);
+  const menuKiemThanh = () => chon("Kiểm thành: 45 bot đứng NGOÀI hào bao kín 4 cạnh/4 cổng/4 góc, chọn cạnh để vào màn hình từng bot (điểm vào cũng ngoài hào).",
     [...[...new Set(DIEM_KIEM_THANH.map((d) => d[3]))].map((nhom) => [nhom, () => menuKiemThanhNhom(nhom)]), ["Quay lại", () => menuChinh()]]);
   const menuChinh = () => chon(`Sứ giả 11 vòng: ${tienDo}${test ? " Ta có thể đưa ngươi tới thẳng từng vùng để kiểm tra." : ""}`,
     [...(test && vung.length ? [["Đi tới vùng 1-11 (test)", () => menuVung()]] : []),
      ...(test && boss.length ? [["Đi tới đấu trường thủ lĩnh 1-10 (test)", () => menuBoss()]] : []),
-     ...(test ? [["Kiểm thành: 45 bot giáp tường (test)", () => menuKiemThanh()]] : []),
+     ...(test ? [["Kiểm thành: 45 bot ngoài hào (test)", () => menuKiemThanh()]] : []),
      ...(test ? [["Về thành Biện Kinh", () => bk8DichChuyen(home.x, home.y, "Biện Kinh")]] : []),
      ["Kết thúc đối thoại", null]]);
   menuChinh();
