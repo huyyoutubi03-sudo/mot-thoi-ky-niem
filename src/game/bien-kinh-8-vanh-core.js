@@ -163,7 +163,7 @@ export const NEW_MONS = [
   { id:9015, ten:"Cú Băng Lam", goc:24, tint:"sepia(1) saturate(3) hue-rotate(175deg)", scale:0.95, series:2, chieu:"Vuốt Băng Lam", heSt:"cold", hanhVi:{toc:1.3,mau:0.9,st:1.25,ne:1.45,tam:90}, roi:"lông cú băng" },
   { id:9016, ten:"Gấu Băng Vương", goc:15, tint:"brightness(1.45) saturate(0.5) hue-rotate(170deg)", scale:1.55, series:2, chieu:"Vả Băng Vương", heSt:"cold", hanhVi:{toc:0.8,mau:2.0,st:1.5,ne:0.8,tam:0}, roi:"mật gấu băng, vuốt băng" },
   { id:9017, ten:"Sói Băng Xanh", goc:7, tint:"sepia(1) saturate(2.5) hue-rotate(165deg) brightness(1.1)", scale:1.05, series:2, chieu:"Cắn Sói Băng", heSt:"cold", hanhVi:{toc:1.3,mau:1.1,st:1.3,ne:1.2,tam:0}, roi:"nanh sói băng" },
-  { id:9018, ten:"Cua Đá Đen", goc:45, tint:"brightness(0.85) saturate(1.5) hue-rotate(-20deg)", scale:1.45, series:4, chieu:"Kẹp Đá Đen", heSt:"phys", hanhVi:{toc:0.75,mau:1.8,st:1.4,ne:0.85,tam:0}, roi:"càng cua đá đen" },
+  { id:9018, ten:"Cua Đá Đen", goc:45, tint:"brightness(0.85) saturate(1.5) hue-rotate(-20deg)", scale:1.7, dy:10, series:4, chieu:"Kẹp Đá Đen", heSt:"phys", hanhVi:{toc:0.75,mau:1.8,st:1.4,ne:0.85,tam:0}, roi:"càng cua đá đen" },
   { id:9019, ten:"Rồng Biển Cát", goc:19, tint:"sepia(1) saturate(2.8) hue-rotate(140deg)", scale:1.45, series:3, chieu:"Phun Lửa Biển Cát", heSt:"fire", hanhVi:{toc:1.0,mau:1.9,st:1.55,ne:0.95,tam:140}, roi:"vảy rồng biển, sừng cát" },
   { id:9020, ten:"Quỷ Tro Đỏ", goc:40, tint:"sepia(1) saturate(4) hue-rotate(-35deg) brightness(0.95)", scale:1.3, series:3, chieu:"Tro Đỏ Thiêu Hồn", heSt:"fire", hanhVi:{toc:1.15,mau:1.6,st:1.6,ne:1.1,tam:60}, roi:"tro quỷ đỏ, than hồn" },
 ];
@@ -278,14 +278,14 @@ const MORE2_NEW_RINGS = [[["Cá Mập Đầu Búa", "Vịnh cá mập đầu bú
           : /khỉ/.test(ten.toLowerCase()) ? "saturate(1.35) brightness(1.25)"
           : /rùa|ốc|sò/.test(ten.toLowerCase()) ? "sepia(1) saturate(1.8) hue-rotate(70deg) brightness(1.05)"
           : TINTS[heSt] + ` hue-rotate(${Math.round(((j * 17 + ri * 29) % 70 - 35) / 12) * 12}deg)`, // dot35 luong tu hue 12deg: it bien the tint/atlas (FPS)
-        scale: /cua|tôm|ghẹ/.test(ten.toLowerCase()) ? 1.35
+        scale: /cua|tôm|ghẹ/.test(ten.toLowerCase()) ? 1.7
           : /ong|kiến|ve sầu|dế|bọ ngựa|mối|khỉ/.test(ten.toLowerCase()) ? 1.5
           : /rùa|ốc|sò/.test(ten.toLowerCase()) ? 1.7
           : /chuồn|bướm/.test(ten.toLowerCase()) ? 1.15
           : /chim|cò|diệc/.test(ten.toLowerCase()) ? .95 + ((j * 37 + ri * 13) % 20) / 100
           : /hươu|nai|linh dương/.test(ten) ? .95 + ((j * 37 + ri * 13) % 20) / 100
           : .9 + ((j * 37 + ri * 13) % 40) / 100,
-        dy: /chuồn|bướm/.test(ten.toLowerCase()) ? 55 : /rùa|ốc|sò/.test(ten.toLowerCase()) ? -10 : 0,
+        dy: /chuồn|bướm/.test(ten.toLowerCase()) ? 55 : /rùa|ốc|sò/.test(ten.toLowerCase()) ? -10 : /cua|tôm|ghẹ/.test(ten.toLowerCase()) ? 10 : 0,
         series: { phys: 0, poison: 1, cold: 2, fire: 3 }[heSt],
         chieu: `${SKILL[heSt]} ${diaHinh.split(" ").slice(-2).join(" ")}`, heSt,
         hanhVi: { ...ARCH[(j + ri) % 4] }, roi: `nguyên liệu ${diaHinh.toLowerCase()}` });

@@ -1946,7 +1946,7 @@ export class World {
     this._veTong = this.mobs.length + this.dongMinh.length + this.npcs.length + this.others.size + this.ptKhac.size + this.phanThan.length + 1;
     // bóng tự vẽ cho quái mà hình client không vẽ sẵn bóng (npc.json types[k].shadow) — anh duyệt 23/10; tắt được trong Tùy chỉnh.
     // Vẽ trước mọi thân: bóng nằm trên mặt đất, không đè lên con khác.
-    if (this.P.settings.mobShadow) for (const e of list) if (e.kind === "mob" && (!e.tkb || e.tkq) && !(this.P.npc.type(e.type) || {}).shadow) this.P.npc.drawShadow(ctx, e.type, this.mobDrawOpt(e)); // quân NPC Tống Kim (tkq): bóng như quái
+    if (this.P.settings.mobShadow) for (const e of list) if (e.kind === "mob" && (!e.tkb || e.tkq) && !(e.bk8Scale >= 1.15) && !(this.P.npc.type(e.type) || {}).shadow) this.P.npc.drawShadow(ctx, e.type, this.mobDrawOpt(e)); // dot37 ho co ellipse dat thi bo bong silhouette xien (bong doi lech) // quân NPC Tống Kim (tkq): bóng như quái
     // NPC: bóng như quái (cùng cài đặt Bóng quái)
     if (this.P.settings.mobShadow) for (const e of list) if (e.kind === "npc" && !e.obj && !(this.P.npc.type(e.type) || {}).shadow) this.P.npc.drawShadow(ctx, e.type, { act: "stand1", dir: e.dir, t: e.t, x: e.x, y: e.y });
     // vùng Vô Hình Độc cố định của siêu boss (vocong.js vcVeVungDoc — anh 18/11): sát đất, trước mọi thân
@@ -2192,7 +2192,7 @@ export class World {
   drawMobBody(ctx, m) {
     if (m.alive && m.bk8Scale >= 1.15) { // dot35 bong dat dam duoi than ho nho/thua (cua/ong/khi) de doc duoc than
       ctx.save(); ctx.fillStyle = "rgba(18,24,14,.42)"; ctx.beginPath();
-      ctx.ellipse(m.x, m.y - 2, 30 * Math.min(1.6, m.bk8Scale), 10 * Math.min(1.6, m.bk8Scale), 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+      ctx.ellipse(m.x, m.y - 2, 22 * Math.min(1.6, m.bk8Scale), 8 * Math.min(1.6, m.bk8Scale), 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
     const tint = (this.tkNhuom(m) ? this.mobTint(m) : "") || m.bk8Tint || ""; // trạng thái đè biến thể loài mới; bản tô màu giữ sẵn (loc)
     const r = this.P.npc.draw(ctx, m.type, tint ? { ...this.mobDrawOpt(m), loc: tint } : this.mobDrawOpt(m));
     if (!r && m.alive) { // dot31 sheet chua tai: than tam co bong/vien, khong con nhan bay khong than

@@ -626,7 +626,7 @@ function bk8DichChuyen(x, y, ten) {
   const d = bk8Snap(x, y);
   if (!d || !world.teleport(d[0], d[1])) { P.hud.msg("Không tới được chỗ đó"); return false; }
   bk8ZoneHudCache = { luc: 0, khoa: "", v: null }; // HUD vùng đọc lại ngay, không giữ tên vùng cũ
-  capNhatTenMap(true);
+  capNhatTenMap(true); save(); // dot37 luu vi tri ngay sau dich chuyen test, reload khong phu thuoc pagehide
   P.hud.msg(ten === "Biện Kinh" ? "Về thành Biện Kinh" : `Dịch chuyển test tới ${ten || bk8TenVung(world.player.x, world.player.y)}`);
   return true;
 }
@@ -772,7 +772,7 @@ async function vaoGame() {
   const dnDn = !chiBienKinh() && !tkDi && !ldDn && v && P.maps.zones.some((z) => z.id === v.z && laDn(z)) ? await dnDangNhap(v) : null;
   const kbDi = !chiBienKinh() && !tkDi && !ldDn && !dnDn && v && P.maps.zones.some((z) => z.id === v.z && z.bang) ? await khuDangNhap(v) : null; // khu vực bang (đợt 4): máy chủ xét còn được ở khu không
   const zone = (chiBienKinh() && zoneBienKinh()) || (tkDi && tkDi.zone) || (ldDn && ldDn.zone) || (dnDn && dnDn.zone) || (kbDi && kbDi.zone) || cu || P.maps.zones.find((z) => z.id === START_ZONE) || zs.find((z) => z.id === hero.farmZone) || [...zs].reverse().find((z) => z.lo <= hero.lvl) || zs[0];
-  await gotoZone(zone, tkDi ? (tkDi.at ? { at: tkDi.at } : {}) : ldDn ? (ldDn.at ? { at: ldDn.at } : {}) : dnDn ? (dnDn.at ? { at: dnDn.at } : {}) : kbDi ? (kbDi.at ? { at: kbDi.at } : {}) : { ...(cu && Number.isFinite(v.x) && Number.isFinite(v.y) && (!chiBienKinh() || trongThanh37(v.x, v.y)) ? { at: [v.x, v.y] } : chiBienKinh() ? { at: TAM_BIEN_KINH } : {}), ...(cu && v.c && !chiBienKinh() ? { chung: true } : {}) }); // thoát ở bản quái chung: vào lại bản chung
+  await gotoZone(zone, tkDi ? (tkDi.at ? { at: tkDi.at } : {}) : ldDn ? (ldDn.at ? { at: ldDn.at } : {}) : dnDn ? (dnDn.at ? { at: dnDn.at } : {}) : kbDi ? (kbDi.at ? { at: kbDi.at } : {}) : { ...(cu && Number.isFinite(v.x) && Number.isFinite(v.y) ? { at: [v.x, v.y] } : chiBienKinh() ? { at: TAM_BIEN_KINH } : {}), ...(cu && v.c && !chiBienKinh() ? { chung: true } : {}) }); // thoát ở bản quái chung: vào lại bản chung
   world.auto = false;
   // vào game đứng yên (anh 29/10): bỏ đường đi / mục tiêu có được trong lúc màn chờ còn tải (World tạo ra đã tắt tự đánh — world.js)
   { const p = world.player; p.goal = null; p.path = null; p.target = null; p.loot = null; p.talkTo = null; p.manual = false; }
@@ -874,7 +874,7 @@ function thanhTl(text, dem) {
 }
 function taiLaiNgay() {
   try { if (hero && world) sessionStorage.setItem("vl_vaoLai", String(hero.slot | 0)); } catch {}
-  try { Net.flush(true); } catch {}
+  try { if (hero && world) save(); Net.flush(true); } catch {} // dot37 tai lai: luu vi tri truoc flush
   setTimeout(() => location.reload(), 150);
 }
 function batTaiLai(giay) {
@@ -944,8 +944,8 @@ async function loadZone(zone, opt, L) {
   // engine client cũng đẩy ra; không có thì như cũ (ngẫu nhiên / điểm hồi sinh)
   const oDi = (a) => { if (!a) return null; if (map.walkable(a[0], a[1])) return a; const i = map.grid ? map.nearestCell(a[0], a[1], 12) : -1; return i >= 0 ? map.center(i) : null; };
   const oVao = oDi(diemVao(zone)), atVao = opt.revive ? null : oVao;
-  let atOpt = oDi(opt.at);
-  if (atOpt && oVao && zone.bo && map.vung(atOpt[0], atOpt[1]) !== map.vung(oVao[0], oVao[1])) atOpt = null; // chỗ đứng cũ ở bờ kia sông: vào chỗ của bãi
+  let atOpt = bk8On && opt.at && Number.isFinite(opt.at[0]) && Number.isFinite(opt.at[1]) ? opt.at : oDi(opt.at); // dot37 bk8 dat vo tan khong vat can: giu nguyen at, oDi truoc applyBk8 lam mat vi tri vanh xa
+  if (!bk8On && atOpt && oVao && zone.bo && map.vung(atOpt[0], atOpt[1]) !== map.vung(oVao[0], oVao[1])) atOpt = null; // chỗ đứng cũ ở bờ kia sông: vào chỗ của bãi
   const docMang = opt.revive ? null : carryDoc();
   const w = new World(P, map, zone, hero, { npcs, vcOpen: vcOpen(), canBang: luat().canBang, noiCong: luat().noiCong, kyNang: luat().kyNangPhai, quaiVC: luat().quaiVoCong, tanThu: luat().tanThu, buffs: opt.revive ? null : carryBuffs(), diem: diemQuai(zone), bk8: bk8On, batTu: /^test[1-5]$/.test((Net.me && Net.me.ten) || ""), suKien: laThuyen(zone) || laAi(zone) || laVd(zone) || laPh(zone) || laTk(zone) || laLd(zone) || laDn(zone) || chung,
     ...(opt.revive ? { at: atOpt || revivePoint(zone, map), hp: REVIVE_HP, rest: true } : { ...cur, ...(TOWN_KINDS.has(zone.kind) ? { at: revivePoint(zone, map) } : {}), ...(atVao ? { at: atVao } : {}), ...(atOpt ? { at: atOpt } : {}), ...(opt.rest ? { rest: true } : {}) }) });
