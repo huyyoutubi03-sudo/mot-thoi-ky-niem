@@ -57,8 +57,9 @@ function dungMk(tk, mk) {
 // tài khoản đầu tiên của máy chủ là quản trị
 function taoTk(ten, mk, admin) {
   ten = tenTk(ten);
-  // đóng đăng ký mọi đường người chơi (F10 + dòng lệnh đều qua đây); bot nội bộ bottdNNN không phải tài khoản người chơi
-  if (!moNguoiChoi() && !/^bottd\d{3}$/.test(ten)) throw new Error(CAU_CHI_TEST);
+  // đóng đăng ký mọi đường người chơi (F10 + dòng lệnh đều qua đây); bot nội bộ bottdNNN (bot tư duy) + botktNNN
+  // (45 bot kiểm thành, Huy 16/12/2026 — đợt 44/45 botkt bị cổng này chặn nên 0 bot lên live) không phải tài khoản người chơi
+  if (!moNguoiChoi() && !/^bottd\d{3}$/.test(ten) && !/^botkt0(?:0[1-9]|[1-3]\d|4[0-5])$/.test(ten)) throw new Error(CAU_CHI_TEST);
   if (!TEN_RE.test(ten)) throw new Error("Tên tài khoản 3–20 ký tự: chữ thường không dấu, số, dấu _");
   if (String(mk || "").length < 4) throw new Error("Mật khẩu cần ít nhất 4 ký tự");
   if (docTk(ten)) throw new Error(`Tài khoản ${ten} đã có`);

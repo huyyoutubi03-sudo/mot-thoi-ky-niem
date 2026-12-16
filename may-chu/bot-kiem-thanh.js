@@ -64,7 +64,8 @@ const DIEM = [
 
 let hen = null, bots = [];
 function dungDan() {
-  return DIEM.map((d, i) => {
+  // đợt 46: bọc từng bot — đợt 44/45 taoTk botkt bị cổng chỉ-test chặn, lỗi bot đầu làm sập cả dàn (0 bot hiện thân/tên trên live)
+  return DIEM.flatMap((d, i) => { try {
     const tenTk = "botkt" + String(i + 1).padStart(3, "0");
     let tk = D.docTk(tenTk);
     if (!tk) tk = D.taoTk(tenTk, crypto.randomBytes(12).toString("hex"), false);
@@ -78,8 +79,8 @@ function dungDan() {
       doi = true;
     }
     if (doi) D.ghiTk(tk);
-    return { tk, d };
-  });
+    return [{ tk, d }];
+  } catch (e) { console.error(`[bot-kiem-thanh] ${d.ten} không dựng được:`, e.message); return []; } });
 }
 function phat(now = Date.now()) {
   for (const { tk, d } of bots) {
