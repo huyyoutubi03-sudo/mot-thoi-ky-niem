@@ -56,9 +56,9 @@ const DIEM = [
   { ten: "KiemThanh39", doan: "Cạnh Tây Bắc 10/12", nhom: "Cạnh Tây Bắc", x: 14258, y: 6754, tx: 14746, ty: 7122, dir: 7 },
   { ten: "KiemThanh40", doan: "Cạnh Tây Bắc 11/12", nhom: "Cạnh Tây Bắc", x: 14846, y: 6448, tx: 15334, ty: 6816, dir: 7 },
   { ten: "KiemThanh41", doan: "Cạnh Tây Bắc 12/12", nhom: "Cạnh Tây Bắc", x: 15434, y: 6142, tx: 15922, ty: 6510, dir: 7 },
-  { ten: "KiemThanh42", doan: "Cổng Bắc", nhom: "4 cổng gốc", x: 19408, y: 7151, tx: 19175, ty: 7598, dir: 0 },
+  { ten: "KiemThanh42", doan: "Cổng Bắc", nhom: "4 cổng gốc", x: 19467, y: 7103, tx: 19175, ty: 7598, dir: 0 }, // dot47: doi +59/-48 (doc tuong + ra ngoai) khoi mai lau cong o/94+o/93 che than live46, khoang cach truc tuong 504->574, ngoai hao, cong trong khung
   { ten: "KiemThanh43", doan: "Cổng Đông", nhom: "4 cổng gốc", x: 15515, y: 12195, tx: 15289, ty: 11751, dir: 4 },
-  { ten: "KiemThanh44", doan: "Cổng Nam", nhom: "4 cổng gốc", x: 12255, y: 11927, tx: 12515, ty: 11408, dir: 4 },
+  { ten: "KiemThanh44", doan: "Cổng Nam", nhom: "4 cổng gốc", x: 12072, y: 11913, tx: 12515, ty: 11408, dir: 4 }, // dot47: doi -183/-14 (doc tuong + ra ngoai) khoi tan cay o/4+o/7 che than live46, khoang cach truc tuong 581->650, ngoai hao, cong/cau trong khung
   { ten: "KiemThanh45", doan: "Cổng Tây", nhom: "4 cổng gốc", x: 11598, y: 8197, tx: 11829, ty: 8640, dir: 0 },
 ];
 

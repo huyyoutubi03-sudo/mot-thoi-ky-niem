@@ -1547,28 +1547,30 @@ export class BienKinh8Vanh {
   }
   // dot25: placeholder chunk chua nuong: van noise mau<->phu cua bai (cache theo mau),
   // nhin nhu dat mem chu khong phai mang phang xam chu nhat.
-  _placeholderChunk(mau, phu, wx0 = 0, wy0 = 0) { // dot26 noise toa do the gioi + toi nhu ban nuong co texture
-    const key = mau.join(",") + "|" + phu.join(",") + "|" + Math.floor(wx0 / 768) + ":" + Math.floor(wy0 / 384);
+  _placeholderChunk(mau, phu, wx0 = 0, wy0 = 0, cat47 = "grass") { // dot26 noise toa do the gioi + toi nhu ban nuong co texture
+    const key = mau.join(",") + "|" + phu.join(",") + "|" + Math.floor(wx0 / 768) + ":" + Math.floor(wy0 / 384) + "|" + cat47 + "|" + (this.groundTex?.[cat47] ? 1 : 0) + "|" + (this._origVer || 0); // dot47 khoa theo cat/texture/mini: placeholder truoc khi mini tai khong dung lai (tong cu = chu nhat xanh phang)
     this._phCache = this._phCache || new Map();
     let cv = this._phCache.get(key); if (cv) return cv;
-    if ((this._phNewFrame || 0) >= (this._bakeCountFrame >= 1 ? 1 : 4)) return null; // dot37 da bake chunk thi toi da 1 placeholder moi/khung, het spike chong spike
+    if ((this._phNewFrame || 0) >= (this._bakeCountFrame >= 1 ? 2 : 4)) return null; // dot47 nang ngan sach placeholder (re hon bake nhieu): phu kin khung 9 chunk sau ~4 khung thay vi 8, tran 1 bake+2 placeholder re
     this._phNewFrame = (this._phNewFrame || 0) + 1;
     cv = document.createElement("canvas"); cv.width = 192; cv.height = 96; // dot38 placeholder texel 4x4 (cu 8x8 mo)
     const g = cv.getContext("2d"), img = g.createImageData(192, 96), d = img.data;
     for (let y = 0; y < 96; y++) for (let x = 0; x < 192; x++) {
       const t = clamp01(.32 + (valueNoise(wx0 + x * 4, wy0 + y * 4, 120, 60, 733) - .5) * 1.15
-        + (valueNoise(wx0 + x * 4, wy0 + y * 4, 34, 17, 739) - .5) * .55);
+        + (valueNoise(wx0 + x * 4, wy0 + y * 4, 34, 17, 739) - .5) * .55
+        + (valueNoise(wx0 + x * 4, wy0 + y * 4, 13, 7, 743) - .5) * .34); // dot47 van chi tiet nho nhu hoaVan/detail chunk nuong, het be xanh phang
       const o = (y * 192 + x) * 4;
-      const _gr31 = (.82 + hash2(x + Math.floor(wx0 / 4), y + Math.floor(wy0 / 4), 977) * .3) * .95; // dot34 mean placeholder khop chunk nuong
-      let _pr = lerp(mau[0], phu[0], t) * _gr31, _pg = lerp(mau[1], phu[1], t) * _gr31, _pb = lerp(mau[2], phu[2], t) * _gr31;
-      { const _px37 = wx0 + x * 4, _py37 = wy0 + y * 4; // dot37 placeholder cung cong thuc mau chunk nuong: void hoi tu mau bai .7 roi pha mini .38
+      let _pr = lerp(mau[0], phu[0], t), _pg = lerp(mau[1], phu[1], t), _pb = lerp(mau[2], phu[2], t);
+      { const _px37 = wx0 + x * 4, _py37 = wy0 + y * 4; // dot47 placeholder DUNG cong thuc chunk nuong dot43: void hoi tu mau bai .7 roi pha mini .58, feather .35-.65 (cu .38/.25-.75 lech tong nguyen chunk)
         const _od33 = Math.hypot(Math.max(-_px37, 0, _px37 - 28032), Math.max(-_py37, 0, _py37 - 19584) * 2);
         const _vd37 = voidAt35(Math.max(24, Math.min(28008, _px37)), Math.max(24, Math.min(19560, _py37)));
-        const _f37 = _od33 === 0 ? sstep(.25, .75, _vd37) : _vd37 > .5 ? 1 - sstep(0, 1536, _od33) : 0;
+        const _f37 = _od33 === 0 ? sstep(.35, .65, _vd37) : _vd37 > .5 ? 1 - sstep(0, 1536, _od33) : 0;
         if (_f37 > 0) { const _kv37 = .7 * _f37; _pr = lerp(_pr, mau[0], _kv37); _pg = lerp(_pg, mau[1], _kv37); _pb = lerp(_pb, mau[2], _kv37); }
         if (this._origMini) { const _oc33 = this._origAt(Math.max(160, Math.min(27872, _px37)), Math.max(160, Math.min(19424, _py37)));
-          if (_oc33) { const _k33 = _f37 > 0 ? .38 * _f37 : (1 - sstep(0, 5200, _od33)) * .85 * (1 - _vd37);
-            _pr = lerp(_pr, _oc33[0], _k33); _pg = lerp(_pg, _oc33[1], _k33); _pb = lerp(_pb, _oc33[2], _k33); } } }
+          if (_oc33) { const _k33 = _f37 > 0 ? (_od33 === 0 ? .58 : .38) * _f37 : (1 - sstep(0, 5200, _od33)) * .85 * (1 - _vd37);
+            _pr = lerp(_pr, _oc33[0], _k33); _pg = lerp(_pg, _oc33[1], _k33); _pb = lerp(_pb, _oc33[2], _k33); } }
+        const _gr47 = .96 * (1 + (hash2(x + Math.floor(wx0 / 4), 2 * y + Math.floor(wy0 / 2), 977) - .5) * .20); // dot47 grain sau lerp, hash/mean khop chunk nuong (do MAE placeholder 34->5-7 kem overlay)
+        _pr *= _gr47; _pg *= _gr47; _pb *= _gr47; }
       d[o] = _pr; d[o + 1] = _pg; d[o + 2] = _pb;
       // dot27: placeholder KHONG duoc duc (alpha 255) de len tile goc trong thanh/feather:
       // alpha theo dung feather khung thanh nhu chunk that (trong thanh = 0, xa thanh = 255).
@@ -1587,6 +1589,19 @@ export class BienKinh8Vanh {
         _pa28 = Math.max(255 * sstep(.35, .65, voidAt35(_wx27, _wy27)), _pa28 * sstep(300, 720, _gd28));
       d[o + 3] = Math.round(_pa28); } // dot28 placeholder cung alpha map goc
     g.putImageData(img, 0, 0);
+    // dot47 overlay texture co nhu chunk nuong (.42) cho placeholder xanh: truoc day khong overlay
+    // nen chunk chua nuong la be xanh phang ke chunk co van. Khoi phuc alpha goc sau overlay.
+    try { const _tex47 = this.groundTex ? this.groundTex[cat47] : null;
+      if (_tex47) { const _a47 = new Uint8Array(192 * 96);
+        for (let k = 0; k < 192 * 96; k++) _a47[k] = d[k * 4 + 3];
+        g.save(); g.globalCompositeOperation = "overlay"; g.globalAlpha = ({ water: .36, mist: .30, forest: .42, grass: .42 }[cat47] || .27); // dot47 alpha overlay dung bang chunk nuong
+        const PW = 173, PH = 78.5, oxT = -(((wx0 / 4) % PW) + PW) % PW, oyT = -((((wy0 / 2) % 157) + 157) % 157) / 2; // dot47 pha texture khop chunk nuong
+        for (let ty = oyT - PH; ty < 96; ty += PH) for (let tx = oxT - PW; tx < 192; tx += PW)
+          g.drawImage(_tex47, tx, ty, PW, PH);
+        g.restore();
+        const _im47 = g.getImageData(0, 0, 192, 96);
+        for (let k = 0; k < 192 * 96; k++) _im47.data[k * 4 + 3] = _a47[k];
+        g.putImageData(_im47, 0, 0); } } catch {}
     if (this._phCache.size > 64) this._phCache.delete(this._phCache.keys().next().value); // dot27 LRU, khong clear-all
     this._phCache.set(key, cv); return cv;
   }
@@ -1650,7 +1665,7 @@ export class BienKinh8Vanh {
         const mx = (cx + .5) * CHUNK_W, my = (cy + .5) * CHUNK_H, hi = this.habitat(mx, my);
         const mau = hi >= 0 ? this.habRgb[hi].mau : rgbC(frontierAt(mx, my).mau);
         const phu = hi >= 0 ? this.habRgb[hi].phu : mau;
-        const ph = this._placeholderChunk(mau, phu, cx * CHUNK_W, cy * CHUNK_H);
+        const ph = this._placeholderChunk(mau, phu, cx * CHUNK_W, cy * CHUNK_H, hi >= 0 ? TEX_CAT(this.hab.meta[hi].hoaVan) : TEX_CAT(frontierAt(mx, my).hoaVan)); // dot47 cat overlay nhu chunk nuong
         if (ph) ctx.drawImage(ph, cx * CHUNK_W, cy * CHUNK_H, CHUNK_W, CHUNK_H);
         // dot28: het ngan sach placeholder thi de tile/mini goc hien, TUYET DOI khong fillRect duc (mang xam chu nhat live)
       } }
@@ -1661,7 +1676,7 @@ export class BienKinh8Vanh {
     // dot41 stale chunk NHIN THAY phai rebake ke ca khung cham (1/15 khung): cong dt<20 dot40
     // khoa vinh vien khi FPS 14-27 (dt 37-71) -> chunk nuong truoc khi mini/texture tai khong
     // bao gio cap nhat, vet chu nhat dung yen live40. Prefetch ngoai khung van chi khi dt<20.
-    if ((this._bakeCountFrame || 0) < 1 && ((this._dt35 || 16) < 20 || this._frameNo % ((this._dt35 || 16) > 34 ? 30 : 15) === 0)) { // dot43 khung cham rebake thua hon (bake spike FPS live42 16-28), stale van hoi tu
+    if ((this._bakeCountFrame || 0) < 1 && ((this._dt35 || 16) < 20 || this._frameNo % 15 === 0)) { // dot47 stale chunk nhin thay rebake 1/15 khung ca khung cham (dot43 1/30: 12 chunk stale 13-23s moi hoi tu = mang phang dung yen)
       let _pf28 = 0;
       const stale28 = (cx, cy) => { const k2 = cx + ':' + cy, old2 = this.groundCache.get(k2);
         if (!old2 || old2.cityEmpty) return false;
