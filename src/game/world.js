@@ -2190,9 +2190,14 @@ export class World {
     return L.length ? ` (${L.join(", ")})` : "";
   }
   drawMobBody(ctx, m) {
-    if (m.alive && m.bk8Scale >= 1.15) { // dot35 bong dat dam duoi than ho nho/thua (cua/ong/khi) de doc duoc than
-      ctx.save(); ctx.fillStyle = "rgba(18,24,14,.42)"; ctx.beginPath();
-      ctx.ellipse(m.x, m.y - 2, 22 * Math.min(1.6, m.bk8Scale), 8 * Math.min(1.6, m.bk8Scale), 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+    if (m.alive && m.bk8Scale >= 1.15) { // dot38 bong theo huong cho ho cua ani066 (do day/tam khoi 8 huong), ho khac giu ellipse cu
+      const _cua38 = /hue-rotate\(8deg\)|hue-rotate\(-20deg\)/.test(m.bk8Tint || "");
+      const _off38 = [[-1,-3.1],[0.7,0.9],[3.5,-0.6],[1.7,4.5],[-0.9,-2],[-3.6,3.7],[-4.9,-0.8],[-2.1,1.2]][(m.dir | 0) & 7];
+      const _k38 = m.bk8Scale / 1.7;
+      ctx.save(); ctx.fillStyle = _cua38 ? "rgba(18,24,14,.34)" : "rgba(18,24,14,.42)"; ctx.beginPath();
+      if (_cua38) ctx.ellipse(m.x + _off38[0] * _k38, m.y + _off38[1] * _k38, 21.2 * m.bk8Scale, 6.5 * m.bk8Scale, 0, 0, Math.PI * 2);
+      else ctx.ellipse(m.x, m.y - 2, 22 * Math.min(1.6, m.bk8Scale), 8 * Math.min(1.6, m.bk8Scale), 0, 0, Math.PI * 2);
+      ctx.fill(); ctx.restore(); }
     const tint = (this.tkNhuom(m) ? this.mobTint(m) : "") || m.bk8Tint || ""; // trạng thái đè biến thể loài mới; bản tô màu giữ sẵn (loc)
     const r = this.P.npc.draw(ctx, m.type, tint ? { ...this.mobDrawOpt(m), loc: tint } : this.mobDrawOpt(m));
     if (!r && m.alive) { // dot31 sheet chua tai: than tam co bong/vien, khong con nhan bay khong than

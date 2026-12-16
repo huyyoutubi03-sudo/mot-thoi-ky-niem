@@ -4120,7 +4120,7 @@ function treoStart() {
 function devSave() {
   save();
   if (!hero || !Net.me || !Net.me.admin) return;
-  Net.devSync(hero.slot | 0, { lvl: hero.lvl, exp: hero.exp, gold: hero.gold, bag: hero.bag, equip: hero.equip }).then(applyServer)
+  Net.devSync(hero.slot | 0, { lvl: hero.lvl, exp: hero.exp, bag: hero.bag, equip: hero.equip, ...(hero._goldTrucTiep38 ? { gold: hero.gold, goldTrucTiep: 1 } : {}) }) // dot38 khong gui gold kem: ban client cu ghi de bac may chu.then(applyServer)
     .catch((e) => { if (e.ma !== "het-phien") P.hud.msg("Công cụ thử: " + e.message); });
 }
 // lưu định kỳ (kinh nghiệm giữa 2 lần lên cấp); ẩn / đóng trang thì gửi ngay, đóng trang thì báo rời game

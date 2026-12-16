@@ -465,7 +465,7 @@ export class DevTool {
       case "expN": return this.addExp(Math.max(0, Math.floor(+val("exp") || 0)));
       case "gold": case "goldN": {
         const n = a === "gold" ? v : Math.floor(+val("gold") || 0);
-        h.gold = Math.max(0, (h.gold || 0) + n); api.save(); api.msg(`Ngân lượng ${n >= 0 ? "+" : ""}${fmt(n)} → ${fmt(h.gold)}`); return this.refreshLive();
+        h.gold = Math.max(0, (h.gold || 0) + n); h._goldTrucTiep38 = 1; api.save(); // dot38 danh dau thao tac bac truc tiep api.msg(`Ngân lượng ${n >= 0 ? "+" : ""}${fmt(n)} → ${fmt(h.gold)}`); return this.refreshLive();
       }
       case "heal": p.hp = p.hpMax; p.mp = p.mpMax; if (p.act === "die") w.setAct(p, "stand"); return api.msg("Hồi đầy máu + nội lực");
       case "utXem": this.ut.tt = null; this.render(); return;

@@ -2316,7 +2316,7 @@ function ghiDev(h, nv) {
   if (!nv || typeof nv !== "object") return;
   if (Number.isFinite(+nv.lvl)) h.lvl = clamp(nv.lvl | 0, 1, MAX_LEVEL);
   if (Number.isFinite(+nv.exp)) h.exp = +nv.exp;
-  if (Number.isFinite(+nv.gold)) h.gold = Math.max(0, +nv.gold);
+  if (nv.goldTrucTiep && Number.isFinite(+nv.gold)) h.gold = Math.max(0, +nv.gold); // dot38 chi thao tac bac tuong minh moi ghi gold
   if (Number.isFinite(+nv.xu)) h.xu = Math.max(0, Math.floor(+nv.xu));
   // nguồn gốc món (anh 18/11 tối): trang bị công cụ gửi lên chưa có mã / mã lạ -> "qt"; mã cũ mà đổi dòng -> thêm đường đi "Quản trị sửa dòng"
   // trình duyệt có thể còn bản túi cũ chưa nhận mã (máy chủ vừa gắn "cu" lúc chuẩn hóa mà chưa gửi túi mới): món không mã nhưng trùng mã món trong nhân vật (u) + khóa
