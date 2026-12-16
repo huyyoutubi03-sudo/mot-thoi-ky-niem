@@ -213,7 +213,7 @@ body.dt .jx-menu.jx-nguoi div { padding: 10px 16px; }
 #jxhud .jx-mm-shadow { pointer-events: none; }
 #jxhud .jx-mm-name { cursor: pointer; line-height: 14px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 1px 1px #000; } /* tên ngắn V8 · … (hud.js) vừa khung, title đầy đủ */
 #jxhud .jx-mm-name:hover { color: rgb(0,255,255) !important; }
-#jxhud .jx-mm-pos { width: 96px !important; cursor: pointer; text-align: center; /* dot28 toa do khong de 4 nut minimap */ line-height: 14px; white-space: nowrap; overflow: visible; text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000; }
+#jxhud .jx-mm-pos { width: 96px !important; cursor: pointer; text-align: center; /* dot28 toa do khong de 4 nut minimap */ line-height: 14px; white-space: nowrap; overflow: hidden; font-size: 12px; text-align: left; padding-left: 4px; text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000; }
 #jxhud .jx-mm-pos:hover { color: rgb(255,255,0) !important; }
 #jxhud .jx-mm-input { position: absolute; display: none; font: 13px/14px var(--jx); color: rgb(0,255,255); background: rgba(0,0,0,.75); border: 1px solid rgb(255,0,0); outline: 0; padding: 0 2px; text-align: center; }
 #jxhud .jx-auto { cursor: pointer; text-align: right; line-height: 13px; color: #9fe36a; text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000;

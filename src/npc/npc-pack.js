@@ -134,7 +134,7 @@ export class NpcPack {
     if (r.w && r.h) ctx.drawImage(opt.loc ? anhLoc(S, opt.loc) : S.canvas, r.x, r.y, r.w, r.h, dx, dy, r.w * sc, r.h * sc); // opt.loc: tô màu choáng / chậm / độc (giữ sẵn)
     ctx.globalAlpha = pa;
     ctx.imageSmoothingEnabled = ps;
-    return { act: A.name, frame: k, n, top: opt.y + (F.bbox[1] - F.anchor[1]) * sc };
+    return { act: A.name, frame: k, n, top: dy }; // dot35 top theo rect huong/frame dang ve, bbox hop nhat lam nhan cao hon than ~29px (Cua)
   }
 
   // Bóng đổ tự vẽ cho quái mà hình client không vẽ sẵn bóng — cùng kiểu bóng vẽ sẵn của client (đo trên Kim Tơ Hầu ani056):

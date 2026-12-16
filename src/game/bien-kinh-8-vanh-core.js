@@ -270,8 +270,23 @@ const MORE2_NEW_RINGS = [[["Cá Mập Đầu Búa", "Vịnh cá mập đầu bú
         mauPhu: shiftHex(b.mauPhu, ((j % 4) - 1.5) * 6, .02), hoaVan: hoaVan2 });
       R.mons.push(id);
       NEW_MONS.push({ id, ten, goc: gocTheoTen(ten),
-        tint: /cua|tôm|ghẹ/.test(ten.toLowerCase()) ? "sepia(1) saturate(2.6) hue-rotate(8deg) brightness(1.12)" : TINTS[heSt] + ` hue-rotate(${(j * 17 + ri * 29) % 70 - 35}deg)`, // dot33 cua vang sang ro
-        scale: /cua|tôm|ghẹ/.test(ten.toLowerCase()) ? 1.9 : /chuồn|bướm|chim|cò|diệc/.test(ten) ? .62 + ((j * 37 + ri * 13) % 28) / 100 : /hươu|nai|linh dương/.test(ten) ? .95 + ((j * 37 + ri * 13) % 20) / 100 : .78 + ((j * 37 + ri * 13) % 55) / 100, series: { phys: 0, poison: 1, cold: 2, fire: 3 }[heSt], // dot33 ho cua sprite 44x39 scale .83 than 37px nho/mat, san 1.5
+        // dot35 chuan hoa theo ho (do .spr that): sprite goc nho/thua/toi, scale ngau nhien
+        // lam ong/khi/chuon thanh vet; cua 2.2+brightness1.35, ong/kien 1.5, khi 1.5,
+        // chuon/buom/chim nho 1.15, rua/oc/so 1.7, dy keo than bay/thap ve gan chan.
+        tint: /cua|tôm|ghẹ/.test(ten.toLowerCase()) ? "sepia(1) saturate(2.2) hue-rotate(8deg) brightness(1.35)"
+          : /ong|kiến|ve sầu|dế|bọ ngựa|mối/.test(ten.toLowerCase()) ? "sepia(1) saturate(2.4) hue-rotate(18deg) brightness(1.3)"
+          : /khỉ/.test(ten.toLowerCase()) ? "saturate(1.35) brightness(1.25)"
+          : /rùa|ốc|sò/.test(ten.toLowerCase()) ? "sepia(1) saturate(1.8) hue-rotate(70deg) brightness(1.05)"
+          : TINTS[heSt] + ` hue-rotate(${Math.round(((j * 17 + ri * 29) % 70 - 35) / 12) * 12}deg)`, // dot35 luong tu hue 12deg: it bien the tint/atlas (FPS)
+        scale: /cua|tôm|ghẹ/.test(ten.toLowerCase()) ? 2.2
+          : /ong|kiến|ve sầu|dế|bọ ngựa|mối|khỉ/.test(ten.toLowerCase()) ? 1.5
+          : /rùa|ốc|sò/.test(ten.toLowerCase()) ? 1.7
+          : /chuồn|bướm/.test(ten.toLowerCase()) ? 1.15
+          : /chim|cò|diệc/.test(ten.toLowerCase()) ? .95 + ((j * 37 + ri * 13) % 20) / 100
+          : /hươu|nai|linh dương/.test(ten) ? .95 + ((j * 37 + ri * 13) % 20) / 100
+          : .9 + ((j * 37 + ri * 13) % 40) / 100,
+        dy: /chuồn|bướm/.test(ten.toLowerCase()) ? 55 : /rùa|ốc|sò/.test(ten.toLowerCase()) ? -10 : 0,
+        series: { phys: 0, poison: 1, cold: 2, fire: 3 }[heSt],
         chieu: `${SKILL[heSt]} ${diaHinh.split(" ").slice(-2).join(" ")}`, heSt,
         hanhVi: { ...ARCH[(j + ri) % 4] }, roi: `nguyên liệu ${diaHinh.toLowerCase()}` });
     });
@@ -962,23 +977,37 @@ export function cityWall(city, gates = [], objects = null) {
   const oldSegs = (objects || []).filter((o) => {
     const i = Array.isArray(o) ? o[0] : o.i, bx = Array.isArray(o) ? o[5] : o.bx;
     return (i === 79 || i === 121) && bx != null; })
-    .map((o) => Array.isArray(o) ? { i: o[0], ax: o[3], ay: o[4], bx: o[5], by: o[6] }
-      : { i: o.i, ax: o.ax, ay: o.ay, bx: o.bx, by: o.by });
-  const segments = [];
+    .map((o) => Array.isArray(o) ? { i: o[0], x: o[1], ax: o[3], ay: o[4], bx: o[5], by: o[6], w: o[0] === 79 ? 261 : 243 }
+      : { i: o.i, x: o.x, ax: o.ax, ay: o.ay, bx: o.bx, by: o.by, w: o.w || (o.i === 79 ? 261 : 243) });
+  // dot35 LAP-GIUA: dot34 chia deu dinh->dinh + suppress >=step-12 lam 0 doan bi suppress,
+  // 15/15 tuong cu tren truc bi ve chong lech pha (2 hang lo chau mai, cao 520->604px).
+  // Nay: khoang da phu = sprite tuong cu tren truc + span cong goc; chi lap khoang ho >=140
+  // bang sprite butt overlap 10px hai dau. Tuong cu/cong/hao/cau giu nguyen vi tri.
+  const segments = [], holes = [];
   for (let e = 0; e < 4; e++) { const [m, b, anchor, step, dir] = L[e];
     const x0 = Math.min(V[e][0], V[(e + 1) % 4][0]), x1 = Math.max(V[e][0], V[(e + 1) % 4][0]);
-    // dot34 chia deu doan tu dinh den dinh: chen doan dinh gay chong 110-204px bac thang,
-    // bo doan ke gay ho; spacing ~step nen sprite (rong step+6) noi lien khong chong/ho
-    const _n34 = Math.max(2, Math.round((x1 - x0) / step));
-    const starts = []; for (let k = 0; k < _n34; k++) starts.push(x0 + (x1 - step - x0) * k / (_n34 - 1));
-    for (const ax of starts) { const bx = ax + step;
-      const ay = m * ax + b, by = m * bx + b, mx = (ax + bx) / 2, my = (ay + by) / 2;
-      const gap = gaps.some((g) => g.edge === e && Math.hypot(mx - g.x, (my - g.y) * 1.4) < 430);
-      const old = oldSegs.some((o) => (o.i === 79) === (dir > 0) // dot34 chi suppress khi goc phu gan kin, phu mot phan thi ve lap (ho 144-170px canh cong)
-        && Math.min(bx, Math.max(o.ax, o.bx)) - Math.max(ax, Math.min(o.ax, o.bx)) >= step - 12
-        && Math.abs((o.ay + o.by) / 2 - (m * (o.ax + o.bx) / 2 + b)) < 60);
-      segments.push({ ax, ay, bx, by, edge: e, dir, gap, old }); } }
-  return { cx, cy, vertices: V, gaps, segments, lines: L };
+    const covered = [];
+    for (const o of oldSegs) {
+      if ((o.i === 79) !== (dir > 0)) continue;
+      if (Math.abs((o.ay + o.by) / 2 - (m * (o.ax + o.bx) / 2 + b)) >= 60) continue; // chi tuong cu tren truc
+      const a = Math.max(x0, o.x), bb = Math.min(x1, o.x + o.w);
+      if (bb > a) covered.push([a, bb]); }
+    for (const g of gaps) if (g.edge === e) covered.push([Math.max(x0, g.x - 360), Math.min(x1, g.x + 360)]);
+    covered.sort((a, bb) => a[0] - bb[0]);
+    const merged = [];
+    for (const iv of covered) { const last = merged[merged.length - 1];
+      if (last && iv[0] <= last[1]) last[1] = Math.max(last[1], iv[1]); else merged.push([...iv]); }
+    const spans = []; let cur = x0;
+    for (const [a, bb] of merged) { if (a > cur) spans.push([cur, a]); cur = Math.max(cur, bb); }
+    if (cur < x1) spans.push([cur, x1]);
+    for (const [hs, he] of spans) { const hole = he - hs; holes.push({ edge: e, hs, he, hole });
+      if (hole < 140) continue; // lo nho flank cong/goc: vat flank goc phu, lap se chong
+      const n = Math.max(1, Math.round((hole + 20) / step));
+      for (let k = 0; k < n; k++) {
+        const ax = n === 1 ? (hs + he - step) / 2 : hs - 10 + (hole + 20 - step) * k / (n - 1);
+        const bx = ax + step, ay = m * ax + b, by = m * bx + b;
+        segments.push({ ax, ay, bx, by, edge: e, dir, gap: false, old: false }); } } }
+  return { cx, cy, vertices: V, gaps, segments, holes, lines: L };
 }
 // Bake NavMesh: vùng liên thông lớn nhất + Dijkstra đa nguồn từ khu an toàn.
 // Mở rộng: 10 vành quái x 24 bãi = 240 bãi, mỗi bãi >= diện tích thành;

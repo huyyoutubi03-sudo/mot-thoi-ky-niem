@@ -2116,7 +2116,7 @@ export class World {
   mobDrawOpt(m) {
     const act = { stand: m.aggro ? "fightStand" : "stand1", walk: "walk", run: "run", attack: m.atkAct || "attack1", hurt: "hurt", die: "die" }[m.act];
     // quái bản chung đánh nhanh hơn (m.tocDanh — quaichung.js): hình vung đòn chạy nhanh theo, vừa khít atkDur đã rút
-    return { act, dir: m.dir, t: m.act === "attack" && m.tocDanh ? m.t * m.tocDanh : m.t, x: m.x, y: m.y, scale: m.bk8Scale || 1, alpha: m.alive ? 1 : Math.max(0, 1 - Math.max(0, m.deadT - 1.2) / 1.3) };
+    return { act, dir: m.dir, t: m.act === "attack" && m.tocDanh ? m.t * m.tocDanh : m.t, x: m.x, y: m.y + (m.bk8Dy || 0), scale: m.bk8Scale || 1, alpha: m.alive ? 1 : Math.max(0, 1 - Math.max(0, m.deadT - 1.2) / 1.3) };
   }
 
   // NPC: động tác đứng của kho NPC, tên trên đầu (TẠM màu vàng nhạt — client chưa tìm được màu tên NPC hội thoại)
@@ -2190,6 +2190,9 @@ export class World {
     return L.length ? ` (${L.join(", ")})` : "";
   }
   drawMobBody(ctx, m) {
+    if (m.alive && m.bk8Scale >= 1.15) { // dot35 bong dat dam duoi than ho nho/thua (cua/ong/khi) de doc duoc than
+      ctx.save(); ctx.fillStyle = "rgba(18,24,14,.42)"; ctx.beginPath();
+      ctx.ellipse(m.x, m.y - 2, 30 * Math.min(1.6, m.bk8Scale), 10 * Math.min(1.6, m.bk8Scale), 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
     const tint = (this.tkNhuom(m) ? this.mobTint(m) : "") || m.bk8Tint || ""; // trạng thái đè biến thể loài mới; bản tô màu giữ sẵn (loc)
     const r = this.P.npc.draw(ctx, m.type, tint ? { ...this.mobDrawOpt(m), loc: tint } : this.mobDrawOpt(m));
     if (!r && m.alive) { // dot31 sheet chua tai: than tam co bong/vien, khong con nhan bay khong than
@@ -2199,7 +2202,7 @@ export class World {
       ctx.beginPath(); ctx.ellipse(m.x, m.y - 34, 22, 30, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.fillStyle = "#e8dcc0"; ctx.beginPath(); ctx.arc(m.x, m.y - 66, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.restore(); }
-    m.top = r ? Math.max(m.y - 220, r.top) : m.y - 80;
+    m.top = r ? (m.top == null ? Math.max(m.y - 220, r.top) : m.top + (Math.max(m.y - 220, r.top) - m.top) * .35) : m.y - 80; // dot35 lam muot top theo huong, nhan khong nhay
   }
   drawMobLabel(ctx, m) {
     if (!m.alive) return;

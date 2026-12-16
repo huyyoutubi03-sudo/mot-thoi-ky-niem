@@ -266,8 +266,10 @@ export class GameMap {
       const idx = (f) => this.oImgs.findIndex((I) => I.src.endsWith("/" + f));
       const pair = { "1": [idx("o/79.png"), idx("o/84.png")], "-1": [idx("o/122.png"), idx("o/121.png")] };
       for (const sg of this.bk8Wall.segments) { if (sg.gap || sg.old) continue;
-        const mx = Math.min(sg.ax, sg.bx), my = Math.min(sg.ay, sg.by);
-        if (mx > vx + vw2 || mx + 300 < vx || my > vy + vh2 || my + 80 < vy) continue;
+        // dot35 cull theo bbox sprite that (dinh my-387/435, day maxAy): cu my+80 lam mat dai tuong mep tren
+        const mx = Math.min(sg.ax, sg.bx), _top35 = (sg.dir > 0 ? Math.min(sg.ay, sg.by) - 387 : Math.max(sg.ay, sg.by) - 435);
+        const _bot35 = Math.max(sg.ay, sg.by);
+        if (mx > vx + vw2 || mx + 300 < vx || _top35 > vy + vh2 || _bot35 < vy) continue;
         const [top, face] = pair[String(sg.dir)]; if (top < 0 || face < 0) continue;
         const ax = Math.min(sg.ax, sg.bx), ay = sg.dir > 0 ? Math.min(sg.ay, sg.by) : Math.max(sg.ay, sg.by);
         const bx = Math.max(sg.ax, sg.bx), by = sg.dir > 0 ? Math.max(sg.ay, sg.by) : Math.min(sg.ay, sg.by);

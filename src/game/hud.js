@@ -1160,7 +1160,11 @@ export class Hud {
     const [mox, moy] = s.bk8Offset || [0, 0]; this.mmOffset = [mox, moy]; this.bk8Canvas = s.bk8Canvas || null;
     const MX = (x) => (x - mox) * k, MY = (y) => (y - moy) * k;
     // khung xem: theo nhân vật, hoặc chỗ đã kéo bằng chuột phải (mmFree — giữ trong ảnh)
-    const F = this.mmFree, vx = Math.max(0, Math.min(iw - W, F ? F.x : MX(p.x) - W / 2)), vy = Math.max(0, Math.min(ih - H, F ? F.y : MY(p.y) - H / 2));
+    // dot35 mmFree (keo xem cho khac) tu het han khi cham minh ra ngoai khung >16px:
+    // truoc giu vinh vien, di bo ra khoi khung keo thi cham dinh mep + chu "vo tan" sai
+    if (this.mmFree && (MX(p.x) < this.mmFree.x - 16 || MX(p.x) > this.mmFree.x + W + 16
+      || MY(p.y) < this.mmFree.y - 16 || MY(p.y) > this.mmFree.y + H + 16)) this.mmFree = null;
+    const F = this.mmFree, vx = Math.max(-32, Math.min(iw - W + 32, F ? F.x : MX(p.x) - W / 2)), vy = Math.max(-32, Math.min(ih - H + 32, F ? F.y : MY(p.y) - H / 2)); // dot35 view vuot bien +-32, cham sat bien nav khong dinh mep
     this.mmView = { x: iw > W ? vx : (iw - W) / 2, y: ih > H ? vy : (ih - H) / 2 };
     if (F) { F.x = this.mmView.x; F.y = this.mmView.y; } // kéo quá mép: dừng ở mép (kéo ngược lại là đi ngay)
     const ox = -this.mmView.x, oy = -this.mmView.y;
@@ -1174,7 +1178,7 @@ export class Hud {
     for (const d of s.diem || []) sigDiem("d", d.x, d.y, d.ten || "");
     if (sigMm === this._mmSig && !this.mmWorld) { this._mmBo = (this._mmBo || 0) + 1; return; }
     this._mmSig = sigMm; this._mmVe = (this._mmVe || 0) + 1;
-    g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
+    g.fillStyle = "#466f36"; g.fillRect(0, 0, W, H); // dot35 nen minimap mau dia hinh, het dai den mep
     // chỉ vẽ phần ảnh nền trong khung xem (bản cũ vẽ cả ảnh 1500×~1150 rồi để canvas cắt — tốn nhất phần HUD)
     if (im) {
       const sx = Math.max(0, this.mmView.x), sy = Math.max(0, this.mmView.y);
@@ -1252,8 +1256,11 @@ export class Hud {
       .filter((q) => q.x > -8 && q.y > -8 && q.x < W + 8 && q.y < H + 8)
       .sort((a2, b2) => uuTien(a2.d) - uuTien(b2.d)
         || Math.hypot(a2.x - hx0, a2.y - hy0) - Math.hypot(b2.x - hx0, b2.y - hy0));
-    let labelsLeft = W > 160 ? 4 : 3; // dot28 it nhan hon, het chong
+    let labelsLeft = W > 160 ? 4 : 2; // dot35 khung 128 chi 2 nhan, het chong
     const labelBoxes = [[hx0 - 4, hy0 - 4, hx0 + 4, hy0 + 4]];
+    { let _nq35 = 0; for (const m of s.mobs || []) { if (!m.alive || _nq35 >= 40) continue; // dot35 nhan ne ca cham quai do
+      const qx = Math.round(ox + MX(m.x)), qy = Math.round(oy + MY(m.y));
+      if (qx >= 0 && qy >= 0 && qx < W && qy < H) { labelBoxes.push([qx - 3, qy - 3, qx + 3, qy + 3]); _nq35++; } } }
     const nhanDaVe = new Set();
     const rongNhan = this._rongNhan || (this._rongNhan = new Map());
     // dot28: ve MOI cham truoc + nap hop cham vao va cham, nhan ve sau khong bi cham de chu
@@ -1295,7 +1302,7 @@ export class Hud {
     const hx = Math.max(3, Math.min(W - 4, hx0)), hy = Math.max(3, Math.min(H - 4, hy0));
     g.fillStyle = "#000"; g.fillRect(hx - 2, hy - 2, 5, 5);
     g.fillStyle = "#ffffff"; g.fillRect(hx - 1, hy - 1, 3, 3);
-    if (hx !== hx0 || hy !== hy0) { // đang ở vùng vô tận ngoài minimap: chấm kẹp mép + chữ gợi mở (clamp trọn trong khung)
+    if ((MX(p.x) < 0 || MX(p.x) > iw || MY(p.y) < 0 || MY(p.y) > ih) && (hx !== hx0 || hy !== hy0)) { // dot35 "vo tan" chi khi ngoai nav that
       g.font = `11px "VK Sans Serif 12", monospace`; g.textAlign = "center";
       const tx2 = Math.max(20, Math.min(W - 20, hx)), ty2 = Math.max(12, Math.min(H - 4, hy - 8));
       g.fillStyle = "#000"; g.fillText("vô tận", tx2, ty2 + 1);
