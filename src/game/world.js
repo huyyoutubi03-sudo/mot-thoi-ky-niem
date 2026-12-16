@@ -1974,14 +1974,24 @@ export class World {
       // dot41 ghost moi mat tuong/cong khi than that su bi vat lon che (bo ban kinh cong dot40:
       // mat trong SE/SW xa cong mat sprite chi con ten live40; mat ngoai behind=false nen khong ghost thua).
       // Gom ca vat cong diem lon (o/13, o/7) khong line; loai co/rao nho.
-      const biChe = list.includes(pl) && objs.some((o) => (o.line || (o.w >= 60 && o.h >= 80)) &&
-        map.behind(pl, o) && pl.x > o.x - 25 && pl.x < o.x + o.w + 25 && pl.y > o.y && pl.y - 110 < o.y + o.h);
+      // dot43 alpha ghost theo do sau sau vat: sat mat phang cong/tuong (dang xuyen) alpha thap
+      // vi than that da lo trong vom, ghost .78 cu ve sau moi vat lam sprite nhu chay tren mat
+      // tuong/vom live42; sau sau >80px (tam cong Bac sau 168, Tay 213) alpha .65 ro than.
+      let _ghostSau43 = 0;
+      if (list.includes(pl)) for (const o of objs) {
+        if (!((o.line || (o.w >= 60 && o.h >= 80)) && map.behind(pl, o) &&
+          pl.x > o.x - 25 && pl.x < o.x + o.w + 25 && pl.y > o.y && pl.y - 110 < o.y + o.h)) continue;
+        const _t43 = o.line && o.bx !== o.ax ? Math.max(0, Math.min(1, (pl.x - o.ax) / (o.bx - o.ax))) : .5;
+        const _sau43 = (o.line ? o.ay + (o.by - o.ay) * _t43 : o.ay) - pl.y;
+        if (_sau43 > _ghostSau43) _ghostSau43 = _sau43; }
+      const biChe = _ghostSau43 > 10;
+      const _ghostAlpha43 = .65 * Math.max(0, Math.min(1, (_ghostSau43 - 10) / 70));
       for (const o of objs) { // dot33 loc bbox truoc behind(): khung dong 300x120=36k lan/khung
         for (const e of list) if (!e._veXong && e.x > o.x - 35 && e.x < o.x + o.w + 35 && e.y > o.y - 700 && map.behind(e, o)) { body(e); e._veXong = true; } // dot40 bo can tren bbox: sprite tren stack/arch cong khong bi loai, than khong de mat tren tuong/cong
         map.drawObj(ctx, o);
       }
       for (const e of list) if (!e._veXong) body(e);
-      if (biChe) this.drawHeroBody(ctx, pl, fxSau, .78); // dot42 ghost .45 tren vom cong Bac toi chi con manh ao live41 -> .78 ro than van trong
+      if (biChe && _ghostAlpha43 > .03) this.drawHeroBody(ctx, pl, fxSau, _ghostAlpha43); // dot43 ghost mo dan theo do sau, het chay tren mat tuong/vom khi xuyen cong
     } else for (const e of list) body(e);
     if (fxSau && fxSau.length) this.P.jx.veFxSau(ctx, fxSau); // fx vũ khí/ngựa gom một lượt lighter
     if (vc && !AN.fx) this.vcDraw(ctx); // đạn võ công đang bay + hình vận công / trúng / tan

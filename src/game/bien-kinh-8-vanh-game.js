@@ -1430,7 +1430,7 @@ export class BienKinh8Vanh {
               if (_void35 > .25 && hasHab) { const _kv36 = sstep(.35, .65, _void35) * .7; // dot38 void sau giu chi tiet (hoi tu .7->.4) // mau void hoi tu mau bai ke, lien tuc qua y=0
                 R = lerp(R, Fv[0], _kv36); G = lerp(G, Fv[1], _kv36); B = lerp(B, Fv[2], _kv36); }
               if (_void35 > .25 && this._origMini) { const _oc35 = this._origAt(wx, wy);
-                if (_oc35) { const _kv35 = .38 * sstep(.35, .65, _void35); // dot38 void sau pha mini .38->.22 // .55 tao mang mint nhat o void tay-nam
+                if (_oc35) { const _kv35 = .58 * sstep(.35, .65, _void35); // dot43 void pha mini manh hon de tong khop art ke, het mang xanh phang chu nhat live42 (chunk void dac alpha255 ke chunk art alpha0)
                   R = lerp(R, _oc35[0], _kv35); G = lerp(G, _oc35[1], _kv35); B = lerp(B, _oc35[2], _kv35); } }
               if (trailF <= .12 && this._origMini && _void35 < .5) { const _oc31 = this._origAt(Math.max(24, Math.min(_ow28 - 24, wx)), Math.max(24, Math.min(_oh28 - 24, wy)));
                 if (_oc31) { const _edge32 = Math.min(wx, wy * 2, _ow28 - wx, (_oh28 - wy) * 2);
@@ -1469,7 +1469,7 @@ export class BienKinh8Vanh {
           const qAmt = Fv[19];
           if (qAmt > .01) { R = R * (1 - qAmt) + Fv[16]; G = G * (1 - qAmt) + Fv[17]; B = B * (1 - qAmt) + Fv[18]; }
         }
-        { const _gr38 = 1 + (hash2(px + cx * 192, py + cy * 192, 977) - .5) * .13; R *= _gr38; G *= _gr38; B *= _gr38; } // dot40 grain khong phai mep chunk
+        { const _gr38 = 1 + (hash2(px + cx * 192, py + cy * 192, 977) - .5) * .20; R *= _gr38; G *= _gr38; B *= _gr38; } // dot43 grain manh hon, void co hat nhu art ke, het be phang xanh mo chu nhat live42
         d[o] = R; d[o + 1] = G; d[o + 2] = B; d[o + 3] = alpha; if (alpha > _amax31) _amax31 = alpha; if (alpha < _amin37) _amin37 = alpha;
       }
     }
@@ -1507,7 +1507,7 @@ export class BienKinh8Vanh {
           if (_id27) _maskCnt27[(my * 28 + mx) * 11 + _id27]++; }
       const _want40 = Object.entries(TEX_ID).map(([cat, id]) => { let cnt = 0;
         for (let k = 0; k < 28 * 28; k++) cnt += _maskCnt27[k * 11 + id]; return [cat, id, cnt]; })
-        .filter((c) => c[2] >= 128).sort((a, b) => b[2] - a[2]).slice(0, 6); // dot42 moi cat co mat (mask apron lien tuc qua bien): top2 dot40 lam chunk ke lech tong thang canh chu nhat xanh live41
+        .filter((c) => c[2] > 0).sort((a, b) => b[2] - a[2]).slice(0, 8); // dot43 bo nguong cnt: chunk giua 3 diem live42 texWant=2 (chi co) trong khi chunk ke 130 (co+da) -> thieu lop da nguyen chunk = chu nhat xanh mo; mask apron lien tuc nen ve moi cat co mat thi overlay lien qua bien
       cv._texWant = _want40.reduce((m2, c) => m2 | (1 << c[1]), 0);
       const _cats31 = _want40.filter((c) => this.groundTex[c[0]]);
       cv._texMask = _cats31.reduce((m2, c) => m2 | (1 << c[1]), 0); // lop DA ve; stale chi khi texture muon da tai ma chua ve (hoi tu, het rebake vinh vien dot38)
@@ -1528,7 +1528,7 @@ export class BienKinh8Vanh {
         mg.putImageData(mimg, 0, 0);
         lg.globalCompositeOperation = "destination-in";
         lg.imageSmoothingEnabled = true; lg.drawImage(maskCv, 0, 0, AW, AW); // dot27 bo filter blur 5px: blur bi cat o bien layer tao seam doc/ngang bien chunk + rat nang FPS; upscale mask 28->224 da mem
-        const texA = { water: [.36, .08], mist: [.30, .06], forest: [.34, .04], grass: [.30, .03] }[cat] || [.27, .03]; // dot38 overlay +.10 van ro // dot31 van texture ro // dot27 ha overlay, het tint xanh phu toan map
+        const texA = { water: [.36, .08], mist: [.30, .06], forest: [.42, .04], grass: [.42, .03] }[cat] || [.27, .03]; // dot43 overlay co/rung ro hon, chunk void co van nhu art ke, het mang xanh phang live42
         g.save(); g.globalCompositeOperation = "overlay"; g.globalAlpha = texA[0];
         g.drawImage(layer, AP, AP, 192, 192, 0, 0, 192, 192); g.restore(); // dot27 bo multiply (alpha .03 khong dang 1 luot composite + tint toi xanh)
       }
@@ -1661,7 +1661,7 @@ export class BienKinh8Vanh {
     // dot41 stale chunk NHIN THAY phai rebake ke ca khung cham (1/15 khung): cong dt<20 dot40
     // khoa vinh vien khi FPS 14-27 (dt 37-71) -> chunk nuong truoc khi mini/texture tai khong
     // bao gio cap nhat, vet chu nhat dung yen live40. Prefetch ngoai khung van chi khi dt<20.
-    if ((this._bakeCountFrame || 0) < 1 && ((this._dt35 || 16) < 20 || this._frameNo % 15 === 0)) {
+    if ((this._bakeCountFrame || 0) < 1 && ((this._dt35 || 16) < 20 || this._frameNo % ((this._dt35 || 16) > 34 ? 30 : 15) === 0)) { // dot43 khung cham rebake thua hon (bake spike FPS live42 16-28), stale van hoi tu
       let _pf28 = 0;
       const stale28 = (cx, cy) => { const k2 = cx + ':' + cy, old2 = this.groundCache.get(k2);
         if (!old2 || old2.cityEmpty) return false;
@@ -1702,7 +1702,7 @@ export class BienKinh8Vanh {
     }
     const lodMin = vis.length > 260 ? 92 : vis.length > 170 ? 62 : vis.length > 110 ? 40 : 0; // dot33 LOD som hon khi dong cay/quai (FPS 24-28 live)
     let _decorArea31 = 0; // dot41 ngan sach decor thich ung dt: khung cham cat overdraw (FPS live40 14-27, ve 32-67ms)
-    const _decorBudget31 = vw * vh * ((this._dt35 || 16) > 50 ? .045 : (this._dt35 || 16) > 34 ? .08 : .22);
+    const _decorBudget31 = vw * vh * ((this._dt35 || 16) > 50 ? .035 : (this._dt35 || 16) > 34 ? .06 : .22); // dot43 ha tiep ngan sach decor khung cham (FPS live42 16-28)
     for (const d of vis) { if (d.w * d.scale < lodMin) continue;
       if (!d.im.complete || !d.im.naturalWidth) continue;
       const dw = d.w * d.scale, dh = d.h * d.scale;
