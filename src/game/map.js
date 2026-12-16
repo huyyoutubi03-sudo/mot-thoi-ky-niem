@@ -355,7 +355,14 @@ export class GameMap {
   }
   // (x, y) trong khu an toàn của thôn / thành; bản đồ không khai khu an toàn: false (cả bản đồ đánh được như cũ)
   an(x, y) { const i = this.cellOf(x, y); if (i < 0) return false;
-    if (this.bk8Safe) return this.bk8Safe[i] === 1;
+    if (this.bk8Safe) { if (this.bk8Safe[i] === 1) return true;
+      const V = this.bk8Wall && this.bk8Wall.vertices; // dot36 trong da giac tuong bao = an toan (luoi safe chi 28% bbox, di xuyen nha spam vao/roi)
+      if (V && V.length >= 3) { let inside = false;
+        for (let a = 0, b = V.length - 1; a < V.length; b = a++) {
+          const [xa, ya] = V[a], [xb, yb] = V[b];
+          if ((ya > y) !== (yb > y) && x < (xb - xa) * (y - ya) / (yb - ya) + xa) inside = !inside; }
+        if (inside) return true; }
+      return false; }
     return !!this.anBits && ((this.anBits[i >> 3] >> (i & 7)) & 1) === 1; }
   // số vùng đi được của điểm (x, y) — 2 điểm khác số = không đi bộ tới nhau được (vd 2 bờ Phong Lăng Độ); -1 nếu ô chặn / ngoài bản đồ
   vung(x, y) { return this.walkable(x, y) ? 0 : -1; } // dot33 khong vat can: moi diem cung mot vung

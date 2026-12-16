@@ -1420,10 +1420,10 @@ export class BienKinh8Vanh {
             // tren fill #5c6e4a o-liu phang dai bac 165/216). Art that trong orig alpha=0 nguyen.
             const _art31 = Math.max(Fv[22] || 0, navSafe[i] ? 1 : 0);
             const _void35 = voidAt35(wx, wy); // dot35 void that tu mask tile
-            if (_od29 === 0) { alpha = Math.round(alpha * (1 - sstep(.08, .92, _art31)));
-              // dot35: art that (mask 0) alpha 0 nguyen; void (mask 1) alpha dac phu tile den,
-              // mau procedural pha mau mini (hao teal/grass) de giu hinh hao, khong mang xanh phang
-              alpha = Math.max(alpha, Math.round(255 * sstep(.25, .75, _void35)));
+            if (_od29 === 0) { // dot36 alpha trong map goc = mask void, bo art31 (198/210 alpha 241-255 phu art that)
+              alpha = Math.round(255 * sstep(.25, .75, _void35));
+              if (_void35 > .25 && hasHab) { const _kv36 = sstep(.25, .75, _void35) * .7; // mau void hoi tu mau bai ke, lien tuc qua y=0
+                R = lerp(R, Fv[0], _kv36); G = lerp(G, Fv[1], _kv36); B = lerp(B, Fv[2], _kv36); }
               if (_void35 > .25 && this._origMini) { const _oc35 = this._origAt(wx, wy);
                 if (_oc35) { const _kv35 = .38 * sstep(.25, .75, _void35); // .55 tao mang mint nhat o void tay-nam
                   R = lerp(R, _oc35[0], _kv35); G = lerp(G, _oc35[1], _kv35); B = lerp(B, _oc35[2], _kv35); } }
@@ -1434,7 +1434,7 @@ export class BienKinh8Vanh {
             if (_od29 > 0 && _od29 < 5200 && trailF <= .12 && this._origMini) { const _oc29 = this._origAt(Math.max(24, Math.min(_ow28 - 24, wx)), Math.max(24, Math.min(_oh28 - 24, wy)));
               // dot35 mep void (mask mep cao) khong keo mau ve mini toi: giu mau bai lien voi void da phu phia trong
               const _edgeVoid35 = voidAt35(Math.max(24, Math.min(_ow28 - 24, wx)), Math.max(24, Math.min(_oh28 - 24, wy)));
-              if (_oc29) { const _k29 = (1 - sstep(0, 5200, _od29)) * .85 * (1 - _edgeVoid35);
+              if (_oc29) { const _k29 = _edgeVoid35 > .5 ? .38 * (1 - sstep(0, 1536, _od29)) : (1 - sstep(0, 5200, _od29)) * .85 * (1 - _edgeVoid35); // dot36 khop pha 38% phia nam, het bac mau y=0
                 R = lerp(R, _oc29[0], _k29); G = lerp(G, _oc29[1], _k29); B = lerp(B, _oc29[2], _k29); const _sp32 = 1 + (hash2(px + cx * 192, py + cy * 192, 977) - .5) * .12 * (1 - sstep(0, 2600, _od29)); R *= _sp32; G *= _sp32; B *= _sp32; } }
             // dot28: hanh lang cong/duong goc alpha ve 0 o tam duong, feather 560 hai ben:
             // duong dat ngoai cong dong nam hien nguyen art goc, khong con lop co 35% phu len.
@@ -1565,9 +1565,7 @@ export class BienKinh8Vanh {
       const _odx28 = Math.max(-_wx27, 0, _wx27 - _ow28), _ody28 = Math.max(-_wy27, 0, _wy27 - _oh28);
       let _pa28 = _a27; // dot31 ngoai orig dac ngay, het dai o-liu phang
       if (_odx28 === 0 && _ody28 === 0) { const _j31 = cellOf(this.nav, _wx27, _wy27);
-        const _art31 = _j31 >= 0 && (this.hab.habitat[_j31] >= 0 || this.nav.safe[_j31] || this.nav.ring[_j31] < 20);
-        if (_art31) _pa28 = 0;
-        _pa28 = Math.max(_pa28, 255 * sstep(.25, .75, voidAt35(_wx27, _wy27))); } // dot35 placeholder void dac theo mask
+        _pa28 = 255 * sstep(.25, .75, voidAt35(_wx27, _wy27)); } // dot36 placeholder alpha=mask nhu chunk that
       const _gd28 = gateDist28(this.nav.orig?.cong, _wx27, _wy27);
       if (_odx28 === 0 && _ody28 === 0 && _gd28 < 720)
         _pa28 = Math.max(255 * sstep(.25, .75, voidAt35(_wx27, _wy27)), _pa28 * sstep(300, 720, _gd28));
@@ -1644,7 +1642,7 @@ export class BienKinh8Vanh {
     // dot27 prefetch/rebake toi da 1 chunk/khung va chi khi ngan sach bake con du:
     // dot26 quet ca vong 5x5 + rebake stale moi lan texture load -> bao bake, FPS tut,
     // chunk nhin thay chua kip nuong phai dung placeholder (mang xam).
-    if ((this._bakeCountFrame || 0) < 1 && (this._dt35 || 16) < 34) { // dot35 khung cham (>34ms) bo prefetch/stale, chi bake chunk trong khung
+    if ((this._bakeCountFrame || 0) < 1 && ((this._dt35 || 16) < 34 || (this._frameNo || 0) % 30 === 0)) { // dot36 stale rebake 1/30 khung ke ca khung cham, het chunk phang vinh vien
       let _pf28 = 0;
       const stale28 = (cx, cy) => { const k2 = cx + ':' + cy, old2 = this.groundCache.get(k2);
         if (!old2 || old2.cityEmpty) return false;

@@ -16,7 +16,7 @@
 
 import { kyChuan, voKy } from "./an-ky.js"; // ấn ký bản gốc (anh 11/11): đăng nhập soát chữ ký
 const SAVE_DELAY = 1500;
-const MAT_PHIEN = new Set(["het-phien", "bi-da", "bi-khoa", "bao-tri", "chua-duyet", "chi-test"]); // bao-tri: máy chủ bảo trì, chỉ tài khoản quản trị (may-chu/bao-tri.js); chua-duyet: chế độ duyệt, tài khoản chưa được duyệt (may-chu/duyet.js — anh 11/11 khuya)
+const MAT_PHIEN = new Set(["het-phien", "bi-da", "bi-khoa", "bao-tri", "chua-duyet"]); // bao-tri: máy chủ bảo trì, chỉ tài khoản quản trị (may-chu/bao-tri.js); chua-duyet: chế độ duyệt, tài khoản chưa được duyệt (may-chu/duyet.js — anh 11/11 khuya)
 // Khóa an toàn (may-chu/bao-mat.js — anh 10/11): mỗi lần tải trang 1 mã ngẫu nhiên gửi kèm mọi yêu cầu (đầu x-trang) — mở khóa mật khẩu cấp 2 chỉ
 // có hiệu lực cho đúng trang này (tải lại / đóng trang là khóa lại). Máy chủ trả 403 ma "can-mk2" (cần mở khóa) / "can-dat-mk2" (chưa có mật khẩu
 // cấp 2): Net.onBaoMat(ma, câu) hỏi người chơi (src/game/baomat.js) -> true thì gửi lại đúng yêu cầu đó 1 lần
@@ -198,7 +198,9 @@ export const Net = {
         try { const j = await this.call("PUT", "nv/" + o, { hero: h }, { keepalive }); if (j.online) this.online = j.online; }
         catch (e) {
           if (e.ma === "het-phien") return;
-          if (e.net) this._dirty.add(o); // mất mạng: giữ lại, lần lưu sau gửi tiếp
+          if (e.net || [502, 503, 504].includes(e.status)) { this._dirty.add(o); // dot36 503 bien Railway nhu mat mang: giu ban luu, thu lai backoff
+            const _lan = (this._saveRetry = (this._saveRetry || 0) + 1);
+            if (_lan <= 6) { clearTimeout(this._timer); this._timer = setTimeout(() => this.flush(), Math.min(30000, 2000 * 2 ** _lan)); } }
           const t = Date.now();
           if (this.onWarn && t - this._warnAt > 30000) { this._warnAt = t; this.onWarn("Chưa lưu được lên máy chủ: " + e.message); }
         }

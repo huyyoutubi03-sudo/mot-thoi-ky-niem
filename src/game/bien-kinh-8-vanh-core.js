@@ -163,7 +163,7 @@ export const NEW_MONS = [
   { id:9015, ten:"Cú Băng Lam", goc:24, tint:"sepia(1) saturate(3) hue-rotate(175deg)", scale:0.95, series:2, chieu:"Vuốt Băng Lam", heSt:"cold", hanhVi:{toc:1.3,mau:0.9,st:1.25,ne:1.45,tam:90}, roi:"lông cú băng" },
   { id:9016, ten:"Gấu Băng Vương", goc:15, tint:"brightness(1.45) saturate(0.5) hue-rotate(170deg)", scale:1.55, series:2, chieu:"Vả Băng Vương", heSt:"cold", hanhVi:{toc:0.8,mau:2.0,st:1.5,ne:0.8,tam:0}, roi:"mật gấu băng, vuốt băng" },
   { id:9017, ten:"Sói Băng Xanh", goc:7, tint:"sepia(1) saturate(2.5) hue-rotate(165deg) brightness(1.1)", scale:1.05, series:2, chieu:"Cắn Sói Băng", heSt:"cold", hanhVi:{toc:1.3,mau:1.1,st:1.3,ne:1.2,tam:0}, roi:"nanh sói băng" },
-  { id:9018, ten:"Cua Đá Đen", goc:558, tint:"brightness(0.85) saturate(1.5) hue-rotate(-20deg)", scale:1.6, series:4, chieu:"Kẹp Đá Đen", heSt:"phys", hanhVi:{toc:0.75,mau:1.8,st:1.4,ne:0.85,tam:0}, roi:"càng cua đá đen" },
+  { id:9018, ten:"Cua Đá Đen", goc:45, tint:"brightness(0.85) saturate(1.5) hue-rotate(-20deg)", scale:1.45, series:4, chieu:"Kẹp Đá Đen", heSt:"phys", hanhVi:{toc:0.75,mau:1.8,st:1.4,ne:0.85,tam:0}, roi:"càng cua đá đen" },
   { id:9019, ten:"Rồng Biển Cát", goc:19, tint:"sepia(1) saturate(2.8) hue-rotate(140deg)", scale:1.45, series:3, chieu:"Phun Lửa Biển Cát", heSt:"fire", hanhVi:{toc:1.0,mau:1.9,st:1.55,ne:0.95,tam:140}, roi:"vảy rồng biển, sừng cát" },
   { id:9020, ten:"Quỷ Tro Đỏ", goc:40, tint:"sepia(1) saturate(4) hue-rotate(-35deg) brightness(0.95)", scale:1.3, series:3, chieu:"Tro Đỏ Thiêu Hồn", heSt:"fire", hanhVi:{toc:1.15,mau:1.6,st:1.6,ne:1.1,tam:60}, roi:"tro quỷ đỏ, than hồn" },
 ];
@@ -205,7 +205,7 @@ export function gocTheoTen(ten) {
     [/^cá |^cá$|hải cẩu|hải sư|hải mã|kỳ lân biển|rái cá|mực|sứa|bạch tuộc/, 18], // thú nước trước mọi họ trên cạn
     [/sao biển|hải quỳ|ngọc trai|(^| )ốc( |$)|(^| )sò( |$)|rùa|tatu|lười|tapir|thú ăn kiến/, 33],
     [/chuồn chuồn|bướm/, 24], [/chim|cú|quạ|hải âu|puffin|petrel|cánh cụt|vịt|cò|diệc|sẻ|yến|vẹt|condor|đại bàng|đà điểu|ngỗng|hạc/, 24],
-    [/cua|tôm|ghẹ|bọ cạp/, 558], [/kiến|mối|ong|ve sầu|dế|bọ ngựa|^bọ /, 558], [/nhện/, 45], [/rết/, 46],
+    [/cua|tôm|ghẹ/, 45], [/bọ cạp/, 558], [/kiến|mối|ong|ve sầu|dế|bọ ngựa|^bọ /, 558], [/nhện/, 45], [/rết/, 46],
     [/ếch|cóc/, 41], [/(^| )rắn( |$)|lươn|giun/, 21], [/dơi/, 27], [/khỉ|vượn/, 36], [/gấu/, 15],
     [/(^| )hổ( |$)|báo|sư tử|puma|jaguar|linh miêu|mèo/, 3], [/sói|chó|linh cẩu/, 5], [/cáo/, 9],
     [/hươu|nai|linh dương|ngựa|llama|alpaca|lạc đà|tuần lộc|dê/, 42],
@@ -273,12 +273,12 @@ const MORE2_NEW_RINGS = [[["Cá Mập Đầu Búa", "Vịnh cá mập đầu bú
         // dot35 chuan hoa theo ho (do .spr that): sprite goc nho/thua/toi, scale ngau nhien
         // lam ong/khi/chuon thanh vet; cua 2.2+brightness1.35, ong/kien 1.5, khi 1.5,
         // chuon/buom/chim nho 1.15, rua/oc/so 1.7, dy keo than bay/thap ve gan chan.
-        tint: /cua|tôm|ghẹ/.test(ten.toLowerCase()) ? "sepia(1) saturate(2.2) hue-rotate(8deg) brightness(1.35)"
+        tint: /cua|tôm|ghẹ/.test(ten.toLowerCase()) ? "sepia(1) saturate(2.2) hue-rotate(8deg) brightness(1.45)"
           : /ong|kiến|ve sầu|dế|bọ ngựa|mối/.test(ten.toLowerCase()) ? "sepia(1) saturate(2.4) hue-rotate(18deg) brightness(1.3)"
           : /khỉ/.test(ten.toLowerCase()) ? "saturate(1.35) brightness(1.25)"
           : /rùa|ốc|sò/.test(ten.toLowerCase()) ? "sepia(1) saturate(1.8) hue-rotate(70deg) brightness(1.05)"
           : TINTS[heSt] + ` hue-rotate(${Math.round(((j * 17 + ri * 29) % 70 - 35) / 12) * 12}deg)`, // dot35 luong tu hue 12deg: it bien the tint/atlas (FPS)
-        scale: /cua|tôm|ghẹ/.test(ten.toLowerCase()) ? 2.2
+        scale: /cua|tôm|ghẹ/.test(ten.toLowerCase()) ? 1.35
           : /ong|kiến|ve sầu|dế|bọ ngựa|mối|khỉ/.test(ten.toLowerCase()) ? 1.5
           : /rùa|ốc|sò/.test(ten.toLowerCase()) ? 1.7
           : /chuồn|bướm/.test(ten.toLowerCase()) ? 1.15
