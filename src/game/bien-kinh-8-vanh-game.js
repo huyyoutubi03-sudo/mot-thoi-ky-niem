@@ -1075,8 +1075,10 @@ export class BienKinh8Vanh {
       if (!_cityTrail28 && cx * CHUNK_W >= 0 && cy * CHUNK_H >= 0 &&
           (cx + 1) * CHUNK_W <= _ow40 && (cy + 1) * CHUNK_H <= _oh40) {
         let _vmax40 = 0;
-        for (let _sy = 0; _sy < 8 && _vmax40 <= .35; _sy++) for (let _sx = 0; _sx < 16; _sx++) {
-          const _v40 = voidAt35(cx * CHUNK_W + 24 + _sx * 48, cy * CHUNK_H + 24 + _sy * 48);
+        // dot41 mau moi node bilinear anh huong chunk (18x10, -48..816/-48..432): mau lech 24
+        // dot40 bo sot node ngoai mep -> cityEmpty vinh vien, chunk ke nuong -> vet chu nhat live40
+        for (let _sy = -1; _sy <= 8 && _vmax40 <= .35; _sy++) for (let _sx = -1; _sx <= 16; _sx++) {
+          const _v40 = voidAt35(cx * CHUNK_W + _sx * 48, cy * CHUNK_H + _sy * 48);
           if (_v40 > _vmax40) _vmax40 = _v40; }
         if (_vmax40 <= .35) { cv = { cityEmpty: true, width: 0, height: 0, _texVer: this._texVer || 0, _catMask: 0, _texMask: 0, _texWant: 0 };
           this.groundCache.set(key, cv); return cv; } } }
@@ -1656,7 +1658,10 @@ export class BienKinh8Vanh {
     // dot27 prefetch/rebake toi da 1 chunk/khung va chi khi ngan sach bake con du:
     // dot26 quet ca vong 5x5 + rebake stale moi lan texture load -> bao bake, FPS tut,
     // chunk nhin thay chua kip nuong phai dung placeholder (mang xam).
-    if ((this._bakeCountFrame || 0) < 1 && (this._dt35 || 16) < 20) { // dot40 bo ep rebake 1/60: stale hoi tu roi, ep chi gay spike FPS
+    // dot41 stale chunk NHIN THAY phai rebake ke ca khung cham (1/15 khung): cong dt<20 dot40
+    // khoa vinh vien khi FPS 14-27 (dt 37-71) -> chunk nuong truoc khi mini/texture tai khong
+    // bao gio cap nhat, vet chu nhat dung yen live40. Prefetch ngoai khung van chi khi dt<20.
+    if ((this._bakeCountFrame || 0) < 1 && ((this._dt35 || 16) < 20 || this._frameNo % 15 === 0)) {
       let _pf28 = 0;
       const stale28 = (cx, cy) => { const k2 = cx + ':' + cy, old2 = this.groundCache.get(k2);
         if (!old2 || old2.cityEmpty) return false;
@@ -1696,7 +1701,8 @@ export class BienKinh8Vanh {
       this._visDecor = vis; this._visDecorKey = visKey;
     }
     const lodMin = vis.length > 260 ? 92 : vis.length > 170 ? 62 : vis.length > 110 ? 40 : 0; // dot33 LOD som hon khi dong cay/quai (FPS 24-28 live)
-    let _decorArea31 = 0; const _decorBudget31 = vw * vh * .22; // dot35 decor .35->.22 man (overdraw cloud)
+    let _decorArea31 = 0; // dot41 ngan sach decor thich ung dt: khung cham cat overdraw (FPS live40 14-27, ve 32-67ms)
+    const _decorBudget31 = vw * vh * ((this._dt35 || 16) > 50 ? .07 : (this._dt35 || 16) > 34 ? .12 : .22);
     for (const d of vis) { if (d.w * d.scale < lodMin) continue;
       if (!d.im.complete || !d.im.naturalWidth) continue;
       const dw = d.w * d.scale, dh = d.h * d.scale;

@@ -329,7 +329,7 @@ function luuNv(res, tk, o, b) {
   const cu = tk.nv[o]; if (!cu) return loi(res, 404, "Ô này không có nhân vật");
   const h = b.hero; if (!h || typeof h !== "object" || Array.isArray(h)) return loi(res, 400, "Thiếu nhân vật");
   if (h.name !== cu.name) return loi(res, 409, "Nhân vật không khớp ô lưu — hãy tải lại trang");
-  if (h._luuSeq && cu._luuSeq && h._luuSeq < cu._luuSeq) return guiJson(res, 200, { ok: 1, online: soOnline() }); // dot40 ban luu cu toi sau (keepalive/race): khong ghi de ban moi
+  if (cu._luuSeq && !(h._luuSeq >= cu._luuSeq)) return guiJson(res, 200, { ok: 1, online: soOnline() }); // dot41 thieu seq cung la ban cu khi may chu da co seq; ban cu toi sau khong ghi de ban moi
   const hero = { ...h, v: 1, slot: o, name: cu.name, server: cu.server, created: cu.created, last: Date.now() };
   const dpCu = (h.dpV | 0) !== (cu.dpV | 0); // bản lưu gửi trước lần đổi môn phái gần nhất (may-chu/doi-phai.js): phái / hệ / võ công theo bản máy chủ
   for (const k of GIU) if (k in cu) hero[k] = cu[k]; else delete hero[k];

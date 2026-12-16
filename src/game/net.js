@@ -183,8 +183,8 @@ export const Net = {
   save(hero) {
     if (!this.me || !hero) return;
     const o = hero.slot | 0;
+    hero._luuSeq = this._luuSeq = Math.max(Date.now(), (this._luuSeq || 0) + 1); // dot41 dong seq len hero TRUOC clone: applyServer (nhip pulse) thay me.nv bang clone(hero) khong con xoa seq -> PUT moi khong bi may chu bo qua lang le (reload nhay vi tri cu live40)
     this.me.nv[o] = JSON.parse(JSON.stringify(hero));
-    this.me.nv[o]._luuSeq = this._luuSeq = Math.max(Date.now(), (this._luuSeq || 0) + 1); // dot40 so thu tu luu: PUT cu toi sau khong ghi de ban moi (may-chu/api.js luuNv)
     this._dirty.add(o);
     clearTimeout(this._timer);
     this._timer = setTimeout(() => this.flush(), SAVE_DELAY);

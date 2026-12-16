@@ -763,6 +763,10 @@ async function vaoGame() {
   thuongCho = []; thuongDau = true; thuongVe = -1; P.hud.datThuong(0); // phần thưởng đang chờ nhận: nhịp đầu của nhân vật này báo lại (capNhatThuong)
   ItemDB.vuKhi = luat().vuKhi || null; // độ bền + giá gốc vũ khí (cau-hinh.json doBen.vuKhi)
   if (hero.oChieu) delete hero.oChieu.phim; // gắn phím Q W E… bản đầu (đã bỏ) treoNghi.tui = treoNghi.thuoc = false; // Trợ Thủ (src/game/auto.js)
+  // dot41 vi tri tai may moi hon ban may chu (PUT reload toi cham) thi dung ban tai may
+  try { const _vt41 = JSON.parse(localStorage.getItem("vl-viTri-" + (hero.slot | 0)) || "null");
+    if (_vt41 && _vt41.name === hero.name && Number.isFinite(_vt41.x) && Number.isFinite(_vt41.y) &&
+        (_vt41.t || 0) > ((hero.viTri && hero.viTri.t) || 0)) hero.viTri = _vt41; } catch {}
   const zs = mainZones(), v = hero.viTri, cu = v && (!chiBienKinh() || v.z === 37) && P.maps.zones.find((z) => z.id === v.z && moBai(z) && vaoDuoc(z));
   // thoát ở chiến trường Tống Kim (đặc tả đợt 2): trận còn và mình có tên trong trận -> vào lại hậu doanh (không thu phí), không -> Biện Kinh
   const tkDi = !chiBienKinh() && v && P.maps.zones.some((z) => z.id === v.z && laTk(z)) ? await tkDangNhap() : null;
@@ -4124,7 +4128,13 @@ function devSave() {
     .catch((e) => { if (e.ma !== "het-phien") P.hud.msg("Công cụ thử: " + e.message); });
 }
 // lưu định kỳ (kinh nghiệm giữa 2 lần lên cấp); ẩn / đóng trang thì gửi ngay, đóng trang thì báo rời game
-setInterval(() => { if (world && hero) save(); }, 30000);
+// dot41 kiem moi 5s, chi luu khi da di chuyen >48px/doi zone (truoc 30s: dung 35s van co the
+// chua kip luu vi tri moi neu vua toi noi) + moc 30s nhu cu cho kinh nghiem
+let _luu41 = { t: 0, z: -1, x: 0, y: 0 };
+setInterval(() => { if (!world || !hero || !world.player) return;
+  const p = world.player, now = Date.now();
+  if (world.zone.id !== _luu41.z || Math.hypot(p.x - _luu41.x, (p.y - _luu41.y) * 2) > 48 || now - _luu41.t >= 30000) {
+    _luu41 = { t: now, z: world.zone.id, x: p.x, y: p.y }; save(); } }, 5000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) return; if (world && hero) save(); Net.flush(); });
 addEventListener("pagehide", () => { if (world && hero) { save(); Net.leave(hero.slot | 0, true, takePending()); } Net.flush(true); });
 // Lên / xuống ngựa (nút bật / tắt của client): chỉ khi đang mặc ngựa. Cách lần đổi trước ít nhất 3 giây (World.doiNgua — anh 28/10): chưa đủ
@@ -5457,7 +5467,11 @@ function save() {
   if (!hero) return;
   hero.last = Date.now();
   if (world && !zoneLoad) hero.tuDanh = world.auto ? 1 : 0; // vào lại ở bãi luyện công thì tự đánh tiếp (vaoGame)
-  if (world && world.player && !zoneLoad) hero.viTri = { z: world.zone.id, x: Math.round(world.player.x), y: Math.round(world.player.y), ...(world.chung ? { c: 1 } : {}) }; // c: bản quái chung
+  if (world && world.player && !zoneLoad) hero.viTri = { z: world.zone.id, x: Math.round(world.player.x), y: Math.round(world.player.y), t: hero.last, ...(world.chung ? { c: 1 } : {}) }; // c: bản quái chung
+  // dot41 sao luu vi tri tai may: PUT keepalive luc reload co the toi may chu SAU khi trang moi
+  // da doc nhan vat -> vao lai vi tri cu (215/175 -> 242/174 -> 190/195 live40). Ban tai may
+  // moi hon (t) thi enterGame uu tien, ban may chu moi hon (may khac) thi bo qua.
+  try { if (hero.viTri) localStorage.setItem("vl-viTri-" + (hero.slot | 0), JSON.stringify({ name: hero.name, ...hero.viTri })); } catch {}
   Net.save(hero);
 }
 function loadSlot(i) { const h = Net.me && Net.me.nv[i]; return h && h.v === 1 && h.name ? fixLooks(JSON.parse(JSON.stringify({ ...h, slot: i }))) : null; }
