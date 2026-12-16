@@ -984,11 +984,11 @@ export function cityWall(city, gates = [], objects = null) {
   // sprite tuong/cong/goc tren truc, lap bang dung chuoi module, pha theo module goc
   // ke lo ho, spacing co dinh nhu goc. Cong/hao/cau goc giu nguyen, khong doi.
   const MODS = {
-    "1": [ { mod: "A", off: 0, w: 217, stack: [["o/78.png", -277], ["o/77.png", -160]] },
-           { mod: "B", off: 217, w: 261, stack: [["o/79.png", -387], ["o/84.png", -137]] },
-           { mod: "C", off: 463, w: 212, stack: [["o/81.png", -482], ["o/88.png", -340], ["o/86.png", -115]] } ],
-    "-1": [ { mod: "D", off: 0, w: 239, stack: [["o/119.png", -556], ["o/174.png", -300]] },
-            { mod: "E", off: 238, w: 243, stack: [["o/122.png", -435], ["o/121.png", -300]] } ],
+    "1": [ { mod: "A", off: 0, w: 217, stack: [["o/77.png", -162], ["o/78.png", -279]] },
+           { mod: "B", off: 217, w: 261, stack: [["o/79.png", -391], ["o/84.png", -141]] },
+           { mod: "C", off: 463, w: 212, stack: [["o/81.png", -470], ["o/86.png", -104], ["o/88.png", -329]] } ],
+    "-1": [ { mod: "D", off: 0, w: 239, stack: [["o/174.png", -301], ["o/119.png", -557]] },
+            { mod: "E", off: 238, w: 243, stack: [["o/121.png", -301], ["o/122.png", -435]] } ],
   };
   const CYCLE = { "1": 680, "-1": 476 };
   const MOD_ID = { 77: "A", 79: "B", 81: "C", 119: "D", 121: "E" }; // sprite nhan dien module goc
@@ -1059,6 +1059,23 @@ export function cityWall(city, gates = [], objects = null) {
         const ay = m * ax + b, by = m * bx + b;
         segments.push({ ax, ay, bx, by, edge: e, dir, mod: M.mod, stack: M.stack, gap: false, old: false });
       } } }
+  // dot40 mat sau/hoi goc thieu o dot39: B2=o/80+85 tai B.bx, C2=o/82+87+89 tai C.bx,
+  // D2=o/170+118 truoc D (ax-162, lech truc -170). Thieu chung top tuong nhay bac
+  // 242-325px tai bien chu ky (khe doc canh Bac/goc Bac/Tay live39) du ax..bx kin.
+  // Segment phu anchor/key rieng nhu goc, dedupe neu da co vat goc cung id trong 30px.
+  const AUX = {
+    B: (sg) => ({ ax: sg.bx, bx: sg.bx + 158, dyA: 0, dyB: -83, mod: "B2", stack: [["o/80.png", -522], ["o/85.png", -272]] }),
+    C: (sg) => ({ ax: sg.bx, bx: sg.bx + 218, dyA: 0, dyB: -109, mod: "C2", stack: [["o/82.png", -579], ["o/87.png", -213], ["o/89.png", -437]] }),
+    D: (sg) => ({ ax: sg.ax - 162, bx: sg.ax, dyA: -170, dyB: -87, mod: "D2", stack: [["o/170.png", -217], ["o/118.png", -473]] }),
+  };
+  const auxIds = { B2: [80, 85], C2: [82, 87, 89], D2: [118, 170] };
+  for (const sg of [...segments]) { const mk = AUX[sg.mod]; if (!mk) continue;
+    const a = mk(sg), [m, b] = L[sg.edge];
+    const ay = m * a.ax + b + a.dyA, by = m * a.bx + b + a.dyB;
+    const dup = objs.some((o) => auxIds[a.mod].includes(o.i) && Math.abs(o.ax - a.ax) < 30 && Math.abs(o.ay - ay) < 60);
+    if (dup) continue;
+    segments.push({ ax: a.ax, ay, bx: a.bx, by, edge: sg.edge, dir: sg.dir, mod: a.mod, stack: a.stack, gap: false, old: false, aux: true });
+  }
   segments.sort((a, bb) => a.edge - bb.edge || a.ax - bb.ax);
   return { cx, cy, vertices: V, gaps, segments, holes, lines: L };
 }

@@ -1057,8 +1057,7 @@ export class BienKinh8Vanh {
     // (placeholder/overlay tung de co xanh len duong da + blend toan dien tich moi khung).
     const _CITY0 = this.nav.city;
     let _cityTrail28 = false;
-    if (_CITY0 && cx * CHUNK_W >= _CITY0.x0 && cy * CHUNK_H >= _CITY0.y0 &&
-        (cx + 1) * CHUNK_W <= _CITY0.x1 && (cy + 1) * CHUNK_H <= _CITY0.y1) {
+    { // dot40 quet trail moi chunk (prescan void duoi can biet chunk co vet duong)
       // dot28: chunk trong khung thanh nhung co duong mon ngoai safe (ngoai cong dong nam):
       // van nuong de ve vet duong dat len co goc, alpha chi o vet duong (duoi).
       const _nav28 = this.nav, _gx0 = Math.max(0, Math.floor((cx * CHUNK_W - _nav28.ox) / _nav28.cw)),
@@ -1069,14 +1068,18 @@ export class BienKinh8Vanh {
         const j = gy * _nav28.gw + gx;
         if (!_nav28.safe[j] && (this.hab.trailMask[j] || _nav28.trail[j] || _nav28.connectorMask?.[j])) { _cityTrail28 = true; break outer28; } }
     }
-    if (_CITY0 && cx * CHUNK_W >= _CITY0.x0 && cy * CHUNK_H >= _CITY0.y0 &&
-        (cx + 1) * CHUNK_W <= _CITY0.x1 && (cy + 1) * CHUNK_H <= _CITY0.y1) {
-      // dot35 chunk thanh chua void that (mask tile) thi PHAI nuong phu, cityEmpty chi khi art day du
-      let _void34 = false;
-      for (let _sy = 0; _sy < 8 && !_void34; _sy++) for (let _sx = 0; _sx < 8; _sx++)
-        if (voidAt35(cx * CHUNK_W + (_sx + .5) * CHUNK_W / 8, cy * CHUNK_H + (_sy + .5) * CHUNK_H / 8) > .5) { _void34 = true; break; }
-      if (!_void34) { cv = { cityEmpty: true, width: 0, height: 0, _texVer: this._texVer || 0, _catMask: 0, _texMask: 0 };
-        this.groundCache.set(key, cv); return cv; } }
+    { // dot40 prescan void 48px trong rect map goc: vmax<=.35 + khong trail -> art goc hien nguyen,
+      // khong nuong (truoc: mau 8x8 nguong .5 trong khung thanh sot void .41-.72 -> manh den lo,
+      // chunk art ngoai khung thanh nuong thua ton ngan sach bake -> placeholder/chunk ke doi)
+      const _ow40 = this.nav.orig?.w || 28032, _oh40 = this.nav.orig?.h || 19584;
+      if (!_cityTrail28 && cx * CHUNK_W >= 0 && cy * CHUNK_H >= 0 &&
+          (cx + 1) * CHUNK_W <= _ow40 && (cy + 1) * CHUNK_H <= _oh40) {
+        let _vmax40 = 0;
+        for (let _sy = 0; _sy < 8 && _vmax40 <= .35; _sy++) for (let _sx = 0; _sx < 16; _sx++) {
+          const _v40 = voidAt35(cx * CHUNK_W + 24 + _sx * 48, cy * CHUNK_H + 24 + _sy * 48);
+          if (_v40 > _vmax40) _vmax40 = _v40; }
+        if (_vmax40 <= .35) { cv = { cityEmpty: true, width: 0, height: 0, _texVer: this._texVer || 0, _catMask: 0, _texMask: 0, _texWant: 0 };
+          this.groundCache.set(key, cv); return cv; } } }
     // dot25: ngan sach bake theo ms/khung (khong cung 1 chunk): may nhanh nuong 2-3 chunk,
     // het mang phang cho lau sau dich chuyen; may cham van it nhat 1 chunk/khung.
     const frame = this._frameNo || 0;
@@ -1464,7 +1467,7 @@ export class BienKinh8Vanh {
           const qAmt = Fv[19];
           if (qAmt > .01) { R = R * (1 - qAmt) + Fv[16]; G = G * (1 - qAmt) + Fv[17]; B = B * (1 - qAmt) + Fv[18]; }
         }
-        { const _gr38 = 1 + (hash2(px + cx * 192, py + cy * 192, 977) - .5) * .13 * Math.min(1, Math.min(px, 191 - px, py, 191 - py) / 8); R *= _gr38; G *= _gr38; B *= _gr38; } // dot38 grain tung texel theo toa do the gioi, het mo phang
+        { const _gr38 = 1 + (hash2(px + cx * 192, py + cy * 192, 977) - .5) * .13; R *= _gr38; G *= _gr38; B *= _gr38; } // dot40 grain khong phai mep chunk
         d[o] = R; d[o + 1] = G; d[o + 2] = B; d[o + 3] = alpha; if (alpha > _amax31) _amax31 = alpha; if (alpha < _amin37) _amin37 = alpha;
       }
     }
@@ -1500,10 +1503,12 @@ export class BienKinh8Vanh {
         for (let dy = 0; dy < 8; dy++) for (let dx = 0; dx < 8; dx++) {
           const _id27 = texApron[(my * 8 + dy) * AW + mx * 8 + dx];
           if (_id27) _maskCnt27[(my * 28 + mx) * 11 + _id27]++; }
-      const _cats31 = Object.entries(TEX_ID).map(([cat, id]) => { let cnt = 0;
+      const _want40 = Object.entries(TEX_ID).map(([cat, id]) => { let cnt = 0;
         for (let k = 0; k < 28 * 28; k++) cnt += _maskCnt27[k * 11 + id]; return [cat, id, cnt]; })
-        .filter((c) => c[2] >= 2048 && this.groundTex[c[0]]).sort((a, b) => b[2] - a[2]).slice(0, this._dt35 > 24 ? 1 : 2); // dot38 nguong lop phu 4% apron, het layer cho vet nho
-      cv._texMask = _cats31.reduce((m2, c) => m2 | (1 << c[1]), 0); // dot38 texMask chi lop DA ve -> stale rebake bu lop 2 that
+        .filter((c) => c[2] >= 2048).sort((a, b) => b[2] - a[2]).slice(0, 2); // dot40 muon top2 co dinh, khong cat theo dt/tai
+      cv._texWant = _want40.reduce((m2, c) => m2 | (1 << c[1]), 0);
+      const _cats31 = _want40.filter((c) => this.groundTex[c[0]]);
+      cv._texMask = _cats31.reduce((m2, c) => m2 | (1 << c[1]), 0); // lop DA ve; stale chi khi texture muon da tai ma chua ve (hoi tu, het rebake vinh vien dot38)
       for (const [cat, id] of _cats31) { const tex = this.groundTex[cat];
         const layer = document.createElement("canvas"); layer.width = AW; layer.height = AW;
         const lg = layer.getContext("2d");
@@ -1651,11 +1656,11 @@ export class BienKinh8Vanh {
     // dot27 prefetch/rebake toi da 1 chunk/khung va chi khi ngan sach bake con du:
     // dot26 quet ca vong 5x5 + rebake stale moi lan texture load -> bao bake, FPS tut,
     // chunk nhin thay chua kip nuong phai dung placeholder (mang xam).
-    if ((this._bakeCountFrame || 0) < 1 && ((this._dt35 || 16) < 20 || (this._frameNo || 0) % 60 === 0)) { // dot38 stale 1/60 ke ca dt>50
+    if ((this._bakeCountFrame || 0) < 1 && (this._dt35 || 16) < 20) { // dot40 bo ep rebake 1/60: stale hoi tu roi, ep chi gay spike FPS
       let _pf28 = 0;
       const stale28 = (cx, cy) => { const k2 = cx + ':' + cy, old2 = this.groundCache.get(k2);
         if (!old2 || old2.cityEmpty) return false;
-        const _texStale29 = ((old2._catMask || 0) & (this._texLoadedMask || 0)) !== (old2._texMask || 0);
+        const _texStale29 = ((old2._texWant || 0) & (this._texLoadedMask || 0)) !== (old2._texMask || 0); // dot40 so voi lop MUON ve, khong phai moi cat apron
         const _origStale29 = (this._origVer || 0) > 0 && (old2._origVer || 0) < this._origVer &&
           cx * CHUNK_W < (this.nav.orig?.w || 28032) + 2400 && (cx + 1) * CHUNK_W > -2400 &&
           cy * CHUNK_H < (this.nav.orig?.h || 19584) + 1200 && (cy + 1) * CHUNK_H > -1200;

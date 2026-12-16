@@ -261,7 +261,7 @@ export class GameMap {
             const d39 = Math.abs(o.ay - (m39 * o.ax + b39)) / Math.hypot(m39, 1);
             if (d39 < dMin) dMin = d39;
           }
-          if (dMin > 70 && dMin < 1100 && !(o.i === 120 && dMin > 300)) continue;
+          if (dMin > 200 && dMin < 1100) continue; // dot40 nguong 200: giu mat sau D2 o/118+170 (dMin147-155), thap o/473+485 (194), flank o/120 (98); van an tuong doi SE (427-1056)
         }
         // dot22: an rao/vat nho chan loi vao trang vien (khong dung tuong/cong goc)
         if (this.bk8Manors && o.w < 220) {
@@ -281,11 +281,11 @@ export class GameMap {
         const top = sg.ay + Math.min(...sg.stack.map(([, dy]) => dy));
         const bot = Math.max(sg.ay, sg.by) + 8;
         if (sg.ax > vx + vw2 || sg.bx < vx || top > vy + vh2 || bot < vy) continue;
-        for (const [f, dy] of sg.stack) {
-          const i = idxCache[f] ?? (idxCache[f] = idx(f)); if (i < 0) continue;
+        sg.stack.forEach(([f, dy], si40) => {
+          const i = idxCache[f] ?? (idxCache[f] = idx(f)); if (i < 0) return;
           out.push({ i, x: sg.ax, y: sg.ay + dy, w: this.oImgs[i].w, h: this.oImgs[i].h,
-            ax: sg.ax, ay: sg.ay, bx: sg.bx, by: sg.by, line: true, idx: 2e9, key: (sg.ay + sg.by) / 2 });
-        }
+            ax: sg.ax, ay: sg.ay, bx: sg.bx, by: sg.by, line: true, idx: 2e9 + si40, key: (sg.ay + sg.by) / 2 }); // dot40 thu tu lop stack on dinh nhu goc
+        });
       }
     }
     if (this.bk8FillObjs && this.oImgs) // dot22 nha/cay goc lap dat trong

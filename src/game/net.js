@@ -45,7 +45,7 @@ export const Net = {
     let ws;
     try { ws = new WebSocket(u); } catch { return; }
     this.ws = ws;
-    ws.onopen = () => { this.wsOk = true; this._wsLan = 0; if (this._wsVao) ws.send(JSON.stringify(this._wsVao)); };
+    ws.onopen = () => { this.wsOk = true; this._wsLan = 0; if (this._wsVao) ws.send(JSON.stringify(this._wsVao)); if (this._dirty.size) this.flush(); }; // dot40 mang ve: gui lai ban luu dang cho
     ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } const fn = m && this._wsNghe.get(m.t); if (fn) fn(m); };
     ws.onclose = () => {
       if (this.ws === ws) { this.ws = null; this.wsOk = false; }
@@ -64,12 +64,13 @@ export const Net = {
     if (!mienMay(location.hostname)) throw Object.assign(new Error("Không kết nối được máy chủ"), { net: true }); // chống sao chép (anh 10/11)
     // opt.timeout (ms): quá thì bỏ yêu cầu (khung khóa an toàn — mạng điện thoại chập chờn không treo cả màn hình)
     const ab = opt.timeout ? new AbortController() : null, hen = ab ? setTimeout(() => ab.abort(), opt.timeout) : 0;
-    try {
+    let j;
+    try { // dot40: timeout canh ca doan doc body (truoc: co header la xoa hen, body treo thi treo luon)
       r = await fetch("api/" + url, { method, credentials: "same-origin", cache: "no-store", keepalive: !!opt.keepalive, ...(ab ? { signal: ab.signal } : {}),
         headers: { "x-trang": TRANG, ...(body ? { "Content-Type": "application/json" } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
+      j = await r.json().catch(() => ({}));
     } catch { throw Object.assign(new Error("Không kết nối được máy chủ"), { net: true }); }
     finally { if (hen) clearTimeout(hen); }
-    const j = await r.json().catch(() => ({}));
     if (!r.ok) {
       const e = Object.assign(new Error(j.loi || `Máy chủ báo lỗi ${r.status}`), { status: r.status, ma: j.ma });
       if (MAT_PHIEN.has(e.ma) && this.me) { this.me = null; this._dirty.clear(); if (this.onLost) this.onLost(e.message); }
@@ -183,6 +184,7 @@ export const Net = {
     if (!this.me || !hero) return;
     const o = hero.slot | 0;
     this.me.nv[o] = JSON.parse(JSON.stringify(hero));
+    this.me.nv[o]._luuSeq = this._luuSeq = Math.max(Date.now(), (this._luuSeq || 0) + 1); // dot40 so thu tu luu: PUT cu toi sau khong ghi de ban moi (may-chu/api.js luuNv)
     this._dirty.add(o);
     clearTimeout(this._timer);
     this._timer = setTimeout(() => this.flush(), SAVE_DELAY);
@@ -195,14 +197,21 @@ export const Net = {
     try {
       for (const o of list) {
         const h = this.me && this.me.nv[o]; if (!h) continue;
-        try { const j = await this.call("PUT", "nv/" + o, { hero: h }, { keepalive }); if (j.online) this.online = j.online; }
-        catch (e) {
-          if (e.ma === "het-phien") return;
-          if (e.net || [502, 503, 504].includes(e.status)) { this._dirty.add(o); // dot36 503 bien Railway nhu mat mang: giu ban luu, thu lai backoff
-            const _lan = (this._saveRetry = (this._saveRetry || 0) + 1);
-            if (_lan <= 6) { clearTimeout(this._timer); this._timer = setTimeout(() => this.flush(), Math.min(30000, 2000 * 2 ** _lan)); } }
-          const t = Date.now();
-          if (this.onWarn && t - this._warnAt > 30000) { this._warnAt = t; this.onWarn("Chưa lưu được lên máy chủ: " + e.message); }
+        try { const j = await this.call("PUT", "nv/" + o, { hero: h }, { keepalive, timeout: keepalive ? 0 : 15000 }); // dot40 timeout 15s: ket noi treo khong khoa _busy mai
+          if (!j || j.ok !== 1) throw Object.assign(new Error("Máy chủ chưa xác nhận đã lưu"), { status: 503 }); // proxy tra 200 HTML khong phai da luu
+          if (j.online) this.online = j.online;
+          if (this._saveWarned && this.onWarn) this.onWarn("Đã lưu lại lên máy chủ");
+          this._saveRetry = 0; this._saveWarned = false; this._warnAt = 0; // dot40 reset dem thu lai khi thanh cong (truoc: 6 lan loi tong cong la het hen)
+        } catch (e) {
+          if (e.ma === "het-phien" || e.ma === "bat-doi-mk") return; // mat phien/doi mk: call da xoa dirty + bao rieng, khong bao chong
+          this._dirty.add(o); // dot40 khong bao gio bo ban luu dang cho
+          const thuLai = e.net || e.status === 408 || e.status === 425 || e.status === 429 || e.status >= 500;
+          if (thuLai) { const _lan = (this._saveRetry = (this._saveRetry || 0) + 1);
+            clearTimeout(this._timer);
+            this._timer = setTimeout(() => this.flush(), Math.min(30000, 2000 * 2 ** Math.min(_lan, 4)) + Math.random() * 1000); } // backoff vo han cap 30s
+          // dot40 chi bao tu lan loi lien tiep thu 2, 1 lan moi dot mat mang (live39: chap 1 lan da bao "khong ket noi" du thu lai thanh cong)
+          if (this.onWarn && !this._saveWarned && (this._saveRetry || 0) >= 2) { this._saveWarned = true; this.onWarn("Chưa lưu được lên máy chủ: " + e.message + " (đang thử lại)"); }
+          else if (this.onWarn && !thuLai && !this._saveWarned) { this._saveWarned = true; this.onWarn("Chưa lưu được lên máy chủ: " + e.message); }
         }
       }
     } finally {
@@ -211,3 +220,5 @@ export const Net = {
     }
   },
 };
+
+addEventListener("online", () => { if (Net.me && Net._dirty.size) { Net._saveRetry = 0; Net.flush(); } }); // dot40 mang ve gui lai ngay

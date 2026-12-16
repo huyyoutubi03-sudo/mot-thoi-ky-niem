@@ -1971,9 +1971,11 @@ export class World {
       for (const e of list) e._veXong = false;
       // nhân vật mình bị cổng/tường che kín thì vẽ lại mờ 45% sau vật — qua cổng không mất sprite (tự test live)
       const pl = this.player;
-      const biChe = list.includes(pl) && objs.some((o) => o.line && map.behind(pl, o) && pl.x > o.x - 35 && pl.x < o.x + o.w + 35 && pl.y > o.y && pl.y < o.y + o.h + 110);
+      const _ganCong40 = (map.bk8Cong || []).some((c) => c.trong && c.ngoai &&
+        Math.hypot(pl.x - (c.trong[0] + c.ngoai[0]) / 2, (pl.y - (c.trong[1] + c.ngoai[1]) / 2) * 2) < 520);
+      const biChe = _ganCong40 && list.includes(pl) && objs.some((o) => o.line && map.behind(pl, o) && pl.x > o.x - 35 && pl.x < o.x + o.w + 35 && pl.y > o.y && pl.y < o.y + o.h + 110); // dot40 ghost chi gan cong, khong de mo len moi mat tuong
       for (const o of objs) { // dot33 loc bbox truoc behind(): khung dong 300x120=36k lan/khung
-        for (const e of list) if (!e._veXong && e.x > o.x - 160 && e.x < o.x + o.w + 160 && e.y > o.y - 160 && e.y < o.y + o.h + 260 && map.behind(e, o)) { body(e); e._veXong = true; }
+        for (const e of list) if (!e._veXong && e.x > o.x - 35 && e.x < o.x + o.w + 35 && e.y > o.y - 700 && map.behind(e, o)) { body(e); e._veXong = true; } // dot40 bo can tren bbox: sprite tren stack/arch cong khong bi loai, than khong de mat tren tuong/cong
         map.drawObj(ctx, o);
       }
       for (const e of list) if (!e._veXong) body(e);
