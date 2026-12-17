@@ -1613,6 +1613,16 @@ export class BienKinh8Vanh {
                 R = lerp(R, Fv[0], _kv37); G = lerp(G, Fv[1], _kv37); B = lerp(B, Fv[2], _kv37); }
               if (_oc29) { const _k29 = _edgeVoid35 > .5 ? .38 * (1 - sstep(0, 1536, _od29)) : (1 - sstep(0, 5200, _od29)) * .85 * (1 - _edgeVoid35); // dot36 khop pha 38% phia nam, het bac mau y=0
                 R = lerp(R, _oc29[0], _k29); G = lerp(G, _oc29[1], _k29); B = lerp(B, _oc29[2], _k29); const _sp32 = 1 + (hash2(px + cx * 384, py + cy * 192, 977) - .5) * .12 * (1 - sstep(0, 2600, _od29)); R *= _sp32; G *= _sp32; B *= _sp32; } }
+            // dot54 apron chan tuong o vung void (bot23/26/27 apron sang dut cut, chan
+            // tuong clone dung tren co phang): tint dat da kho sat truc tuong. Hao/ho
+            // nuoc goc trong thanh (bot16/17/26/27) KHONG lap o day: thu lap dai 520px
+            // tao vet apron chu nhat ro hon nuoc (khung sau bot17), can Huy chot lap ho
+            // hay giu ho trong thanh truoc khi lam tiep.
+            if (_od29 === 0 && (Fv[23] || 0) > .02 && _void35 > .3) {
+              const _k54 = .45 * (Fv[23] || 0);
+              R = lerp(R, 122, _k54); G = lerp(G, 106, _k54); B = lerp(B, 68, _k54);
+              if ((Fv[23] || 0) > .55) texMask[py * 384 + px] = TEX_ID.dry;
+            }
             // dot28: hanh lang cong/duong goc alpha ve 0 o tam duong, feather 560 hai ben:
             // duong dat ngoai cong dong nam hien nguyen art goc, khong con lop co 35% phu len.
             if (_od29 === 0 && wx > CITY.x0 - 2600 && wx < CITY.x1 + 2600 && wy > CITY.y0 - 1600 && wy < CITY.y1 + 1600) {

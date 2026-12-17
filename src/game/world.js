@@ -1977,18 +1977,44 @@ export class World {
       // dot43 alpha ghost theo do sau sau vat: sat mat phang cong/tuong (dang xuyen) alpha thap
       // vi than that da lo trong vom, ghost .78 cu ve sau moi vat lam sprite nhu chay tren mat
       // tuong/vom live42; sau sau >80px (tam cong Bac sau 168, Tay 213) alpha .65 ro than.
+      // dot54 (Huy 09:01 17/12: thanh con loi): than tren/sat mat tuong phai thay duoc.
+      // Truoc: bot SE/SW dung dung truc tuong bi sprite tuong che 0-5% than (do khung that
+      // 45 bot dot54: bot11-21,22,24,28,30 gan nhu mat than, chi con ten), nguoi choi diem
+      // vao cung vay + ghost .65 ve sau MOI vat (ke ca cay/nha) thanh than chay tren mat tuong.
+      // Nay: entity trong dai tuong (trong thanh <=360 iso ke truc, ngoai <=110) ve SAU vat
+      // tuong/cong/thap (dung tren mat tuong), truoc vat tien canh khong phai tuong neu vat
+      // do che entity. Ghost chi con khi vat che la tuong/cong va entity ngoai dai tuong,
+      // tran alpha .45. Cay/nha che thi khong ghost (ten van ve sau het nhu goc).
+      const _V54 = map.bk8Wall && map.bk8Wall.vertices;
+      const _tuong54 = (o) => o.idx >= 2e9 || [77,78,79,80,81,82,84,85,86,87,88,89,90,91,92,93,94,
+        108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,170,171,172,173,174,175,
+        213,214,215,216,219,220,473,476,481,482,483,484,485,486,487,488,489,490,491,492,493].includes(o.i);
+      const _daiTuong54 = (e) => { if (!_V54) return false;
+        let dMin = 1e9, trong = false;
+        for (let a = 0, b = _V54.length - 1; a < _V54.length; b = a++) {
+          const [xa, ya] = _V54[a], [xb, yb] = _V54[b];
+          if ((ya > e.y) !== (yb > e.y) && e.x < (xb - xa) * (e.y - ya) / (yb - ya) + xa) trong = !trong;
+          const vx = xb - xa, vy = (yb - ya) * 2, L2 = vx * vx + vy * vy || 1;
+          const t = Math.max(0, Math.min(1, ((e.x - xa) * vx + (e.y - ya) * 2 * vy) / L2));
+          dMin = Math.min(dMin, Math.hypot(e.x - (xa + vx * t), (e.y - (ya + (yb - ya) * t)) * 2)); }
+        return dMin <= (trong ? 360 : 300); };
+      for (const e of list) e._daiTuong54 = _daiTuong54(e);
       let _ghostSau43 = 0;
-      if (list.includes(pl)) for (const o of objs) {
-        if (!((o.line || (o.w >= 60 && o.h >= 80)) && map.behind(pl, o) &&
+      if (list.includes(pl) && !pl._daiTuong54) for (const o of objs) {
+        if (!(_tuong54(o) && map.behind(pl, o) &&
           pl.x > o.x - 25 && pl.x < o.x + o.w + 25 && pl.y > o.y && pl.y - 110 < o.y + o.h)) continue;
         const _t43 = o.line && o.bx !== o.ax ? Math.max(0, Math.min(1, (pl.x - o.ax) / (o.bx - o.ax))) : .5;
         const _sau43 = (o.line ? o.ay + (o.by - o.ay) * _t43 : o.ay) - pl.y;
         if (_sau43 > _ghostSau43) _ghostSau43 = _sau43; }
       const biChe = _ghostSau43 > 10;
-      const _ghostAlpha43 = .65 * Math.max(0, Math.min(1, (_ghostSau43 - 10) / 70));
-      for (const o of objs) { // dot33 loc bbox truoc behind(): khung dong 300x120=36k lan/khung
-        for (const e of list) if (!e._veXong && e.x > o.x - 35 && e.x < o.x + o.w + 35 && e.y > o.y - 700 && map.behind(e, o)) { body(e); e._veXong = true; } // dot40 bo can tren bbox: sprite tren stack/arch cong khong bi loai, than khong de mat tren tuong/cong
+      const _ghostAlpha43 = .45 * Math.max(0, Math.min(1, (_ghostSau43 - 10) / 70));
+      let _tuongCuoi54 = -1; objs.forEach((o, i) => { if (_tuong54(o)) _tuongCuoi54 = i; });
+      for (let _oi54 = 0; _oi54 < objs.length; _oi54++) { const o = objs[_oi54];
+        for (const e of list) if (!e._veXong && !e._daiTuong54 && e.x > o.x - 35 && e.x < o.x + o.w + 35 && e.y > o.y - 700 && map.behind(e, o)) { body(e); e._veXong = true; }
         map.drawObj(ctx, o);
+        // dot54: than dai tuong ve ngay sau vat tuong/cong/thap CUOI trong khung
+        // (ve sau tung vat tuong rieng le thi vat tuong ke tiep lai de len than).
+        if (_oi54 === _tuongCuoi54) for (const e of list) if (!e._veXong && e._daiTuong54) { body(e); e._veXong = true; }
       }
       for (const e of list) if (!e._veXong) body(e);
       if (biChe && _ghostAlpha43 > .03) this.drawHeroBody(ctx, pl, fxSau, _ghostAlpha43); // dot43 ghost mo dan theo do sau, het chay tren mat tuong/vom khi xuyen cong

@@ -264,6 +264,30 @@ export class GameMap {
           }
           if (dMin > 200 && dMin < 1100) continue; // dot40 nguong 200: giu mat sau D2 o/118+170 (dMin147-155), thap o/473+485 (194), flank o/120 (98); van an tuong doi SE (427-1056)
         }
+        // dot54 don mieng cong dich danh (ra cong/goc: cay/nha che vòm Bac/Tay, bui tren
+        // mat thanh Nam) theo (i,ax,ay), khong nang nguong chung, giu bo cuc goc con lai
+        if ((o.i === 13 && Math.abs(o.ax - 19065) < 40 && Math.abs(o.ay - 7920) < 40) ||
+            (o.i === 13 && Math.abs(o.ax - 12044) < 40 && Math.abs(o.ay - 9051) < 40) ||
+            (o.i === 10 && Math.abs(o.ax - 13031) < 40 && Math.abs(o.ay - 11483) < 40)) continue;
+        // dot54 don hanh lang tuong bao (khung that 45 bot): cay moc tren/sat mat tuong
+        // (bot7,33-38 than bot khuất trong tan cay, cay de len mat thanh) va tuong trong
+        // do o/391/392/417/439/440 chay song song cach tuong bao ~150-250px thanh tuong
+        // doi (bot13-15,36). An theo khoang cach iso toi da giac tuong, tru hanh lang cong
+        // (cay/nha quanh cong goc giu nguyen), khong dung nha/tuong/cong/hao/cau goc.
+        if (this.bk8Wall && this.bk8Wall.vertices &&
+            ([0,1,2,4,6,7,10,13,63,64,95].includes(o.i) || [391,392,417,439,440].includes(o.i))) {
+          const V54 = this.bk8Wall.vertices; let d54 = 1e9;
+          for (let a = 0, b = V54.length - 1; a < V54.length; b = a++) {
+            const [xa, ya] = V54[a], [xb, yb] = V54[b];
+            const vx = xb - xa, vy = (yb - ya) * 2, L2 = vx * vx + vy * vy || 1;
+            const t = Math.max(0, Math.min(1, ((o.ax - xa) * vx + (o.ay - ya) * 2 * vy) / L2));
+            d54 = Math.min(d54, Math.hypot(o.ax - (xa + vx * t), (o.ay - (ya + (yb - ya) * t)) * 2)); }
+          const _do54 = [391,392,417,439,440].includes(o.i);
+          let _cong54 = false;
+          for (const c54 of this.bk8Cong || []) { const q54 = c54.trong || c54.ngoai; if (!q54) continue;
+            if (Math.hypot(o.ax - q54[0], (o.ay - q54[1]) * 2) < 420) { _cong54 = true; break; } }
+          if (!_cong54 && d54 < (_do54 ? 420 : 170)) continue;
+        }
         // dot22: an rao/vat nho chan loi vao trang vien (khong dung tuong/cong goc)
         if (this.bk8Manors && o.w < 220) {
           let chan = false;
@@ -280,7 +304,10 @@ export class GameMap {
       const idxCache = {};
       for (const sg of this.bk8Wall.segments) { if (sg.gap || sg.old || !sg.stack) continue;
         const top = sg.ay + Math.min(...sg.stack.map(([, dy]) => dy));
-        const bot = Math.max(sg.ay, sg.by) + 8;
+        // dot54: bot cu max(ay,by)+8 nho hon day sprite that (D ay+43, C ay+121) ->
+        // segment bi cat/pop-in khi mep tren khung nam trong khoang do (audit44 A9).
+        const bot = sg.ay + Math.max(...sg.stack.map(([f, dy]) => { const i = idxCache[f] ?? (idxCache[f] = idx(f));
+          return dy + (i >= 0 ? this.oImgs[i].h : 0); })) + 8;
         if (sg.ax > vx + vw2 || sg.bx < vx || top > vy + vh2 || bot < vy) continue;
         sg.stack.forEach(([f, dy, dx50], si40) => {
           const i = idxCache[f] ?? (idxCache[f] = idx(f)); if (i < 0) return;

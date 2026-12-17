@@ -1084,10 +1084,48 @@ export function cityWall(city, gates = [], objects = null) {
   // thap goc che khop, het mat cat phang tho qua goc.
   const kept50 = segments.filter((sg) => {
     const xa = Math.min(V[sg.edge][0], V[(sg.edge + 1) % 4][0]), xb = Math.max(V[sg.edge][0], V[(sg.edge + 1) % 4][0]);
-    return sg.ax >= xa - 30 && sg.bx <= xb + 30; });
+    // dot54 ngoai le module cham dinh Dong: E cuoi canh 1 ax21108 bx21351 vuot dinh
+    // 21281 co 70px, cat han thi dau tuong D bx21109 cach chan thap 172px = dut goc/
+    // thap le bot9-11. Giu module vuot dinh <=90px khi ax sat dinh.
+    return (sg.ax >= xa - 30 && sg.bx <= xb + 30) || (sg.bx <= xb + 90 && sg.ax >= xb - 220); });
   segments.length = 0; segments.push(...kept50);
+  // dot54 (khung that 45 bot): segment nam gan tron trong span thap goc (Tay: C/B2/E
+  // 9583-9795 trong span thap 9346-9814) tao thap doi + ranh doc giua 2 thap bot29-31;
+  // Bac A 16515-16732, Dong B 21007-21268 tuong tu. Bo segment >=65% span trong thap,
+  // thap goc che khop, segment ke tiep noi vao thap.
+  const _thapSpan54 = [0, 1, 3].map((vi) => { const vx = V[vi][0] + (vi === 3 ? 70 : 0); return [vx - 179, vx + 289]; });
+  const kept54 = segments.filter((sg) => { const w = sg.bx - sg.ax; if (w <= 0) return true;
+    if (sg.edge === 0 && sg.ax < 16800) return true; // dot54 giu A noi thap Bac, het thap le ngoai dong-bac 222/170 live53
+    if (sg.edge === 1 && sg.ax > 21000) return true; // dot54 giu E noi thap Dong (dut goc bot9-11)
+    return !_thapSpan54.some(([a, b]) => Math.max(0, Math.min(sg.bx, b) - Math.max(sg.ax, a)) >= w * .65); });
+  // dot54 vet cheo/nau mat tuong Dong Nam bot12-14 live53: mep cat cheo cua module E
+  // lo duong sang ngang mat di + vet doc mat ngoai tai bien D|E. Chong E len D 18px
+  // doc truc (ay/by theo duong tuong) de mep cheo nam duoi sprite D ke truoc.
+  for (const sg of segments) if (sg.edge === 1 && sg.mod === "E") {
+    const [m54, b54] = L[1]; sg.ax -= 18; sg.bx -= 18; sg.ay = m54 * sg.ax + b54; sg.by = m54 * sg.bx + b54; }
+  segments.length = 0; segments.push(...kept54);
+  // dot54 bit khe nho con lai giua cover goc va segment (do hinh hoc: Tay Bac
+  // 11136-11198 = 62px bot33, Dong Bac 19384-19421 = 38px sat cong Bac): luat
+  // hole<60 bo qua + module bi loai vi overlapCovered>34 de khe that. Chen flank
+  // goc o/120 (96x140, dy-92 nhu vi tri goc) giua khe, khong chong module lon.
+  for (let e = 0; e < 4; e++) { const [m, b] = L[e];
+    const x0 = Math.min(V[e][0], V[(e + 1) % 4][0]), x1 = Math.max(V[e][0], V[(e + 1) % 4][0]);
+    const iv = [];
+    for (const o of objs) { if (o.bx == null || !COVER_IDS.has(o.i)) continue;
+      if ([77,78,79,84,473,476,485,486].includes(o.i) && o.ax > 15800 && o.ax < 16450) continue;
+      const mx = (o.ax + o.bx) / 2, my = (o.ay + o.by) / 2;
+      if (Math.abs(my - (m * mx + b)) / Math.hypot(m, 1) >= 70) continue;
+      iv.push([Math.min(o.ax, o.bx), Math.max(o.ax, o.bx)]); }
+    for (const sg of segments) if (sg.edge === e && !sg.aux) iv.push([sg.ax, sg.bx]);
+    for (const [a, bb] of _thapSpan54) iv.push([a, bb]);
+    iv.sort((p, q) => p[0] - q[0]); let cur = x0;
+    for (const [a, bb] of iv) { if (a > cur + 20 && a - cur < 110 && cur > x0 + 40 && a < x1 - 40) {
+        const ax = (cur + a) / 2 - 48;
+        segments.push({ ax, ay: m * ax + b, bx: ax + 96, by: m * (ax + 96) + b, edge: e, dir: L[e][4],
+          mod: "FLANK54", stack: [["o/120.png", -92]], gap: false, old: false }); }
+      cur = Math.max(cur, bb); } }
   for (const vi of [0, 1, 3]) { const [vx0, vy0] = V[vi];
-    const vx = vx0 + (vi === 3 ? 70 : 0), vy = vy0; // dot50 Bac nhô khoi mat trong, Tay sat khoi B
+    const vx = vx0 + (vi === 3 ? 70 : 0), vy = vy0 + (vi === 3 ? 70 : 0); // dot54 thap Tay ha 70 noi mat tuong TN (bo segment chong thap xong thap le/khe bot29-30)
     segments.push({ ax: vx - 179, ay: vy, bx: vx + 289, by: vy + 33, edge: 9, dir: 0, mod: "THAP" + vi, gap: false, old: false, tower50: true,
       stack: [["o/473.png", -558, 0], ["o/476.png", -558, 216], ["o/485.png", -267, 0], ["o/486.png", -267, 216]] }); }
   segments.sort((a, bb) => a.edge - bb.edge || a.ax - bb.ax);
