@@ -695,10 +695,11 @@ function bk8DiemDen() {
 }
 // Menu hội thoại thật của Sứ giả 11 vòng (khung Say msgsel sẵn có — NPCD.choose như Dã Tẩu/Phú Quý,
 // không bịa khung mới): tiến độ nhiệm vụ + dịch chuyển test từng vùng 1-11 / đấu trường boss 1-10.
+// dot63: bot01/10/13/30 doi ve tam mat tren thap/tuong (chan het sat mep, than/chan khong chong mat dung duoi mep live62), diem vao giu nguyen dot62 (doi cung delta lam entry bot10 khuất sau thap, do harness 0%); may-chu/bot-kiem-thanh.js cung toa do bot.
 // dot56: bot canh dy-270 len mat tuong di, bot goc dy-400 len mat thap goc, bot cong giu nguong cong (test live55: chan bot o chan tuong ngoai/hao). 45 bot kiểm thành đứng TRÊN mặt tường (41 vòng tường cách 767-849 + 4 cổng gốc; dot53 Huy 07:59 17/12 "cho bot đứng vào cái thành luôn", thay lệnh ngoài hào; bot trên mặt tường: cạnh sau Đông Bắc/Tây Bắc lùi trong 180px iso, cạnh trước Đông Nam/Tây Nam đúng trục tường (đo marker thân: vào trong ở cạnh trước khuất 0%, cạnh sau không vào trong chỉ thấy ~24%)) (may-chu/bot-kiem-thanh.js cùng tọa độ bot):
 // vào màn hình từng bot = dịch chuyển test tới điểm vào trên tường cạnh bot (2 số cuối, lệch dọc tường 220px iso, đáp đúng điểm), đoạn tường/tháp/cổng giữa khung, camera/bake/nhãn như bot thấy.
 const DIEM_KIEM_THANH = [
-  ["Bot 1 · Cạnh Đông Bắc 1/9 · Góc Bắc", 16601, 5982, "Cạnh Đông Bắc", 16753, 6061],
+  ["Bot 1 · Cạnh Đông Bắc 1/9 · Góc Bắc", 16543, 5896, "Cạnh Đông Bắc", 16753, 6061],
   ["Bot 2 · Cạnh Đông Bắc 2/9", 17212, 6060, "Cạnh Đông Bắc", 17062, 6110],
   ["Bot 3 · Cạnh Đông Bắc 3/9", 17372, 6418, "Cạnh Đông Bắc", 17678, 6446],
   ["Bot 4 · Cạnh Đông Bắc 4/9", 17970, 6758, "Cạnh Đông Bắc", 18378, 6794],
@@ -707,10 +708,10 @@ const DIEM_KIEM_THANH = [
   ["Bot 7 · Cạnh Đông Bắc 7/9", 19561, 7590, "Cạnh Đông Bắc", 19924, 7606],
   ["Bot 8 · Cạnh Đông Bắc 8/9", 20090, 7631, "Cạnh Đông Bắc", 20242, 8017],
   ["Bot 9 · Cạnh Đông Bắc 9/9", 20621, 7991, "Cạnh Đông Bắc", 20773, 7991],
-  ["Bot 10 · Cạnh Đông Nam 1/12 · Góc Đông", 21057, 8414, "Cạnh Đông Nam", 20903, 8626],
+  ["Bot 10 · Cạnh Đông Nam 1/12 · Góc Đông", 21113, 8304, "Cạnh Đông Nam", 20903, 8626],
   ["Bot 11 · Cạnh Đông Nam 2/12", 20695, 8728, "Cạnh Đông Nam", 20541, 8806],
   ["Bot 12 · Cạnh Đông Nam 3/12", 20110, 9026, "Cạnh Đông Nam", 19956, 9104],
-  ["Bot 13 · Cạnh Đông Nam 4/12", 19523, 9325, "Cạnh Đông Nam", 19369, 9403],
+  ["Bot 13 · Cạnh Đông Nam 4/12", 19491, 9263, "Cạnh Đông Nam", 19369, 9403],
   ["Bot 14 · Cạnh Đông Nam 5/12", 18938, 9623, "Cạnh Đông Nam", 18784, 9701],
   ["Bot 15 · Cạnh Đông Nam 6/12", 18352, 9921, "Cạnh Đông Nam", 18198, 9999],
   ["Bot 16 · Cạnh Đông Nam 7/12", 17766, 10220, "Cạnh Đông Nam", 17612, 10298],
@@ -727,7 +728,7 @@ const DIEM_KIEM_THANH = [
   ["Bot 27 · Cạnh Tây Nam 6/8", 11254, 10273, "Cạnh Tây Nam", 11099, 10273],
   ["Bot 28 · Cạnh Tây Nam 7/8", 10580, 9933, "Cạnh Tây Nam", 10499, 9933],
   ["Bot 29 · Cạnh Tây Nam 8/8", 10055, 9905, "Cạnh Tây Nam", 9800, 9637],
-  ["Bot 30 · Cạnh Tây Bắc 1/12 · Góc Tây", 9807, 9421, "Cạnh Tây Bắc", 9959, 9342],
+  ["Bot 30 · Cạnh Tây Bắc 1/12 · Góc Tây", 9657, 9401, "Cạnh Tây Bắc", 9959, 9342],
   ["Bot 31 · Cạnh Tây Bắc 2/12", 10174, 9360, "Cạnh Tây Bắc", 10326, 9281],
   ["Bot 32 · Cạnh Tây Bắc 3/12", 10762, 9054, "Cạnh Tây Bắc", 10914, 8975],
   ["Bot 33 · Cạnh Tây Bắc 4/12", 11350, 8748, "Cạnh Tây Bắc", 11502, 8669],

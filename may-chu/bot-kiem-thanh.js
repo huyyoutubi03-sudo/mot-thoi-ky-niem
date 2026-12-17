@@ -14,9 +14,10 @@ const D = require("./du-lieu"), TG = require("./the-gioi");
 const BAT = () => process.env.VL_BOT_KIEM_THANH === "1";
 // x,y = chỗ bot đứng TRÊN mặt tường (dot53: truc tuong tx,ty + lui trong theo canh (DB/TB 180, DN/TN 0, goc lech doc tuong 320/goc Nam lui 320), than+ten khong khuất; diem vao main.js lech doc tuong 220px iso cung do lui);
 // tx,ty = điểm tường/cổng bot bao; dir = hướng mặt quay vào tường (huongDi bot-tu-duy).
+// dot63: test live62 bot01/10/13/30 than/chan chong mat thap/tuong duoi mep (chan sat mep ngoai mat tren, depth ve sau tuong), bot ke dung ro -> doi 4 bot ve tam mat tren (01 -58/-86, 10 +56/-110, 13 -32/-62 vao trong, 30 -150/-20), diem vao main.js giu nguyen; cong Dong/bot22 khong doi.
 // dot57: bot thap nhip B/C/C2 (3,5,8,9,26-28) va goc Nam 22 dua chan ve tam mat thap (dot56 dy chung lam bot26/27/29 dinh mat dung, 22 dap co/cay); bot17/23 giu nguyen (17 D/E dat, 23 tuong A dat).
 const DIEM = [
-  { ten: "KiemThanh01", doan: "Cạnh Đông Bắc 1/9 · Góc Bắc", nhom: "Cạnh Đông Bắc", x: 16601, y: 5982, tx: 16510, ty: 6204, dir: 1 },
+  { ten: "KiemThanh01", doan: "Cạnh Đông Bắc 1/9 · Góc Bắc", nhom: "Cạnh Đông Bắc", x: 16543, y: 5896, tx: 16510, ty: 6204, dir: 1 },
   { ten: "KiemThanh02", doan: "Cạnh Đông Bắc 2/9", nhom: "Cạnh Đông Bắc", x: 17212, y: 6060, tx: 17040, ty: 6481, dir: 1 },
   { ten: "KiemThanh03", doan: "Cạnh Đông Bắc 3/9", nhom: "Cạnh Đông Bắc", x: 17372, y: 6418, tx: 17570, ty: 6759, dir: 1 },
   { ten: "KiemThanh04", doan: "Cạnh Đông Bắc 4/9", nhom: "Cạnh Đông Bắc", x: 17970, y: 6758, tx: 18100, ty: 7036, dir: 1 },
@@ -25,10 +26,10 @@ const DIEM = [
   { ten: "KiemThanh07", doan: "Cạnh Đông Bắc 7/9", nhom: "Cạnh Đông Bắc", x: 19561, y: 7590, tx: 19691, ty: 7868, dir: 1 },
   { ten: "KiemThanh08", doan: "Cạnh Đông Bắc 8/9", nhom: "Cạnh Đông Bắc", x: 20090, y: 7631, tx: 20221, ty: 8145, dir: 1 },
   { ten: "KiemThanh09", doan: "Cạnh Đông Bắc 9/9", nhom: "Cạnh Đông Bắc", x: 20621, y: 7991, tx: 20751, ty: 8423, dir: 1 },
-  { ten: "KiemThanh10", doan: "Cạnh Đông Nam 1/12 · Góc Đông", nhom: "Cạnh Đông Nam", x: 21057, y: 8414, tx: 21281, ty: 8700, dir: 3 },
+  { ten: "KiemThanh10", doan: "Cạnh Đông Nam 1/12 · Góc Đông", nhom: "Cạnh Đông Nam", x: 21113, y: 8304, tx: 21281, ty: 8700, dir: 3 },
   { ten: "KiemThanh11", doan: "Cạnh Đông Nam 2/12", nhom: "Cạnh Đông Nam", x: 20695, y: 8728, tx: 20695, ty: 8998, dir: 3 },
   { ten: "KiemThanh12", doan: "Cạnh Đông Nam 3/12", nhom: "Cạnh Đông Nam", x: 20110, y: 9026, tx: 20110, ty: 9296, dir: 3 },
-  { ten: "KiemThanh13", doan: "Cạnh Đông Nam 4/12", nhom: "Cạnh Đông Nam", x: 19523, y: 9325, tx: 19524, ty: 9595, dir: 3 },
+  { ten: "KiemThanh13", doan: "Cạnh Đông Nam 4/12", nhom: "Cạnh Đông Nam", x: 19491, y: 9263, tx: 19524, ty: 9595, dir: 3 },
   { ten: "KiemThanh14", doan: "Cạnh Đông Nam 5/12", nhom: "Cạnh Đông Nam", x: 18938, y: 9623, tx: 18938, ty: 9893, dir: 3 },
   { ten: "KiemThanh15", doan: "Cạnh Đông Nam 6/12", nhom: "Cạnh Đông Nam", x: 18352, y: 9921, tx: 18352, ty: 10191, dir: 3 },
   { ten: "KiemThanh16", doan: "Cạnh Đông Nam 7/12", nhom: "Cạnh Đông Nam", x: 17766, y: 10220, tx: 17766, ty: 10490, dir: 3 },
@@ -45,7 +46,7 @@ const DIEM = [
   { ten: "KiemThanh27", doan: "Cạnh Tây Nam 6/8", nhom: "Cạnh Tây Nam", x: 11254, y: 10273, tx: 11254, ty: 10776, dir: 5 },
   { ten: "KiemThanh28", doan: "Cạnh Tây Nam 7/8", nhom: "Cạnh Tây Nam", x: 10580, y: 9933, tx: 10654, ty: 10475, dir: 5 },
   { ten: "KiemThanh29", doan: "Cạnh Tây Nam 8/8", nhom: "Cạnh Tây Nam", x: 10055, y: 9905, tx: 10055, ty: 10175, dir: 5 },
-  { ten: "KiemThanh30", doan: "Cạnh Tây Bắc 1/12 · Góc Tây", nhom: "Cạnh Tây Bắc", x: 9807, y: 9421, tx: 9455, ty: 9874, dir: 7 },
+  { ten: "KiemThanh30", doan: "Cạnh Tây Bắc 1/12 · Góc Tây", nhom: "Cạnh Tây Bắc", x: 9657, y: 9401, tx: 9455, ty: 9874, dir: 7 },
   { ten: "KiemThanh31", doan: "Cạnh Tây Bắc 2/12", nhom: "Cạnh Tây Bắc", x: 10174, y: 9360, tx: 10043, ty: 9568, dir: 7 },
   { ten: "KiemThanh32", doan: "Cạnh Tây Bắc 3/12", nhom: "Cạnh Tây Bắc", x: 10762, y: 9054, tx: 10631, ty: 9262, dir: 7 },
   { ten: "KiemThanh33", doan: "Cạnh Tây Bắc 4/12", nhom: "Cạnh Tây Bắc", x: 11350, y: 8748, tx: 11219, ty: 8956, dir: 7 },
