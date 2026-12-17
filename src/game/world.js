@@ -1903,7 +1903,7 @@ export class World {
   draw(ctx, cam, vw, vh) {
     const P = this.P, map = this.map;
     // nền: chỉ phần ảnh trong khung nhìn (1 ảnh, hoặc ô ảnh của bản đồ dựng nguyên từ client)
-    ctx.fillStyle = "#26351f"; ctx.fillRect(0, 0, vw, vh); // nen co khi o anh dang tai, khong den/trang bac
+    // dot53 bo fillRect toan khung trung lap (map.drawBg da fill #5c6e4a toan khung ngay sau): tiet kiem 1 lop viewport/khung FPS bac/dong
     // đo giật (anh 06/11 Tống Kim — Công cụ thử → Tống Kim "Đo giật", chỉ máy mình): ẩn tạm từng loại hình để biết loại nào làm card đồ họa nặng
     const AN = this.anVe || {};
     if (!AN.nen) map.drawBg(ctx, cam, vw, vh);
