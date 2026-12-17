@@ -1093,11 +1093,33 @@ export function cityWall(city, gates = [], objects = null) {
   // 9583-9795 trong span thap 9346-9814) tao thap doi + ranh doc giua 2 thap bot29-31;
   // Bac A 16515-16732, Dong B 21007-21268 tuong tu. Bo segment >=65% span trong thap,
   // thap goc che khop, segment ke tiep noi vao thap.
-  const _thapSpan54 = [0, 1, 3].map((vi) => { const vx = V[vi][0] + (vi === 3 ? 70 : 0); return [vx - 179, vx + 289]; });
-  const kept54 = segments.filter((sg) => { const w = sg.bx - sg.ax; if (w <= 0) return true;
-    if (sg.edge === 0 && sg.ax < 16800) return true; // dot54 giu A noi thap Bac, het thap le ngoai dong-bac 222/170 live53
-    if (sg.edge === 1 && sg.ax > 21000) return true; // dot54 giu E noi thap Dong (dut goc bot9-11)
-    return !_thapSpan54.some(([a, b]) => Math.max(0, Math.min(sg.bx, b) - Math.max(sg.ax, a)) >= w * .65); });
+  // dot55-C kit thap phoi canh: footprint kit la kim cuong 412x206 (do alpha: mui
+  // truoc ax+216,ay+23; mui trai ax+9,ay-80; mui phai ax+421,ay-80; mui sau
+  // ax+216,ay-183). Goc Nam goc neo mui truoc tai dinh V2+(37,23). Dot50-54 neo
+  // mui truoc tai moi dinh nen thap Bac tro ra ngoai thanh + khac co trong goc,
+  // thap Dong lech mat, thap Tay khe doc. Nay xoay footprint theo goc: Bac mui
+  // sau tai V0+(-35,-23), Dong mui phai tai V1+(37,0), Tay mui trai tai
+  // V3+(-37,0) -> mat ngoai thap phang voi 2 canh tuong ke, than thap nam trong
+  // goc thanh. Khong lat kit: mat trai sang (lum67) la mat Tay-Nam, mat phai
+  // toi (lum43) mat Dong-Nam; lat se dao sang/toi nguoc tuong ke va lo vom sang
+  // mat sai shading. Lo vom mat trai (Tay-Nam) o Dong/Bac quay ve mat di canh
+  // ke (Dong-Nam/Tay-Bac di toi goc), Tay quay ra ngoai nhu goc Nam.
+  const _thap55 = { 0: [-251, 160, [0, 3]], 1: [-384, 80, [0, 1]], 3: [-46, 80, [2, 3]] }; // ax-vx, ay-vy, canh ke
+  const _thapSpan54 = [0, 1, 3].map((vi) => { const ax = V[vi][0] + _thap55[vi][0];
+    return [ax, ax + 468, _thap55[vi][2]]; });
+  // Chi bo segment nam TRON trong span thap tren canh ke (Dong B 21007-21268 +
+  // E 21108-21351: ngon tuong/chan tuong doi sau thap); segment cham mep thap
+  // (A Bac, D Tay-Bac 2 dau, D Dong-Nam) giu de noi tuong vao than thap, bo la
+  // ho khe co 45-65px giua mep thap va segment ke.
+  const kept54 = segments.filter((sg) => (!_thapSpan54.some(([a, b, es]) =>
+    es.includes(sg.edge) && sg.ax >= a && sg.bx <= b)
+    // Ngoai le C Tay-Nam ax9583: segment tuong toi sat than thap Tay, giu de bit
+    // khac co giua mui truoc thap va dau tuong A9800 (dot54 bo vi thap lech tay).
+    || (sg.edge === 2 && sg.mod === "C" && sg.ax < 9700))
+    // dot55-B: span thap chi ap canh ke dinh (C da lam) nen E/D2/D canh1
+    // ax16330-16586 khong con bi span thap Bac xoa oan -> het dau tuong
+    // bot17/18 cut vao hao (khe 457px dot54).
+    );
   // dot54 vet cheo/nau mat tuong Dong Nam bot12-14 live53: mep cat cheo cua module E
   // lo duong sang ngang mat di + vet doc mat ngoai tai bien D|E. Chong E len D 18px
   // doc truc (ay/by theo duong tuong) de mep cheo nam duoi sprite D ke truoc.
@@ -1117,7 +1139,7 @@ export function cityWall(city, gates = [], objects = null) {
       if (Math.abs(my - (m * mx + b)) / Math.hypot(m, 1) >= 70) continue;
       iv.push([Math.min(o.ax, o.bx), Math.max(o.ax, o.bx)]); }
     for (const sg of segments) if (sg.edge === e && !sg.aux) iv.push([sg.ax, sg.bx]);
-    for (const [a, bb] of _thapSpan54) iv.push([a, bb]);
+    for (const [a, bb, es] of _thapSpan54) if (es.includes(e)) iv.push([a, bb]); // dot55-C span thap chi tinh tren canh ke, tranh flank lac canh doi dien cung khoang x
     iv.sort((p, q) => p[0] - q[0]); let cur = x0;
     for (const [a, bb] of iv) { if (a > cur + 20 && a - cur < 110 && cur > x0 + 40 && a < x1 - 40) {
         const ax = (cur + a) / 2 - 48;
@@ -1125,8 +1147,8 @@ export function cityWall(city, gates = [], objects = null) {
           mod: "FLANK54", stack: [["o/120.png", -92]], gap: false, old: false }); }
       cur = Math.max(cur, bb); } }
   for (const vi of [0, 1, 3]) { const [vx0, vy0] = V[vi];
-    const vx = vx0 + (vi === 3 ? 70 : 0), vy = vy0 + (vi === 3 ? 70 : 0); // dot54 thap Tay ha 70 noi mat tuong TN (bo segment chong thap xong thap le/khe bot29-30)
-    segments.push({ ax: vx - 179, ay: vy, bx: vx + 289, by: vy + 33, edge: 9, dir: 0, mod: "THAP" + vi, gap: false, old: false, tower50: true,
+    const ax = vx0 + _thap55[vi][0], ay = vy0 + _thap55[vi][1]; // dot55-C neo mui kim cuong dung dinh goc (xem _thap55 tren)
+    segments.push({ ax, ay, bx: ax + 468, by: ay + 33, edge: 9, dir: 0, mod: "THAP" + vi, gap: false, old: false, tower50: true,
       stack: [["o/473.png", -558, 0], ["o/476.png", -558, 216], ["o/485.png", -267, 0], ["o/486.png", -267, 216]] }); }
   segments.sort((a, bb) => a.edge - bb.edge || a.ax - bb.ax);
   return { cx, cy, vertices: V, gaps, segments, holes, lines: L };

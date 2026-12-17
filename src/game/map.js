@@ -269,6 +269,16 @@ export class GameMap {
         if ((o.i === 13 && Math.abs(o.ax - 19065) < 40 && Math.abs(o.ay - 7920) < 40) ||
             (o.i === 13 && Math.abs(o.ax - 12044) < 40 && Math.abs(o.ay - 9051) < 40) ||
             (o.i === 10 && Math.abs(o.ax - 13031) < 40 && Math.abs(o.ay - 11483) < 40)) continue;
+        // dot55-B don kit ngoai cong Dong: cay/buoi/go goc nam trong mat da/hao/duong
+        // clone (khung bot43/48: cay moc giua hao, go trong nuoc) - dich danh (i,ax,ay),
+        // khong dung tuong/cong/cua do/bang hieu/da chan cong.
+        if ([[7,16076,11552],[75,15849,11600],[17,16353,11457],[18,16273,11472],[19,16258,11502],
+             [63,16213,11458],[20,16348,11475],[21,16331,11482],[22,16272,11494],[23,16262,11529],
+             [24,16277,11503],[24,16278,11462],[0,15010,11998],[2,15718,11874],[1,15513,11765],
+             [74,15716,11638],[76,15993,11711],[2,14919,12110],[4,15166,12122],[27,15367,12034],
+             [29,15371,11984],[21,15376,12038],[66,15396,12098],[37,15430,12076],[67,15397,12052],
+             [27,15354,12088],[19,15424,12046],[53,15407,12044],[33,15348,12080],[33,15410,12066]]
+            .some(([i55, ax55, ay55]) => o.i === i55 && Math.abs(o.ax - ax55) < 40 && Math.abs(o.ay - ay55) < 40)) continue;
         // dot54 don hanh lang tuong bao (khung that 45 bot): cay moc tren/sat mat tuong
         // (bot7,33-38 than bot khuất trong tan cay, cay de len mat thanh) va tuong trong
         // do o/391/392/417/439/440 chay song song cach tuong bao ~150-250px thanh tuong
