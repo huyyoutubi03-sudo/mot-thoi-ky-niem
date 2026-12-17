@@ -1104,7 +1104,11 @@ export function cityWall(city, gates = [], objects = null) {
   // toi (lum43) mat Dong-Nam; lat se dao sang/toi nguoc tuong ke va lo vom sang
   // mat sai shading. Lo vom mat trai (Tay-Nam) o Dong/Bac quay ve mat di canh
   // ke (Dong-Nam/Tay-Bac di toi goc), Tay quay ra ngoai nhu goc Nam.
-  const _thap55 = { 0: [-251, 160, [0, 3]], 1: [-384, 80, [0, 1]], 3: [-46, 80, [2, 3]] }; // ax-vx, ay-vy, canh ke
+  // dot61 khop goc thap khac: ay dot55 thap hon truc tuong 68px so thap Nam goc
+  // (day thap Nam V2+56, Bac/Dong/Tay V+113..193) nen mat tren thap thap hon loi
+  // di tren tuong, khop noi thanh bac khac doc. Keo ay len 68 cho day thap V+45..57
+  // nhu goc Nam: mat tren thap ngang loi di, chan thap van sat hao/apron.
+  const _thap55 = { 0: [-251, 92, [0, 3]], 1: [-384, 12, [0, 1]], 3: [-46, 12, [2, 3]] }; // ax-vx, ay-vy, canh ke
   const _thapSpan54 = [0, 1, 3].map((vi) => { const ax = V[vi][0] + _thap55[vi][0];
     return [ax, ax + 468, _thap55[vi][2]]; });
   // Chi bo segment nam TRON trong span thap tren canh ke (Dong B 21007-21268 +

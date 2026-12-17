@@ -2018,8 +2018,18 @@ export class BienKinh8Vanh {
             const dOwn = Math.hypot(Math.max(0, -t, t - L), Math.abs(d));
             const dAdj = Math.min(segDist58(wx, wy, prevA, V[e]), segDist58(wx, wy, V[(e + 1) % 4], nextB));
             const clip = sstep(-18, 18, dAdj - dOwn); // feather hep: alpha day ngoai duong phan giac, het dai mo ma
-            const c = kind === "kit" ? kitAt(t, d - sh) : walkAt(t, d), o = (j * W2 + i) * 4;
-            px[o] = c[0]; px[o + 1] = c[1]; px[o + 2] = c[2]; px[o + 3] = Math.round(255 * aD * aT * clip); } }
+            let c = kind === "kit" ? kitAt(t, d - sh) : walkAt(t, d); const o = (j * W2 + i) * 4;
+            let aMul61 = 1;
+            if (kind === "kit" && e === 1) { // dot61 apron da Dong Nam sang rong: tram apron trong + bo ngoai ve da reu, mo dan bo ngoai cho co lo, giu nguyen nuoc hao d165-235
+              const dE61 = d - sh;
+              if (dE61 < 165) { const k61 = .30 * (1 - sstep(120, 165, dE61)) + .12;
+                c = [c[0] * .74 * (1 - k61) + 92 * k61, c[1] * .76 * (1 - k61) + 100 * k61, c[2] * .72 * (1 - k61) + 62 * k61]; }
+              else if (dE61 > 235) { const k61 = sstep(235, 330, dE61);
+                c = [c[0] * (.82 - .18 * k61) * (1 - .22 * k61) + 90 * .22 * k61,
+                     c[1] * (.84 - .16 * k61) * (1 - .22 * k61) + 98 * .22 * k61,
+                     c[2] * (.80 - .18 * k61) * (1 - .22 * k61) + 60 * .22 * k61];
+                aMul61 = 1 - .62 * k61; } }
+            px[o] = c[0]; px[o + 1] = c[1]; px[o + 2] = c[2]; px[o + 3] = Math.round(255 * aD * aT * clip * aMul61); } }
         g.putImageData(img, 0, 0);
         out.push({ cv, e, t0, d0, ...edgeUV(e), W, H }); }
       // dot59 (live58 goc bot22/30 hao chua vong ro): 2 dai kit gap nhau o phan
@@ -2401,8 +2411,47 @@ export class BienKinh8Vanh {
       ctx.restore();
     }
   }
+  // dot61 lo vom goc Bac: mat trai thap Bac (kit clone goc Nam) co lo vom den
+  // sau quay ra mat di canh Tay-Bac, doc thanh lo thung. Bit bang da xay lui
+  // (gach ngang + mach doc lech, bong trong, khung + be da) ve sau vat the
+  // trong drawFog, dung toa do thap Bac core _thap55[0]=(-251,+92).
+  _vomBac61(ctx, cam, vw, vh) {
+    const V = this.nav.wall && this.nav.wall.vertices; if (!V) return;
+    // dot61: keo thap len het khac lam lo vom mat trong thap Dong (truoc bi loi
+    // di tren tuong che), Tay cung lo san: bit ca 3 thap clone cung 1 kieu da lui.
+    for (const [vi61, dx61, dy61, cxo61, boto61] of [[0, -251, 92, 109, -150], [1, -384, 12, 101, -182], [3, -46, 12, 105, -155]]) {
+    const ax = V[vi61][0] + dx61, ay = V[vi61][1] + dy61;
+    const cx = ax + cxo61, top = ay - 292, bot = ay + boto61, hw = 44;
+    if (cx + hw < cam.x || cx - hw > cam.x + vw || bot < cam.y || top > cam.y + vh) continue;
+    ctx.save();
+    const path61 = () => { ctx.beginPath();
+      ctx.moveTo(cx - hw, bot); ctx.lineTo(cx - hw, top + 52);
+      ctx.quadraticCurveTo(cx - hw, top + 8, cx, top);
+      ctx.quadraticCurveTo(cx + hw, top + 8, cx + hw, top + 52);
+      ctx.lineTo(cx + hw, bot); ctx.closePath(); };
+    path61(); ctx.fillStyle = "rgb(74,66,54)"; ctx.fill();
+    ctx.clip();
+    for (let y = top + 14, r = 0; y < bot; y += 17, r++) { // hang gach da lui
+      ctx.fillStyle = r % 2 ? "rgba(96,86,70,.85)" : "rgba(84,75,60,.85)";
+      ctx.fillRect(cx - hw, y, hw * 2, 15);
+      ctx.fillStyle = "rgba(40,34,26,.75)"; ctx.fillRect(cx - hw, y + 15, hw * 2, 2);
+      for (let x = cx - hw + (r % 2 ? 22 : 0); x < cx + hw; x += 44)
+        ctx.fillRect(x, y, 2, 15); }
+    const sh61 = ctx.createLinearGradient(cx - hw, 0, cx + hw, 0); // bong lom trong vom
+    sh61.addColorStop(0, "rgba(18,14,10,.55)"); sh61.addColorStop(.35, "rgba(18,14,10,.08)");
+    sh61.addColorStop(1, "rgba(18,14,10,.38)");
+    ctx.fillStyle = sh61; ctx.fillRect(cx - hw, top, hw * 2, bot - top);
+    ctx.restore();
+    ctx.save(); path61();
+    ctx.strokeStyle = "rgba(112,100,80,.95)"; ctx.lineWidth = 7; ctx.stroke();
+    ctx.strokeStyle = "rgba(52,45,36,.9)"; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = "rgb(88,79,64)"; ctx.fillRect(cx - hw - 8, bot, hw * 2 + 16, 10); // be da duoi vom
+    ctx.fillStyle = "rgba(40,34,26,.8)"; ctx.fillRect(cx - hw - 8, bot + 10, hw * 2 + 16, 3);
+    ctx.restore(); }
+  }
   // sương chân trời: mép khung hình mờ dần, càng ra vành xa/vô tận càng dày
   drawFog(ctx, cam, vw, vh) {
+    this._vomBac61(ctx, cam, vw, vh); // dot61 bit lo vom goc Bac sau vat the, truoc suong/nhan
     const p = this.world.player, r = this.ring(p.x, p.y);
     if (r === 0) return;
     const frontier = !this.inFinite(p.x, p.y);
