@@ -2021,6 +2021,41 @@ export class BienKinh8Vanh {
             px[o] = c[0]; px[o + 1] = c[1]; px[o + 2] = c[2]; px[o + 3] = Math.round(255 * aD * aT * clip); } }
         g.putImageData(img, 0, 0);
         out.push({ cv, e, t0, d0, ...edgeUV(e), W, H }); }
+      // dot59 (live58 goc bot22/30 hao chua vong ro): 2 dai kit gap nhau o phan
+      // giac sau sprite thap goc Nam/Tay nen nuoc bi che dung diem noi, chi thay
+      // 2 dau kenh 2 ben thap. Them patch vong hao NGOAI chan thap clone cung kit
+      // goc (apron trong - nuoc giua - bo ngoai theo khoang cach co dau toi cung),
+      // noi tam kenh 2 canh ke qua phia truoc goc; vat thap ve sau van che phan
+      // trung sprite, phan vong ngoai chan thap hien lien mach.
+      const arc59 = (pts) => {
+        const pad = 170, x0 = Math.floor(Math.min(...pts.map((p) => p[0])) - pad);
+        const y0 = Math.floor(Math.min(...pts.map((p) => p[1])) - pad);
+        const W = Math.ceil(Math.max(...pts.map((p) => p[0])) + pad - x0);
+        const H = Math.ceil(Math.max(...pts.map((p) => p[1])) + pad - y0);
+        const ST = 2, W2 = Math.ceil(W / ST), H2 = Math.ceil(H / ST);
+        const cv = document.createElement("canvas"); cv.width = W2; cv.height = H2;
+        const g = cv.getContext("2d"), img = g.createImageData(W2, H2), px = img.data;
+        for (let j = 0; j < H2; j++) for (let i = 0; i < W2; i++) {
+          const wx = x0 + i * ST, wy = y0 + j * ST;
+          let best = 1e18, sign = 1;
+          for (let k = 0; k < pts.length - 1; k++) {
+            const [ax, ay] = pts[k], [bx, by] = pts[k + 1];
+            const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1;
+            const u = Math.max(0, Math.min(1, ((wx - ax) * dx + (wy - ay) * dy) / L2));
+            const qx = ax + dx * u, qy = ay + dy * u, dd = Math.hypot(wx - qx, wy - qy);
+            if (dd < best) { best = dd; sign = (dx * (wy - qy) - dy * (wx - qx)) >= 0 ? 1 : -1; } }
+          if (best > 155) continue;
+          const endD = Math.min(Math.hypot(wx - pts[0][0], wy - pts[0][1]),
+            Math.hypot(wx - pts[pts.length - 1][0], wy - pts[pts.length - 1][1]));
+          const alpha = sstep(155, 108, best) * (.30 + .70 * sstep(0, 520, endD));
+          const dKit = Math.max(70, Math.min(330, 205 + sign * best * 1.15));
+          const c = kitAt(wx * .72 + wy * .48, dKit), o = (j * W2 + i) * 4;
+          px[o] = c[0]; px[o + 1] = c[1]; px[o + 2] = c[2];
+          px[o + 3] = Math.round(255 * alpha); }
+        g.putImageData(img, 0, 0);
+        out.push({ cv, e: 0, t0: 0, d0: 0, a: [x0, y0], ux: 1, uy: 0, nx: 0, ny: 1, W, H }); };
+      arc59([[14087, 11924], [13950, 12180], [14252, 12320], [14550, 12180], [15417, 11923]]); // goc Nam bot22
+      arc59([[10436, 9153], [9550, 9400], [9220, 9874], [9550, 10350], [10436, 10595]]); // goc Tay bot30
       this._strip55 = out; };
     for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
       const im = new Image();
@@ -2065,7 +2100,7 @@ export class BienKinh8Vanh {
     need(11228, 10632, 13828, 12132); // kit cong Nam quanh 12528,11382
     need(11600, 8600, 13100, 9550); // doan thang duong cong Tay
     const imgs = new Map(); let left = tiles.length;
-    const build = () => { try {
+    const build = (final59) => { try {
       const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
       const g = cv.getContext("2d");
       const drawTiles = (gg, ox, oy, flipCx, rg) => { // ve tile goc trong rect nguon rg, ox/oy = dich -> canvas
@@ -2111,12 +2146,51 @@ export class BienKinh8Vanh {
           mg.beginPath(); mg.moveTo(x0 - DX, y0 - DY); mg.lineTo(x1 - DX, y1 - DY); mg.stroke();
           rg.globalCompositeOperation = "destination-in"; rg.drawImage(mc, 0, 0);
           g.drawImage(rc, 0, 0); };
-        road58(3270, 3057, 15520, 11925, 16460, 12395, .04); // bat dau ngay dau cau ngoai, khong de mat cau go
+        road58(3270, 3057, 15595, 11970, 16460, 12395, .04); // dot59 duong bat dau SAU dau cau, khong de mat cau go
         road58(4190, 3517, 16340, 12335, 16860, 12595, .55); }
+      // dot59 (live58 cong Dong ngoai khong sprite cau, hao chay qua truc cong):
+      // mat cau clone kit Nam lat ngang truoc day lan vao apron/duong da o lop dat
+      // nen live khong doc ra cau. Ve lai rieng hanh lang mat cau SAU hao+duong:
+      // nen go + art cau goc lat ngang trong mask truc cong + mep/van ngang, cat
+      // dut nuoc dung truc cong; duong da noi tiep tu dau cau ngoai.
+      { const bx0 = 15305, by0 = 11778, bx1 = 15625, by1 = 11982;
+        const bc = document.createElement("canvas"); bc.width = W; bc.height = H;
+        const bg = bc.getContext("2d");
+        bg.strokeStyle = "rgb(96,72,50)"; bg.lineWidth = 136; bg.lineCap = "butt";
+        bg.beginPath(); bg.moveTo(bx0 - DX, by0 - DY); bg.lineTo(bx1 - DX, by1 - DY); bg.stroke();
+        bg.globalAlpha = .26; drawTiles(bg, -DX, 364 - DY, 2 * (13914 - DX), [11228, 10632, 13828, 12132]); bg.globalAlpha = 1;
+        const mc = document.createElement("canvas"); mc.width = W; mc.height = H;
+        const mg = mc.getContext("2d");
+        mg.strokeStyle = "#fff"; mg.lineWidth = 132; mg.lineCap = "butt";
+        mg.beginPath(); mg.moveTo(bx0 - DX, by0 - DY); mg.lineTo(bx1 - DX, by1 - DY); mg.stroke();
+        bg.globalCompositeOperation = "destination-in"; bg.drawImage(mc, 0, 0);
+        g.drawImage(bc, 0, 0);
+        const ux = .844, uy = .537, pxn = -uy, pyn = ux; // truc cau + phap tuyen
+        g.lineCap = "butt";
+        for (const sgn of [-1, 1]) { // mep cau day doc 2 ben
+          g.strokeStyle = "rgba(52,38,26,.92)"; g.lineWidth = 13;
+          g.beginPath();
+          g.moveTo(bx0 + pxn * 63 * sgn - DX, by0 + pyn * 63 * sgn - DY);
+          g.lineTo(bx1 + pxn * 63 * sgn - DX, by1 + pyn * 63 * sgn - DY); g.stroke();
+          g.strokeStyle = "rgba(150,116,78,.75)"; g.lineWidth = 5;
+          g.beginPath();
+          g.moveTo(bx0 + pxn * 55 * sgn - DX, by0 + pyn * 55 * sgn - DY);
+          g.lineTo(bx1 + pxn * 55 * sgn - DX, by1 + pyn * 55 * sgn - DY); g.stroke(); }
+        g.strokeStyle = "rgba(48,34,22,.58)"; g.lineWidth = 5; // khe van ngang mat cau
+        for (let s = 34; s < 380; s += 43) {
+          const cx = bx0 + ux * s, cy = by0 + uy * s;
+          g.beginPath();
+          g.moveTo(cx - pxn * 58 - DX, cy - pyn * 58 - DY);
+          g.lineTo(cx + pxn * 58 - DX, cy + pyn * 58 - DY); g.stroke(); } }
       this._kit55 = { cv, x: DX, y: DY };
-    } catch (e) { console.warn("kit55", e); this._kit55 = null; } this._kit55Loading = false; };
+    } catch (e) { console.warn("kit55", e); this._kit55 = null; }
+      if (final59) this._kit55Loading = false; };
+    // dot59: 1 tile treo tai tren live thi kit cau/hao cong Dong khong bao gio
+    // dung (hao strip van hien chay qua truc cong). Dung tam sau 3,5s bang tile
+    // da co, tile ve du thi dung lai ban day du.
+    setTimeout(() => build(false), 3500);
     for (const [tx, ty] of tiles) { const im = new Image();
-      im.onload = im.onerror = () => { if (--left <= 0) build(); };
+      im.onload = im.onerror = () => { if (--left <= 0) build(true); };
       im.src = `assets/web/map/full/37/${tx}_${ty}.jpg`; imgs.set(tx + "_" + ty, im); }
     return null;
   }
