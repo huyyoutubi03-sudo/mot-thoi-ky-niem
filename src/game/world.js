@@ -1997,7 +1997,7 @@ export class World {
           const vx = xb - xa, vy = (yb - ya) * 2, L2 = vx * vx + vy * vy || 1;
           const t = Math.max(0, Math.min(1, ((e.x - xa) * vx + (e.y - ya) * 2 * vy) / L2));
           dMin = Math.min(dMin, Math.hypot(e.x - (xa + vx * t), (e.y - (ya + (yb - ya) * t)) * 2)); }
-        return dMin <= (trong ? 360 : 300); };
+        return dMin <= (trong ? 950 : 850); }; // dot56 bot/diem vao tren mat tuong-thap (dy-270/-400) van ve sau vat tuong, du than+ten
       for (const e of list) e._daiTuong54 = _daiTuong54(e);
       let _ghostSau43 = 0;
       if (list.includes(pl) && !pl._daiTuong54) for (const o of objs) {
