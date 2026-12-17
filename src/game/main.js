@@ -628,6 +628,7 @@ function bk8DichChuyen(x, y, ten, dapDungDiem) {
   const d = dapDungDiem ? [x, y] : bk8Snap(x, y);
   try { world.map.warm({ x: d[0] - 800, y: d[1] - 450 }, 1600, 900); } catch {} // dot51 tai truoc tile/vat diem dich: het nen phang #5c6e4a thoang qua sau teleport
   if (!d || !world.teleport(d[0], d[1])) { P.hud.msg("Không tới được chỗ đó"); return false; }
+  try { world.bk8Mgr.warmChunks?.(d[0], d[1]); } catch {} // dot52 xep hang nuong chunk quanh diem dich
   bk8ZoneHudCache = { luc: 0, khoa: "", v: null }; // HUD vùng đọc lại ngay, không giữ tên vùng cũ
   capNhatTenMap(true); save(); // dot37 luu vi tri ngay sau dich chuyen test, reload khong phu thuoc pagehide
   P.hud.msg(ten === "Biện Kinh" ? "Về thành Biện Kinh" : `Dịch chuyển test tới ${ten || bk8TenVung(world.player.x, world.player.y)}`);
@@ -1425,8 +1426,11 @@ function zoneNpcs(zone) {
   // bhVai: NPC khu vực bang (đợt 4 — khuNpc); nhà / cột lọc theo cấp tác phường / cấp bang của bang mình (khuHien)
   // ld: Công Bình Tử (Ba Lăng, Biện Kinh — lôi đài, anh 15/11); ldRa: Trương Tam / Lý Tứ trong sân (hội thoại qua script "s1:loi-dai" / "s1:loi-dai-ra" — loiDaiFn)
   // Sứ giả 11 vòng đứng cạnh Dã Tẩu giữa thành (neo cũ L.talk[0] là Thuyền phu ở bến xa — tự test không thấy NPC)
+  // dot52 offset +280/-25: cho cu +120/+40 trung dung diem spawn/ve thanh (15661,9985) nen
+  // nhan vat dap de kin than 46x61 + ten chen nhau, test live dot51 khong thay than/ten.
+  // Diem moi (15821,9920) o trong quang truong, khong vat che, ve thanh thay ngay ben phai.
   const bk8Neo = L.talk.find((n) => n.name === "Dã Tẩu") || L.talk[0];
-  const bk8Npc = zone.id === 37 && luat().bk8 && bk8Neo ? [{ name: "Sứ giả 11 vòng", type: "passerby092", role: "talk", bk8: 1, x: xy(bk8Neo).x + 120, y: xy(bk8Neo).y + 40 }] : [];
+  const bk8Npc = zone.id === 37 && luat().bk8 && bk8Neo ? [{ name: "Sứ giả 11 vòng", type: "passerby092", role: "talk", bk8: 1, x: xy(bk8Neo).x + 280, y: xy(bk8Neo).y - 25 }] : [];
   return [...bk8Npc, ...[...L.talk, ...them.filter(khuHien)].map((n) => ({ key: n.dlg || null, script: n.script, name: n.name, type: n.res, role: n.kind, ...(n.pld ? { pld: n.pld } : {}), ...(n.sat ? { sat: 1 } : {}), ...(n.tay ? { tay: 1 } : {}), ...(n.pq ? { pq: 1 } : {}), ...(n.bc ? { bc: 1 } : {}), ...(n.vd ? { vd: 1 } : {}), ...(n.mc ? { mc: n.mc } : {}), ...(n.tk ? { tk: n.tk } : {}), ...(n.bh ? { bh: 1 } : {}), ...(n.viec ? { viec: n.viec } : {}), ...(n.bhVai ? { bhVai: n.bhVai } : {}), ...(n.ld ? { ld: n.ld } : {}), ...(n.ldRa ? { ldRa: 1 } : {}), ...(n.dn ? { dn: n.dn } : {}), ...xy(n) })), // viec "ruong": Thủ khố đảo Tẩy Tủy (lượt 86) mở rương; dn: Truy Phong Sứ Giả / Ông chủ đường đua (đua ngựa — hội thoại qua script "s1:dua-ngua" / "s1:dua-ngua-dich")
     ...vat.map((o) => ({ obj: o.id, viec: o.viec, script: o.script, name: o.ten, role: "talk", ...xy(o) }))];
 }
