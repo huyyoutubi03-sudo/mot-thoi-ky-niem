@@ -2419,7 +2419,7 @@ export class BienKinh8Vanh {
     const V = this.nav.wall && this.nav.wall.vertices; if (!V) return;
     // dot61: keo thap len het khac lam lo vom mat trong thap Dong (truoc bi loi
     // di tren tuong che), Tay cung lo san: bit ca 3 thap clone cung 1 kieu da lui.
-    for (const [vi61, dx61, dy61, cxo61, boto61] of [[0, -251, 92, 109, -150], [1, -384, 12, 101, -182], [3, -46, 12, 105, -155]]) {
+    for (const [vi61, dx61, dy61, cxo61, boto61] of [[0, -191, 123, 109, -150], [1, -414, -4, 101, -182], [3, -64, -24, 105, -155]]) {
     const ax = V[vi61][0] + dx61, ay = V[vi61][1] + dy61;
     const cx = ax + cxo61, top = ay - 292, bot = ay + boto61, hw = 44;
     if (cx + hw < cam.x || cx - hw > cam.x + vw || bot < cam.y || top > cam.y + vh) continue;

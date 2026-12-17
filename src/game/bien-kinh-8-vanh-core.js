@@ -1067,7 +1067,7 @@ export function cityWall(city, gates = [], objects = null) {
   const AUX = {
     B: (sg) => ({ ax: sg.bx, bx: sg.bx + 158, dyA: 0, dyB: -83, mod: "B2", stack: [["o/80.png", -522], ["o/85.png", -272]] }),
     C: (sg) => ({ ax: sg.bx, bx: sg.bx + 218, dyA: 0, dyB: -109, mod: "C2", stack: [["o/82.png", -579], ["o/87.png", -213], ["o/89.png", -437]] }),
-    D: (sg) => ({ ax: sg.ax - 162, bx: sg.ax, dyA: -170, dyB: -87, mod: "D2", stack: [["o/170.png", -217], ["o/118.png", -473]] }),
+    D: (sg) => ({ ax: sg.ax - 144, bx: sg.ax + 18, dyA: -170, dyB: -87, mod: "D2", stack: [["o/170.png", -217], ["o/118.png", -473]] }), // dot62 D2 +18 doc truc khop bac lan can trong bot13
   };
   const auxIds = { B2: [80, 85], C2: [82, 87, 89], D2: [118, 170] };
   for (const sg of [...segments]) { const mk = AUX[sg.mod]; if (!mk) continue;
@@ -1108,7 +1108,7 @@ export function cityWall(city, gates = [], objects = null) {
   // (day thap Nam V2+56, Bac/Dong/Tay V+113..193) nen mat tren thap thap hon loi
   // di tren tuong, khop noi thanh bac khac doc. Keo ay len 68 cho day thap V+45..57
   // nhu goc Nam: mat tren thap ngang loi di, chan thap van sat hao/apron.
-  const _thap55 = { 0: [-251, 92, [0, 3]], 1: [-384, 12, [0, 1]], 3: [-46, 12, [2, 3]] }; // ax-vx, ay-vy, canh ke
+  const _thap55 = { 0: [-191, 123, [0, 3]], 1: [-414, -4, [0, 1]], 3: [-64, -24, [2, 3]] }; // dot62 dich thap 60px doc canh vao phia khac noi loi di bot01/10/30 (test live61 lo tam giac hao/co) // ax-vx, ay-vy, canh ke
   const _thapSpan54 = [0, 1, 3].map((vi) => { const ax = V[vi][0] + _thap55[vi][0];
     return [ax, ax + 468, _thap55[vi][2]]; });
   // Chi bo segment nam TRON trong span thap tren canh ke (Dong B 21007-21268 +
