@@ -1976,18 +1976,21 @@ export class BienKinh8Vanh {
       if (d < -120) { const k = (d + 144) / 24, a = grass(), b = path();
         return [0, 1, 2].map((c) => a[c] + (b[c] - a[c]) * k); }
       return path(); };
-    const RANGES = [ // [loai, canh, t0, t1, featherDau, featherCuoi]
-      // dot56: kit hao/apron qua ca 4 goc (test live55 hao dut o goc, stub co),
-      // loi di trong tuong lien canh truoc DN/TN + 2 dau canh sau DB/TB noi goc.
-      ["kit", 0, 0, 950, 60, 90], ["kit", 0, 4430, 5380, 90, 60],
-      ["kit", 1, 0, 750, 60, 90], ["kit", 1, 7150, 7880, 90, 60],
-      ["kit", 2, 0, 830, 60, 80], ["kit", 2, 3280, 5360, 60, 60],
-      ["kit", 3, 0, 950, 60, 90], ["kit", 3, 7000, 7950, 90, 60],
-      ["walk", 1, 150, 7730, 250, 250], ["walk", 2, 150, 5210, 250, 250]]; // walk chi canh truoc DN/TN (ho/co hep), canh sau giu nen goc
+    const RANGES = [ // [loai, canh, t0, t1, featherDau, featherCuoi, dichD]
+      // dot57: test live56 hao chi co canh truoc, canh sau DB/TB co sat chan tuong
+      // vi kit d35-330 nam sau sprite tuong (cao ~450) nen nuoc bi che het. Canh sau
+      // keo kit tron canh (tru khe cong Bac t3007/Tay t2675) va dich ra ngoai +190
+      // (nuoc d360-430, lo khoi mat tuong); canh truoc keo vuot dinh +-900 chong len
+      // canh sau o 4 goc, feather goc = 0 het khe hinh nem/stub co.
+      ["kit", 0, -900, 2587, 0, 120, 190], ["kit", 0, 3427, 6284, 120, 0, 190],
+      ["kit", 1, -900, 1100, 0, 90, 0], ["kit", 1, 7000, 8787, 90, 0, 0],
+      ["kit", 2, -900, 1100, 0, 80, 0], ["kit", 2, 3280, 6266, 60, 0, 0],
+      ["kit", 3, -900, 2255, 0, 120, 190], ["kit", 3, 3095, 8853, 120, 0, 190],
+      ["walk", 1, 150, 7730, 250, 250, 0], ["walk", 2, 150, 5210, 250, 250, 0]]; // walk chi canh truoc DN/TN (ho/co hep), canh sau giu nen goc
     const build = () => {
       const out = [];
-      for (const [kind, e, t0, t1, f0, f1] of RANGES) {
-        const d0 = kind === "kit" ? 35 : -520, d1 = kind === "kit" ? 330 : -25;
+      for (const [kind, e, t0, t1, f0, f1, dShift = 0] of RANGES) {
+        const d0 = (kind === "kit" ? 35 : -520) + dShift, d1 = (kind === "kit" ? 330 : -25) + dShift;
         const W = t1 - t0, H = d1 - d0, cv = document.createElement("canvas");
         const ST = kind === "kit" ? 2 : 4; // dot56 dung strip buoc 2/4px keo mem khi ve: dai dai hon dot55 ma khong dung khung
         const W2 = Math.ceil(W / ST), H2 = Math.ceil(H / ST);
@@ -1997,7 +2000,7 @@ export class BienKinh8Vanh {
           const aD = kind === "kit" ? sstep(0, 25, jj) * (1 - sstep(255, 295, jj)) : sstep(0, 30, jj);
           for (let i = 0; i < W2; i++) { const t = t0 + i * ST, ii = i * ST;
             const aT = (f0 ? sstep(0, f0, ii) : 1) * (f1 ? 1 - sstep(W - f1, W, ii) : 1);
-            const c = kind === "kit" ? kitAt(t, d) : walkAt(t, d), o = (j * W2 + i) * 4;
+            const c = kind === "kit" ? kitAt(t, d - dShift) : walkAt(t, d), o = (j * W2 + i) * 4; // dot57 mau art goc tai d cu, dai dich ra ngoai o canh sau
             px[o] = c[0]; px[o + 1] = c[1]; px[o + 2] = c[2]; px[o + 3] = Math.round(255 * aD * aT); } }
         g.putImageData(img, 0, 0);
         out.push({ cv, e, t0, d0, ...edgeUV(e), W, H }); }
@@ -2055,17 +2058,7 @@ export class BienKinh8Vanh {
           if (flipCx == null) gg.drawImage(im, tx * 768 + ox, ty * 768 + oy);
           else { gg.save(); gg.translate(flipCx, 0); gg.scale(-1, 1);
             gg.drawImage(im, tx * 768 + ox, ty * 768 + oy); gg.restore(); } } };
-      // 1) duong da: nguon Tay dich (+3400,+3082), mask hanh lang truc cau, mo cuoi duong
-      { const rc = document.createElement("canvas"); rc.width = W; rc.height = H;
-        const rg = rc.getContext("2d"); drawTiles(rg, 3270 - DX, 3017 - DY, null, [11600, 8600, 13100, 9550]); // dot56 dich art duong NW sat dau cau
-        rg.globalCompositeOperation = "destination-in";
-        const grad = rg.createLinearGradient(15440 - DX, 11842 - DY, 16520 - DX, 12382 - DY); // dot56 duong sat dau cau, het khe co ~50px
-        grad.addColorStop(0, "rgba(0,0,0,1)"); grad.addColorStop(.86, "rgba(0,0,0,1)");
-        grad.addColorStop(1, "rgba(0,0,0,0)");
-        rg.strokeStyle = grad; rg.lineWidth = 196; rg.lineCap = "round";
-        rg.beginPath(); rg.moveTo(15440 - DX, 11842 - DY); rg.lineTo(16420 - DX, 12332 - DY); rg.stroke();
-        g.drawImage(rc, 0, 0); }
-      // 2) hao/cau: kit Nam lat ngang quanh truc x=15300 (cong Dong), dich dy +390
+      // 1) hao/cau: kit Nam lat ngang quanh truc x=15300 (cong Dong), dich dy +390
       { const mc = document.createElement("canvas"); mc.width = W; mc.height = H;
         const mg = mc.getContext("2d");
         // lat quanh tam cong: x' = 15300 - (x - 12528) = 27828 - x, y' = y + 364 (apron sat chan tuong)
@@ -2081,6 +2074,16 @@ export class BienKinh8Vanh {
         mg.lineTo(p2[0] + nx, p2[1] + ny); mg.lineTo(p1[0] + nx, p1[1] + ny);
         mg.closePath(); mg.fill();
         g.drawImage(mc, 0, 0); }
+      // 2) duong da VE SAU hao (dot57: ve truoc bi mask hao de mat doan noi dau cau, live56 duong lech/dut trong co): nguon Tay dich (+3270,+3057) tam duong thang truc cau, mask bat dau dung dau cau ngoai 15500,11915
+      { const rc = document.createElement("canvas"); rc.width = W; rc.height = H;
+        const rg = rc.getContext("2d"); drawTiles(rg, 3270 - DX, 3057 - DY, null, [11600, 8600, 13100, 9550]); // dot57 +40y: tam art duong thang truc cau (dot56 lech 40px)
+        rg.globalCompositeOperation = "destination-in";
+        const grad = rg.createLinearGradient(15500 - DX, 11915 - DY, 16520 - DX, 12425 - DY); // dot57 truc cau doc +0,5 tu dau cau ngoai
+        grad.addColorStop(0, "rgba(0,0,0,1)"); grad.addColorStop(.86, "rgba(0,0,0,1)");
+        grad.addColorStop(1, "rgba(0,0,0,0)");
+        rg.strokeStyle = grad; rg.lineWidth = 196; rg.lineCap = "round";
+        rg.beginPath(); rg.moveTo(15500 - DX, 11915 - DY); rg.lineTo(16420 - DX, 12375 - DY); rg.stroke();
+        g.drawImage(rc, 0, 0); }
       this._kit55 = { cv, x: DX, y: DY };
     } catch (e) { console.warn("kit55", e); this._kit55 = null; } this._kit55Loading = false; };
     for (const [tx, ty] of tiles) { const im = new Image();
