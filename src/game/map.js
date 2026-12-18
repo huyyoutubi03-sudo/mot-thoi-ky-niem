@@ -277,7 +277,8 @@ export class GameMap {
              [24,16277,11503],[24,16278,11462],[0,15010,11998],[2,15718,11874],[1,15513,11765],
              [74,15716,11638],[76,15993,11711],[2,14919,12110],[4,15166,12122],[27,15367,12034],
              [29,15371,11984],[21,15376,12038],[66,15396,12098],[37,15430,12076],[67,15397,12052],
-             [27,15354,12088],[19,15424,12046],[53,15407,12044],[33,15348,12080],[33,15410,12066]]
+             [27,15354,12088],[19,15424,12046],[53,15407,12044],[33,15348,12080],[33,15410,12066],
+             [23,15209,11835],[24,15194,11853],[36,15164,11855],[19,15213,11859],[39,15218,11865],[24,15152,11870]] // dot67 cum co/hoa do goc trong trai chan cau cong Dong (test live66 bot43)
             .some(([i55, ax55, ay55]) => o.i === i55 && Math.abs(o.ax - ax55) < 40 && Math.abs(o.ay - ay55) < 40)) continue;
         // dot54 don hanh lang tuong bao (khung that 45 bot): cay moc tren/sat mat tuong
         // (bot7,33-38 than bot khuất trong tan cay, cay de len mat thanh) va tuong trong
@@ -285,7 +286,7 @@ export class GameMap {
         // doi (bot13-15,36). An theo khoang cach iso toi da giac tuong, tru hanh lang cong
         // (cay/nha quanh cong goc giu nguyen), khong dung nha/tuong/cong/hao/cau goc.
         if (this.bk8Wall && this.bk8Wall.vertices &&
-            ([0,1,2,4,6,7,10,13,63,64,95].includes(o.i) || [391,392,417,439,440].includes(o.i))) {
+            ([0,1,2,4,6,7,10,13,17,18,19,20,21,22,23,24,63,64,95].includes(o.i) || [391,392,417,439,440].includes(o.i))) {
           const V54 = this.bk8Wall.vertices; let d54 = 1e9;
           for (let a = 0, b = V54.length - 1; a < V54.length; b = a++) {
             const [xa, ya] = V54[a], [xb, yb] = V54[b];
@@ -296,7 +297,14 @@ export class GameMap {
           let _cong54 = false;
           for (const c54 of this.bk8Cong || []) { const q54 = c54.trong || c54.ngoai; if (!q54) continue;
             if (Math.hypot(o.ax - q54[0], (o.ay - q54[1]) * 2) < 420) { _cong54 = true; break; } }
-          if (!_cong54 && d54 < (_do54 ? 420 : 170)) continue;
+          // dot67 cay/bui trong hao/apron NGOAI tuong (bot31/36-40): bo ngoai hao
+          // cach da giac ~500-650 iso nen nguong 460 khong toi; trong tuong giu 170
+          // (khong xoa cay san trong), tuong do 460, tru hanh lang cong.
+          let _trong67 = false;
+          for (let a = 0, b = V54.length - 1; a < V54.length; b = a++) {
+            const [xa, ya] = V54[a], [xb, yb] = V54[b];
+            if ((ya > o.ay) !== (yb > o.ay) && o.ax < (xb - xa) * (o.ay - ya) / (yb - ya) + xa) _trong67 = !_trong67; }
+          if (!_cong54 && d54 < (_do54 ? 460 : _trong67 ? 170 : 700)) continue;
         }
         // dot22: an rao/vat nho chan loi vao trang vien (khong dung tuong/cong goc)
         if (this.bk8Manors && o.w < 220) {
@@ -319,9 +327,9 @@ export class GameMap {
         const bot = sg.ay + Math.max(...sg.stack.map(([f, dy]) => { const i = idxCache[f] ?? (idxCache[f] = idx(f));
           return dy + (i >= 0 ? this.oImgs[i].h : 0); })) + 8;
         if (sg.ax > vx + vw2 || sg.bx < vx || top > vy + vh2 || bot < vy) continue;
-        sg.stack.forEach(([f, dy, dx50], si40) => {
+        sg.stack.forEach(([f, dy, dx50, sy68, sx68], si40) => { // dot68 sy68: thu ti le doc sprite mat sau D2
           const i = idxCache[f] ?? (idxCache[f] = idx(f)); if (i < 0) return;
-          out.push({ i, x: sg.ax + (dx50 || 0), y: sg.ay + dy, w: this.oImgs[i].w, h: this.oImgs[i].h,
+          out.push({ i, x: sg.ax + (dx50 || 0), y: sg.ay + dy, w: this.oImgs[i].w * (sx68 || 1), h: this.oImgs[i].h * (sy68 || 1),
             ax: sg.ax, ay: sg.ay, bx: sg.bx, by: sg.by, line: true, idx: 2e9 + si40, key: (sg.ay + sg.by) / 2 }); // dot40 thu tu lop stack on dinh nhu goc
         });
       }
@@ -367,7 +375,7 @@ export class GameMap {
         g.putImageData(img, 0, 0); I.clean = cv;
       } catch { I.cleanFail = true; }
     }
-    ctx.drawImage(I.clean || I.im, o.x, o.y);
+    ctx.drawImage(I.clean || I.im, o.x, o.y, o.w, o.h); // dot68 w/h de thu ti le D2, vat thuong w/h=natural
   }
 
   // nền trong khung nhìn (cam = góc trên-trái, vw × vh px bản đồ)
