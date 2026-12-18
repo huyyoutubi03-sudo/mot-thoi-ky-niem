@@ -330,7 +330,7 @@ export class GameMap {
         sg.stack.forEach(([f, dy, dx50, sy68, sx68], si40) => { // dot68 sy68: thu ti le doc sprite mat sau D2
           const i = idxCache[f] ?? (idxCache[f] = idx(f)); if (i < 0) return;
           out.push({ i, x: sg.ax + (dx50 || 0), y: sg.ay + dy, w: this.oImgs[i].w * (sx68 || 1), h: this.oImgs[i].h * (sy68 || 1),
-            ax: sg.ax, ay: sg.ay, bx: sg.bx, by: sg.by, line: true, wall69: sg.dir, idx: 2e9 + si40, key: (sg.ay + sg.by) / 2 }); // dot40 thu tu lop stack on dinh nhu goc
+            ax: sg.ax, ay: sg.ay, bx: sg.bx, by: sg.by, line: true, wall69: sg.dir, wallMod70: sg.mod, idx: 2e9 + si40, key: (sg.ay + sg.by) / 2 }); // dot40 thu tu lop stack on dinh nhu goc
         });
       }
     }
@@ -382,19 +382,19 @@ export class GameMap {
     // Chi feather mep DAN theo thu tu ve: dir+1 segment sau de len truoc ->
     // feather mep trai; dir-1 segment truoc de len sau -> feather mep phai.
     // Thap goc dir0 khong feather (khong co sprite ke phia sau mep).
-    const _f69 = o.wall69 === -1 ? "R" : null; // dot69 dir+1 butt pha goc, feather trai gay ma (sau3 bot3)
+    const _f69 = o.wall69 === -1 ? (o.wallMod70 === "D2" ? "LR" : "R") : null; // dot70 D2 mep trai cat thang + chong 44 feather 2 mep; E feather phai 36=dung chong
     if (_f69 && this.bk8Safe && !I["feather69" + _f69] && !I.feather69Fail) {
       try {
         const src = I.clean || I.im, cv = document.createElement("canvas");
         cv.width = src.width || I.im.naturalWidth; cv.height = src.height || I.im.naturalHeight;
         const g = cv.getContext("2d"); g.drawImage(src, 0, 0);
         const img = g.getImageData(0, 0, cv.width, cv.height), d = img.data;
-        const F69 = _f69 === "R" ? 44 : 28;
+        const F69 = 36;
         for (let y = 0; y < cv.height; y++) for (let x = 0; x < cv.width; x++) {
-          const t = (_f69 === "L" ? x : cv.width - 1 - x) / F69;
-          if (t >= 1) continue;
-          const k = t * t * (3 - 2 * t), o69 = (y * cv.width + x) * 4;
-          d[o69 + 3] = Math.round(d[o69 + 3] * k);
+          const t = (_f69 === "LR" ? Math.min(x, cv.width - 1 - x) : cv.width - 1 - x) / F69;
+          if (t >= 1 && _f69 !== "LR") continue;
+          const k = t >= 1 ? 1 : t * t * (3 - 2 * t), o69 = (y * cv.width + x) * 4;
+          d[o69 + 3] = Math.round((_f69 === "LR" && d[o69 + 3] < 140 ? 0 : d[o69 + 3]) * k); // dot70 cat matte chu nhat D2
         }
         g.putImageData(img, 0, 0); I["feather69" + _f69] = cv;
       } catch { I.feather69Fail = true; }

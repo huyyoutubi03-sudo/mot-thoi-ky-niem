@@ -992,9 +992,9 @@ export function cityWall(city, gates = [], objects = null) {
     // moi slot D dung dung stack E -> mat di/lan can deu mot cao do toan canh,
     // thap chi con o 4 goc + cong goc. Module goc tren truc khong dung.
     "-1": [ { mod: "D", off: 0, w: 243, stack: [["o/121.png", -301], ["o/122.png", -435]] },
-            { mod: "E", off: 207, w: 243, stack: [["o/121.png", -301], ["o/122.png", -435]] } ], // dot68 tile deu 220 (sprite phu 243, chong 23 het khe/seam)
+            { mod: "E", off: 138, w: 243, stack: [["o/121.png", -301], ["o/122.png", -435]] } ], // dot68 tile deu 220 (sprite phu 243, chong 23 het khe/seam)
   };
-  const CYCLE = { "1": 680, "-1": 414 }; // dot69 chu ky dir-1 414=2x207 (9 nhip lo chau mai ~23px, khop pha)
+  const CYCLE = { "1": 680, "-1": 276 }; // dot69 chu ky dir-1 414=2x207 (9 nhip lo chau mai ~23px, khop pha)
   const MOD_ID = { 77: "A", 79: "B", 81: "C", 119: "D", 121: "E" }; // sprite nhan dien module goc
   const COVER_IDS = new Set([77,78,79,80,81,82,84,85,86,87,88,89,90,91,92,93,94,
     108,109,110,111,112,113,114,115,116,117,118,119,121,122,170,171,172,173,174,175,
@@ -1079,7 +1079,7 @@ export function cityWall(city, gates = [], objects = null) {
     E: (sg) => ({ ax: sg.ax - 124, bx: sg.ax + 18, dyA: -190, dyB: -107, mod: "D2", stack: [["o/170.png", -131, 0, 0.78, 1.30], ["o/118.png", -397, 0, 0.78, 1.30]] }),
   };
   const auxIds = { B2: [80, 85], C2: [82, 87, 89], D2: [118, 170] };
-  for (const sg of [...segments]) { const mk = AUX[sg.mod]; if (!mk) continue;
+  for (const sg of [...segments]) { const mk = AUX[sg.mod]; if (!mk) continue; if (sg.dir === -1 && Math.round(sg.ax / 138) % 2) continue; // dot70 D2 cach 1 segment, spacing138 du chong mat sau, giam matte
     const a = mk(sg), [m, b] = L[sg.edge];
     const ay = m * a.ax + b + a.dyA, by = m * a.bx + b + a.dyB;
     const dup = objs.some((o) => auxIds[a.mod].includes(o.i) && Math.abs(o.ax - a.ax) < 30 && Math.abs(o.ay - ay) < 60);
