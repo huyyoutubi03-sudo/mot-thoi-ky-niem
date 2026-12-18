@@ -1075,11 +1075,11 @@ export function cityWall(city, gates = [], objects = null) {
     // slot D/E tile 220, lap mat sau/lan can trong lien tuc, het bac thap nhip.
     // dot69: D2 giu de bit mat sau, nhung sx 1.30 (rong 211 gan tile 207) +
     // feather mep clone trong map.js het khoi cat doc/seam moi noi.
-    D: (sg) => ({ ax: sg.ax - 124, bx: sg.ax + 18, dyA: -190, dyB: -107, mod: "D2", stack: [["o/170.png", -131, 0, 0.78, 1.30], ["o/118.png", -397, 0, 0.78, 1.30]] }),
-    E: (sg) => ({ ax: sg.ax - 124, bx: sg.ax + 18, dyA: -190, dyB: -107, mod: "D2", stack: [["o/170.png", -131, 0, 0.78, 1.30], ["o/118.png", -397, 0, 0.78, 1.30]] }),
+    D: (sg) => ({ ax: sg.ax - 124, bx: sg.ax + 18, dyA: -190, dyB: -107, mod: "D2", stack: [["o/170.png", -131, -70, 0.78, 1.30], ["o/118.png", -397, 0, 0.78, 1.30]] }),
+    E: (sg) => ({ ax: sg.ax - 124, bx: sg.ax + 18, dyA: -190, dyB: -107, mod: "D2", stack: [["o/170.png", -131, -70, 0.78, 1.30], ["o/118.png", -397, 0, 0.78, 1.30]] }),
   };
   const auxIds = { B2: [80, 85], C2: [82, 87, 89], D2: [118, 170] };
-  for (const sg of [...segments]) { const mk = AUX[sg.mod]; if (!mk) continue; if (sg.dir === -1 && Math.round(sg.ax / 138) % 2) continue; // dot70 D2 cach 1 segment, spacing138 du chong mat sau, giam matte
+  for (const sg of [...segments]) { const mk = AUX[sg.mod]; if (!mk) continue; // dot71 D2 MOI segment: cach 1 segment (276) span142 ho 134 mat sau = khac trong suot khop doan live70; sprite211 spacing138 chong73 kin
     const a = mk(sg), [m, b] = L[sg.edge];
     const ay = m * a.ax + b + a.dyA, by = m * a.bx + b + a.dyB;
     const dup = objs.some((o) => auxIds[a.mod].includes(o.i) && Math.abs(o.ax - a.ax) < 30 && Math.abs(o.ay - ay) < 60);
@@ -1156,7 +1156,7 @@ export function cityWall(city, gates = [], objects = null) {
   for (const [e68, ax68] of [[1, 20880], [3, 9460]]) { const [m68, b68] = L[e68];
     segments.push({ ax: ax68, ay: m68 * ax68 + b68, bx: ax68 + 243, by: m68 * (ax68 + 243) + b68, edge: e68, dir: -1, mod: "E", stack: [["o/121.png", -301], ["o/122.png", -435]], gap: false, old: false });
     const axd = ax68 - 124;
-    segments.push({ ax: axd, ay: m68 * axd + b68 - 190, bx: axd + 162, by: m68 * (axd + 162) + b68 - 107, edge: e68, dir: -1, mod: "D2", aux: true, stack: [["o/170.png", -131, 0, 0.78, 1.30], ["o/118.png", -397, 0, 0.78, 1.30]], gap: false, old: false }); }
+    segments.push({ ax: axd, ay: m68 * axd + b68 - 190, bx: axd + 162, by: m68 * (axd + 162) + b68 - 107, edge: e68, dir: -1, mod: "D2", aux: true, stack: [["o/170.png", -131, -70, 0.78, 1.30], ["o/118.png", -397, 0, 0.78, 1.30]], gap: false, old: false }); }
   // dot54 bit khe nho con lai giua cover goc va segment (do hinh hoc: Tay Bac
   // 11136-11198 = 62px bot33, Dong Bac 19384-19421 = 38px sat cong Bac): luat
   // hole<60 bo qua + module bi loai vi overlapCovered>34 de khe that. Chen flank

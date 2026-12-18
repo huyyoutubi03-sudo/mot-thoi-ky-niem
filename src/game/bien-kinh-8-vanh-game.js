@@ -1210,7 +1210,7 @@ export class BienKinh8Vanh {
     // het mang phang cho lau sau dich chuyen; may cham van it nhat 1 chunk/khung.
     const frame = this._frameNo || 0;
     if (this._bakeFrame !== frame) { this._bakeFrame = frame; this._bakeMsFrame = 0; this._bakeCountFrame = 0; }
-    if (this._bakeCountFrame >= 1) return null; // dot52 tuyet doi 1 bake/khung
+    if (this._bakeCountFrame >= 4 || (this._bakeCountFrame >= 1 && (this._bakeMsFrame || 0) > 24)) return null; // dot71 bake toi 4 chunk/khung tran 24ms: 1/khung live dich chuyen chunk chua nuong = seam o co chu nhat he thong, harness warm+24 khung che mat
     if (this._reserve53 && !this._allowBake53) return null; // dot53 khung 1/8 danh cho stale/warm, chunk moi dung placeholder (cu: di chuyen lien tuc stale/warm bo doi vinh vien)
     const _bakeT0 = performance.now(); this._bakeCountFrame++;
     cv = document.createElement("canvas"); cv.width = 384; cv.height = 192; // dot49 texel vuong 2x2 (192x192 cu texel 4x2: van void 1/6 art, di huong, seam chunk 4x)
@@ -1570,13 +1570,13 @@ export class BienKinh8Vanh {
               const _voidF48 = sstep(.35, .65, _void35);
               // dot49 warp DOI bien alpha chinh (dot48 max() giu bien thang tuyet doi, warp chi them quang):
               // offset da octave ~+-160/80 world, alpha theo void da warp tron 25% goc; void sau dac, art sau 0.
-              const _voidWarp48 = voidAt35(wx + (macro - .5) * 220 + (fine - .5) * 110 + (detail - .5) * 44,
-                                           wy + (mid - .5) * 110 + (fine - .5) * 55 + (detail - .5) * 22);
+              const _voidWarp48 = voidAt35(wx + (macro - .5) * 440 + (fine - .5) * 220 + (detail - .5) * 88, // dot71 warp gap doi: bien void thang truc toa do = o co chu nhat live70
+                                           wy + (mid - .5) * 220 + (fine - .5) * 110 + (detail - .5) * 44);
               const _voidMix49 = _voidWarp48 * .65 + _void35 * .35; // dot50 warp doi xung vua, het quang sang tren art
               // dot53 alpha theo void MO (kenh field 25) tron warp: dai chuyen rong uon noise,
               // san hep .45/.58 cu giu phu tile den o loi void sau (void35~1 thi alpha=255).
               const _voidA53 = _voidMix49 * .38 + (Fv[25] || 0) * .62;
-              alpha = Math.round(255 * Math.max(sstep(.30, .70, _voidA53), sstep(.15, .40, _void35))); // dot53 san alpha phu tile den het noi void>.4, feather chi o dai art void<.15
+              alpha = Math.round(255 * Math.max(sstep(.22, .78, _voidA53), sstep(.08, .55, _void35))); // dot71 feather rong (bo han void35 ho tile den sau6, da hoan nguyen) // dot53 san alpha phu tile den het noi void>.4, feather chi o dai art void<.15
               if ((Fv[25] || 0) > .5) texMask[py * 384 + px] = TEX_ID.grass; // dot53 void overlay co nhu art ke (dry nau tao chu nhat ro), bien chi con khac van
               const _voidCol48 = Math.max(sstep(.18, .62, _voidA53), sstep(.12, .5, _void35) * .85); // dot53 mau void bam dai alpha mo, het vien tong thang // dot49 mau void bam ca alpha warp: het vien xanh sang noi warp keo alpha ra art // mau void bam alpha warp, het vet xanh sang o mep (alpha cao ma _voidF=0)
               if (_void35 > .12 && hasHab) { const _kv36 = _voidCol48 * .08; // dot50 giam hoi tu mau bai bao hoa
@@ -1706,7 +1706,7 @@ export class BienKinh8Vanh {
         .filter((c) => c[2] > 0).sort((a, b) => b[2] - a[2]).slice(0, 8); // dot43 bo nguong cnt: chunk giua 3 diem live42 texWant=2 (chi co) trong khi chunk ke 130 (co+da) -> thieu lop da nguyen chunk = chu nhat xanh mo; mask apron lien tuc nen ve moi cat co mat thi overlay lien qua bien
       cv._texWant = _want40.reduce((m2, c) => m2 | (1 << c[1]), 0) | (_S50 === 2 ? (1 << TEX_ID.grass) | (1 << TEX_ID.dry) : 0); // dot51 lop ep grass/dry vao texWant: thieu thi stale vinh vien rebake xoay vong ton FPS
       const _cats31 = _want40.filter((c) => this.groundTex[c[0]]);
-      if (_S50 === 2) for (const _fc50 of ["grass", "dry"]) // dot50 tap overlay co dinh vung goc, het bac nhi phan theo chunk
+      if (_S50 === 2) for (const _fc50 of ["grass", "dry", "forest", "stone", "water", "dirt", "sand", "rock"]) // dot71 tap overlay co dinh du cat: thieu cat theo chunk = bac mau chu nhat bien chunk live70 // dot50 tap overlay co dinh vung goc, het bac nhi phan theo chunk
         if (this.groundTex[_fc50] && !_cats31.some((c) => c[0] === _fc50)) _cats31.push([_fc50, TEX_ID[_fc50], 0]);
       _cats31.sort((a, b) => a[1] - b[1]); // dot51 thu tu overlay co dinh theo id: thu tu theo count doi tung chunk -> overlay khong giao hoan, vet tong chu nhat bac/dong
       cv._texMask = _cats31.reduce((m2, c) => m2 | (1 << c[1]), 0); // lop DA ve; stale chi khi texture muon da tai ma chua ve (hoi tu, het rebake vinh vien dot38)
@@ -2309,7 +2309,7 @@ export class BienKinh8Vanh {
     // dot41 stale chunk NHIN THAY phai rebake ke ca khung cham (1/15 khung): cong dt<20 dot40
     // khoa vinh vien khi FPS 14-27 (dt 37-71) -> chunk nuong truoc khi mini/texture tai khong
     // bao gio cap nhat, vet chu nhat dung yen live40. Prefetch ngoai khung van chi khi dt<20.
-    if ((this._bakeCountFrame || 0) < 1 && ((this._dt35 || 16) < 20 || this._frameNo % 8 === 0)) { // dot52 stale rebake 1/8 khung ke ca FPS thap (dot51 cong dt<50 khoa stale vinh vien o mat thanh) nhung khong chong bake chunk moi cung khung
+    if ((this._bakeCountFrame || 0) < 4) { // dot71 stale rebake moi khung trong ngan sach bake: chunk nuong truoc/sau texture tai lech lop overlay = bac mau bien chunk live70
       let _pf28 = 0;
       const stale28 = (cx, cy) => { const k2 = cx + ':' + cy, old2 = this.groundCache.get(k2);
         if (!old2 || old2.cityEmpty) return false;
