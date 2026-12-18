@@ -1201,7 +1201,12 @@ export class BienKinh8Vanh {
         // dot41 mau moi node bilinear anh huong chunk (18x10, -48..816/-48..432): mau lech 24
         // dot40 bo sot node ngoai mep -> cityEmpty vinh vien, chunk ke nuong -> vet chu nhat live40
         // dot49 cityEmpty chi khi alpha chac chan 0 (.35 cu: bac alpha 102-220 dung bien chunk)
-        for (let _sy = -3; _sy <= 11 && _vmax40 <= .12; _sy++) for (let _sx = -4; _sx <= 20; _sx++) { // dot52 prescan mo them 1 buoc dong/nam phu warp alpha (dot51 warp vuot prescan ~43px phia dong = bac alpha mep cityEmpty)
+        // dot73 mang co chu nhat bot31 (live72): alpha chunk keo tu void warp toi
+        // ~724px (warp macro/fine 500 + blur field25 224) nhung prescan dot52 chi
+        // mo 192px -> chunk ke cityEmpty khong ve, alpha chunk nuong dung bien
+        // chunk thanh canh thang. Prescan phu tron tam voi alpha (x +-768, y +-384):
+        // vmax<=.12 thi alpha moi diem trong chunk chac chan 0, bien chunk lien.
+        for (let _sy = -8; _sy <= 19 && _vmax40 <= .12; _sy++) for (let _sx = -16; _sx <= 31; _sx++) {
           const _v40 = voidAt35(cx * CHUNK_W + _sx * 48, cy * CHUNK_H + _sy * 48);
           if (_v40 > _vmax40) _vmax40 = _v40; }
         if (_vmax40 <= .12) { cv = { cityEmpty: true, width: 0, height: 0, _texVer: this._texVer || 0, _catMask: 0, _texMask: 0, _texWant: 0 };
@@ -1576,9 +1581,14 @@ export class BienKinh8Vanh {
               // dot53 alpha theo void MO (kenh field 25) tron warp: dai chuyen rong uon noise,
               // san hep .45/.58 cu giu phu tile den o loi void sau (void35~1 thi alpha=255).
               const _voidA53 = _voidMix49 * .38 + (Fv[25] || 0) * .62;
-              alpha = Math.round(255 * Math.max(sstep(.22, .78, _voidA53), sstep(.20, .70, _void35))); // dot72 san alpha ha: contour void35 thang truc la canh chu nhat, underlay inpaint da phu som // dot71 feather rong (bo han void35 ho tile den sau6, da hoan nguyen) // dot53 san alpha phu tile den het noi void>.4, feather chi o dai art void<.15
+              // dot73 mang co chu nhat bot31: san alpha theo void35 (mask nhi phan, bien
+              // thang truc tile goc x=10752) lam alpha nhay 253->29 dung bien chunk/tile
+              // du voidA53 mo lien tuc. Bo san void35: alpha chi theo voidA53 (warp+blur
+              // 224px) thi dai chuyen ~300px uon noise, underlay inpaint phu tile den
+              // o dai alpha<255. Sau void voidA53~1 alpha van 255.
+              alpha = Math.round(255 * sstep(.22, .78, _voidA53));
               if ((Fv[25] || 0) > .5) texMask[py * 384 + px] = TEX_ID.grass; // dot53 void overlay co nhu art ke (dry nau tao chu nhat ro), bien chi con khac van
-              const _voidCol48 = Math.max(sstep(.18, .62, _voidA53), sstep(.12, .5, _void35) * .85); // dot53 mau void bam dai alpha mo, het vien tong thang // dot49 mau void bam ca alpha warp: het vien xanh sang noi warp keo alpha ra art // mau void bam alpha warp, het vet xanh sang o mep (alpha cao ma _voidF=0)
+              const _voidCol48 = sstep(.18, .62, _voidA53); // dot73 bo san void35 nhu alpha (bac mau thang bien tile)
               if (_void35 > .12 && hasHab) { const _kv36 = _voidCol48 * .08; // dot50 giam hoi tu mau bai bao hoa
                 R = lerp(R, Fv[0], _kv36); G = lerp(G, Fv[1], _kv36); B = lerp(B, Fv[2], _kv36); }
               if (_void35 > .12 && this._origFill) { const _oc35 = this._fillAt(wx, wy); // dot50 mau art inpaint dia phuong thay mini void toi (27,34,12)
@@ -1837,7 +1847,7 @@ export class BienKinh8Vanh {
         const _wpx53 = _wx27 + (_macro48 - .5) * 360 + (_fine49 - .5) * 140, _wpy53 = _wy27 + (_mid48 - .5) * 180 + (_fine49 - .5) * 70;
         const _bv53 = (voidAt35(_wpx53, _wpy53) * 2 + voidAt35(_wpx53 - 224, _wpy53) + voidAt35(_wpx53 + 224, _wpy53)
           + voidAt35(_wpx53, _wpy53 - 112) + voidAt35(_wpx53, _wpy53 + 112)) / 6;
-        _pa28 = 255 * Math.max(sstep(.22, .78, _vdMix49 * .38 + _bv53 * .62), sstep(.20, .70, _vd48)); } // dot72 feather rong nhu chunk nuong dot71
+        _pa28 = 255 * sstep(.22, .78, _vdMix49 * .38 + _bv53 * .62); } // dot73 bo san void35 nhu chunk nuong (bac alpha thang bien tile bot31)
       const _gd28 = gateDist28(this.nav.orig?.cong, _wx27, _wy27);
       if (_odx28 === 0 && _ody28 === 0 && _gd28 < 720)
         _pa28 = Math.max(_pa28, _pa28 * sstep(300, 720, _gd28));

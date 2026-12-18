@@ -1060,6 +1060,14 @@ export function cityWall(city, gates = [], objects = null) {
       }
       // Module vuot dinh goc qua xa trong khi module truoc da toi sat dinh: bo, het stub thua o goc.
       picked = picked.filter((p, i) => !(p.bx - he > 120 && i > 0 && picked[i - 1].bx >= he - 40));
+      // dot73 seam bot36 (live72): dir-1 segment clone dau lo sau cong (ax12924) cach
+      // mep tuong goc (bx12891) 33px, mep trai sprite o/121 cat dung lo lan can lech +
+      // tuong do/co qua khe (segment truoc de len sau nen khong ai che mep trai nay).
+      // Noi chuoi clone them 1 tile 138px vao vung tuong goc (giu pha): tuong goc ve
+      // sau de len phan trai tile noi, phan phai lap khe + chong segment ke 105px
+      // nhu tile thuong. Chi lo sau cong (hs trong canh), khong dung goc/cong goc.
+      if (dir === -1 && picked.length && picked[0].ax > hs && hs > x0 + 100)
+        picked.unshift({ M: picked[0].M, ax: picked[0].ax - 138, bx: picked[0].bx - 138 });
       for (const { M, ax, bx } of picked) {
         const ay = m * ax + b, by = m * bx + b;
         segments.push({ ax, ay, bx, by, edge: e, dir, mod: M.mod, stack: M.stack, gap: false, old: false });
