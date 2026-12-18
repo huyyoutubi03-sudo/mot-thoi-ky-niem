@@ -741,8 +741,8 @@ const DIEM_KIEM_THANH = [
   ["Bot 40 · Cạnh Tây Bắc 11/12", 15464, 6608, "Cạnh Tây Bắc", 15616, 6529],
   ["Bot 41 · Cạnh Tây Bắc 12/12", 16052, 6302, "Cạnh Tây Bắc", 16204, 6223],
   ["Bot 42 · Cổng Bắc", 19045, 7660, "4 cổng gốc", 19197, 7740],
-  ["Bot 43 · Cổng Đông", 15289, 11751, "4 cổng gốc", 15135, 11829],
-  ["Bot 44 · Cổng Nam", 12515, 11408, "4 cổng gốc", 12360, 11330],
+  ["Bot 43 · Cổng Đông", 15410, 11839, "4 cổng gốc", 15135, 11829], // dot74 bot ra cau, diem vao giu
+  ["Bot 44 · Cổng Nam", 12400, 11475, "4 cổng gốc", 12360, 11330], // dot74 bot ra cau, diem vao giu
   ["Bot 45 · Cổng Tây", 11958, 8702, "4 cổng gốc", 12110, 8623],
 ];
 function suGiaBk8() {
