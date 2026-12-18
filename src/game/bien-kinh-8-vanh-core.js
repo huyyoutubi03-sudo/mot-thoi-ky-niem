@@ -1129,6 +1129,12 @@ export function cityWall(city, gates = [], objects = null) {
   // doc truc (ay/by theo duong tuong) de mep cheo nam duoi sprite D ke truoc.
   for (const sg of segments) if (sg.edge === 1 && sg.mod === "E") {
     const [m54, b54] = L[1]; sg.ax -= 18; sg.bx -= 18; sg.ay = m54 * sg.ax + b54; sg.by = m54 * sg.bx + b54; }
+  // dot66 vet seam/buoc nhay noi module clone (bot13/31 + toan thanh ra 45 bot):
+  // module clone butt nhau lo mep cat cheo sprite thanh vet doc + bac lan can.
+  // Chong moi module clone len module truoc 14px doc truc (nhu E dot54, mo rong
+  // ca 4 canh) de mep cat nam duoi sprite ke truoc; module goc khong dung.
+  for (const sg of segments) { if (sg.aux && sg.mod === "D2") continue; // D2 da +18 dot62 khop lan can bot13
+    const [m66] = L[sg.edge]; sg.ax -= 14; sg.bx -= 14; sg.ay += m66 * -14; sg.by += m66 * -14; }
   segments.length = 0; segments.push(...kept54);
   // dot54 bit khe nho con lai giua cover goc va segment (do hinh hoc: Tay Bac
   // 11136-11198 = 62px bot33, Dong Bac 19384-19421 = 38px sat cong Bac): luat

@@ -2180,7 +2180,25 @@ export class BienKinh8Vanh {
         // lech truc mask -101px -> oy +101 ca 2 luot, tam da trung truc cau;
         // mask thu 216->150 vua mat da, het co nguon lot trong mask.
         road58(3270, 3094, 15570, 11950, 16460, 12395, .04);
-        road58(4190, 3554, 16340, 12335, 16860, 12595, .55); }
+        road58(4190, 3554, 16340, 12335, 16860, 12595, .55);
+        // dot66 tam giac co vai duong dau cau Dong: mat duong hep hon apron/mo
+        // cau nen 2 vai con tam giac co. Vai da thu hep dan bang chinh art
+        // duong Tay (cung offset luot 1), rong 250 tai dau cau -> 150 sau 340px
+        // doc truc, feather mep; khong ve tay, khong doi he mau.
+        { const sc = document.createElement("canvas"); sc.width = W; sc.height = H;
+          const sg66 = sc.getContext("2d"); drawTiles(sg66, 3270 - DX, 3094 - DY, null, [11600, 8600, 13100, 9550]);
+          const mc = document.createElement("canvas"); mc.width = W; mc.height = H;
+          const mg = mc.getContext("2d");
+          const ux = .894, uy = .447, nx = -.447, ny = .894;
+          const P = (t, h) => [15570 + ux * t + nx * h - DX, 11950 + uy * t + ny * h - DY];
+          const poly = (h0, h1) => { mg.beginPath();
+            const a = P(0, h0), b = P(340, h1), c = P(340, -h1), d = P(0, -h0);
+            mg.moveTo(a[0], a[1]); mg.lineTo(b[0], b[1]); mg.lineTo(c[0], c[1]); mg.lineTo(d[0], d[1]);
+            mg.closePath(); mg.fill(); };
+          mg.fillStyle = "rgba(0,0,0,.45)"; poly(158, 92);
+          mg.fillStyle = "#fff"; poly(145, 80);
+          sg66.globalCompositeOperation = "destination-in"; sg66.drawImage(mc, 0, 0);
+          g.drawImage(sc, 0, 0); } }
       // dot64 dong bo apron cong Dong voi strip Dong Nam dot61 (tram reu):
       // pixel da be sang trong kit (apron/bo ke) tram ~0,82 + pha reu, van
       // cau toi + nuoc hao + duong da xam khong doi he mau.
@@ -2198,6 +2216,42 @@ export class BienKinh8Vanh {
     setTimeout(() => build(false), 3500);
     for (const [tx, ty] of tiles) { const im = new Image();
       im.onload = im.onerror = () => { if (--left <= 0) build(true); };
+      im.src = `assets/web/map/full/37/${tx}_${ty}.jpg`; imgs.set(tx + "_" + ty, im); }
+    return null;
+  }
+  // dot66 tam giac co vai duong cong Tay: vai da thu hep dan sat mep duong
+  // goc phia thanh (bot45), art dich tu chinh doan duong Tay ke ben (dich
+  // nguoc phap tuyen 70px cho mat da lap vai), feather mep ngoai.
+  _congTayVai66(cam, vw, vh) {
+    const DX = 11400, DY = 8200, W = 1400, H = 1000;
+    if (cam.x > DX + W || cam.y > DY + H || cam.x + vw < DX || cam.y + vh < DY) return null;
+    if (this._vai66) return this._vai66;
+    if (this._vai66Loading) return null;
+    this._vai66Loading = true;
+    const tiles = [];
+    for (let ty = 10; ty <= 12; ty++) for (let tx = 14; tx <= 17; tx++) tiles.push([tx, ty]);
+    const imgs = new Map(); let left = tiles.length;
+    const build = () => { try {
+      const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+      const g = cv.getContext("2d");
+      for (const [tx, ty] of tiles) { const im = imgs.get(tx + "_" + ty);
+        if (im && im.naturalWidth) g.drawImage(im, tx * 768 - DX + 31, ty * 768 - DY - 63); }
+      const mc = document.createElement("canvas"); mc.width = W; mc.height = H;
+      const mg = mc.getContext("2d");
+      const ux = .894, uy = .447, nx = .447, ny = -.894; // truc duong doc +0,5, phap tuyen ve phia thanh (Dong Bac)
+      const P = (t, h) => [11720 + ux * t + nx * h - DX, 8560 + uy * t + ny * h - DY];
+      const poly = (hFar, hNear) => { mg.beginPath();
+        const a = P(0, hFar), b = P(760, hFar * .55), c = P(760, hNear), d = P(0, hNear);
+        mg.moveTo(a[0], a[1]); mg.lineTo(b[0], b[1]); mg.lineTo(c[0], c[1]); mg.lineTo(d[0], d[1]);
+        mg.closePath(); mg.fill(); };
+      mg.fillStyle = "rgba(0,0,0,.4)"; poly(132, 30);
+      mg.fillStyle = "#fff"; poly(118, 42);
+      g.globalCompositeOperation = "destination-in"; g.drawImage(mc, 0, 0);
+      this._vai66 = { cv, x: DX, y: DY };
+    } catch (e) { this._vai66 = null; } this._vai66Loading = false; };
+    setTimeout(() => { if (!this._vai66) build(); }, 3500);
+    for (const [tx, ty] of tiles) { const im = new Image();
+      im.onload = im.onerror = () => { if (--left <= 0) build(); };
       im.src = `assets/web/map/full/37/${tx}_${ty}.jpg`; imgs.set(tx + "_" + ty, im); }
     return null;
   }
@@ -2245,6 +2299,8 @@ export class BienKinh8Vanh {
     this._drawStrip55(ctx, cam, vw, vh); // dot55A kit hao/apron + loi di trong tuong (clone art goc)
     { const _kit55 = this._congDongKit55(cam, vw, vh); // dot55-B duong/cau/hao ngoai cong Dong, duoi vat/than
       if (_kit55) ctx.drawImage(_kit55.cv, _kit55.x, _kit55.y); }
+    { const _vai66 = this._congTayVai66(cam, vw, vh); // dot66 vai duong cong Tay
+      if (_vai66) ctx.drawImage(_vai66.cv, _vai66.x, _vai66.y); }
     // dot64: bo _congDong60 thu tuc - cau/duong cong Dong la art goc trong kit55 (cau Nam lat ngang + duong Tay)
     // dot27 prefetch/rebake toi da 1 chunk/khung va chi khi ngan sach bake con du:
     // dot26 quet ca vong 5x5 + rebake stale moi lan texture load -> bao bake, FPS tut,
