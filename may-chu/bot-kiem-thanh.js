@@ -14,6 +14,7 @@ const D = require("./du-lieu"), TG = require("./the-gioi");
 const BAT = () => process.env.VL_BOT_KIEM_THANH === "1";
 // x,y = chỗ bot đứng TRÊN mặt tường (dot53: truc tuong tx,ty + lui trong theo canh (DB/TB 180, DN/TN 0, goc lech doc tuong 320/goc Nam lui 320), than+ten khong khuất; diem vao main.js lech doc tuong 220px iso cung do lui);
 // tx,ty = điểm tường/cổng bot bao; dir = hướng mặt quay vào tường (huongDi bot-tu-duy).
+// dot65: live64 bot31 than thap chong mat dung (chan sat mep trong mat tuong canh thap goc Tay) -> doi -70/-35 ve tam mat tuong nhu dot63, diem vao giu nguyen.
 // dot63: test live62 bot01/10/13/30 than/chan chong mat thap/tuong duoi mep (chan sat mep ngoai mat tren, depth ve sau tuong), bot ke dung ro -> doi 4 bot ve tam mat tren (01 -58/-86, 10 +56/-110, 13 -32/-62 vao trong, 30 -150/-20), diem vao main.js giu nguyen; cong Dong/bot22 khong doi.
 // dot57: bot thap nhip B/C/C2 (3,5,8,9,26-28) va goc Nam 22 dua chan ve tam mat thap (dot56 dy chung lam bot26/27/29 dinh mat dung, 22 dap co/cay); bot17/23 giu nguyen (17 D/E dat, 23 tuong A dat).
 const DIEM = [
@@ -47,7 +48,7 @@ const DIEM = [
   { ten: "KiemThanh28", doan: "Cạnh Tây Nam 7/8", nhom: "Cạnh Tây Nam", x: 10580, y: 9933, tx: 10654, ty: 10475, dir: 5 },
   { ten: "KiemThanh29", doan: "Cạnh Tây Nam 8/8", nhom: "Cạnh Tây Nam", x: 10055, y: 9905, tx: 10055, ty: 10175, dir: 5 },
   { ten: "KiemThanh30", doan: "Cạnh Tây Bắc 1/12 · Góc Tây", nhom: "Cạnh Tây Bắc", x: 9657, y: 9401, tx: 9455, ty: 9874, dir: 7 },
-  { ten: "KiemThanh31", doan: "Cạnh Tây Bắc 2/12", nhom: "Cạnh Tây Bắc", x: 10174, y: 9360, tx: 10043, ty: 9568, dir: 7 },
+  { ten: "KiemThanh31", doan: "Cạnh Tây Bắc 2/12", nhom: "Cạnh Tây Bắc", x: 10104, y: 9325, tx: 10043, ty: 9568, dir: 7 },
   { ten: "KiemThanh32", doan: "Cạnh Tây Bắc 3/12", nhom: "Cạnh Tây Bắc", x: 10762, y: 9054, tx: 10631, ty: 9262, dir: 7 },
   { ten: "KiemThanh33", doan: "Cạnh Tây Bắc 4/12", nhom: "Cạnh Tây Bắc", x: 11350, y: 8748, tx: 11219, ty: 8956, dir: 7 },
   { ten: "KiemThanh34", doan: "Cạnh Tây Bắc 5/12", nhom: "Cạnh Tây Bắc", x: 11937, y: 8443, tx: 11807, ty: 8651, dir: 7 },

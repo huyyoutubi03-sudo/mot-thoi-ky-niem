@@ -729,7 +729,7 @@ const DIEM_KIEM_THANH = [
   ["Bot 28 · Cạnh Tây Nam 7/8", 10580, 9933, "Cạnh Tây Nam", 10499, 9933],
   ["Bot 29 · Cạnh Tây Nam 8/8", 10055, 9905, "Cạnh Tây Nam", 9800, 9637],
   ["Bot 30 · Cạnh Tây Bắc 1/12 · Góc Tây", 9657, 9401, "Cạnh Tây Bắc", 9959, 9342],
-  ["Bot 31 · Cạnh Tây Bắc 2/12", 10174, 9360, "Cạnh Tây Bắc", 10326, 9281],
+  ["Bot 31 · Cạnh Tây Bắc 2/12", 10104, 9325, "Cạnh Tây Bắc", 10326, 9281],
   ["Bot 32 · Cạnh Tây Bắc 3/12", 10762, 9054, "Cạnh Tây Bắc", 10914, 8975],
   ["Bot 33 · Cạnh Tây Bắc 4/12", 11350, 8748, "Cạnh Tây Bắc", 11502, 8669],
   ["Bot 34 · Cạnh Tây Bắc 5/12", 11937, 8443, "Cạnh Tây Bắc", 12089, 8364],

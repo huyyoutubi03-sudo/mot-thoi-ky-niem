@@ -2142,23 +2142,6 @@ export class BienKinh8Vanh {
       // tren mat cau 15420,11875 (het khe co giua cau va duong), rong 216, keo dai
       // thang truc doc +0,5 toi 16860,12595 bang 2 luot art lap doc truc (+920,+460)
       // feather cuoi duong vao co; mep mask mem bang luot stroke rong alpha thap duoi.
-      { const road58 = (ox, oy, x0, y0, x1, y1, fade) => {
-          const rc = document.createElement("canvas"); rc.width = W; rc.height = H;
-          const rg = rc.getContext("2d"); drawTiles(rg, ox - DX, oy - DY, null, [11600, 8600, 13100, 9550]);
-          const mc = document.createElement("canvas"); mc.width = W; mc.height = H;
-          const mg = mc.getContext("2d");
-          const grad = mg.createLinearGradient(x0 - DX, y0 - DY, x1 - DX, y1 - DY);
-          grad.addColorStop(0, "rgba(0,0,0,1)"); grad.addColorStop(1 - fade, "rgba(0,0,0,1)");
-          grad.addColorStop(1, "rgba(0,0,0,0)");
-          mg.strokeStyle = grad; mg.lineCap = "round";
-          mg.lineWidth = 252; mg.globalAlpha = .45;
-          mg.beginPath(); mg.moveTo(x0 - DX, y0 - DY); mg.lineTo(x1 - DX, y1 - DY); mg.stroke();
-          mg.lineWidth = 216; mg.globalAlpha = 1;
-          mg.beginPath(); mg.moveTo(x0 - DX, y0 - DY); mg.lineTo(x1 - DX, y1 - DY); mg.stroke();
-          rg.globalCompositeOperation = "destination-in"; rg.drawImage(mc, 0, 0);
-          g.drawImage(rc, 0, 0); };
-        road58(3270, 2993, 15480, 11905, 16460, 12395, .04); // dot64 duong da goc noi sat dau cau (hanh lang cau ve sau de len mep noi, het khe co)
-        road58(4190, 3453, 16340, 12335, 16860, 12595, .55); }
       // dot64 (Huy: lay code cau huong kia co san, bo cau thu tuc phang nau/
       // duong xam dot59/60): hanh lang cau cong Dong ve lai bang chinh tile
       // cau go cong Nam (bot44: van cu reu, mo da, hao sat tuong, apron da
@@ -2177,6 +2160,27 @@ export class BienKinh8Vanh {
         mg.beginPath(); mg.moveTo(bx0 - DX, by0 - DY); mg.lineTo(bx1 - DX, by1 - DY); mg.stroke();
         bg.globalCompositeOperation = "destination-in"; bg.drawImage(mc, 0, 0);
         g.drawImage(bc, 0, 0); }
+      { const road58 = (ox, oy, x0, y0, x1, y1, fade) => {
+          const rc = document.createElement("canvas"); rc.width = W; rc.height = H;
+          const rg = rc.getContext("2d"); drawTiles(rg, ox - DX, oy - DY, null, [11600, 8600, 13100, 9550]);
+          const mc = document.createElement("canvas"); mc.width = W; mc.height = H;
+          const mg = mc.getContext("2d");
+          const grad = mg.createLinearGradient(x0 - DX, y0 - DY, x1 - DX, y1 - DY);
+          grad.addColorStop(0, "rgba(0,0,0,1)"); grad.addColorStop(1 - fade, "rgba(0,0,0,1)");
+          grad.addColorStop(1, "rgba(0,0,0,0)");
+          mg.strokeStyle = grad; mg.lineCap = "round";
+          mg.lineWidth = 176; mg.globalAlpha = .45; // dot65 mep mem vua mat da goc (~122px vuong goc), mask 252/216 cu keo co nguon vao thanh dai co/dat tach dau cau
+          mg.beginPath(); mg.moveTo(x0 - DX, y0 - DY); mg.lineTo(x1 - DX, y1 - DY); mg.stroke();
+          mg.lineWidth = 150; mg.globalAlpha = 1;
+          mg.beginPath(); mg.moveTo(x0 - DX, y0 - DY); mg.lineTo(x1 - DX, y1 - DY); mg.stroke();
+          rg.globalCompositeOperation = "destination-in"; rg.drawImage(mc, 0, 0);
+          g.drawImage(rc, 0, 0); };
+        // dot65 ve SAU hanh lang cau, bat dau ngay dau van cau 15570,11950: truoc day hanh lang cau (tile apron/co quanh van) ve sau de mat doan duong noi, con khe co. (live64 duong da cach apron dai co/dat, chua noi dau cau): do
+        // tam art duong Tay tu tile nguon (sx12200 dai da y8743-8879 tam 8811)
+        // lech truc mask -101px -> oy +101 ca 2 luot, tam da trung truc cau;
+        // mask thu 216->150 vua mat da, het co nguon lot trong mask.
+        road58(3270, 3094, 15570, 11950, 16460, 12395, .04);
+        road58(4190, 3554, 16340, 12335, 16860, 12595, .55); }
       // dot64 dong bo apron cong Dong voi strip Dong Nam dot61 (tram reu):
       // pixel da be sang trong kit (apron/bo ke) tram ~0,82 + pha reu, van
       // cau toi + nuoc hao + duong da xam khong doi he mau.
@@ -2387,10 +2391,15 @@ export class BienKinh8Vanh {
     { const mp64 = this.world && this.world.map;
       const I64 = mp64 && mp64.oImgs && mp64.oImgs.find((I) => I.src.endsWith("/485.png"));
       if (I64) { if (!I64.im) { I64.im = new Image(); I64.im.src = I64.src; }
-        if (I64.im.complete && I64.im.naturalWidth)
-          ctx.drawImage(I64.clean || I64.im, 18, 168, 96, 118, cx - hw, top, hw * 2, bot - top); } }
+        if (I64.im.complete && I64.im.naturalWidth) {
+          // dot65 (live64 vom chi tren co texture, duoi mang toi phang): crop
+          // cu 18,168 chua lo vom den + trong suot cheo duoi (alpha 49,7%).
+          // Crop mat tuong phai o/485 118,24,88x142 dac 100% gach, keo tron
+          // chieu cao vom; phu toi .30 cho cung tong mat trai thap.
+          ctx.drawImage(I64.clean || I64.im, 118, 24, 88, 142, cx - hw, top, hw * 2, bot - top);
+          ctx.fillStyle = "rgba(22,18,13,.15)"; ctx.fillRect(cx - hw, top, hw * 2, bot - top); } } }
     const sh61 = ctx.createLinearGradient(cx - hw, 0, cx + hw, 0); // bong lom trong vom
-    sh61.addColorStop(0, "rgba(18,14,10,.55)"); sh61.addColorStop(.35, "rgba(18,14,10,.08)");
+    sh61.addColorStop(0, "rgba(18,14,10,.35)"); sh61.addColorStop(.35, "rgba(18,14,10,.08)");
     sh61.addColorStop(1, "rgba(18,14,10,.38)");
     ctx.fillStyle = sh61; ctx.fillRect(cx - hw, top, hw * 2, bot - top);
     ctx.restore();
