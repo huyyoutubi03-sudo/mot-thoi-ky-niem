@@ -1837,7 +1837,7 @@ export class BienKinh8Vanh {
     const key = mau.join(",") + "|" + phu.join(",") + "|" + Math.floor(wx0 / 768) + ":" + Math.floor(wy0 / 384) + "|" + cat47 + "|" + (this.groundTex?.[cat47] ? 1 : 0) + "|" + (this._origVer || 0) + "|79" // dot78 placeholder alpha bo san void35; // dot52 placeholder overlay 2 lop mask void nhu chunk nuong
     this._phCache = this._phCache || new Map();
     let cv = this._phCache.get(key); if (cv) { this._phCache.delete(key); this._phCache.set(key, cv); return cv; } // dot49 LRU refresh, placeholder vung dang dung khong bi evict
-    if ((this._phNewFrame || 0) >= ((this._dt35 || 16) > 34 ? 1 : this._bakeCountFrame >= 1 ? 2 : 4)) return null; // dot53 toi thieu 1 placeholder/khung ke ca khung cham (dot52 =0 khi da bake -> o underlay-only chu nhat dung luc FPS 16-27); placeholder ha do phan giai duoi de bu chi phi
+    if ((this._phNewFrame || 0) >= ((this._dt35 || 16) > 34 ? 3 : this._bakeCountFrame >= 1 ? 2 : 4)) return null; // dot80 khung cham dich chuyen: 3 placeholder/khung (cu 1) het canh thang chunk/underlay lo lau sau teleport bot04 live79 // dot53 toi thieu 1 placeholder/khung ke ca khung cham (dot52 =0 khi da bake -> o underlay-only chu nhat dung luc FPS 16-27); placeholder ha do phan giai duoi de bu chi phi
     this._phNewFrame = (this._phNewFrame || 0) + 1;
     cv = document.createElement("canvas"); cv.width = 384; cv.height = 192; // dot49 placeholder texel 2x2 nhu chunk nuong
     const g = cv.getContext("2d"), img = g.createImageData(384, 192), d = img.data;
@@ -2107,12 +2107,12 @@ export class BienKinh8Vanh {
             let aMul61 = 1;
             if (kind === "kit") { // dot67 tram apron/bo ke MOI canh (dot61 chi canh1: apron sang rong con o DB/TN/TB bot1/22/31/43), giu nuoc hao; dot61 apron da Dong Nam sang rong: tram apron trong + bo ngoai ve da reu, mo dan bo ngoai cho co lo, giu nguyen nuoc hao d165-235
               const dE61 = d - sh;
-              if (dE61 < 165) { const k61 = .30 * (1 - sstep(120, 165, dE61)) + .12;
-                c = [c[0] * .74 * (1 - k61) + 92 * k61, c[1] * .76 * (1 - k61) + 100 * k61, c[2] * .72 * (1 - k61) + 62 * k61]; }
+              if (dE61 < 165) { const k61 = .10 * (1 - sstep(120, 165, dE61)) + .04; // dot80 live79 dai den cheo sau tuong bot04/08/09/13: tram dot67 .74+reu .42 bien apron da sang goc (~140) thanh dai den; giu gan mau goc, chi nhuom reu nhe
+                c = [c[0] * .94 * (1 - k61) + 92 * k61, c[1] * .95 * (1 - k61) + 100 * k61, c[2] * .93 * (1 - k61) + 62 * k61]; }
               else if (dE61 > 235) { const k61 = sstep(235, 330, dE61);
-                c = [c[0] * (.82 - .18 * k61) * (1 - .22 * k61) + 90 * .22 * k61,
-                     c[1] * (.84 - .16 * k61) * (1 - .22 * k61) + 98 * .22 * k61,
-                     c[2] * (.80 - .18 * k61) * (1 - .22 * k61) + 60 * .22 * k61];
+                c = [c[0] * (.96 - .06 * k61) * (1 - .10 * k61) + 90 * .10 * k61,
+                     c[1] * (.97 - .05 * k61) * (1 - .10 * k61) + 98 * .10 * k61,
+                     c[2] * (.95 - .06 * k61) * (1 - .10 * k61) + 60 * .10 * k61];
                 aMul61 = 1 - .62 * k61; } }
             px[o] = c[0]; px[o + 1] = c[1]; px[o + 2] = c[2]; px[o + 3] = Math.round(255 * aD * aT * clip * aMul61); } }
         g.putImageData(img, 0, 0);
