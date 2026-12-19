@@ -163,7 +163,7 @@ export class GameMap {
     this.ox = nav.ox || 0; this.oy = nav.oy || 0; this.w = nav.w; this.h = nav.h;
     this.grid = nav.walk; this.comp = nav.comp; this.bk8Safe = nav.safe; this.bk8City = nav.city || null; this.bk8CityDist = nav.cityDist || null; this.bk8Manors = nav.manors || null; this.bk8FillObjs = nav.fillObjs || null; this.bk8Cong = nav.orig?.cong || null; this.bk8Wall = nav.wall || null; // dot33 tuong bao khep kin, cong goc nguyen
     this.frontierWalk = frontierWalk || null; this.frontierPath = frontierPath || null;
-    this.freeCam = true; this._aStar = null;
+    this.freeCam = true; this._aStar = null; this._fillBad81 = null; this._objCacheRect = null; this._objCache = null;
     return this;
   }
 
@@ -286,7 +286,7 @@ export class GameMap {
         // doi (bot13-15,36). An theo khoang cach iso toi da giac tuong, tru hanh lang cong
         // (cay/nha quanh cong goc giu nguyen), khong dung nha/tuong/cong/hao/cau goc.
         if (this.bk8Wall && this.bk8Wall.vertices &&
-            ([0,1,2,4,6,7,10,13,17,18,19,20,21,22,23,24,63,64,95].includes(o.i) || [391,392,417,439,440].includes(o.i))) {
+            ([0,1,2,3,4,5,6,7,10,12,13,17,18,19,20,21,22,23,24,63,64,95].includes(o.i) || [391,392,417,439,440].includes(o.i))) { // dot81 them cay lon 3/5/12 thieu trong danh sach cu (i5 bot37 lot luoi)
           const V54 = this.bk8Wall.vertices; let d54 = 1e9;
           for (let a = 0, b = V54.length - 1; a < V54.length; b = a++) {
             const [xa, ya] = V54[a], [xb, yb] = V54[b];
@@ -304,7 +304,13 @@ export class GameMap {
           for (let a = 0, b = V54.length - 1; a < V54.length; b = a++) {
             const [xa, ya] = V54[a], [xb, yb] = V54[b];
             if ((ya > o.ay) !== (yb > o.ay) && o.ax < (xb - xa) * (o.ay - ya) / (yb - ya) + xa) _trong67 = !_trong67; }
-          if (!_cong54 && d54 < (_do54 ? 460 : _trong67 ? 170 : 700)) continue;
+          // dot81 cay LON (w>=200, tan rong ~250) trong thanh sat tuong 170..340: tan de
+          // len mat tuong/than bi tuong nuot thanh cay moc xuyen tuong (bot12 i13 d223/244/325,
+          // bot37 i5 d212 + i7 d313) - nang nguong trong thanh rieng cay lon len 340, bui nho
+          // giu 170 (cay d357+ bot36/37 than trong co, tan chi cham chan tuong, giu nguyen).
+          // Cay 3/5/12 chi loc phia TRONG: ngoai tuong chung dung bo hao tu nhien
+          // (i3/i5 ngoai d434..664), khong ap nguong ngoai 700 cua dot67 cho chung.
+          if (!_cong54 && d54 < (_do54 ? 460 : _trong67 ? (o.w >= 200 ? 340 : 170) : [3,5,12].includes(o.i) ? 0 : 700)) continue;
         }
         // dot22: an rao/vat nho chan loi vao trang vien (khong dung tuong/cong goc)
         if (this.bk8Manors && o.w < 220) {
@@ -334,13 +340,36 @@ export class GameMap {
         });
       }
     }
-    if (this.bk8FillObjs && this.oImgs) // dot22 nha/cay goc lap dat trong
+    if (this.bk8FillObjs && this.oImgs) { // dot22 nha/cay goc lap dat trong
+      // dot81 nha fill an CA CUM, khong an tung manh: cum bot23 (13650,11150) 4/6 manh
+      // neo tren duong bi dot32 an, con i449+i166 dung tro thanh 2 lat nha cat doc.
+      // Gom manh house theo neo gan nhau (<700 iso = cung 1 cum dat, cac cum cach nhau
+      // >3000), 1 manh neo tren duong thi an ca cum; 2 cum con lai (11600,9120 +
+      // 17550,10020) ca 6 manh deu khong tren duong nen giu nguyen. Cay fill (house
+      // false) van loc tung cay nhu cu. Chi tinh khi bk8OrigAt da co (mini tai xong,
+      // game xoa _objCache luc do) roi cache, khong tinh som roi giu ket qua thieu.
+      if (this.bk8OrigAt && !this._fillBad81) {
+        const _bad81 = new Set(), _houses81 = this.bk8FillObjs.filter((m) => m.house), _seen81 = new Set();
+        for (const m of _houses81) {
+          if (_seen81.has(m)) continue;
+          const _cum81 = [m]; _seen81.add(m);
+          for (let a = 0; a < _cum81.length; a++) for (const n of _houses81)
+            if (!_seen81.has(n) && Math.hypot(n.ax - _cum81[a].ax, (n.ay - _cum81[a].ay) * 2) < 700) { _seen81.add(n); _cum81.push(n); }
+          if (_cum81.some((n) => { if (!(n.ax >= 0 && n.ay >= 0 && n.ax < 28032 && n.ay < 19584)) return false;
+              const c = this.bk8OrigAt(n.ax, n.ay);
+              return c && c[0] > 72 && c[0] - c[1] > 4 && c[1] - c[2] > 20; }))
+            for (const n of _cum81) _bad81.add(n);
+        }
+        this._fillBad81 = _bad81;
+      }
       for (const m of this.bk8FillObjs) {
+        if (this._fillBad81 && this._fillBad81.has(m)) continue; // dot81 cum nha fill tren duong: an tron cum
         if (m.x > vx + vw2 || m.x + 340 < vx || m.y > vy + vh2 || m.y + 340 < vy) continue;
         if (this.bk8OrigAt && m.ax >= 0 && m.ay >= 0 && m.ax < 28032 && m.ay < 19584) { const _oc32 = this.bk8OrigAt(m.ax, m.ay);
           if (_oc32 && _oc32[0] > 72 && _oc32[0] - _oc32[1] > 4 && _oc32[1] - _oc32[2] > 20) continue; } // dot32 fillObjs cung ne duong
         out.push({ i: m.i, x: m.x, y: m.y, w: this.oImgs[m.i].w, h: this.oImgs[m.i].h,
           ax: m.ax, ay: m.ay, bx: m.bx, by: m.by, line: m.bx != null, idx: 1e9, key: m.bx != null ? (m.ay + m.by) / 2 : m.ay }); }
+    }
     out.sort((a, b) => a.key - b.key || a.idx - b.idx); // dot23: trung khoa chan thi dung thu tu vat goc, tranh manh tuong den lo lung o cong
     this._objCacheRect = { x: vx, y: vy, w: vw2, h: vh2 }; this._objCache = out; return out;
   }
@@ -382,7 +411,7 @@ export class GameMap {
     // Chi feather mep DAN theo thu tu ve: dir+1 segment sau de len truoc ->
     // feather mep trai; dir-1 segment truoc de len sau -> feather mep phai.
     // Thap goc dir0 khong feather (khong co sprite ke phia sau mep).
-    const _f69 = o.wall69 === -1 ? (o.wallMod70 === "D2" ? "LR" : "R") : null; // dot70 D2 mep trai cat thang + chong 44 feather 2 mep; E feather phai 36=dung chong
+    const _f69 = o.wall69 === -1 && !["D2", "D", "E"].includes(o.wallMod70) ? "R" : null; // dot81 chuoi goc D2/D/E butt nhu goc, feather lam ho mep cat/ghost; chi FLANK54 dir-1 con feather
     if (_f69 && this.bk8Safe && !I["feather69" + _f69] && !I.feather69Fail) {
       try {
         const src = I.clean || I.im, cv = document.createElement("canvas");

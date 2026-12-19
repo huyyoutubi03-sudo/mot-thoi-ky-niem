@@ -987,15 +987,19 @@ export function cityWall(city, gates = [], objects = null) {
     "1": [ { mod: "A", off: 0, w: 217, stack: [["o/77.png", -162], ["o/78.png", -279]] },
            { mod: "B", off: 217, w: 261, stack: [["o/79.png", -391], ["o/84.png", -141]] },
            { mod: "C", off: 463, w: 212, stack: [["o/81.png", -470], ["o/86.png", -104], ["o/88.png", -329]] } ],
-    // dot68 (Huy chot doi nhip thap/mat di cho khop han): canh dir-1 bo thap nhip D
-    // (o/119 cao -557 xen E -435 gay bac lan can + seam doc moi noi D|E bot13/31),
-    // moi slot D dung dung stack E -> mat di/lan can deu mot cao do toan canh,
-    // thap chi con o 4 goc + cong goc. Module goc tren truc khong dung.
-    "-1": [ { mod: "D", off: 0, w: 243, stack: [["o/121.png", -301], ["o/122.png", -435]] },
-            { mod: "E", off: 138, w: 243, stack: [["o/121.png", -301], ["o/122.png", -435]] } ], // dot68 tile deu 220 (sprite phu 243, chong 23 het khe/seam)
+    // dot81 goc dut cum parapet ngoai bot31-41 + mau cut/vet la: tile E lap 138
+    // (sprite 243 chong 105) + aux D2 thu ti le lam lan can ngoai dut cum, cap
+    // o/170 lap thanh mau cut, mep cheo o/122 lap thanh vet la. Khoi phuc dung
+    // chuoi module GOC dir-1 do tu vi tri goc (NW: D2 ax11036 -> D11198 ->
+    // E11437, chu ky 449): D2=o/170+118 hang sau (ay lech truc -173), D=o/174+119,
+    // E=o/121+122, butt nhu goc, khong thu ti le, khong feather (map.js).
+    // Sim offline + harness: 2 hang lan can + mat di lien mach nhu doan goc bot33/34.
+    "-1": [ { mod: "D2", off: 0, w: 162, stack: [["o/170.png", -217], ["o/118.png", -473]] },
+            { mod: "D", off: 162, w: 239, stack: [["o/174.png", -300], ["o/119.png", -556]] },
+            { mod: "E", off: 401, w: 243, stack: [["o/121.png", -301], ["o/122.png", -435]] } ],
   };
-  const CYCLE = { "1": 680, "-1": 276 }; // dot69 chu ky dir-1 414=2x207 (9 nhip lo chau mai ~23px, khop pha)
-  const MOD_ID = { 77: "A", 79: "B", 81: "C", 119: "D", 121: "E" }; // sprite nhan dien module goc
+  const CYCLE = { "1": 680, "-1": 449 }; // dot81 chu ky goc dir-1 D2(162)+D(239)+E buoc 48 = 449
+  const MOD_ID = { 77: "A", 79: "B", 81: "C", 118: "D2", 119: "D", 121: "E" }; // dot81 them 118=D2 neo pha chuoi goc // sprite nhan dien module goc
   const COVER_IDS = new Set([77,78,79,80,81,82,84,85,86,87,88,89,90,91,92,93,94,
     108,109,110,111,112,113,114,115,116,117,118,119,121,122,170,171,172,173,174,175,
     213,214,215,216,219,220,473,476,481,482,483,484,485,486,487,488,489,490,491,492,493]);
@@ -1060,16 +1064,12 @@ export function cityWall(city, gates = [], objects = null) {
       }
       // Module vuot dinh goc qua xa trong khi module truoc da toi sat dinh: bo, het stub thua o goc.
       picked = picked.filter((p, i) => !(p.bx - he > 120 && i > 0 && picked[i - 1].bx >= he - 40));
-      // dot73 seam bot36 (live72): dir-1 segment clone dau lo sau cong (ax12924) cach
-      // mep tuong goc (bx12891) 33px, mep trai sprite o/121 cat dung lo lan can lech +
-      // tuong do/co qua khe (segment truoc de len sau nen khong ai che mep trai nay).
-      // Noi chuoi clone them 1 tile 138px vao vung tuong goc (giu pha): tuong goc ve
-      // sau de len phan trai tile noi, phan phai lap khe + chong segment ke 105px
-      // nhu tile thuong. Chi lo sau cong (hs trong canh), khong dung goc/cong goc.
-      if (dir === -1 && picked.length && picked[0].ax > hs && hs > x0 + 100)
-        picked.unshift({ M: picked[0].M, ax: picked[0].ax - 138, bx: picked[0].bx - 138 });
+      // dot81 bo noi tile 138 dot73: chuoi goc pha theo module goc ke lo, module
+      // dau lo D12858/D16082 chong mep tuong goc 33px nhu butt goc, het seam bot36.
       for (const { M, ax, bx } of picked) {
-        const ay = m * ax + b, by = m * bx + b;
+        if (M.mod === "D2" && objs.some((o) => o.i === 118 && Math.abs(o.ax - ax) < 3)) continue; // dot81 D2 goc 11036 trung clone, bo trung
+        const dy81 = M.mod === "D2" ? -173 : 0; // dot81 hang sau D2 lech truc nhu goc
+        const ay = m * ax + b + dy81, by = m * bx + b + dy81;
         segments.push({ ax, ay, bx, by, edge: e, dir, mod: M.mod, stack: M.stack, gap: false, old: false });
       } } }
   // dot40 mat sau/hoi goc thieu o dot39: B2=o/80+85 tai B.bx, C2=o/82+87+89 tai C.bx,
@@ -1079,14 +1079,9 @@ export function cityWall(city, gates = [], objects = null) {
   const AUX = {
     B: (sg) => ({ ax: sg.bx, bx: sg.bx + 158, dyA: 0, dyB: -83, mod: "B2", stack: [["o/80.png", -522], ["o/85.png", -272]] }),
     C: (sg) => ({ ax: sg.bx, bx: sg.bx + 218, dyA: 0, dyB: -109, mod: "C2", stack: [["o/82.png", -579], ["o/87.png", -213], ["o/89.png", -437]] }),
-    // dot68 mat sau deu E: D2 thu ti le doc 0.78 (top -473->-417 sat E -435) cho MOI
-    // slot D/E tile 220, lap mat sau/lan can trong lien tuc, het bac thap nhip.
-    // dot69: D2 giu de bit mat sau, nhung sx 1.30 (rong 211 gan tile 207) +
-    // feather mep clone trong map.js het khoi cat doc/seam moi noi.
-    D: (sg) => ({ ax: sg.ax - 124, bx: sg.ax + 18, dyA: -190, dyB: -107, mod: "D2", stack: [["o/170.png", -131, -70, 0.78, 1.30], ["o/118.png", -397, 0, 0.78, 1.30]] }),
-    E: (sg) => ({ ax: sg.ax - 124, bx: sg.ax + 18, dyA: -190, dyB: -107, mod: "D2", stack: [["o/170.png", -131, -70, 0.78, 1.30], ["o/118.png", -397, 0, 0.78, 1.30]] }),
+    // dot81 D2 la module chinh trong chuoi goc, khong con aux D2 thu ti le.
   };
-  const auxIds = { B2: [80, 85], C2: [82, 87, 89], D2: [118, 170] };
+  const auxIds = { B2: [80, 85], C2: [82, 87, 89] };
   for (const sg of [...segments]) { const mk = AUX[sg.mod]; if (!mk) continue; // dot71 D2 MOI segment: cach 1 segment (276) span142 ho 134 mat sau = khac trong suot khop doan live70; sprite211 spacing138 chong73 kin
     const a = mk(sg), [m, b] = L[sg.edge];
     const ay = m * a.ax + b + a.dyA, by = m * a.bx + b + a.dyB;
@@ -1104,7 +1099,11 @@ export function cityWall(city, gates = [], objects = null) {
     // dot54 ngoai le module cham dinh Dong: E cuoi canh 1 ax21108 bx21351 vuot dinh
     // 21281 co 70px, cat han thi dau tuong D bx21109 cach chan thap 172px = dut goc/
     // thap le bot9-11. Giu module vuot dinh <=90px khi ax sat dinh.
-    return (sg.ax >= xa - 30 && sg.bx <= xb + 30) || (sg.bx <= xb + 90 && sg.ax >= xb - 220); });
+    // dot81 module D qua dinh goc (Tay D9402-9641, Bac D16450-16689) ve sau thap,
+    // phan lo ra noi tuong vao than thap, het khe tach tuong bot30/41; D2 truoc
+    // dinh Tay (ax9240) khong duoc chon nen het mau cut nho lo lung bot29.
+    return (sg.ax >= xa - 30 && sg.bx <= xb + 30) || (sg.bx <= xb + 90 && sg.ax >= xb - 220)
+      || (sg.mod === "D" && sg.ax < xb && sg.bx > xa); });
   segments.length = 0; segments.push(...kept50);
   // dot54 (khung that 45 bot): segment nam gan tron trong span thap goc (Tay: C/B2/E
   // 9583-9795 trong span thap 9346-9814) tao thap doi + ranh doc giua 2 thap bot29-31;
@@ -1132,7 +1131,8 @@ export function cityWall(city, gates = [], objects = null) {
   // E 21108-21351: ngon tuong/chan tuong doi sau thap); segment cham mep thap
   // (A Bac, D Tay-Bac 2 dau, D Dong-Nam) giu de noi tuong vao than thap, bo la
   // ho khe co 45-65px giua mep thap va segment ke.
-  const kept54 = segments.filter((sg) => (!_thapSpan54.some(([a, b, es]) =>
+  const kept54 = segments.filter((sg) => (["D2", "D", "A"].includes(sg.mod) // dot81 D2/D/A trong span thap ve sau thap noi tuong-thap (A Bac16515 het khe bot01, D Tay/Bac/Dong, D2 Tay9689), khong tao thap doi vi thap de len
+    || !_thapSpan54.some(([a, b, es]) =>
     es.includes(sg.edge) && sg.ax >= a && sg.bx <= b)
     // Ngoai le C Tay-Nam ax9583: segment tuong toi sat than thap Tay, giu de bit
     // khac co giua mui truoc thap va dau tuong A9800 (dot54 bo vi thap lech tay).
@@ -1141,11 +1141,8 @@ export function cityWall(city, gates = [], objects = null) {
     // ax16330-16586 khong con bi span thap Bac xoa oan -> het dau tuong
     // bot17/18 cut vao hao (khe 457px dot54).
     );
-  // dot54 vet cheo/nau mat tuong Dong Nam bot12-14 live53: mep cat cheo cua module E
-  // lo duong sang ngang mat di + vet doc mat ngoai tai bien D|E. Chong E len D 18px
-  // doc truc (ay/by theo duong tuong) de mep cheo nam duoi sprite D ke truoc.
-  for (const sg of segments) if (sg.edge === 1 && sg.mod === "E") {
-    const [m54, b54] = L[1]; sg.ax -= 18; sg.bx -= 18; sg.ay = m54 * sg.ax + b54; sg.by = m54 * sg.bx + b54; }
+  // dot81 bo dich E canh1 -18 dot54: chuoi goc D|E butt dung pha, dich lech pha
+  // lan can/mat di. Mep cheo E duoc D2 chu ky sau de nhu goc.
   // dot66 vet seam/buoc nhay noi module clone (bot13/31 + toan thanh ra 45 bot):
   // module clone butt nhau lo mep cat cheo sprite thanh vet doc + bac lan can.
   // Chong moi module clone len module truoc 14px doc truc (nhu E dot54, mo rong
@@ -1159,12 +1156,8 @@ export function cityWall(city, gates = [], objects = null) {
   for (const sg of segments) { const d67 = (sg.mod === "E" || sg.mod === "D") ? 0 : (_shift67[sg.mod] || 0); // dot68 tile chong san, khong dich // canh1 E -32 nhu dot54+66, -14 lo tuong do sau segment if (!d67) continue;
     const [m66] = L[sg.edge]; sg.ax += d67; sg.bx += d67; sg.ay += m66 * d67; sg.by += m66 * d67; }
   segments.length = 0; segments.push(...kept54);
-  // dot68 khac goc bot10/30: module cuoi canh1 bx20937 dut truoc than thap Dong,
-  // module dau canh3 ax9685 ho mat sau thap Tay -> chen filler E+D2 sat goc.
-  for (const [e68, ax68] of [[1, 20880], [3, 9460]]) { const [m68, b68] = L[e68];
-    segments.push({ ax: ax68, ay: m68 * ax68 + b68, bx: ax68 + 243, by: m68 * (ax68 + 243) + b68, edge: e68, dir: -1, mod: "E", stack: [["o/121.png", -301], ["o/122.png", -435]], gap: false, old: false });
-    const axd = ax68 - 124;
-    segments.push({ ax: axd, ay: m68 * axd + b68 - 190, bx: axd + 162, by: m68 * (axd + 162) + b68 - 107, edge: e68, dir: -1, mod: "D2", aux: true, stack: [["o/170.png", -131, -70, 0.78, 1.30], ["o/118.png", -397, 0, 0.78, 1.30]], gap: false, old: false }); }
+  // dot81 bo filler E+D2 goc Dong/Tay dot68: chuoi goc tu toi thap (Dong
+  // D2 20859+D21021, Tay D9402+E9641+D2 9689), filler cu chong lop thap/mau cut.
   // dot54 bit khe nho con lai giua cover goc va segment (do hinh hoc: Tay Bac
   // 11136-11198 = 62px bot33, Dong Bac 19384-19421 = 38px sat cong Bac): luat
   // hole<60 bo qua + module bi loai vi overlapCovered>34 de khe that. Chen flank

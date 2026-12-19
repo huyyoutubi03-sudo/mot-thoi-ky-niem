@@ -2053,11 +2053,12 @@ export class BienKinh8Vanh {
       const bank = () => sample(2300 + mod850(t - 2300), -d - 190);
       const grass = () => sample(1000 + mod850(t - 1000), d);
       const path = () => sample(2300 + mod850(t - 2300), 45 + (-25 - d) / 107 * 145); // dot55A duong da hep sat chan tuong, het mang apron troi o dau dai
-      if (d < -462) return bank();
-      if (d < -438) { const k = (d + 462) / 24, a = bank(), b = grass();
+      const wob81 = 20 * Math.sin(t * .008) + 13 * Math.sin(t * .021 + 2); // dot81 mep walk gon song, het canh thang manh da bot10-12
+      if (d < -462 + wob81) return bank();
+      if (d < -426 + wob81) { const k = (d + 462 - wob81) / 36, a = bank(), b = grass();
         return [0, 1, 2].map((c) => a[c] + (b[c] - a[c]) * k); }
-      if (d < -144) return grass();
-      if (d < -120) { const k = (d + 144) / 24, a = grass(), b = path();
+      if (d < -150 + wob81) return grass();
+      if (d < -114 + wob81) { const k = (d + 150 - wob81) / 36, a = grass(), b = path();
         return [0, 1, 2].map((c) => a[c] + (b[c] - a[c]) * k); }
       return path(); };
     const RANGES = [ // [loai, canh, t0, t1, featherDau, featherCuoi, dichD]
@@ -2066,54 +2067,64 @@ export class BienKinh8Vanh {
       // keo kit tron canh (tru khe cong Bac t3007/Tay t2675) va dich ra ngoai +190
       // (nuoc d360-430, lo khoi mat tuong); canh truoc keo vuot dinh +-900 chong len
       // canh sau o 4 goc, feather goc = 0 het khe hinh nem/stub co.
-      ["kit", 0, -900, 2587, 0, 120, 190], ["kit", 0, 3427, 6284, 120, 0, 190],
-      ["kit", 1, -900, 1050, 0, 0, 0], ["kit", 1, 1050, 5450, 0, 300, 0], // dot67 butt t1050 het chong alpha doi hao DN // dot60 lap hao canh Dong Nam t1000-5450 (bot11-18 co sat chan tuong, live59 duong trong thanh ket thuc truoc tuong Dong bot13/14 khong hao/vom), feather cuoi vao kit cong Dong t5350+
-      ["kit", 1, 8000, 8787, 300, 0, 0], // dot58 kit cong Dong phu hao t5350-8090, strip bat dau 8000 feather 300 het chong slab
-      ["kit", 2, -900, 1100, 0, 80, 0], ["kit", 2, 3280, 6266, 60, 0, 0],
-      ["kit", 3, -900, 2255, 0, 120, 190], ["kit", 3, 3095, 8853, 120, 0, 190],
-      ["walk", 1, 150, 7730, 250, 250, 0], ["walk", 2, 150, 5210, 250, 250, 0]]; // walk chi canh truoc DN/TN (ho/co hep), canh sau giu nen goc
+      ["kit", 0, -900, 2587, 0, 80, 190], ["kit", 0, 3427, 6284, 80, 0, 190], // dot81 feather khe cong ngan, het hao that bot07
+      ["kit", 1, -900, 1050, 0, 0, 0], ["kit", 1, 1050, 6120, 0, 140, 0], // dot81 keo chong kit cong Dong, feather 300->140 het chu nhat ma bot18/wedge bot19 // dot67 butt t1050 het chong alpha doi hao DN // dot60 lap hao canh Dong Nam t1000-5450 (bot11-18 co sat chan tuong, live59 duong trong thanh ket thuc truoc tuong Dong bot13/14 khong hao/vom), feather cuoi vao kit cong Dong t5350+
+      ["kit", 1, 7480, 8787, 140, 0, 0], // dot58 kit cong Dong phu hao t5350-8090, strip bat dau 8000 feather 300 het chong slab
+      ["kit", 2, -900, 1500, 0, 60, 0], ["kit", 2, 2880, 6266, 60, 0, 0], // dot81 keo vao vai cau cong Nam, het vet co bot24/25/44
+      ["kit", 3, -900, 2255, 0, 80, 190], ["kit", 3, 3095, 8853, 80, 0, 190],
+      ["kit", 1, 6020, 7580, 60, 60, 0, 170], ["kit", 2, 1400, 2920, 60, 60, 0, 170], // dot81 apron trong qua khe cong Dong/Nam (d<=170 khong de nuoc/cau), het nem co vai cau bot19/24/25/43/44
+      ["walk", 1, 60, 7820, 140, 140, 0], ["walk", 2, 60, 5300, 140, 140, 0]]; // dot81 walk feather ngan + keo sat goc // walk chi canh truoc DN/TN (ho/co hep), canh sau giu nen goc
     const segDist58 = (px, py, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1];
       const u = Math.max(0, Math.min(1, ((px - a[0]) * dx + (py - a[1]) * dy) / (dx * dx + dy * dy || 1)));
       return Math.hypot(px - a[0] - dx * u, py - a[1] - dy * u); };
     const build = () => {
       const out = [];
-      for (const [kind, e, t0, t1, f0, f1, dShift = 0] of RANGES) {
+      for (const [kind, e, t0, t1, f0, f1, dShift = 0, dMax81 = 0] of RANGES) {
         // dot58: dich dShift cua canh sau TAPER ve 0 gan dinh/cong (dot57 dich cung
         // +190 toi tan goc -> band hao canh sau lech 190 so canh truoc, goc Dong/Tay
         // nem co + slab, goc Bac 2 dai keo vuot dinh chong thanh X). Canvas phu
         // d35..330+dShift, band alpha + mau art truot theo shift(t).
         const eu = edgeUV(e), L = eu.L;
-        const a0 = t0 < 0 ? 0 : t0, a1 = t1 > L ? L : t1; // neo taper: dinh hoac mep khe cong
-        const shiftAt = (t) => dShift ? dShift * (.5 + .5 * sstep(150, 950, Math.min(Math.abs(t - a0), Math.abs(t - a1)))) : 0; // san 95: taper ve 0 thi nuoc goc Bac lot sau sprite tuong, chi con dai mo ma
-        const d0 = kind === "kit" ? (e === 1 ? 0 : 35) : -520, d1 = // dot67 chan D/E day ay-5..-1: strip d35 de dai co truoc apron canh1
-           (kind === "kit" ? 330 : -25) + dShift;
+        const anch81 = []; if (t0 < 0) anch81.push(0); if (t1 > L) anch81.push(L); // dot81 taper chi o dinh goc, khong o khe cong (taper khe cong keo bang nuoc sat tuong = hao that bot07)
+        const shiftAt = (t) => !dShift ? 0 : !anch81.length ? dShift
+          : dShift * (.5 + .5 * sstep(150, 950, Math.min(...anch81.map((a) => Math.abs(t - a))))); // san 95 o dinh
+        const d0 = kind === "kit" ? 0 : -520, d1 = // dot81 kit sat chan tuong moi canh: d35 cu de khe co nem giua tuong va apron bot22/24/25/44
+           dMax81 || ((kind === "kit" ? 330 : -25) + dShift);
         const W = t1 - t0, H = d1 - d0, cv = document.createElement("canvas");
         const ST = kind === "kit" ? 2 : 4; // dot56 dung strip buoc 2/4px keo mem khi ve: dai dai hon dot55 ma khong dung khung
         const W2 = Math.ceil(W / ST), H2 = Math.ceil(H / ST);
         cv.width = W2; cv.height = H2;
         const g = cv.getContext("2d"), img = g.createImageData(W2, H2), px = img.data;
         const prevA = V[(e + 3) % 4], nextB = V[(e + 2) % 4]; // 2 canh ke cho clip goc
+        const pv81 = edgeUV((e + 3) % 4), nv81 = edgeUV((e + 1) % 4); // dot81 phap tuyen canh ke cho clip phan giac
         for (let j = 0; j < H2; j++) { const d = d0 + j * ST, jj = j * ST;
           for (let i = 0; i < W2; i++) { const t = t0 + i * ST, ii = i * ST, sh = shiftAt(t);
-            const aD = kind === "kit" ? sstep(0, 25, jj - sh) * (1 - sstep(290, 330, jj - sh)) : sstep(0, 30, jj);
+            const aD = kind === "kit" ? sstep(0, 25, jj - sh) * (1 - sstep(dMax81 ? dMax81 - 28 : 298, dMax81 || 330, jj - sh)) // dot81 mep ngoai hep hon, het apron fade ma
+              : sstep(0, 85, jj + 30 * Math.sin(t * .009 + e) + 20 * Math.sin(t * .0037)); // dot81 mep trong walk gon song rong
             const aT = (f0 ? sstep(0, f0, ii) : 1) * (f1 ? 1 - sstep(W - f1, W, ii) : 1);
             // dot58 clip Voronoi goc: diem gan canh ke hon canh nay thi cat (feather
             // 90) -> 2 dai gap nhau dung duong phan giac, het X/cut/chong slab o 4 goc
             const wx = eu.a[0] + eu.ux * t + eu.nx * d, wy = eu.a[1] + eu.uy * t + eu.ny * d;
-            const dOwn = Math.hypot(Math.max(0, -t, t - L), Math.abs(d));
-            const dAdj = Math.min(segDist58(wx, wy, prevA, V[e]), segDist58(wx, wy, V[(e + 1) % 4], nextB));
-            const clip = sstep(-18, 18, dAdj - dOwn); // feather hep: alpha day ngoai duong phan giac, het dai mo ma
-            let c = kind === "kit" ? kitAt(t, d - sh) : walkAt(t, d); const o = (j * W2 + i) * 4;
+            // dot81 clip mat phang phan giac qua dinh: clip cu so khoang cach doan
+            // (ca 2 phia deu = khoang cach toi dinh o phan keo dai) cho alpha .5
+            // doc 2 canh keo dai qua goc = hao X bot01/41 + vet mo ma bot10.
+            const clip81 = (vx, vy, anx, any, dirx, diry) => {
+              let bx = eu.nx + anx, by = eu.ny + any; const bl = Math.hypot(bx, by) || 1; bx /= bl; by /= bl;
+              const sgn = (bx * diry - by * dirx) >= 0 ? 1 : -1;
+              return sstep(-18, 18, sgn * (bx * (wy - vy) - by * (wx - vx))); };
+            const clip = clip81(V[e][0], V[e][1], pv81.nx, pv81.ny, eu.ux, eu.uy)
+              * clip81(V[(e + 1) % 4][0], V[(e + 1) % 4][1], nv81.nx, nv81.ny, -eu.ux, -eu.uy);
+            let c = kind === "kit" ? kitAt(t, (d - sh) < 42 ? 42 - (42 - (d - sh)) * .3 : d - sh) : walkAt(t, d); const o = (j * W2 + i) * 4; // dot81 kep mau apron sat chan tuong
             let aMul61 = 1;
             if (kind === "kit") { // dot67 tram apron/bo ke MOI canh (dot61 chi canh1: apron sang rong con o DB/TN/TB bot1/22/31/43), giu nuoc hao; dot61 apron da Dong Nam sang rong: tram apron trong + bo ngoai ve da reu, mo dan bo ngoai cho co lo, giu nguyen nuoc hao d165-235
               const dE61 = d - sh;
               if (dE61 < 165) { const k61 = .10 * (1 - sstep(120, 165, dE61)) + .04; // dot80 live79 dai den cheo sau tuong bot04/08/09/13: tram dot67 .74+reu .42 bien apron da sang goc (~140) thanh dai den; giu gan mau goc, chi nhuom reu nhe
                 c = [c[0] * .94 * (1 - k61) + 92 * k61, c[1] * .95 * (1 - k61) + 100 * k61, c[2] * .93 * (1 - k61) + 62 * k61]; }
               else if (dE61 > 235) { const k61 = sstep(235, 330, dE61);
-                c = [c[0] * (.96 - .06 * k61) * (1 - .10 * k61) + 90 * .10 * k61,
-                     c[1] * (.97 - .05 * k61) * (1 - .10 * k61) + 98 * .10 * k61,
-                     c[2] * (.95 - .06 * k61) * (1 - .10 * k61) + 60 * .10 * k61];
-                aMul61 = 1 - .62 * k61; } }
+                c = [c[0] * (.96 - .06 * k61) * (1 - .30 * k61) + 90 * .30 * k61, // dot81 bo ngoai nhuom reu manh + alpha san .66 (cu .38 = dai da mo ma tren co bot19/22)
+                     c[1] * (.97 - .05 * k61) * (1 - .30 * k61) + 98 * .30 * k61,
+                     c[2] * (.95 - .06 * k61) * (1 - .30 * k61) + 60 * .30 * k61];
+                aMul61 = 1 - .34 * k61; } }
             px[o] = c[0]; px[o + 1] = c[1]; px[o + 2] = c[2]; px[o + 3] = Math.round(255 * aD * aT * clip * aMul61); } }
         g.putImageData(img, 0, 0);
         out.push({ cv, e, t0, d0, ...edgeUV(e), W, H }); }
@@ -2143,7 +2154,7 @@ export class BienKinh8Vanh {
           if (best > 155) continue;
           const endD = Math.min(Math.hypot(wx - pts[0][0], wy - pts[0][1]),
             Math.hypot(wx - pts[pts.length - 1][0], wy - pts[pts.length - 1][1]));
-          const alpha = sstep(155, 108, best) * (.30 + .70 * sstep(0, 520, endD));
+          const alpha = sstep(155, 108, best) * (.58 + .42 * sstep(0, 520, endD)); // dot81 san alpha vong goc, het vet mo ma dau vong bot22
           const dKit = Math.max(70, Math.min(330, 205 + sign * best * 1.15));
           const c = kitAt(wx * .72 + wy * .48, dKit), o = (j * W2 + i) * 4;
           px[o] = c[0]; px[o + 1] = c[1]; px[o + 2] = c[2];
@@ -2214,9 +2225,9 @@ export class BienKinh8Vanh {
         mg.globalCompositeOperation = "destination-in";
         const ax55 = (x) => [x - DX, 11772 - .50918 * (x - 15300) - DY];
         const p1 = ax55(14280), p2 = ax55(16720), nx = .454 * 335, ny = .891 * 335; // dot56 hao cong Dong dai hon, het dau cut mo
-        const grad = mg.createLinearGradient(14200 - DX, 0, 16800 - DX, 0);
-        grad.addColorStop(0, "rgba(0,0,0,0)"); grad.addColorStop(380 / 2600, "rgba(0,0,0,1)"); // dot58 feather dau dai 380 het dau cut slab
-        grad.addColorStop(1 - 380 / 2600, "rgba(0,0,0,1)"); grad.addColorStop(1, "rgba(0,0,0,0)");
+        const grad = mg.createLinearGradient(14450 - DX, 0, 16350 - DX, 0); // dot81 thu dau dai kit: duoi feather xa con bong nha nguon = chu nhat ma tren apron bot18, strip DN duoi da lap
+        grad.addColorStop(0, "rgba(0,0,0,0)"); grad.addColorStop(.2, "rgba(0,0,0,1)");
+        grad.addColorStop(.8, "rgba(0,0,0,1)"); grad.addColorStop(1, "rgba(0,0,0,0)");
         mg.fillStyle = grad; mg.beginPath();
         mg.moveTo(p1[0], p1[1]); mg.lineTo(p2[0], p2[1]);
         mg.lineTo(p2[0] + nx, p2[1] + ny); mg.lineTo(p1[0] + nx, p1[1] + ny);
@@ -2254,9 +2265,9 @@ export class BienKinh8Vanh {
           grad.addColorStop(0, "rgba(0,0,0,1)"); grad.addColorStop(1 - fade, "rgba(0,0,0,1)");
           grad.addColorStop(1, "rgba(0,0,0,0)");
           mg.strokeStyle = grad; mg.lineCap = "round";
-          mg.lineWidth = 176; mg.globalAlpha = .45; // dot65 mep mem vua mat da goc (~122px vuong goc), mask 252/216 cu keo co nguon vao thanh dai co/dat tach dau cau
+          mg.lineWidth = 192; mg.globalAlpha = .45; // dot81 vai duong rong hon, het vet co vai cau bot43 // dot65 mep mem vua mat da goc (~122px vuong goc), mask 252/216 cu keo co nguon vao thanh dai co/dat tach dau cau
           mg.beginPath(); mg.moveTo(x0 - DX, y0 - DY); mg.lineTo(x1 - DX, y1 - DY); mg.stroke();
-          mg.lineWidth = 150; mg.globalAlpha = 1;
+          mg.lineWidth = 164; mg.globalAlpha = 1;
           mg.beginPath(); mg.moveTo(x0 - DX, y0 - DY); mg.lineTo(x1 - DX, y1 - DY); mg.stroke();
           rg.globalCompositeOperation = "destination-in"; rg.drawImage(mc, 0, 0);
           g.drawImage(rc, 0, 0); };
@@ -2277,11 +2288,11 @@ export class BienKinh8Vanh {
           const ux = .894, uy = .447, nx = -.447, ny = .894;
           const P = (t, h) => [15570 + ux * t + nx * h - DX, 11950 + uy * t + ny * h - DY];
           const poly = (h0, h1) => { mg.beginPath();
-            const a = P(0, h0), b = P(340, h1), c = P(340, -h1), d = P(0, -h0);
+            const a = P(0, h0), b = P(470, h1), c = P(470, -h1), d = P(0, -h0); // dot81 vai da keo dai/rong lap tam giac co bot43
             mg.moveTo(a[0], a[1]); mg.lineTo(b[0], b[1]); mg.lineTo(c[0], c[1]); mg.lineTo(d[0], d[1]);
             mg.closePath(); mg.fill(); };
-          mg.fillStyle = "rgba(0,0,0,.45)"; poly(158, 92);
-          mg.fillStyle = "#fff"; poly(145, 80);
+          mg.fillStyle = "rgba(0,0,0,.45)"; poly(174, 100);
+          mg.fillStyle = "#fff"; poly(162, 90);
           sg66.globalCompositeOperation = "destination-in"; sg66.drawImage(mc, 0, 0);
           g.drawImage(sc, 0, 0); } }
       // dot64 dong bo apron cong Dong voi strip Dong Nam dot61 (tram reu):
