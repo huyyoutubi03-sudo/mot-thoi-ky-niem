@@ -2026,16 +2026,27 @@ export class World {
           const _ey90 = e._daiTuong54 ? e.y + (((e._dTuong90 || 0) > 550 || ((e._dGoc90 || 1e9) < 900 && !e._trongTuong90 && (e._dTuong90 || 0) > 380)) ? 520 : 430) : e.y;
           const _ky90 = o.line ? o.ay + (o.by - o.ay) * (o.bx - o.ax ? Math.max(0, Math.min(1, (e.x - o.ax) / (o.bx - o.ax))) : .5) : o.ay;
           const _giao91 = e.x > o.x - 24 && e.x < o.x + o.w + 24 && e.y > o.y && e.y - 110 < o.y + o.h;
-          if (e._daiTuong54 && _giao91 && _truoc91(o)) { body(e); e._veXong = true; }
+          if (e._daiTuong54 && _giao91 && _truoc91(o)) { if (!e._veXong) { body(e); e._veXong = true; } e._biTuongChe92 = true; } // dot92 ghi than bi mat truoc che de ve lai phan tren
           else if (!(e._daiTuong54 && _giao91 && _sau91(o)) && _ky90 > _ey90) { body(e); e._veXong = true; } }
         const _cat91 = _sau91(o) ? list.filter((e) => e._veXong && e._daiTuong54 && e.x > o.x - 24 && e.x < o.x + o.w + 24 && e.y > o.y && e.y - 110 < o.y + o.h) : [];
         if (_cat91.length) { ctx.save(); ctx.beginPath();
-          ctx.rect(cam.x - 50, cam.y - 50, vw + 100, vh + 100);
+          ctx.rect(o.x, o.y, o.w, o.h); // dot92 clip chi bbox vat, clip ca viewport moi vat sau = raster dat FPS cong live91
           for (const e of _cat91) ctx.rect(e.x - 24, e.y - 112, 48, 114);
           ctx.clip("evenodd"); map.drawObj(ctx, o); ctx.restore(); }
         else map.drawObj(ctx, o);
       }
       for (const e of list) if (!e._veXong) body(e);
+      // dot92 than dai tuong ve truoc mat truoc (dot91) bi mat di/lan can nuot
+      // gan het than canh Tay Bac (bot31-41 harness mirror dung world). Ve lai
+      // phan than tren (tren mep lan can y-28) sau vat, chan van sau lan can.
+      for (const e of list) if (e._biTuongChe92 && (e.kind === "hero" || e.kind === "other" || (e.tkb && !e.tkq))) {
+        e._biTuongChe92 = false; ctx.save(); ctx.beginPath(); ctx.rect(e.x - 34, e.y - 178, 68, 150); ctx.clip();
+        this.drawHeroBody(ctx, e, null); ctx.restore(); }
+      // dot92 bong chan dai tuong ve SAU vat tuong: bong trong body bi mat truoc/
+      // lan can che gan het (bot mo live91 du alpha .44). Ellipse mem tren mat tuong.
+      for (const e of list) if (e._daiTuong54 && (e.kind === "hero" || e.kind === "other" || (e.tkb && !e.tkq)) && e.act !== "die") {
+        ctx.save(); ctx.globalAlpha = .48; ctx.fillStyle = "#050604"; ctx.beginPath();
+        ctx.ellipse(e.x, e.y - 2, e.act === "sit" ? 28 : 24, 8, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
       if (biChe && _ghostAlpha43 > .03) this.drawHeroBody(ctx, pl, fxSau, _ghostAlpha43); // dot43 ghost mo dan theo do sau, het chay tren mat tuong/vom khi xuyen cong
     } else for (const e of list) body(e);
     if (fxSau && fxSau.length) this.P.jx.veFxSau(ctx, fxSau); // fx vũ khí/ngựa gom một lượt lighter
@@ -2048,10 +2059,17 @@ export class World {
       // hien ro tren mai. Vat tien canh (key > chan hieu dung) chua diem nhan
       // thi mo nhan .35 (van doc duoc, dung sau mai ve thi giac).
       const _ly90 = (e.top ?? e.y - 90) - 22, _ey90 = e._daiTuong54 ? e.y + (((e._dTuong90 || 0) > 550 || ((e._dGoc90 || 1e9) < 900 && !e._trongTuong90 && (e._dTuong90 || 0) > 380)) ? 520 : 430) : e.y;
-      const _che90 = (this._objs90 || []).some((o) => { const _ky91 = o.line ? o.ay + (o.by - o.ay) * (o.bx - o.ax ? Math.max(0, Math.min(1, (e.x - o.ax) / (o.bx - o.ax))) : .5) : o.ay; return _ky91 > _ey90 - 160 && e.x > o.x + 8 && e.x < o.x + o.w - 8 && _ly90 > o.y + 8 && _ly90 < o.y + o.h - 8; }); // dot91 key giua segment + nguong ey430 lam ten xuyen vat live90
-      if (_che90) ctx.globalAlpha = .15; // dot91 .35 van ro tren mai live90
+      const _che90 = (this._objs90 || []).some((o) => { const _ky91 = o.line ? o.ay + (o.by - o.ay) * (o.bx - o.ax ? Math.max(0, Math.min(1, (e.x - o.ax) / (o.bx - o.ax))) : .5) : o.ay;
+        const _trong92 = e.x > o.x + 8 && e.x < o.x + o.w - 8 && _ly90 > o.y + 8 && _ly90 < o.y + o.h - 8;
+        // dot92 vat mat truoc tuong chua diem ten = che du key chua qua nguong (ten xuyen tuong live91)
+        const _matTruoc92 = e._daiTuong54 && (o.idx >= 2e9 || [77,84,85,86,87,120,121,138,170,174,217,222,223,224,232,233,481,484,485,486,487,488,489,490,491,492,493].includes(o.i));
+        return _trong92 && (_ky91 > _ey90 - 160 || _matTruoc92); });
+      // dot92 alpha ten co quan tinh: nguong che nhay theo khung = ten mat chap chon live91
+      const _aDich92 = _che90 ? .12 : 1;
+      e._cheA92 = e._cheA92 == null ? _aDich92 : e._cheA92 + (_aDich92 - e._cheA92) * .35;
+      if (e._cheA92 < .99) ctx.globalAlpha = e._cheA92;
       e.kind === "hero" || e.kind === "other" || (e.tkb && !e.tkq) ? this.drawHeroLabel(ctx, e) : e.kind === "npc" ? this.drawNpcLabel(ctx, e) : this.drawMobLabel(ctx, e);
-      if (_che90) ctx.globalAlpha = 1; } }
+      if (e._cheA92 < .99) ctx.globalAlpha = 1; } }
     if (this.chiDan) this.veChiDan(ctx, this.chiDan); // chỉ đường tân thủ (tanthu.js)
     if (this.veThem) this.veThem(ctx, jxText); // lớp vẽ thêm của hoạt động trên cảnh (đua ngựa — duangua.js veDem: đồng hồ đếm ngược trên 2 cổng Hậu doanh, anh 16/11)
     for (const s of this.shots) if (inView(s)) this.P.fx.drawFly(ctx, s.id, s.dx, s.dy, s.t, s.x, s.y);
@@ -2119,7 +2137,7 @@ export class World {
     // dot90 bot khong bong chan live89: shadow sprite jx thieu/khong thay tren
     // mat tuong. Bong ellipse mem duoi chan (nhu quai/decor), ve cung luc than
     // nen depth dung (lan can tien canh che duoc), tat shadow sprite tranh doi.
-    if (alphaVe > .5 && p.act !== "die") { ctx.save(); ctx.globalAlpha = hid ? .12 : .44; // dot91 bong bot10 gan mat tren da toi live90
+    if (alphaVe > .5 && p.act !== "die" && !p._daiTuong54) { ctx.save(); ctx.globalAlpha = hid ? .12 : .44; // dot92 dai tuong bong ve sau vat (tranh doi); dot91 bong bot10
       ctx.fillStyle = "#050604"; ctx.beginPath();
       ctx.ellipse(p.x, p.y - 2, p.act === "sit" ? 28 : 24, 8, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
     let r = jx.draw(ctx, p.look, { act: A, dir: p.dir, t: sw ? p.t % p.swing : p.t, duration: sw ? p.swing : dur, x: p.x, y: p.y - kcZ, alpha: hid ? HIDE_ALPHA : alphaVe, shadow: false, ...(tint ? { loc: tint } : {}), ...(fxSau ? { fxSau } : {}) });
