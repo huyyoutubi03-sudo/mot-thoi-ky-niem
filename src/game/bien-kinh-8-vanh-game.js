@@ -2114,17 +2114,17 @@ export class BienKinh8Vanh {
               return sstep(-18, 18, sgn * (bx * (wy - vy) - by * (wx - vx))); };
             const clip = clip81(V[e][0], V[e][1], pv81.nx, pv81.ny, eu.ux, eu.uy)
               * clip81(V[(e + 1) % 4][0], V[(e + 1) % 4][1], nv81.nx, nv81.ny, -eu.ux, -eu.uy);
-            let c = kind === "kit" ? kitAt(t, (d - sh) < 42 ? 42 - (42 - (d - sh)) * .3 : d - sh) : walkAt(t, d); const o = (j * W2 + i) * 4; // dot81 kep mau apron sat chan tuong
+            let c = kind === "kit" ? kitAt(t, (d - sh) < 58 ? 58 - (58 - (d - sh)) * .45 : d - sh) : walkAt(t, d); const o = (j * W2 + i) * 4; // dot83 kep mau apron tu da d58 (kep cu lay mau d29-42 = bong/nen toi chan tuong goc -> dai den chan thanh live82 bot04/43)
             let aMul61 = 1;
             if (kind === "kit") { // dot67 tram apron/bo ke MOI canh (dot61 chi canh1: apron sang rong con o DB/TN/TB bot1/22/31/43), giu nuoc hao; dot61 apron da Dong Nam sang rong: tram apron trong + bo ngoai ve da reu, mo dan bo ngoai cho co lo, giu nguyen nuoc hao d165-235
               const dE61 = d - sh;
-              if (dE61 < 165) { const k61 = .22 * (1 - sstep(120, 165, dE61)) + .08; // dot82 apron sang rong: tram nhe giua dot80 (.10) va dot67 gay dai den (.42) // dot80 live79 dai den cheo sau tuong bot04/08/09/13: tram dot67 .74+reu .42 bien apron da sang goc (~140) thanh dai den; giu gan mau goc, chi nhuom reu nhe
-                c = [c[0] * .90 * (1 - k61) + 92 * k61, c[1] * .91 * (1 - k61) + 100 * k61, c[2] * .89 * (1 - k61) + 62 * k61]; }
+              if (dE61 < 165) { const k61 = .08 * (1 - sstep(120, 165, dE61)) + .04; // dot83 tram reu toi da .12 (dot82 .30 con dai den live82), gan mau da goc nhu dot80 // dot82 apron sang rong: tram nhe giua dot80 (.10) va dot67 gay dai den (.42) // dot80 live79 dai den cheo sau tuong bot04/08/09/13: tram dot67 .74+reu .42 bien apron da sang goc (~140) thanh dai den; giu gan mau goc, chi nhuom reu nhe
+                c = [c[0] * .96 * (1 - k61) + 92 * k61, c[1] * .965 * (1 - k61) + 100 * k61, c[2] * .955 * (1 - k61) + 62 * k61]; }
               else if (dE61 > 235) { const k61 = sstep(235, 330, dE61);
-                c = [c[0] * (.96 - .06 * k61) * (1 - .30 * k61) + 90 * .30 * k61, // dot81 bo ngoai nhuom reu manh + alpha san .66 (cu .38 = dai da mo ma tren co bot19/22)
-                     c[1] * (.97 - .05 * k61) * (1 - .30 * k61) + 98 * .30 * k61,
-                     c[2] * (.95 - .06 * k61) * (1 - .30 * k61) + 60 * .30 * k61];
-                aMul61 = 1 - .34 * k61; } }
+                c = [c[0] * (.98 - .03 * k61) * (1 - .18 * k61) + 90 * .18 * k61, // dot83 bo ngoai nhuom reu .18 + alpha san .78 (dot82 .30/.66 = dai toi bo hao) // dot81 bo ngoai nhuom reu manh + alpha san .66 (cu .38 = dai da mo ma tren co bot19/22)
+                     c[1] * (.985 - .025 * k61) * (1 - .18 * k61) + 98 * .18 * k61,
+                     c[2] * (.975 - .03 * k61) * (1 - .18 * k61) + 60 * .18 * k61];
+                aMul61 = 1 - .22 * k61; } }
             px[o] = c[0]; px[o + 1] = c[1]; px[o + 2] = c[2]; px[o + 3] = Math.round(255 * aD * aT * clip * aMul61); } }
         g.putImageData(img, 0, 0);
         out.push({ cv, e, t0, d0, ...edgeUV(e), W, H }); }
@@ -2182,9 +2182,20 @@ export class BienKinh8Vanh {
         .map(([t, d]) => [s.a[0] + s.ux * t + s.nx * d, s.a[1] + s.uy * t + s.ny * d]);
       if (Math.max(...pts.map((p) => p[0])) < cam.x || Math.min(...pts.map((p) => p[0])) > cam.x + vw ||
           Math.max(...pts.map((p) => p[1])) < cam.y || Math.min(...pts.map((p) => p[1])) > cam.y + vh) continue;
+      // dot83 chi ve sub-rect strip giao viewport (t/d cua 4 goc khung): strip dai
+      // 6-8k px truoc day raster ca dai moi khung (FPS live82 14-20 spike 3)
+      let tMin = 1e18, tMax = -1e18, dMin = 1e18, dMax = -1e18;
+      for (const [px, py] of [[cam.x, cam.y], [cam.x + vw, cam.y], [cam.x, cam.y + vh], [cam.x + vw, cam.y + vh]]) {
+        const rx = px - s.a[0], ry = py - s.a[1], tt = rx * s.ux + ry * s.uy, dd = rx * s.nx + ry * s.ny;
+        tMin = Math.min(tMin, tt); tMax = Math.max(tMax, tt); dMin = Math.min(dMin, dd); dMax = Math.max(dMax, dd); }
+      tMin = Math.max(s.t0, tMin - 2); tMax = Math.min(s.t0 + s.W, tMax + 2);
+      dMin = Math.max(s.d0, dMin - 2); dMax = Math.min(s.d0 + s.H, dMax + 2);
+      if (tMax <= tMin || dMax <= dMin) continue;
       ctx.save();
       ctx.transform(s.ux, s.uy, s.nx, s.ny, s.a[0], s.a[1]);
-      ctx.drawImage(s.cv, s.t0, s.d0, s.W, s.H); // dot56 canvas buoc 2/4px keo ve dung kich thuoc dai
+      ctx.drawImage(s.cv, (tMin - s.t0) * s.cv.width / s.W, (dMin - s.d0) * s.cv.height / s.H,
+        (tMax - tMin) * s.cv.width / s.W, (dMax - dMin) * s.cv.height / s.H,
+        tMin, dMin, tMax - tMin, dMax - dMin);
       ctx.restore(); }
   }
   // dot55-B kit ngoai cong Dong (chi art tile GOC, ve o lop dat duoi vat/than):
@@ -2301,7 +2312,7 @@ export class BienKinh8Vanh {
       try { const img64 = g.getImageData(0, 0, W, H), d64 = img64.data;
         for (let k = 0; k < d64.length; k += 4) { const r = d64[k], gg = d64[k + 1], b = d64[k + 2];
           if (d64[k + 3] > 8 && r > 148 && gg > 132 && b > 100 && r - b > 24) {
-            d64[k] = r * .8; d64[k + 1] = gg * .84; d64[k + 2] = b * .78; } }
+            d64[k] = r * .92; d64[k + 1] = gg * .94; d64[k + 2] = b * .90; } } // dot83 kit cong Dong tram nhe (cu .80/.84/.78 = dai den chan cong live82 bot43)
         g.putImageData(img64, 0, 0); } catch (e64) {}
       this._kit55 = { cv, x: DX, y: DY };
     } catch (e) { console.warn("kit55", e); this._kit55 = null; }
@@ -2440,10 +2451,12 @@ export class BienKinh8Vanh {
       } }
     ctx.imageSmoothingEnabled = _sm31;
     this._drawStrip55(ctx, cam, vw, vh); // dot55A kit hao/apron + loi di trong tuong (clone art goc)
-    { const _kit55 = this._congDongKit55(cam, vw, vh); // dot55-B duong/cau/hao ngoai cong Dong, duoi vat/than
-      if (_kit55) ctx.drawImage(_kit55.cv, _kit55.x, _kit55.y); }
-    { const _vai66 = this._congTayVai66(cam, vw, vh); // dot66 vai duong cong Tay
-      if (_vai66) ctx.drawImage(_vai66.cv, _vai66.x, _vai66.y); }
+    const _veCat83 = (k) => { if (!k) return; // dot83 chi ve phan giao viewport cua canvas kit lon
+      const sx = Math.max(0, cam.x - k.x), sy = Math.max(0, cam.y - k.y);
+      const sw = Math.min(k.cv.width - sx, cam.x + vw - k.x - sx), sh = Math.min(k.cv.height - sy, cam.y + vh - k.y - sy);
+      if (sw > 0 && sh > 0) ctx.drawImage(k.cv, sx, sy, sw, sh, k.x + sx, k.y + sy, sw, sh); };
+    _veCat83(this._congDongKit55(cam, vw, vh)); // dot55-B duong/cau/hao ngoai cong Dong, duoi vat/than
+    _veCat83(this._congTayVai66(cam, vw, vh)); // dot66 vai duong cong Tay
     // dot64: bo _congDong60 thu tuc - cau/duong cong Dong la art goc trong kit55 (cau Nam lat ngang + duong Tay)
     // dot27 prefetch/rebake toi da 1 chunk/khung va chi khi ngan sach bake con du:
     // dot26 quet ca vong 5x5 + rebake stale moi lan texture load -> bao bake, FPS tut,
