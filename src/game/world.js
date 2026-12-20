@@ -2014,16 +2014,26 @@ export class World {
       // cao hon neo dat 270): vat tuong tien canh (key lon hon) ve sau che
       // chan/hoc, vat sau lung ve truoc. Vat khong phai tuong (cay/sap/nha)
       // giu behind() goc de khong de len tuong oan.
+      // dot91 depth theo LOP stack tuong: offset chan 430/520 dot90 ve than
+      // sau ca mat tuong dung bot03/22/28 live90; ha offset thi lan can sau
+      // (78/88/89/118/119/122/473/476...) de mat than. Than dai tuong ve
+      // TRUOC mat truoc (77/84/85/86/87/170/174/485/486...) giao x than,
+      // vat sau giao than ve sau thi cat bbox than bang clip evenodd.
+      const _sau91 = (o) => [78,79,80,81,82,88,89,108,109,110,111,112,113,118,119,122,171,172,173,213,214,215,216,219,220,473,476,482,483].includes(o.i);
+      const _truoc91 = (o) => o.idx >= 2e9 ? !_sau91(o) : [77,84,85,86,87,120,121,170,174,217,222,223,224,232,233,481,484,485,486,487,488,489,490,491,492,493].includes(o.i);
       for (let _oi54 = 0; _oi54 < objs.length; _oi54++) { const o = objs[_oi54];
         for (const e of list) { if (e._veXong) continue;
-          const _ey90 = e._daiTuong54 ? e.y + (((e._dTuong90 || 0) > 550 || ((e._dGoc90 || 1e9) < 900 && !e._trongTuong90 && (e._dTuong90 || 0) > 380)) ? 520 : 430) : e.y; // dot90 mat thap dy-400 offset lon hon mat tuong dy-270, bot02/27/28 khong mat than
-          // dot90 ve than dung vi tri depth trong danh sach vat da sort:
-          // truoc vat dau tien co duong chan tai x than lon hon chan hieu dung.
-          // behind()+overlap cu: vat tien canh khac kich ve som, thap goc ve
-          // sau de mat than bot01.
+          const _ey90 = e._daiTuong54 ? e.y + (((e._dTuong90 || 0) > 550 || ((e._dGoc90 || 1e9) < 900 && !e._trongTuong90 && (e._dTuong90 || 0) > 380)) ? 520 : 430) : e.y;
           const _ky90 = o.line ? o.ay + (o.by - o.ay) * (o.bx - o.ax ? Math.max(0, Math.min(1, (e.x - o.ax) / (o.bx - o.ax))) : .5) : o.ay;
-          if (_ky90 > _ey90) { body(e); e._veXong = true; } }
-        map.drawObj(ctx, o);
+          const _giao91 = e.x > o.x - 24 && e.x < o.x + o.w + 24 && e.y > o.y && e.y - 110 < o.y + o.h;
+          if (e._daiTuong54 && _giao91 && _truoc91(o)) { body(e); e._veXong = true; }
+          else if (!(e._daiTuong54 && _giao91 && _sau91(o)) && _ky90 > _ey90) { body(e); e._veXong = true; } }
+        const _cat91 = _sau91(o) ? list.filter((e) => e._veXong && e._daiTuong54 && e.x > o.x - 24 && e.x < o.x + o.w + 24 && e.y > o.y && e.y - 110 < o.y + o.h) : [];
+        if (_cat91.length) { ctx.save(); ctx.beginPath();
+          ctx.rect(cam.x - 50, cam.y - 50, vw + 100, vh + 100);
+          for (const e of _cat91) ctx.rect(e.x - 24, e.y - 112, 48, 114);
+          ctx.clip("evenodd"); map.drawObj(ctx, o); ctx.restore(); }
+        else map.drawObj(ctx, o);
       }
       for (const e of list) if (!e._veXong) body(e);
       if (biChe && _ghostAlpha43 > .03) this.drawHeroBody(ctx, pl, fxSau, _ghostAlpha43); // dot43 ghost mo dan theo do sau, het chay tren mat tuong/vom khi xuyen cong
@@ -2038,8 +2048,8 @@ export class World {
       // hien ro tren mai. Vat tien canh (key > chan hieu dung) chua diem nhan
       // thi mo nhan .35 (van doc duoc, dung sau mai ve thi giac).
       const _ly90 = (e.top ?? e.y - 90) - 22, _ey90 = e._daiTuong54 ? e.y + (((e._dTuong90 || 0) > 550 || ((e._dGoc90 || 1e9) < 900 && !e._trongTuong90 && (e._dTuong90 || 0) > 380)) ? 520 : 430) : e.y;
-      const _che90 = (this._objs90 || []).some((o) => o.key > _ey90 && e.x > o.x + 8 && e.x < o.x + o.w - 8 && _ly90 > o.y + 8 && _ly90 < o.y + o.h - 8);
-      if (_che90) ctx.globalAlpha = .35;
+      const _che90 = (this._objs90 || []).some((o) => { const _ky91 = o.line ? o.ay + (o.by - o.ay) * (o.bx - o.ax ? Math.max(0, Math.min(1, (e.x - o.ax) / (o.bx - o.ax))) : .5) : o.ay; return _ky91 > _ey90 - 160 && e.x > o.x + 8 && e.x < o.x + o.w - 8 && _ly90 > o.y + 8 && _ly90 < o.y + o.h - 8; }); // dot91 key giua segment + nguong ey430 lam ten xuyen vat live90
+      if (_che90) ctx.globalAlpha = .15; // dot91 .35 van ro tren mai live90
       e.kind === "hero" || e.kind === "other" || (e.tkb && !e.tkq) ? this.drawHeroLabel(ctx, e) : e.kind === "npc" ? this.drawNpcLabel(ctx, e) : this.drawMobLabel(ctx, e);
       if (_che90) ctx.globalAlpha = 1; } }
     if (this.chiDan) this.veChiDan(ctx, this.chiDan); // chỉ đường tân thủ (tanthu.js)
@@ -2109,9 +2119,9 @@ export class World {
     // dot90 bot khong bong chan live89: shadow sprite jx thieu/khong thay tren
     // mat tuong. Bong ellipse mem duoi chan (nhu quai/decor), ve cung luc than
     // nen depth dung (lan can tien canh che duoc), tat shadow sprite tranh doi.
-    if (alphaVe > .5 && p.act !== "die") { ctx.save(); ctx.globalAlpha = hid ? .12 : .30;
-      ctx.fillStyle = "#101408"; ctx.beginPath();
-      ctx.ellipse(p.x, p.y - 2, p.act === "sit" ? 26 : 21, 7, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+    if (alphaVe > .5 && p.act !== "die") { ctx.save(); ctx.globalAlpha = hid ? .12 : .44; // dot91 bong bot10 gan mat tren da toi live90
+      ctx.fillStyle = "#050604"; ctx.beginPath();
+      ctx.ellipse(p.x, p.y - 2, p.act === "sit" ? 28 : 24, 8, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
     let r = jx.draw(ctx, p.look, { act: A, dir: p.dir, t: sw ? p.t % p.swing : p.t, duration: sw ? p.swing : dur, x: p.x, y: p.y - kcZ, alpha: hid ? HIDE_ALPHA : alphaVe, shadow: false, ...(tint ? { loc: tint } : {}), ...(fxSau ? { fxSau } : {}) });
     if (!r && kcN) r = jx.draw(ctx, p.look, { act: fight ? "FightRun" : "NormalRun", dir: p.dir, t: p.t, duration: DUR.run, x: p.x, y: p.y - kcZ, alpha: hid ? HIDE_ALPHA : alphaVe, shadow: false }); // hình nhảy đang tải: tạm hình chạy, không biến mất
     if (!r) { // sheet động tác hiện tại chưa nạp: vẽ tạm chạy/đứng đã có thay vì mất thân còn mỗi nhãn (Huy báo 00:04 14/12)

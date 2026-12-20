@@ -1254,7 +1254,7 @@ export class BienKinh8Vanh {
     if (this._bakeFrame !== frame) { this._bakeFrame = frame; this._bakeMsFrame = 0; this._bakeCountFrame = 0; }
     if (this._bakeCountFrame >= 1 && (this._bakeMsFrame || 0) + (this._bakeAvgMs || 999) > 10) return null; // dot72 ngan sach ms THAT: tran 24ms dot71 chi kiem truoc bake, 1 bake cloud ~100ms x4 = ve 400ms FPS 2-4 live71; du doan bang EMA, tong bake <=10ms/khung, may cham 1/khung, may nhanh nhieu hon
     if (this._reserve53 && !this._allowBake53) return null;
-    if ((this._dt35 || 16) > 50 && frame % 6 !== 0 && !this._allowBake53) return null; // dot87 FPS cong/tuong 15-27 spike trong nen live86: bake 1/6 khung cham nhu dot86 (1/10 de trong nen), underlay/placeholder phu // dot84 khung cham (dich chuyen, FPS 3-8 live83): bake 1/3 khung, placeholder phu, het chuoi bake 100ms lien tuc // dot53 khung 1/8 danh cho stale/warm, chunk moi dung placeholder (cu: di chuyen lien tuc stale/warm bo doi vinh vien)
+    if ((this._dt35 || 16) > 50 && frame % 3 !== 0 && !this._allowBake53) return null; // dot91 khung cham bake 1/3 (1/6 dot87: chunk nhin thay missing lau = seam on dinh live90) // dot87 FPS cong/tuong 15-27 spike trong nen live86: bake 1/6 khung cham nhu dot86 (1/10 de trong nen), underlay/placeholder phu // dot84 khung cham (dich chuyen, FPS 3-8 live83): bake 1/3 khung, placeholder phu, het chuoi bake 100ms lien tuc // dot53 khung 1/8 danh cho stale/warm, chunk moi dung placeholder (cu: di chuyen lien tuc stale/warm bo doi vinh vien)
     const _bakeT0 = performance.now(); this._bakeCountFrame++;
     cv = document.createElement("canvas"); cv.width = 384; cv.height = 192; // dot49 texel vuong 2x2 (192x192 cu texel 4x2: van void 1/6 art, di huong, seam chunk 4x)
     const g = cv.getContext("2d"), img = g.createImageData(384, 192), d = img.data;
@@ -2434,9 +2434,9 @@ export class BienKinh8Vanh {
     if (_vmax78 < .008) { this._underCache78.set(key, null); return null; } // dot84 gate .03->.008, chunk bot36 het lo tile den seam
     cv = document.createElement("canvas"); cv.width = CHUNK_W; cv.height = CHUNK_H;
     const g = cv.getContext("2d");
-    g.fillStyle = "rgb(82,82,48)"; g.fillRect(0, 0, CHUNK_W, CHUNK_H); // dot90 ha tong underlay, het vet sang chunk
+    g.fillStyle = "rgb(88,87,50)"; g.fillRect(0, 0, CHUNK_W, CHUNK_H); // dot91 khop nen chunk nuong (88,87,50): dot90 ha tong lam chunk chua nuong lech bac dung bien chunk live90
     const _mx78 = (cx & 1) ? -1 : 1, _my78 = (cy & 1) ? -1 : 1;
-    g.save(); g.globalAlpha = .84; // dot90 .9->.84 chong lop clone sang hon chunk ke // dot78 clone alpha .9 nhu chunk, grain52 ha .3 (sau78e clone .62+grain .3 = void min phang bot09/31)
+    g.save(); g.globalAlpha = .9; // dot91 khop clone chunk nuong .9 (dot90 .84 = seam chunk nuong/chua nuong live90, ve trung da bo o dot90) // dot78 clone alpha .9 nhu chunk, grain52 ha .3 (sau78e clone .62+grain .3 = void min phang bot09/31)
     g.translate(_mx78 < 0 ? CHUNK_W : 0, _my78 < 0 ? CHUNK_H : 0); g.scale(_mx78, _my78);
     g.drawImage(this._grassTile76, 0, 0, 768, 384, 0, 0, CHUNK_W, CHUNK_H); g.restore();
     applyGrain52(g, CHUNK_W, CHUNK_H, cx * CHUNK_W, cy * CHUNK_H, .55); // dot78 underlay grain nhu chunk
@@ -2444,7 +2444,7 @@ export class BienKinh8Vanh {
     const _sw78 = Math.min(16, 584 - cx * 16), _sh78 = Math.min(8, 408 - cy * 8);
     g.globalCompositeOperation = "destination-in"; g.imageSmoothingEnabled = true;
     g.drawImage(this._voidUnder, cx * 16, cy * 8, _sw78, _sh78, 0, 0, _sw78 * 48, _sh78 * 48);
-    while (this._underCache78.size > 24) this._underCache78.delete(this._underCache78.keys().next().value);
+    while (this._underCache78.size > 48) // dot91 LRU24 evict underlay khi di vong thanh -> bake lai 768x384 spike FPS live90 this._underCache78.delete(this._underCache78.keys().next().value);
     this._underCache78.set(key, cv); return cv;
   }
   drawGround(ctx, cam, vw, vh) {
@@ -2491,9 +2491,9 @@ export class BienKinh8Vanh {
     } else if (this._voidUnder) { const _ux0 = Math.max(0, cam.x), _uy0 = Math.max(0, cam.y);
       const _ux1 = Math.min(28032, cam.x + vw), _uy1 = Math.min(19584, cam.y + vh);
       if (_ux1 > _ux0 && _uy1 > _uy0) ctx.drawImage(this._voidUnder, _ux0 / 48, _uy0 / 48, (_ux1 - _ux0) / 48, (_uy1 - _uy0) / 48, _ux0, _uy0, _ux1 - _ux0, _uy1 - _uy0); }
-    const _sm31 = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true; // dot32 placeholder 96x48 keo mem, chunk that van sac nho grain
+    let _visMiss91 = 0; const _sm31 = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true; // dot32 placeholder 96x48 keo mem, chunk that van sac nho grain
     for (const [, cx, cy] of chunkList) {
-      const cv = this.groundChunk(cx, cy);
+      const cv = this.groundChunk(cx, cy); if (!cv) _visMiss91++;
       if (cv && cv.cityEmpty) continue; // dot27 tile goc trong thanh hien nguyen
       if (cv) ctx.drawImage(cv, cx * CHUNK_W, cy * CHUNK_H, CHUNK_W, CHUNK_H);
       else {
@@ -2506,7 +2506,8 @@ export class BienKinh8Vanh {
         // grain + tile goc da phu, placeholder chi con ngoai rect goc (habitat).
         const _inOrig90 = cx * CHUNK_W >= -CHUNK_W && cy * CHUNK_H >= -CHUNK_H &&
           cx * CHUNK_W < 28032 + CHUNK_W && cy * CHUNK_H < 19584 + CHUNK_H;
-        const ph = _inOrig90 ? null : this._placeholderChunk(mau, phu, cx * CHUNK_W, cy * CHUNK_H, _vf49 > .35 ? "grass" : hi >= 0 ? TEX_CAT(this.hab.meta[hi].hoaVan) : TEX_CAT(frontierAt(mx, my).hoaVan));
+        // dot91 placeholder khop bien the mau chunk nuong, underlay phang mot minh = seam live90
+        const ph = this._placeholderChunk(mau, phu, cx * CHUNK_W, cy * CHUNK_H, _vf49 > .35 ? "grass" : hi >= 0 ? TEX_CAT(this.hab.meta[hi].hoaVan) : TEX_CAT(frontierAt(mx, my).hoaVan));
         if (ph) ctx.drawImage(ph, cx * CHUNK_W, cy * CHUNK_H, CHUNK_W, CHUNK_H);
         // dot90 bo ve underlay LAN 2 o day (da ve o vong dau): chong clone alpha
         // .84 hai lop = chunk sang hon han chunk ke dung bien chu nhat live89.
@@ -2543,12 +2544,12 @@ export class BienKinh8Vanh {
         return true; };
       for (const [, cx, cy] of chunkList) { if (_pf28) break; if (stale28(cx, cy)) _pf28 = 1; } // dot29 gan tam truoc
       // dot89 prefetch khung cham 1/4 khi chua bake (dt<20 cu khong bao gio prefetch o FPS tuong 20-23)
-      for (let cy = cy0 - 1; cy <= cy1 + 1 && !_pf28 && ((this._dt35 || 16) < 20 || ((this._dt35 || 16) < 50 && this._frameNo % 4 === 0 && !(this._bakeCountFrame >= 1))); cy++) for (let cx = cx0 - 1; cx <= cx1 + 1 && !_pf28; cx++) { // dot49 prefetch ngoai khung chi khung nhanh, het spike decor nhap nhay
+      for (let cy = cy0 - 1; cy <= cy1 + 1 && !_pf28 && !_visMiss91 && ((this._dt35 || 16) < 20 || ((this._dt35 || 16) < 50 && this._frameNo % 4 === 0 && !(this._bakeCountFrame >= 1))); cy++) for (let cx = cx0 - 1; cx <= cx1 + 1 && !_pf28; cx++) { // dot49 prefetch ngoai khung chi khung nhanh, het spike decor nhap nhay
         if (cx >= cx0 && cx <= cx1 && cy >= cy0 && cy <= cy1) continue;
         const k2 = cx + ':' + cy;
         if (!this.groundCache.get(k2) && this.groundChunk(cx, cy)) _pf28 = 1;
         else if (stale28(cx, cy)) _pf28 = 1; }
-      if (!_pf28 && this._frameNo % 6 === 0 && (this._dt35 || 16) < 50 && this._warmQueue52) while (this._warmQueue52.length) { // dot87 warm khung nhanh 1/6, het spike cong/tuong // dot52 nuong dan quanh diem dich
+      if (!_pf28 && !_visMiss91 && this._frameNo % 6 === 0 && (this._dt35 || 16) < 50 && this._warmQueue52) while (this._warmQueue52.length) { // dot91 warm/prefetch khong cuop ngan sach chunk nhin thay // dot87 warm khung nhanh 1/6, het spike cong/tuong // dot52 nuong dan quanh diem dich
         const [_wcx, _wcy] = this._warmQueue52.shift();
         if (!this.groundCache.get(_wcx + ":" + _wcy)) { this._allowBake53 = 1; this.groundChunk(_wcx, _wcy); this._allowBake53 = 0; break; } }
     }
