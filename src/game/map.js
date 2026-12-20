@@ -380,7 +380,16 @@ export class GameMap {
         out.push({ i: m.i, x: m.x, y: m.y, w: this.oImgs[m.i].w, h: this.oImgs[m.i].h,
           ax: m.ax, ay: m.ay, bx: m.bx, by: m.by, line: m.bx != null, idx: 1e9, key: m.bx != null ? (m.ay + m.by) / 2 : m.ay }); }
     }
-    out.sort((a, b) => a.key - b.key || a.idx - b.idx); // dot23: trung khoa chan thi dung thu tu vat goc, tranh manh tuong den lo lung o cong
+    // dot90 cay/sap de tuong live89: segment tuong key=(ay+by)/2, vat gan
+    // mot dau segment co chan sau duong tuong tai x cua vat nhung key lon hon
+    // key giua segment -> ve sau tuong. So key vat voi duong chan segment tai
+    // dung x chan vat (nhu behind()), khong so diem giua.
+    const _lineY90 = (o, x) => { const dx = o.bx - o.ax, t = dx ? Math.max(0, Math.min(1, (x - o.ax) / dx)) : .5;
+      return o.ay + (o.by - o.ay) * t; };
+    out.sort((a, b) => { let ka = a.key, kb = b.key;
+      if (a.line && !b.line) ka = _lineY90(a, b.ax);
+      else if (b.line && !a.line) kb = _lineY90(b, a.ax);
+      return ka - kb || a.idx - b.idx; }); // dot23 trung khoa dung thu tu goc
     this._objCacheRect = { x: vx, y: vy, w: vw2, h: vh2 }; this._objCache = out; return out;
   }
   // e (người / quái, chân tại e.x, e.y) đứng sau vật o -> vẽ e trước, vật che lên. Vật điểm: so với điểm chân; vật đoạn thẳng (tường,
