@@ -2118,8 +2118,8 @@ export class BienKinh8Vanh {
             let aMul61 = 1;
             if (kind === "kit") { // dot67 tram apron/bo ke MOI canh (dot61 chi canh1: apron sang rong con o DB/TN/TB bot1/22/31/43), giu nuoc hao; dot61 apron da Dong Nam sang rong: tram apron trong + bo ngoai ve da reu, mo dan bo ngoai cho co lo, giu nguyen nuoc hao d165-235
               const dE61 = d - sh;
-              if (dE61 < 165) { const k61 = .10 * (1 - sstep(120, 165, dE61)) + .04; // dot80 live79 dai den cheo sau tuong bot04/08/09/13: tram dot67 .74+reu .42 bien apron da sang goc (~140) thanh dai den; giu gan mau goc, chi nhuom reu nhe
-                c = [c[0] * .94 * (1 - k61) + 92 * k61, c[1] * .95 * (1 - k61) + 100 * k61, c[2] * .93 * (1 - k61) + 62 * k61]; }
+              if (dE61 < 165) { const k61 = .22 * (1 - sstep(120, 165, dE61)) + .08; // dot82 apron sang rong: tram nhe giua dot80 (.10) va dot67 gay dai den (.42) // dot80 live79 dai den cheo sau tuong bot04/08/09/13: tram dot67 .74+reu .42 bien apron da sang goc (~140) thanh dai den; giu gan mau goc, chi nhuom reu nhe
+                c = [c[0] * .90 * (1 - k61) + 92 * k61, c[1] * .91 * (1 - k61) + 100 * k61, c[2] * .89 * (1 - k61) + 62 * k61]; }
               else if (dE61 > 235) { const k61 = sstep(235, 330, dE61);
                 c = [c[0] * (.96 - .06 * k61) * (1 - .30 * k61) + 90 * .30 * k61, // dot81 bo ngoai nhuom reu manh + alpha san .66 (cu .38 = dai da mo ma tren co bot19/22)
                      c[1] * (.97 - .05 * k61) * (1 - .30 * k61) + 98 * .30 * k61,
