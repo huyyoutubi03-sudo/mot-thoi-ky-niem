@@ -1044,20 +1044,12 @@ export function cityWall(city, gates = [], objects = null) {
         for (let k = k0; k <= k1; k++) for (const M of mods) {
           const ax = ph + k * cyc + M.off, bx = ax + M.w;
           if (bx <= hs || ax >= he) continue; // chi module cham lo ho (ke ca vuot dinh goc de noi goc)
-          if (overlapCovered(ax, bx) > 34) continue; // khong chong len tuong/cong goc (butt <=34 nhu goc)
+          if (overlapCovered(ax, bx) > (M.mod === "D2" && e === 3 && hs > 12000 ? 200 : 34)) continue; // dot86 D2 hang sau khop NW bot35/36 chong E goc 195 nhu chuoi goc, bo D2 = khe nem/bac parapet; con lai butt <=34
           out.push({ M, ax, bx });
         }
         return out.sort((a, bb) => a.ax - bb.ax); };
       let picked = collect(phase);
-      // dot85 khop clone-goc: module dau chong flank goc 33px (D12858 sau E12648-12891
-      // bot36) lam ay lech 104px = bac/nem toi parapet. Dich pha cho butt dung mep lo
-      // (chi lo noi bo, lo sat dinh goc giu pha noi thap).
-      if (picked.length && picked[0].ax < hs - 4 && hs > x0 + 400 && hs < x1 - 400) {
-        phase += hs - picked[0].ax; picked = collect(phase);
-      }
-      if (picked.length && picked[picked.length - 1].bx > he + 4 && he > x0 + 400 && he < x1 - 400) {
-        phase -= picked[picked.length - 1].bx - he; picked = collect(phase);
-      }
+      // dot86 bo dich pha butt dot85: D chong flank E 33 + D2 hang sau la khop goc, butt dung mep lam dut/bac bot35/36 live85.
       // Module dau lo bi loai vi chong vat flank (vd D sau o/120 cuoi NW) de khe >60:
       // doi pha cho module ke tiep bat dau sat mep lo, giu spacing chuoi module.
       if (picked.length && picked[0].ax - hs > 60) {
@@ -1135,7 +1127,7 @@ export function cityWall(city, gates = [], objects = null) {
   // (day thap Nam V2+56, Bac/Dong/Tay V+113..193) nen mat tren thap thap hon loi
   // di tren tuong, khop noi thanh bac khac doc. Keo ay len 68 cho day thap V+45..57
   // nhu goc Nam: mat tren thap ngang loi di, chan thap van sat hao/apron.
-  const _thap55 = { 0: [-191, 123, [0, 3]], 1: [-414, -4, [0, 1]], 3: [-64, -24, [2, 3]] }; // dot62 dich thap 60px doc canh vao phia khac noi loi di bot01/10/30 (test live61 lo tam giac hao/co) // ax-vx, ay-vy, canh ke
+  const _thap55 = { 0: [-191, 159, [0, 3]], 1: [-414, 32, [0, 1]], 3: [-64, 12, [2, 3]] }; // dot86 ha thap goc 36px ngang san thap-loi tuong bot22/41 live85 // dot62 dich thap 60px doc canh vao phia khac noi loi di bot01/10/30 (test live61 lo tam giac hao/co) // ax-vx, ay-vy, canh ke
   const _thapSpan54 = [0, 1, 3].map((vi) => { const ax = V[vi][0] + _thap55[vi][0];
     return [ax, ax + 468, _thap55[vi][2]]; });
   // Chi bo segment nam TRON trong span thap tren canh ke (Dong B 21007-21268 +
