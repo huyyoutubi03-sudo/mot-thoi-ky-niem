@@ -1925,7 +1925,7 @@ export class World {
     // vật rơi nằm trên mặt đất: vẽ trước mọi thân (tên vẽ cùng tên người / quái)
     // Culling luật vẽ: chỉ thực thể trong khung hình (+ lề hình cao) mới vào danh sách vẽ;
     // mảng dùng lại qua các khung, không spread/filter cấp phát mới mỗi khung.
-    const inView = (e) => e.x > cam.x - 200 && e.x < cam.x + vw + 200 && e.y > cam.y - 60 && e.y < cam.y + vh + 250;
+    const inView = (e) => e.x > cam.x - 320 && e.x < cam.x + vw + 320 && e.y > cam.y - 260 && e.y < cam.y + vh + 320; // dot89 le hinh cao: quai/boss xa mep tren sprite cao bi cat/mat pop-in live88 (cu -60)
     const drops = this._dropsVe || (this._dropsVe = []); drops.length = 0;
     for (const d of this.drops) if (!d.picked && inView(d)) drops.push(d);
     for (const d of drops) d.top = this.P.roi.draw(ctx, d.id, d.t, d.x, d.y);
@@ -1988,7 +1988,7 @@ export class World {
       const _V54 = map.bk8Wall && map.bk8Wall.vertices;
       const _tuong54 = (o) => o.idx >= 2e9 || [77,78,79,80,81,82,84,85,86,87,88,89,90,91,92,93,94,
         108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,170,171,172,173,174,175,
-        213,214,215,216,219,220,473,476,481,482,483,484,485,486,487,488,489,490,491,492,493].includes(o.i);
+        213,214,215,216,219,220,473,476,481,482,483,484,485,486,487,488,489,490,491,492,493,138,217,222,223,224,232,233].includes(o.i); // dot89 lau cong Dong 138/222/224 + manh cong 217/223/232/233 la vat tuong: thieu thi ve sau than bot43 cat quad sprite live88
       const _daiTuong54 = (e) => { if (!_V54) return false;
         let dMin = 1e9, trong = false;
         for (let a = 0, b = _V54.length - 1; a < _V54.length; b = a++) {
@@ -1997,7 +1997,7 @@ export class World {
           const vx = xb - xa, vy = (yb - ya) * 2, L2 = vx * vx + vy * vy || 1;
           const t = Math.max(0, Math.min(1, ((e.x - xa) * vx + (e.y - ya) * 2 * vy) / L2));
           dMin = Math.min(dMin, Math.hypot(e.x - (xa + vx * t), (e.y - (ya + (yb - ya) * t)) * 2)); }
-        return dMin <= (trong ? 950 : 850); }; // dot56 bot/diem vao tren mat tuong-thap (dy-270/-400) van ve sau vat tuong, du than+ten
+        return dMin <= (trong ? 760 : 740); }; // dot89 dai tuong hep: 950/850 keo nhan vat/sap tren dat sat tuong ve sau moi vat tuong de len mat tuong live88; bot tren mat tuong/thap van trong dai // dot56 bot/diem vao tren mat tuong-thap (dy-270/-400) van ve sau vat tuong, du than+ten
       for (const e of list) e._daiTuong54 = _daiTuong54(e);
       let _ghostSau43 = 0;
       if (list.includes(pl) && !pl._daiTuong54) for (const o of objs) {

@@ -1838,7 +1838,7 @@ export class BienKinh8Vanh {
     const key = mau.join(",") + "|" + phu.join(",") + "|" + Math.floor(wx0 / 768) + ":" + Math.floor(wy0 / 384) + "|" + cat47 + "|" + (this.groundTex?.[cat47] ? 1 : 0) + "|" + (this._origVer || 0) + "|79" // dot78 placeholder alpha bo san void35; // dot52 placeholder overlay 2 lop mask void nhu chunk nuong
     this._phCache = this._phCache || new Map();
     let cv = this._phCache.get(key); if (cv) { this._phCache.delete(key); this._phCache.set(key, cv); return cv; } // dot49 LRU refresh, placeholder vung dang dung khong bi evict
-    if ((this._phNewFrame || 0) >= ((this._dt35 || 16) > 34 ? 3 : this._bakeCountFrame >= 1 ? 2 : 4)) return null; // dot87 khung cham 3 placeholder, underlay grain phu phan con lai (dot85 4 gay spike) (underlay grain phu phan con lai), giam spike FPS vanh // dot80 khung cham dich chuyen: 3 placeholder/khung (cu 1) het canh thang chunk/underlay lo lau sau teleport bot04 live79 // dot53 toi thieu 1 placeholder/khung ke ca khung cham (dot52 =0 khi da bake -> o underlay-only chu nhat dung luc FPS 16-27); placeholder ha do phan giai duoi de bu chi phi
+    if ((this._phNewFrame || 0) >= (this._bakeCountFrame >= 1 ? 1 : (this._dt35 || 16) > 34 ? 2 : 3)) return null; // dot89 ngan sach chung: bake+3 placeholder cung khung = spike ve 80-187ms live88, bake roi chi 1 placeholder // dot87 khung cham 3 placeholder, underlay grain phu phan con lai (dot85 4 gay spike) (underlay grain phu phan con lai), giam spike FPS vanh // dot80 khung cham dich chuyen: 3 placeholder/khung (cu 1) het canh thang chunk/underlay lo lau sau teleport bot04 live79 // dot53 toi thieu 1 placeholder/khung ke ca khung cham (dot52 =0 khi da bake -> o underlay-only chu nhat dung luc FPS 16-27); placeholder ha do phan giai duoi de bu chi phi
     this._phNewFrame = (this._phNewFrame || 0) + 1;
     cv = document.createElement("canvas"); cv.width = 384; cv.height = 192; // dot49 placeholder texel 2x2 nhu chunk nuong
     const g = cv.getContext("2d"), img = g.createImageData(384, 192), d = img.data;
@@ -2152,11 +2152,11 @@ export class BienKinh8Vanh {
             const u = Math.max(0, Math.min(1, ((wx - ax) * dx + (wy - ay) * dy) / L2));
             const qx = ax + dx * u, qy = ay + dy * u, dd = Math.hypot(wx - qx, wy - qy);
             if (dd < best) { best = dd; sign = (dx * (wy - qy) - dy * (wx - qx)) >= 0 ? 1 : -1; } }
-          if (best > 178) continue; // dot87 vong hao rong/mem hon, het nem co + keo texture goc bot22/10
+          if (best > 162) continue; // dot89 vong hao hep hon, het vet keo chan thap bot10 live88 // dot87 vong hao rong/mem hon, het nem co + keo texture goc bot22/10
           const endD = Math.min(Math.hypot(wx - pts[0][0], wy - pts[0][1]),
             Math.hypot(wx - pts[pts.length - 1][0], wy - pts[pts.length - 1][1]));
-          const alpha = sstep(178, 118, best) * (.82 + .18 * sstep(0, 760, endD)); // dot87 san alpha dau vong .82, het vet mo/nem co dau vong bot22
-          const dKit = Math.max(70, Math.min(330, 205 + sign * best * 1.15));
+          const alpha = sstep(162, 104, best) * (.82 + .18 * sstep(0, 760, endD)); // dot87 san alpha dau vong .82, het vet mo/nem co dau vong bot22
+          const dKit = Math.max(92, Math.min(302, 198 + sign * best * .92)); // dot89 kep dai kit vong goc, het keo texture
           const c = kitAt(wx * .89 + wy * .45, dKit), o = (j * W2 + i) * 4; // dot87 pha kit doc truc canh, het keo texture cheo vong goc
           px[o] = c[0]; px[o + 1] = c[1]; px[o + 2] = c[2];
           px[o + 3] = Math.round(255 * alpha); }
@@ -2278,9 +2278,9 @@ export class BienKinh8Vanh {
           grad.addColorStop(0, "rgba(0,0,0,1)"); grad.addColorStop(1 - fade, "rgba(0,0,0,1)");
           grad.addColorStop(1, "rgba(0,0,0,0)");
           mg.strokeStyle = grad; mg.lineCap = "round";
-          mg.lineWidth = 192; mg.globalAlpha = .45; // dot81 vai duong rong hon, het vet co vai cau bot43 // dot65 mep mem vua mat da goc (~122px vuong goc), mask 252/216 cu keo co nguon vao thanh dai co/dat tach dau cau
+          mg.lineWidth = 176; mg.globalAlpha = .4; // dot89 vai duong hep hon, het tam giac co/bong cau bot43 live88 // dot81 vai duong rong hon, het vet co vai cau bot43 // dot65 mep mem vua mat da goc (~122px vuong goc), mask 252/216 cu keo co nguon vao thanh dai co/dat tach dau cau
           mg.beginPath(); mg.moveTo(x0 - DX, y0 - DY); mg.lineTo(x1 - DX, y1 - DY); mg.stroke();
-          mg.lineWidth = 164; mg.globalAlpha = 1;
+          mg.lineWidth = 152; mg.globalAlpha = 1; // dot89
           mg.beginPath(); mg.moveTo(x0 - DX, y0 - DY); mg.lineTo(x1 - DX, y1 - DY); mg.stroke();
           rg.globalCompositeOperation = "destination-in"; rg.drawImage(mc, 0, 0);
           g.drawImage(rc, 0, 0); };
@@ -2304,8 +2304,8 @@ export class BienKinh8Vanh {
             const a = P(-90, h0), b = P(470, h1), c = P(470, -h1), d = P(-90, -h0); // dot85 vai da keo nguoc qua dau cau lap nem toi bo hao bot43 // dot81 vai da keo dai/rong lap tam giac co bot43
             mg.moveTo(a[0], a[1]); mg.lineTo(b[0], b[1]); mg.lineTo(c[0], c[1]); mg.lineTo(d[0], d[1]);
             mg.closePath(); mg.fill(); };
-          mg.fillStyle = "rgba(0,0,0,.45)"; poly(196, 104); // dot85 vai rong hon
-          mg.fillStyle = "#fff"; poly(184, 94);
+          mg.fillStyle = "rgba(0,0,0,.4)"; poly(164, 96); // dot89 vai da hep, het nem toi hai vai cau // dot85 vai rong hon
+          mg.fillStyle = "#fff"; poly(152, 88); // dot89
           sg66.globalCompositeOperation = "destination-in"; sg66.drawImage(mc, 0, 0);
           g.drawImage(sc, 0, 0); } }
       // dot64 dong bo apron cong Dong voi strip Dong Nam dot61 (tram reu):
@@ -2353,9 +2353,9 @@ export class BienKinh8Vanh {
         if (im && im.naturalWidth) g.drawImage(im, tx * 768 - DX + 79, ty * 768 - DY + 39); }
       const mc = document.createElement("canvas"); mc.width = W; mc.height = H;
       const mg = mc.getContext("2d"); mg.lineCap = "round"; // dot85 dau mask tron, het goc butt lo nem toi
-      mg.strokeStyle = "rgba(0,0,0,.45)"; mg.lineWidth = 176;
+      mg.strokeStyle = "rgba(0,0,0,.4)"; mg.lineWidth = 160; // dot89 mask cau Nam hep, het bong tam giac sau cau bot44
       mg.beginPath(); mg.moveTo(12645 - DX, 11425 - DY); mg.lineTo(12239 - DX, 11683 - DY); mg.stroke();
-      mg.strokeStyle = "#fff"; mg.lineWidth = 152; // dot85 mask vua mat cau, khong keo bong/mo da toi vao hanh lang
+      mg.strokeStyle = "#fff"; mg.lineWidth = 140; // dot89 // dot85 mask vua mat cau, khong keo bong/mo da toi vao hanh lang
       mg.beginPath(); mg.moveTo(12645 - DX, 11425 - DY); mg.lineTo(12239 - DX, 11683 - DY); mg.stroke();
       g.globalCompositeOperation = "destination-in"; g.drawImage(mc, 0, 0);
       this._cauNam84Cv = { cv, x: DX, y: DY };
@@ -2442,7 +2442,7 @@ export class BienKinh8Vanh {
     const cx0 = Math.floor(cam.x / CHUNK_W), cx1 = Math.floor((cam.x + vw) / CHUNK_W);
     const cy0 = Math.floor(cam.y / CHUNK_H), cy1 = Math.floor((cam.y + vh) / CHUNK_H);
     this._frameNo = (this._frameNo || 0) + 1;
-    { const _now35 = performance.now(); this._dt35 = this._lastDraw35 ? _now35 - this._lastDraw35 : 16; this._lastDraw35 = _now35; } // dot35 do dt khung that
+    { const _now35 = performance.now(); this._dt35 = this._lastDraw35 ? _now35 - this._lastDraw35 : 16; this._lastDraw35 = _now35; this._dtSm89 = this._dtSm89 ? this._dtSm89 * .92 + Math.min(this._dt35, 80) * .08 : this._dt35; } // dot35 dt that; dot89 dt muot cho decor: dt tuc thoi nhay qua nguong shed cay xa pop-in live88
     // dot28: reset ngan sach bake DAU khung. Truoc day chi reset khi cache-miss trong groundChunk:
     // dung yen sau khi texture tai xong, _bakeCountFrame/_bakeMsFrame cu khoa vinh vien duong
     // rebake chunk stale + prefetch -> seam/tint co dinh tung chunk live.
@@ -2523,7 +2523,8 @@ export class BienKinh8Vanh {
         if (!_ok53) { this.groundCache.set(k2, old2); return false; }
         return true; };
       for (const [, cx, cy] of chunkList) { if (_pf28) break; if (stale28(cx, cy)) _pf28 = 1; } // dot29 gan tam truoc
-      for (let cy = cy0 - 1; cy <= cy1 + 1 && !_pf28 && (this._dt35 || 16) < 20; cy++) for (let cx = cx0 - 1; cx <= cx1 + 1 && !_pf28; cx++) { // dot49 prefetch ngoai khung chi khung nhanh, het spike decor nhap nhay
+      // dot89 prefetch khung cham 1/4 khi chua bake (dt<20 cu khong bao gio prefetch o FPS tuong 20-23)
+      for (let cy = cy0 - 1; cy <= cy1 + 1 && !_pf28 && ((this._dt35 || 16) < 20 || ((this._dt35 || 16) < 50 && this._frameNo % 4 === 0 && !(this._bakeCountFrame >= 1))); cy++) for (let cx = cx0 - 1; cx <= cx1 + 1 && !_pf28; cx++) { // dot49 prefetch ngoai khung chi khung nhanh, het spike decor nhap nhay
         if (cx >= cx0 && cx <= cx1 && cy >= cy0 && cy <= cy1) continue;
         const k2 = cx + ':' + cy;
         if (!this.groundCache.get(k2) && this.groundChunk(cx, cy)) _pf28 = 1;
@@ -2568,22 +2569,37 @@ export class BienKinh8Vanh {
             if (_voidKeep50.size >= 64) break; }
           if (!_added50) break; _round50++; } } this._voidKeep51 = _voidKeep50; this._voidKeep51Key = visKey; }
     let _decorArea31 = 0, _voidDecor49 = 0; // dot41 ngan sach decor thich ung dt
-    const _decorBudget31 = vw * vh * ((this._dt35 || 16) > 50 ? .035 : (this._dt35 || 16) > 34 ? .06 : .22);
+    const _decorBudget31 = vw * vh * ((this._dtSm89 || 16) > 50 ? .05 : (this._dtSm89 || 16) > 34 ? .09 : .22); // dot89 ngan sach decor theo dt muot + san cao hon, het cay xa mat/hien theo spike
     for (const d of vis) { const _isVoid49 = d.habitat === -1; // dot49 decor void pha mat phang: mien ngan sach dien tich + LOD, tran so luong 56
       if (!_isVoid49 && d.w * d.scale < lodMin) continue;
       if (!d.im.complete || !d.im.naturalWidth) continue;
       const dw = d.w * d.scale, dh = d.h * d.scale;
       if (d.x + dw / 2 < cam.x || d.x - dw / 2 > cam.x + vw || d.y < cam.y || d.y - dh > cam.y + vh) continue;
       if (_isVoid49) { if (_voidKeep50 ? !_voidKeep50.has(d) : ++_voidDecor49 > 64) continue;
-        const _cap52 = (this._dt35 || 16) > 50 ? 20 : (this._dt35 || 16) > 34 ? 32 : 64; // dot52 decor void chiu ngan sach khi khung cham (mien LOD/dien tich nen khung cang cham cang khong shed duoc)
+        const _cap52 = (this._dtSm89 || 16) > 50 ? 32 : (this._dtSm89 || 16) > 34 ? 44 : 64; // dot89 cap decor void dt muot, san 32 // dot52 decor void chiu ngan sach khi khung cham (mien LOD/dien tich nen khung cang cham cang khong shed duoc)
         if (_cap52 < 64 && (((d.x * 73856093) ^ (d.y * 19349663)) >>> 0) % 64 >= _cap52) continue; }
       else { _decorArea31 += dw * dh; if (_decorArea31 > _decorBudget31) continue; }
       if (d.island) { const sp = this._islandSprite(d); // dot25: dao cache sprite, khong ve ~1400 lineTo moi khung
         if (sp) ctx.drawImage(sp.cv, d.x - sp.hw, d.y - sp.hh, sp.hw * 2, sp.hh * 2); }
-      if (vis.length <= 80 && (this._dt35 || 16) <= 34) { // dot42 bo bong ellipse khi khung cham/dong (FPS live41 16-32)
+      if (vis.length <= 80 && (this._dtSm89 || 16) <= 40) { // dot42 bong ellipse; dot89 dt muot het bong nhap nhay
         ctx.fillStyle = d.tree ? "rgba(14,22,14,.07)" : "rgba(14,22,14,.05)"; // dot28 bong rat nhe, het oval xam decor
         ctx.beginPath(); ctx.ellipse(d.x + dw * .12, d.y - 2, Math.max(11, dw * (d.tree ? .30 : .22)), Math.max(4, dw * .07), 0, 0, Math.PI * 2); ctx.fill(); }
-      ctx.drawImage(d.im, d.x - dw / 2, d.y - dh, dw, dh);
+      // dot89 bong cay quad chu nhat live88: decor ve anh tho, matte alpha thap
+      // hinh chu nhat duoi tan cay khong qua clean nhu object. Khu matte 1 lan/anh
+      // (cache tren im): alpha<46 cat, alpha<205 keo cong, pixel sang ban trong
+      // suot tram thanh bong mem; than cay alpha cao nguyen.
+      if (!d.im._clean89 && !d.im._clean89Fail) { try {
+        const _cv89 = document.createElement("canvas"); _cv89.width = d.im.naturalWidth; _cv89.height = d.im.naturalHeight;
+        const _g89 = _cv89.getContext("2d"); _g89.drawImage(d.im, 0, 0);
+        const _im89 = _g89.getImageData(0, 0, _cv89.width, _cv89.height), _d89 = _im89.data;
+        for (let k = 0; k < _d89.length; k += 4) { const a = _d89[k + 3];
+          if (a < 46) { _d89[k + 3] = 0; continue; }
+          if (a < 205) { _d89[k + 3] = Math.min(255, Math.round((a - 46) * 1.18));
+            const lum = (_d89[k] + _d89[k + 1] + _d89[k + 2]) / 3;
+            if (lum > 120) { _d89[k] *= .45; _d89[k + 1] *= .45; _d89[k + 2] *= .45; } } }
+        _g89.putImageData(_im89, 0, 0); d.im._clean89 = _cv89;
+      } catch { d.im._clean89Fail = true; } }
+      ctx.drawImage(d.im._clean89 || d.im, d.x - dw / 2, d.y - dh, dw, dh);
     }
     // POI gần khung hình: cache 300 ms / khi người chơi dời > 512, không quét hash mỗi khung
     const p = this.world.player;
