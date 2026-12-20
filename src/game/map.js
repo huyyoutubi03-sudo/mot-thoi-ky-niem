@@ -328,9 +328,9 @@ export class GameMap {
         if ([473,476,485,486].includes(o.i) && o.ax > 14000 && o.ax < 14350 && o.ay > 12150 && o.ay < 12400)
           o = { ...o, x: o.x - 38, y: o.y + 3, ax: o.ax - 38, ay: o.ay + 3, bx: o.bx - 38, by: o.by + 3, key: o.key + 3 }; // dot86 ha thap Nam 36 ngang loi tuong bot22
         if ([138,222,224].includes(o.i) && o.ax > 15050 && o.ax < 15500 && o.ay > 11350 && o.ay < 11600)
-          o = { ...o, x: o.x + 182, y: o.y + 91, ax: o.ax + 182, ay: o.ay + 91, bx: o.bx == null ? null : o.bx + 182, by: o.by == null ? null : o.by + 91, key: o.key + 91 }; // dot86 lau cong Dong dich them (+110,+55) vao truc vom bot43 live85
+          o = { ...o, x: o.x + 254, y: o.y + 127, ax: o.ax + 254, ay: o.ay + 127, bx: o.bx == null ? null : o.bx + 254, by: o.by == null ? null : o.by + 127, key: o.key + 127 }; // dot87 lau cong Dong dich them (+72,+36) doc truc vom/cau, live86 con lech Tay Bac bot43
         if ([91,108,109,112].includes(o.i) && o.ax > 18900 && o.ax < 19300 && o.ay > 7500 && o.ay < 7700)
-          o = { ...o, x: o.x - 140, y: o.y - 70, ax: o.ax - 140, ay: o.ay - 70, bx: o.bx == null ? null : o.bx - 140, by: o.by == null ? null : o.by - 70, key: o.key - 70 }; // dot86 mai lau cong Bac ve truc vom bot42 live85
+          o = { ...o, x: o.x - 230, y: o.y - 115, ax: o.ax - 230, ay: o.ay - 115, bx: o.bx == null ? null : o.bx - 230, by: o.by == null ? null : o.by - 115, key: o.key - 115 }; // dot87 mai lau cong Bac dich them (-90,-45) ve truc duong/vom, live86 con lech Dong Nam bot08/42
         // dot85 depth bot13: bo tan cay i49 o tren; cat mai nha gay vet cat ngang (sentinel85) nen khong cat.
         out.push(o); }
     if (this.bk8Wall && this.oImgs) { // dot39 lap ho bang chuoi module goc A/B/C, D/E (stack sprite + dy nhu vi tri goc)
@@ -404,8 +404,9 @@ export class GameMap {
         const img = g.getImageData(0, 0, cv.width, cv.height), d = img.data;
         for (let k = 0; k < d.length; k += 4) {
           const a = d[k + 3];
-          // dot86 san long vom o/87+485 den tuyet doi (tam giac den bot04/08/22): nang pixel den duc len da tram, giu bong vom.
-          if ([87, 485].includes(o.i) && a > 200 && d[k] + d[k + 1] + d[k + 2] < 84) { d[k] = 74; d[k + 1] = 66; d[k + 2] = 52; }
+          // dot87 long vom o/87+89+485+486: dot86 chi nang sum<84 cua 87/485, phan lon long vom sum 84-170 + mat 89/486 chua xu ly = vom den bot04/22, vom rong bot10/41. Gamma mem sum<180 giu van gach/bong, khong phang mau.
+          if ([87, 89, 485, 486].includes(o.i) && a > 240) { const _s87 = d[k] + d[k + 1] + d[k + 2];
+            if (_s87 < 210) { const _k87 = (210 - _s87) / 210; d[k] += (118 - d[k]) * _k87 * .85; d[k + 1] += (106 - d[k + 1]) * _k87 * .85; d[k + 2] += (82 - d[k + 2]) * _k87 * .85; } }
           if (a < 34) { d[k + 3] = 0; continue; }
           if (a < 210) {
             d[k + 3] = Math.min(255, Math.round((a - 34) * 1.22));

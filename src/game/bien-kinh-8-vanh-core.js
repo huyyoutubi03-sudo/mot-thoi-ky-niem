@@ -1043,7 +1043,7 @@ export function cityWall(city, gates = [], objects = null) {
         const k0 = Math.floor((hs - 340 - ph) / cyc), k1 = Math.ceil((he - ph) / cyc);
         for (let k = k0; k <= k1; k++) for (const M of mods) {
           const ax = ph + k * cyc + M.off, bx = ax + M.w;
-          if (bx <= hs || ax >= he) continue; // chi module cham lo ho (ke ca vuot dinh goc de noi goc)
+          if (ax >= he || bx <= hs - (M.mod === "D2" ? 220 : 0)) continue; // dot87 D2 hang sau ket thuc truoc mep lo 33px (12696-12858, lo 12891) bi loai = dut lan can sau/bac khop bot35/36; giu D2 noi pha goc, module khac nhu cu
           if (overlapCovered(ax, bx) > (M.mod === "D2" && e === 3 && hs > 12000 ? 200 : 34)) continue; // dot86 D2 hang sau khop NW bot35/36 chong E goc 195 nhu chuoi goc, bo D2 = khe nem/bac parapet; con lai butt <=34
           out.push({ M, ax, bx });
         }
@@ -1134,7 +1134,9 @@ export function cityWall(city, gates = [], objects = null) {
   // E 21108-21351: ngon tuong/chan tuong doi sau thap); segment cham mep thap
   // (A Bac, D Tay-Bac 2 dau, D Dong-Nam) giu de noi tuong vao than thap, bo la
   // ho khe co 45-65px giua mep thap va segment ke.
-  const kept54 = segments.filter((sg) => !(["D", "E"].includes(sg.mod) && _thapSpan54.some(([a, b, es]) =>
+  const kept54 = segments.filter((sg) => !(sg.aux && _thapSpan54.some(([a, b, es]) =>
+      es.includes(sg.edge) && Math.min(sg.bx, b) - Math.max(sg.ax, a) > (sg.bx - sg.ax) * .45)) // dot87 aux C2/B2 chong >45% span thap (C2 20785-21003/thap Dong) tao bac mat sau khop bot10, thap che khop
+    && !(["D", "E"].includes(sg.mod) && _thapSpan54.some(([a, b, es]) =>
       es.includes(sg.edge) && Math.min(sg.bx, b) - Math.max(sg.ax, a) > (sg.bx - sg.ax) * .85
       && V.some((v) => sg.ax < v[0] && sg.bx > v[0]))) // dot85 D16450-16689 nam tron trong span THAP0 + vuot dinh Bac = phien roi sau thap bot41, bo; D/E noi tuong-thap con lai giu
     && (["D2", "D", "A"].includes(sg.mod) // dot81 D2/D/A trong span thap ve sau thap noi tuong-thap (A Bac16515 het khe bot01, D Tay/Bac/Dong, D2 Tay9689), khong tao thap doi vi thap de len

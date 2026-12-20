@@ -1254,7 +1254,7 @@ export class BienKinh8Vanh {
     if (this._bakeFrame !== frame) { this._bakeFrame = frame; this._bakeMsFrame = 0; this._bakeCountFrame = 0; }
     if (this._bakeCountFrame >= 1 && (this._bakeMsFrame || 0) + (this._bakeAvgMs || 999) > 10) return null; // dot72 ngan sach ms THAT: tran 24ms dot71 chi kiem truoc bake, 1 bake cloud ~100ms x4 = ve 400ms FPS 2-4 live71; du doan bang EMA, tong bake <=10ms/khung, may cham 1/khung, may nhanh nhieu hon
     if (this._reserve53 && !this._allowBake53) return null;
-    if ((this._dt35 || 16) > 50 && frame % 6 !== 0 && !this._allowBake53) return null; // dot86 FPS cong 13-21 live85: bake 1/6 khung cham // dot84 khung cham (dich chuyen, FPS 3-8 live83): bake 1/3 khung, placeholder phu, het chuoi bake 100ms lien tuc // dot53 khung 1/8 danh cho stale/warm, chunk moi dung placeholder (cu: di chuyen lien tuc stale/warm bo doi vinh vien)
+    if ((this._dt35 || 16) > 50 && frame % 6 !== 0 && !this._allowBake53) return null; // dot87 FPS cong/tuong 15-27 spike trong nen live86: bake 1/6 khung cham nhu dot86 (1/10 de trong nen), underlay/placeholder phu // dot84 khung cham (dich chuyen, FPS 3-8 live83): bake 1/3 khung, placeholder phu, het chuoi bake 100ms lien tuc // dot53 khung 1/8 danh cho stale/warm, chunk moi dung placeholder (cu: di chuyen lien tuc stale/warm bo doi vinh vien)
     const _bakeT0 = performance.now(); this._bakeCountFrame++;
     cv = document.createElement("canvas"); cv.width = 384; cv.height = 192; // dot49 texel vuong 2x2 (192x192 cu texel 4x2: van void 1/6 art, di huong, seam chunk 4x)
     const g = cv.getContext("2d"), img = g.createImageData(384, 192), d = img.data;
@@ -1838,7 +1838,7 @@ export class BienKinh8Vanh {
     const key = mau.join(",") + "|" + phu.join(",") + "|" + Math.floor(wx0 / 768) + ":" + Math.floor(wy0 / 384) + "|" + cat47 + "|" + (this.groundTex?.[cat47] ? 1 : 0) + "|" + (this._origVer || 0) + "|79" // dot78 placeholder alpha bo san void35; // dot52 placeholder overlay 2 lop mask void nhu chunk nuong
     this._phCache = this._phCache || new Map();
     let cv = this._phCache.get(key); if (cv) { this._phCache.delete(key); this._phCache.set(key, cv); return cv; } // dot49 LRU refresh, placeholder vung dang dung khong bi evict
-    if ((this._phNewFrame || 0) >= ((this._dt35 || 16) > 34 ? 4 : this._bakeCountFrame >= 1 ? 2 : 4)) return null; // dot85 khung cham 4 placeholder (underlay grain phu phan con lai), giam spike FPS vanh // dot80 khung cham dich chuyen: 3 placeholder/khung (cu 1) het canh thang chunk/underlay lo lau sau teleport bot04 live79 // dot53 toi thieu 1 placeholder/khung ke ca khung cham (dot52 =0 khi da bake -> o underlay-only chu nhat dung luc FPS 16-27); placeholder ha do phan giai duoi de bu chi phi
+    if ((this._phNewFrame || 0) >= ((this._dt35 || 16) > 34 ? 3 : this._bakeCountFrame >= 1 ? 2 : 4)) return null; // dot87 khung cham 3 placeholder, underlay grain phu phan con lai (dot85 4 gay spike) (underlay grain phu phan con lai), giam spike FPS vanh // dot80 khung cham dich chuyen: 3 placeholder/khung (cu 1) het canh thang chunk/underlay lo lau sau teleport bot04 live79 // dot53 toi thieu 1 placeholder/khung ke ca khung cham (dot52 =0 khi da bake -> o underlay-only chu nhat dung luc FPS 16-27); placeholder ha do phan giai duoi de bu chi phi
     this._phNewFrame = (this._phNewFrame || 0) + 1;
     cv = document.createElement("canvas"); cv.width = 384; cv.height = 192; // dot49 placeholder texel 2x2 nhu chunk nuong
     const g = cv.getContext("2d"), img = g.createImageData(384, 192), d = img.data;
@@ -2068,12 +2068,12 @@ export class BienKinh8Vanh {
       // keo kit tron canh (tru khe cong Bac t3007/Tay t2675) va dich ra ngoai +190
       // (nuoc d360-430, lo khoi mat tuong); canh truoc keo vuot dinh +-900 chong len
       // canh sau o 4 goc, feather goc = 0 het khe hinh nem/stub co.
-      ["kit", 0, -900, 2587, 0, 80, 190], ["kit", 0, 3427, 6284, 80, 0, 190], // dot81 feather khe cong ngan, het hao that bot07
+      ["kit", 0, -900, 2787, 0, 80, 190], ["kit", 0, 3050, 6284, 80, 0, 190], // dot87 keo hao sat vai cong Bac, het ngat hao bot42 (dot81 feather khe cong ngan)
       ["kit", 1, -900, 1050, 0, 0, 0], ["kit", 1, 1050, 6120, 0, 140, 0], // dot81 keo chong kit cong Dong, feather 300->140 het chu nhat ma bot18/wedge bot19 // dot67 butt t1050 het chong alpha doi hao DN // dot60 lap hao canh Dong Nam t1000-5450 (bot11-18 co sat chan tuong, live59 duong trong thanh ket thuc truoc tuong Dong bot13/14 khong hao/vom), feather cuoi vao kit cong Dong t5350+
       ["kit", 1, 7480, 8787, 140, 0, 0], // dot58 kit cong Dong phu hao t5350-8090, strip bat dau 8000 feather 300 het chong slab
       ["kit", 2, -900, 1500, 0, 60, 0], ["kit", 2, 2880, 6266, 60, 0, 0], // dot81 keo vao vai cau cong Nam, het vet co bot24/25/44
-      ["kit", 3, -900, 2255, 0, 80, 190], ["kit", 3, 3095, 8853, 80, 0, 190],
-      ["kit", 1, 6020, 7580, 60, 60, 0, 170], ["kit", 2, 1400, 2920, 60, 60, 0, 170], // dot81 apron trong qua khe cong Dong/Nam (d<=170 khong de nuoc/cau), het nem co vai cau bot19/24/25/43/44
+      ["kit", 3, -900, 2620, 0, 80, 190], ["kit", 3, 2895, 8853, 80, 0, 190], // dot87 keo hao sat vai cong Tay bot45
+      ["kit", 1, 6020, 7580, 60, 60, 0, 170], ["kit", 2, 1400, 2920, 60, 60, 0, 170], ["kit", 0, 2487, 3527, 60, 60, 0, 170], ["kit", 3, 2155, 3195, 60, 60, 0, 170], // dot87 apron qua khe cong Bac/Tay nhu Dong/Nam dot81, het nem co/ngat bo hao cong
       ["walk", 1, 60, 7820, 140, 140, 0], ["walk", 2, 60, 5300, 140, 140, 0]]; // dot81 walk feather ngan + keo sat goc // walk chi canh truoc DN/TN (ho/co hep), canh sau giu nen goc
     const segDist58 = (px, py, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1];
       const u = Math.max(0, Math.min(1, ((px - a[0]) * dx + (py - a[1]) * dy) / (dx * dx + dy * dy || 1)));
@@ -2152,19 +2152,19 @@ export class BienKinh8Vanh {
             const u = Math.max(0, Math.min(1, ((wx - ax) * dx + (wy - ay) * dy) / L2));
             const qx = ax + dx * u, qy = ay + dy * u, dd = Math.hypot(wx - qx, wy - qy);
             if (dd < best) { best = dd; sign = (dx * (wy - qy) - dy * (wx - qx)) >= 0 ? 1 : -1; } }
-          if (best > 155) continue;
+          if (best > 178) continue; // dot87 vong hao rong/mem hon, het nem co + keo texture goc bot22/10
           const endD = Math.min(Math.hypot(wx - pts[0][0], wy - pts[0][1]),
             Math.hypot(wx - pts[pts.length - 1][0], wy - pts[pts.length - 1][1]));
-          const alpha = sstep(155, 108, best) * (.58 + .42 * sstep(0, 520, endD)); // dot81 san alpha vong goc, het vet mo ma dau vong bot22
+          const alpha = sstep(178, 118, best) * (.82 + .18 * sstep(0, 760, endD)); // dot87 san alpha dau vong .82, het vet mo/nem co dau vong bot22
           const dKit = Math.max(70, Math.min(330, 205 + sign * best * 1.15));
-          const c = kitAt(wx * .72 + wy * .48, dKit), o = (j * W2 + i) * 4;
+          const c = kitAt(wx * .89 + wy * .45, dKit), o = (j * W2 + i) * 4; // dot87 pha kit doc truc canh, het keo texture cheo vong goc
           px[o] = c[0]; px[o + 1] = c[1]; px[o + 2] = c[2];
           px[o + 3] = Math.round(255 * alpha); }
         g.putImageData(img, 0, 0);
         out.push({ cv, e: 0, t0: 0, d0: 0, a: [x0, y0], ux: 1, uy: 0, nx: 0, ny: 1, W, H }); };
-      arc59([[14087, 11924], [13950, 12180], [14252, 12320], [14550, 12180], [15417, 11923]]); // goc Nam bot22
+      arc59([[14087, 11924], [13980, 12080], [14060, 12220], [14252, 12320], [14460, 12220], [14680, 12090], [15417, 11923]]); // dot87 vong Nam mem nhieu diem, het V nem co bot22
       arc59([[10436, 9153], [9550, 9400], [9220, 9874], [9550, 10350], [10436, 10595]]); // goc Tay bot30
-      arc59([[20350, 8250], [21050, 8450], [21520, 8780], [21050, 9120], [20350, 9320]]); // dot86 noi hao goc Dong Nam bot10, het mui dat cut
+      arc59([[20350, 8250], [20780, 8380], [21180, 8580], [21460, 8780], [21180, 8980], [20780, 9180], [20350, 9320]]); // dot87 vong Dong mem nhieu diem, het V/nem bot10
       this._strip55 = out; };
     for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
       const im = new Image();
@@ -2528,7 +2528,7 @@ export class BienKinh8Vanh {
         const k2 = cx + ':' + cy;
         if (!this.groundCache.get(k2) && this.groundChunk(cx, cy)) _pf28 = 1;
         else if (stale28(cx, cy)) _pf28 = 1; }
-      if (!_pf28 && this._frameNo % 4 === 0 && (this._dt35 || 16) < 80 && this._warmQueue52) while (this._warmQueue52.length) { // dot85 warm quanh thanh chi khung nhanh, khong keo FPS vanh 15-22 live84 // dot52 nuong dan quanh diem dich
+      if (!_pf28 && this._frameNo % 6 === 0 && (this._dt35 || 16) < 50 && this._warmQueue52) while (this._warmQueue52.length) { // dot87 warm khung nhanh 1/6, het spike cong/tuong // dot52 nuong dan quanh diem dich
         const [_wcx, _wcy] = this._warmQueue52.shift();
         if (!this.groundCache.get(_wcx + ":" + _wcy)) { this._allowBake53 = 1; this.groundChunk(_wcx, _wcy); this._allowBake53 = 0; break; } }
     }
