@@ -2164,7 +2164,7 @@ export class BienKinh8Vanh {
         out.push({ cv, e: 0, t0: 0, d0: 0, a: [x0, y0], ux: 1, uy: 0, nx: 0, ny: 1, W, H }); };
       arc59([[14087, 11924], [13980, 12080], [14060, 12220], [14252, 12320], [14460, 12220], [14680, 12090], [15417, 11923]]); // dot87 vong Nam mem nhieu diem, het V nem co bot22
       arc59([[10436, 9153], [9550, 9400], [9220, 9874], [9550, 10350], [10436, 10595]]); // goc Tay bot30
-      arc59([[20350, 8250], [20780, 8380], [21180, 8580], [21460, 8780], [21180, 8980], [20780, 9180], [20350, 9320]]); // dot87 vong Dong mem nhieu diem, het V/nem bot10
+      arc59([[20780, 8380], [21180, 8580], [21460, 8780], [21180, 8980], [20780, 9180]]); // dot88 dau hao cut bot10: 2 dau cung cu (20350,8250)/(20350,9320) nam sau ve phia trong thanh, lo dau kenh cut truoc thap Dong; rut dau cung ve sau than thap, dai kit doc tuong xu ly kenh 2 canh, arc chi noi vong ngoai goc
       this._strip55 = out; };
     for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
       const im = new Image();
@@ -2640,7 +2640,7 @@ export class BienKinh8Vanh {
       ctx.quadraticCurveTo(cx - hw, top + 8, cx, top);
       ctx.quadraticCurveTo(cx + hw, top + 8, cx + hw, top + 52);
       ctx.lineTo(cx + hw, bot); ctx.closePath(); };
-    path61(); ctx.fillStyle = "rgb(64,57,46)"; ctx.fill();
+    path61(); ctx.fillStyle = "rgb(86,77,62)"; ctx.fill(); // dot88 nen bit vom sang hon, het khung rong toi bot01/10/22
     ctx.clip();
     // dot64 dong bo: bit vom bang texture mat tuong sprite GOC o/485 (cung
     // stack thap _thap55) thay gach thu tuc phang lech he; chua tai xong
@@ -2654,14 +2654,14 @@ export class BienKinh8Vanh {
           // Crop mat tuong phai o/485 118,24,88x142 dac 100% gach, keo tron
           // chieu cao vom; phu toi .30 cho cung tong mat trai thap.
           ctx.drawImage(I64.clean || I64.im, 118, 24, 88, 142, cx - hw, top, hw * 2, bot - top);
-          ctx.fillStyle = "rgba(22,18,13,.15)"; ctx.fillRect(cx - hw, top, hw * 2, bot - top); } } }
+          ctx.fillStyle = "rgba(22,18,13,.04)"; ctx.fillRect(cx - hw, top, hw * 2, bot - top); } } } // dot88 phu toi .15 lam plug vom doc thanh lo rong
     const sh61 = ctx.createLinearGradient(cx - hw, 0, cx + hw, 0); // bong lom trong vom
-    sh61.addColorStop(0, "rgba(18,14,10,.35)"); sh61.addColorStop(.35, "rgba(18,14,10,.08)");
-    sh61.addColorStop(1, "rgba(18,14,10,.38)");
+    sh61.addColorStop(0, "rgba(18,14,10,.16)"); sh61.addColorStop(.35, "rgba(18,14,10,.03)");
+    sh61.addColorStop(1, "rgba(18,14,10,.18)"); // dot88 giam bong lom, giu sau vua du khong den
     ctx.fillStyle = sh61; ctx.fillRect(cx - hw, top, hw * 2, bot - top);
     ctx.restore();
     ctx.save(); path61();
-    ctx.strokeStyle = "rgba(112,100,80,.95)"; ctx.lineWidth = 7; ctx.stroke();
+    ctx.strokeStyle = "rgba(112,100,80,.8)"; ctx.lineWidth = 4; ctx.stroke(); // dot88 vien manh, het khung vom rong
     ctx.strokeStyle = "rgba(52,45,36,.9)"; ctx.lineWidth = 2; ctx.stroke();
     ctx.fillStyle = "rgb(88,79,64)"; ctx.fillRect(cx - hw - 8, bot, hw * 2 + 16, 10); // be da duoi vom
     ctx.fillStyle = "rgba(40,34,26,.8)"; ctx.fillRect(cx - hw - 8, bot + 10, hw * 2 + 16, 3);

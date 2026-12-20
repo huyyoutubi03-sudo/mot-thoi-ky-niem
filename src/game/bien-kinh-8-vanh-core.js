@@ -1059,7 +1059,11 @@ export function cityWall(city, gates = [], objects = null) {
       }
       // Module D dau lo vuot dinh goc >100 (goc Tay: stack cao 556 lo lung thanh stub):
       // bo module vuot, dich pha cho module ke bat dau sat dinh goc.
-      if (picked.length > 1 && picked[0].ax < hs - 100 && picked[1].ax - hs < 90) {
+      // dot88 khop NW bot35/36: D2 hang sau ax12696 (<hs-100) + D12858 (<hs+90)
+      // la chuoi dung pha goc, khong phai stub goc Tay; dich pha +43 cu loc mat
+      // D2+D, clone bat dau D12901 = bac/gap tuong+loi di dut. Chi chong stub
+      // khi module dau khong phai D2 hang sau.
+      if (picked.length > 1 && picked[0].M.mod !== "D2" && picked[0].ax < hs - 100 && picked[1].ax - hs < 90) {
         phase += (hs + 10) - picked[1].ax;
         picked = collect(phase).filter((p) => p.ax >= hs - 20);
       }

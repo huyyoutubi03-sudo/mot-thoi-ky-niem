@@ -404,9 +404,19 @@ export class GameMap {
         const img = g.getImageData(0, 0, cv.width, cv.height), d = img.data;
         for (let k = 0; k < d.length; k += 4) {
           const a = d[k + 3];
-          // dot87 long vom o/87+89+485+486: dot86 chi nang sum<84 cua 87/485, phan lon long vom sum 84-170 + mat 89/486 chua xu ly = vom den bot04/22, vom rong bot10/41. Gamma mem sum<180 giu van gach/bong, khong phang mau.
-          if ([87, 89, 485, 486].includes(o.i) && a > 240) { const _s87 = d[k] + d[k + 1] + d[k + 2];
-            if (_s87 < 210) { const _k87 = (210 - _s87) / 210; d[k] += (118 - d[k]) * _k87 * .85; d[k + 1] += (106 - d[k + 1]) * _k87 * .85; d[k + 2] += (82 - d[k + 2]) * _k87 * .85; } }
+          // dot88 mang chu nhat toi canh thang bot04/08/10/42: gamma dot87 keo
+          // pixel sum<210 ve mau dich (118,106,82) nen tuong phan, mat bong
+          // o/87+89+486 (94-97% opaque, lum 40-47) thanh quad nau xam phang.
+          // Nang sang NHAN TINH giu van gach/bong: mat bong *1.30+10 (lum ve
+          // ~63-71 ngang mat sang o/86+88+485 lum 68-71); mat sang chi nang
+          // pixel rat toi sum<150 (long vom) *1.25+8; mat bong cong
+          // Bac/Tay/Dong/Nam (lum 38-57, vom den bot22/cong) *1.22+8.
+          if (a > 240 && [87, 89, 486].includes(o.i)) {
+            d[k] = Math.min(255, d[k] * 1.30 + 10); d[k + 1] = Math.min(255, d[k + 1] * 1.30 + 10); d[k + 2] = Math.min(255, d[k + 2] * 1.30 + 10); }
+          else if (a > 240 && [86, 88, 485].includes(o.i) && d[k] + d[k + 1] + d[k + 2] < 150) {
+            d[k] = Math.min(255, d[k] * 1.25 + 8); d[k + 1] = Math.min(255, d[k + 1] * 1.25 + 8); d[k + 2] = Math.min(255, d[k + 2] * 1.25 + 8); }
+          else if (a > 240 && [111, 112, 115, 116, 117, 138, 171, 172, 173, 214, 215, 216, 219, 220, 482, 483, 488, 489, 493].includes(o.i)) {
+            d[k] = Math.min(255, d[k] * 1.22 + 8); d[k + 1] = Math.min(255, d[k + 1] * 1.22 + 8); d[k + 2] = Math.min(255, d[k + 2] * 1.22 + 8); }
           if (a < 34) { d[k + 3] = 0; continue; }
           if (a < 210) {
             d[k + 3] = Math.min(255, Math.round((a - 34) * 1.22));
