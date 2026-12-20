@@ -1006,7 +1006,7 @@ export function cityWall(city, gates = [], objects = null) {
   const objs = (objects || []).map((o) => Array.isArray(o)
     ? { i: o[0], x: o[1], y: o[2], ax: o[3], ay: o[4], bx: o[5], by: o[6] }
     : { i: o.i, x: o.x, y: o.y, ax: o.ax, ay: o.ay, bx: o.bx, by: o.by });
-  const segments = [], holes = [];
+  const segments = [], holes = [], coveredByEdge = []; // dot85 aux guard can cover goc theo canh
   for (let e = 0; e < 4; e++) { const [m, b, , , dir] = L[e];
     const x0 = Math.min(V[e][0], V[(e + 1) % 4][0]), x1 = Math.max(V[e][0], V[(e + 1) % 4][0]);
     const covered = [], origMods = [];
@@ -1020,7 +1020,7 @@ export function cityWall(city, gates = [], objects = null) {
       covered.push([a, bb]);
       if (MOD_ID[o.i]) origMods.push({ mod: MOD_ID[o.i], ax: o.ax });
     }
-    covered.sort((a, bb) => a[0] - bb[0]);
+    covered.sort((a, bb) => a[0] - bb[0]); coveredByEdge[e] = covered;
     const merged = [];
     for (const iv of covered) { const last = merged[merged.length - 1];
       if (last && iv[0] <= last[1] + 2) last[1] = Math.max(last[1], iv[1]); else merged.push([...iv]); }
@@ -1049,6 +1049,15 @@ export function cityWall(city, gates = [], objects = null) {
         }
         return out.sort((a, bb) => a.ax - bb.ax); };
       let picked = collect(phase);
+      // dot85 khop clone-goc: module dau chong flank goc 33px (D12858 sau E12648-12891
+      // bot36) lam ay lech 104px = bac/nem toi parapet. Dich pha cho butt dung mep lo
+      // (chi lo noi bo, lo sat dinh goc giu pha noi thap).
+      if (picked.length && picked[0].ax < hs - 4 && hs > x0 + 400 && hs < x1 - 400) {
+        phase += hs - picked[0].ax; picked = collect(phase);
+      }
+      if (picked.length && picked[picked.length - 1].bx > he + 4 && he > x0 + 400 && he < x1 - 400) {
+        phase -= picked[picked.length - 1].bx - he; picked = collect(phase);
+      }
       // Module dau lo bi loai vi chong vat flank (vd D sau o/120 cuoi NW) de khe >60:
       // doi pha cho module ke tiep bat dau sat mep lo, giu spacing chuoi module.
       if (picked.length && picked[0].ax - hs > 60) {
@@ -1087,6 +1096,8 @@ export function cityWall(city, gates = [], objects = null) {
     const ay = m * a.ax + b + a.dyA, by = m * a.bx + b + a.dyB;
     const dup = objs.some((o) => auxIds[a.mod].includes(o.i) && Math.abs(o.ax - a.ax) < 30 && Math.abs(o.ay - ay) < 60);
     if (dup) continue;
+    // dot85 aux B2/C2 la mat sau chiu luc: bo aux chong cover goc lam dut tuong
+    // bot04 (sentinel85), giu aux nhu goc; khe nem o khop clone-goc con ton, cho Huy chot.
     segments.push({ ax: a.ax, ay, bx: a.bx, by, edge: sg.edge, dir: sg.dir, mod: a.mod, stack: a.stack, gap: false, old: false, aux: true });
   }
   // dot50 (Huy 01:27 17/12: 4 goc phai co thap nhu khoanh do): thap goc goc o/473+476+485+486
@@ -1131,7 +1142,10 @@ export function cityWall(city, gates = [], objects = null) {
   // E 21108-21351: ngon tuong/chan tuong doi sau thap); segment cham mep thap
   // (A Bac, D Tay-Bac 2 dau, D Dong-Nam) giu de noi tuong vao than thap, bo la
   // ho khe co 45-65px giua mep thap va segment ke.
-  const kept54 = segments.filter((sg) => (["D2", "D", "A"].includes(sg.mod) // dot81 D2/D/A trong span thap ve sau thap noi tuong-thap (A Bac16515 het khe bot01, D Tay/Bac/Dong, D2 Tay9689), khong tao thap doi vi thap de len
+  const kept54 = segments.filter((sg) => !(["D", "E"].includes(sg.mod) && _thapSpan54.some(([a, b, es]) =>
+      es.includes(sg.edge) && Math.min(sg.bx, b) - Math.max(sg.ax, a) > (sg.bx - sg.ax) * .85
+      && V.some((v) => sg.ax < v[0] && sg.bx > v[0]))) // dot85 D16450-16689 nam tron trong span THAP0 + vuot dinh Bac = phien roi sau thap bot41, bo; D/E noi tuong-thap con lai giu
+    && (["D2", "D", "A"].includes(sg.mod) // dot81 D2/D/A trong span thap ve sau thap noi tuong-thap (A Bac16515 het khe bot01, D Tay/Bac/Dong, D2 Tay9689), khong tao thap doi vi thap de len
     || !_thapSpan54.some(([a, b, es]) =>
     es.includes(sg.edge) && sg.ax >= a && sg.bx <= b)
     // Ngoai le C Tay-Nam ax9583: segment tuong toi sat than thap Tay, giu de bit

@@ -202,7 +202,7 @@ export class GameMap {
       return this._objCache;
     const M = 384, vx = cam.x - M, vy = cam.y - M, vw2 = vw + M * 2, vh2 = vh + M * 2; // dot30 margin nho: bot ve vat ngoai khung (FPS thanh)
     const out = [], x0 = Math.floor(vx / OB) - 1, y0 = Math.floor(vy / OB) - 1, x1 = Math.floor((vx + vw2) / OB), y1 = Math.floor((vy + vh2) / OB);
-    for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) for (const o of this.oCell[cx + "_" + cy] || [])
+    for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) for (let o of this.oCell[cx + "_" + cy] || [])
       if (o.x < vx + vw2 && o.x + o.w > vx && o.y < vy + vh2 && o.y + o.h > vy) {
         if (this.bk8Safe) { const i = this.cellOf(o.ax, o.ay); // ngoài thành: bỏ vật gốc, dùng vật cảnh vùng
           // dot15: giu MOI vat goc cham khung thanh kin (nha/tuong/cong neo tren o chan, khong phai safe)
@@ -286,7 +286,7 @@ export class GameMap {
         // doi (bot13-15,36). An theo khoang cach iso toi da giac tuong, tru hanh lang cong
         // (cay/nha quanh cong goc giu nguyen), khong dung nha/tuong/cong/hao/cau goc.
         if (this.bk8Wall && this.bk8Wall.vertices &&
-            ([0,1,2,3,4,5,6,7,10,12,13,17,18,19,20,21,22,23,24,63,64,95].includes(o.i) || [391,392,417,439,440].includes(o.i))) { // dot81 them cay lon 3/5/12 thieu trong danh sach cu (i5 bot37 lot luoi)
+            ([0,1,2,3,4,5,6,7,10,12,13,17,18,19,20,21,22,23,24,49,63,64,95].includes(o.i) || [391,392,417,439,440].includes(o.i))) { // dot85 them i49 tan cay bot13; dot81 them cay lon 3/5/12 thieu trong danh sach cu (i5 bot37 lot luoi)
           const V54 = this.bk8Wall.vertices; let d54 = 1e9;
           for (let a = 0, b = V54.length - 1; a < V54.length; b = a++) {
             const [xa, ya] = V54[a], [xb, yb] = V54[b];
@@ -322,6 +322,14 @@ export class GameMap {
             if (Math.hypot(o.ax - (ax + dx * tt), o.ay * 2 - (ay + dy * tt)) < 78) { chan = true; break; } }
           if (chan) continue;
         }
+        // dot85 can thap/lau-vom: kit thap Nam goc mui truoc lech dinh V2 (+38,+33),
+        // lau cong Dong (i138/222/224) lech truc vom/cau ve Tay Bac ~130px. Dich vat
+        // dich danh ve truc, khong doi art/bo cuc con lai.
+        if ([473,476,485,486].includes(o.i) && o.ax > 14000 && o.ax < 14350 && o.ay > 12150 && o.ay < 12400)
+          o = { ...o, x: o.x - 38, y: o.y - 33, ax: o.ax - 38, ay: o.ay - 33, bx: o.bx - 38, by: o.by - 33, key: o.key - 33 };
+        if ([138,222,224].includes(o.i) && o.ax > 15050 && o.ax < 15500 && o.ay > 11350 && o.ay < 11600)
+          o = { ...o, x: o.x + 72, y: o.y + 36, ax: o.ax + 72, ay: o.ay + 36, bx: o.bx == null ? null : o.bx + 72, by: o.by == null ? null : o.by + 36, key: o.key + 36 };
+        // dot85 depth bot13: bo tan cay i49 o tren; cat mai nha gay vet cat ngang (sentinel85) nen khong cat.
         out.push(o); }
     if (this.bk8Wall && this.oImgs) { // dot39 lap ho bang chuoi module goc A/B/C, D/E (stack sprite + dy nhu vi tri goc)
       const idx = (f) => this.oImgs.findIndex((I) => I.src.endsWith("/" + f));

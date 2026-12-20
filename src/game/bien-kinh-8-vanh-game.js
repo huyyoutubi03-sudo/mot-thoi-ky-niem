@@ -1838,7 +1838,7 @@ export class BienKinh8Vanh {
     const key = mau.join(",") + "|" + phu.join(",") + "|" + Math.floor(wx0 / 768) + ":" + Math.floor(wy0 / 384) + "|" + cat47 + "|" + (this.groundTex?.[cat47] ? 1 : 0) + "|" + (this._origVer || 0) + "|79" // dot78 placeholder alpha bo san void35; // dot52 placeholder overlay 2 lop mask void nhu chunk nuong
     this._phCache = this._phCache || new Map();
     let cv = this._phCache.get(key); if (cv) { this._phCache.delete(key); this._phCache.set(key, cv); return cv; } // dot49 LRU refresh, placeholder vung dang dung khong bi evict
-    if ((this._phNewFrame || 0) >= ((this._dt35 || 16) > 34 ? 8 : this._bakeCountFrame >= 1 ? 2 : 4)) return null; // dot80 khung cham dich chuyen: 3 placeholder/khung (cu 1) het canh thang chunk/underlay lo lau sau teleport bot04 live79 // dot53 toi thieu 1 placeholder/khung ke ca khung cham (dot52 =0 khi da bake -> o underlay-only chu nhat dung luc FPS 16-27); placeholder ha do phan giai duoi de bu chi phi
+    if ((this._phNewFrame || 0) >= ((this._dt35 || 16) > 34 ? 8 : this._bakeCountFrame >= 1 ? 2 : 4)) return null; // dot85 khung cham 4 placeholder (underlay grain phu phan con lai), giam spike FPS vanh // dot80 khung cham dich chuyen: 3 placeholder/khung (cu 1) het canh thang chunk/underlay lo lau sau teleport bot04 live79 // dot53 toi thieu 1 placeholder/khung ke ca khung cham (dot52 =0 khi da bake -> o underlay-only chu nhat dung luc FPS 16-27); placeholder ha do phan giai duoi de bu chi phi
     this._phNewFrame = (this._phNewFrame || 0) + 1;
     cv = document.createElement("canvas"); cv.width = 384; cv.height = 192; // dot49 placeholder texel 2x2 nhu chunk nuong
     const g = cv.getContext("2d"), img = g.createImageData(384, 192), d = img.data;
@@ -2300,11 +2300,11 @@ export class BienKinh8Vanh {
           const ux = .894, uy = .447, nx = -.447, ny = .894;
           const P = (t, h) => [15570 + ux * t + nx * h - DX, 11950 + uy * t + ny * h - DY];
           const poly = (h0, h1) => { mg.beginPath();
-            const a = P(0, h0), b = P(470, h1), c = P(470, -h1), d = P(0, -h0); // dot81 vai da keo dai/rong lap tam giac co bot43
+            const a = P(-90, h0), b = P(470, h1), c = P(470, -h1), d = P(-90, -h0); // dot85 vai da keo nguoc qua dau cau lap nem toi bo hao bot43 // dot81 vai da keo dai/rong lap tam giac co bot43
             mg.moveTo(a[0], a[1]); mg.lineTo(b[0], b[1]); mg.lineTo(c[0], c[1]); mg.lineTo(d[0], d[1]);
             mg.closePath(); mg.fill(); };
-          mg.fillStyle = "rgba(0,0,0,.45)"; poly(174, 100);
-          mg.fillStyle = "#fff"; poly(162, 90);
+          mg.fillStyle = "rgba(0,0,0,.45)"; poly(196, 104); // dot85 vai rong hon
+          mg.fillStyle = "#fff"; poly(184, 94);
           sg66.globalCompositeOperation = "destination-in"; sg66.drawImage(mc, 0, 0);
           g.drawImage(sc, 0, 0); } }
       // dot64 dong bo apron cong Dong voi strip Dong Nam dot61 (tram reu):
@@ -2347,13 +2347,14 @@ export class BienKinh8Vanh {
     const build = () => { try {
       const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
       const g = cv.getContext("2d");
+      g.fillStyle = "rgb(122,112,92)"; g.fillRect(0, 0, W, H); // dot85 nen da: tile chua tai khong lo tam giac den sau cau bot44 live84
       for (const [tx, ty] of tiles) { const im = imgs.get(tx + "_" + ty);
         if (im && im.naturalWidth) g.drawImage(im, tx * 768 - DX + 79, ty * 768 - DY + 39); }
       const mc = document.createElement("canvas"); mc.width = W; mc.height = H;
-      const mg = mc.getContext("2d"); mg.lineCap = "butt";
-      mg.strokeStyle = "rgba(0,0,0,.45)"; mg.lineWidth = 196;
+      const mg = mc.getContext("2d"); mg.lineCap = "round"; // dot85 dau mask tron, het goc butt lo nem toi
+      mg.strokeStyle = "rgba(0,0,0,.45)"; mg.lineWidth = 176;
       mg.beginPath(); mg.moveTo(12645 - DX, 11425 - DY); mg.lineTo(12239 - DX, 11683 - DY); mg.stroke();
-      mg.strokeStyle = "#fff"; mg.lineWidth = 172;
+      mg.strokeStyle = "#fff"; mg.lineWidth = 152; // dot85 mask vua mat cau, khong keo bong/mo da toi vao hanh lang
       mg.beginPath(); mg.moveTo(12645 - DX, 11425 - DY); mg.lineTo(12239 - DX, 11683 - DY); mg.stroke();
       g.globalCompositeOperation = "destination-in"; g.drawImage(mc, 0, 0);
       this._cauNam84Cv = { cv, x: DX, y: DY };
@@ -2526,7 +2527,7 @@ export class BienKinh8Vanh {
         const k2 = cx + ':' + cy;
         if (!this.groundCache.get(k2) && this.groundChunk(cx, cy)) _pf28 = 1;
         else if (stale28(cx, cy)) _pf28 = 1; }
-      if (!_pf28 && this._warmQueue52) while (this._warmQueue52.length) { // dot52 nuong dan quanh diem dich
+      if (!_pf28 && this._frameNo % 4 === 0 && (this._dt35 || 16) < 80 && this._warmQueue52) while (this._warmQueue52.length) { // dot85 warm quanh thanh chi khung nhanh, khong keo FPS vanh 15-22 live84 // dot52 nuong dan quanh diem dich
         const [_wcx, _wcy] = this._warmQueue52.shift();
         if (!this.groundCache.get(_wcx + ":" + _wcy)) { this._allowBake53 = 1; this.groundChunk(_wcx, _wcy); this._allowBake53 = 0; break; } }
     }
