@@ -1254,7 +1254,7 @@ export class BienKinh8Vanh {
     if (this._bakeFrame !== frame) { this._bakeFrame = frame; this._bakeMsFrame = 0; this._bakeCountFrame = 0; }
     if (this._bakeCountFrame >= 1 && (this._bakeMsFrame || 0) + (this._bakeAvgMs || 999) > 10) return null; // dot72 ngan sach ms THAT: tran 24ms dot71 chi kiem truoc bake, 1 bake cloud ~100ms x4 = ve 400ms FPS 2-4 live71; du doan bang EMA, tong bake <=10ms/khung, may cham 1/khung, may nhanh nhieu hon
     if (this._reserve53 && !this._allowBake53) return null;
-    if ((this._dtSm89 || this._dt35 || 16) > 50 && frame % 4 !== 0 && (this._bakeAvgMs || 999) > 18 && !this._allowBake53) return null; // dot93 chi throttle khi bake that nang (>18ms): throttle mu o FPS thap lam chunk missing lau = seam on dinh live92; bake nhe thi nuong het chunk nhin thay // dot92 dt muot 1/4
+    if ((this._dtSm89 || this._dt35 || 16) > 34 && frame % 4 !== 0 && (this._bakeAvgMs || 999) > 18 && !this._allowBake53) return null; // dot94 nguong dt muot 50->34: FPS thanh 6-22 ve 40-160 live93, bake nang van chen 3/4 khung o dt 34-50; chi throttle khi bake that nang (>18ms) nhu dot93
     const _bakeT0 = performance.now(); this._bakeCountFrame++;
     cv = document.createElement("canvas"); cv.width = 384; cv.height = 192; // dot49 texel vuong 2x2 (192x192 cu texel 4x2: van void 1/6 art, di huong, seam chunk 4x)
     const g = cv.getContext("2d"), img = g.createImageData(384, 192), d = img.data;
@@ -2464,10 +2464,11 @@ export class BienKinh8Vanh {
     // dung yen sau khi texture tai xong, _bakeCountFrame/_bakeMsFrame cu khoa vinh vien duong
     // rebake chunk stale + prefetch -> seam/tint co dinh tung chunk live.
     this._bakeFrame = this._frameNo; this._bakeMsFrame = 0; this._bakeCountFrame = 0;
-    this._reserve53 = this._frameNo % 8 === 0 && !!((this._warmQueue52 && this._warmQueue52.length) ||
-      [...this.groundCache.values()].some((c) => c && !c.cityEmpty &&
+    this._reserve53 = false; // dot94 quet stale khong spread ca cache thanh mang moi 8 khung
+    if (this._frameNo % 8 === 0) { if (this._warmQueue52 && this._warmQueue52.length) this._reserve53 = true;
+      else for (const c of this.groundCache.values()) if (c && !c.cityEmpty &&
         (((c._texWant || 0) & (this._texLoadedMask || 0)) !== (c._texMask || 0) ||
-         ((this._origVer || 0) > 0 && (c._origVer || 0) < this._origVer)))); // dot53 chi danh khung khi that co stale/warm
+         ((this._origVer || 0) > 0 && (c._origVer || 0) < this._origVer))) { this._reserve53 = true; break; } } // dot53 chi danh khung khi that co stale/warm
     // dot25: nuong chunk giua man truoc (noi nhan vat dung), placeholder van noise theo
     // mau/phu bai thay mang phang xam hinh chu nhat chunk khi chua nuong kip.
     const chunkList = [];
@@ -2558,7 +2559,7 @@ export class BienKinh8Vanh {
         return true; };
       for (const [, cx, cy] of chunkList) { if (_pf28) break; if (stale28(cx, cy)) _pf28 = 1; } // dot29 gan tam truoc
       // dot89 prefetch khung cham 1/4 khi chua bake (dt<20 cu khong bao gio prefetch o FPS tuong 20-23)
-      for (let cy = cy0 - 1; cy <= cy1 + 1 && !_pf28 && !_visMiss91 && ((this._dt35 || 16) < 20 || ((this._dt35 || 16) < 50 && this._frameNo % 4 === 0 && !(this._bakeCountFrame >= 1))); cy++) for (let cx = cx0 - 1; cx <= cx1 + 1 && !_pf28; cx++) { // dot49 prefetch ngoai khung chi khung nhanh, het spike decor nhap nhay
+      for (let cy = cy0 - 1; cy <= cy1 + 1 && !_pf28 && !_visMiss91 && ((this._dtSm89 || this._dt35 || 16) < 20 || ((this._dtSm89 || this._dt35 || 16) < 34 && this._frameNo % 4 === 0 && !(this._bakeCountFrame >= 1))); cy++) for (let cx = cx0 - 1; cx <= cx1 + 1 && !_pf28; cx++) { // dot94 prefetch theo dt muot <34 (dt tuc thoi <50 dot89 van prefetch o FPS thanh 6-22 live93)
         if (cx >= cx0 && cx <= cx1 && cy >= cy0 && cy <= cy1) continue;
         const k2 = cx + ':' + cy;
         if (!this.groundCache.get(k2) && this.groundChunk(cx, cy)) _pf28 = 1;

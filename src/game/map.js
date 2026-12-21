@@ -423,6 +423,15 @@ export class GameMap {
           // Bac/Tay/Dong/Nam (lum 38-57, vom den bot22/cong) *1.22+8.
           if (a > 240 && [87, 89, 486].includes(o.i)) {
             d[k] = Math.min(255, d[k] * 1.30 + 10); d[k + 1] = Math.min(255, d[k + 1] * 1.30 + 10); d[k + 2] = Math.min(255, d[k + 2] * 1.30 + 10); }
+          // dot94 mat truoc tuong SE/SW (77/84/85/120/121/170/174/481/484/487/
+          // 490/491/492) chua tung duoc nang: mat nau/den lon nuot bong + ten
+          // live93. Nang NHAN TINH giu van gach nhu dot88, khong gamma phang.
+          else if (a > 240 && [77, 84, 85, 120, 121, 170, 174, 481, 484, 487, 490, 491, 492].includes(o.i)) {
+            d[k] = Math.min(255, d[k] * 1.28 + 12); d[k + 1] = Math.min(255, d[k + 1] * 1.28 + 12); d[k + 2] = Math.min(255, d[k + 2] * 1.28 + 12); }
+          // dot94 mat sau/lan can con lai (78-82/108-110/113/118/119/122/213/
+          // 473/476) nang nhe hon mat truoc, giu chieu sau lop stack.
+          else if (a > 240 && [78, 79, 80, 81, 82, 108, 109, 110, 113, 118, 119, 122, 213, 473, 476].includes(o.i)) {
+            d[k] = Math.min(255, d[k] * 1.18 + 8); d[k + 1] = Math.min(255, d[k + 1] * 1.18 + 8); d[k + 2] = Math.min(255, d[k + 2] * 1.18 + 8); }
           else if (a > 240 && [86, 88, 485].includes(o.i) && d[k] + d[k + 1] + d[k + 2] < 150) {
             d[k] = Math.min(255, d[k] * 1.25 + 8); d[k + 1] = Math.min(255, d[k + 1] * 1.25 + 8); d[k + 2] = Math.min(255, d[k + 2] * 1.25 + 8); }
           else if (a > 240 && [111, 112, 115, 116, 117, 138, 171, 172, 173, 214, 215, 216, 219, 220, 482, 483, 488, 489, 493].includes(o.i)) {
