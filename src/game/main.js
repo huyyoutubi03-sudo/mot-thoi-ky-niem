@@ -5376,7 +5376,12 @@ let simAt = 0, rafAt = 0, simDen = 0; // simDen: lúc game tính bước gần n
 function simulate(now) {
   if (!simAt) simAt = now;
   const gap = (now - simAt) / 1000, vang = (luat().uyThac || {}).vangGiay || 90;
-  let el = (gap > vang ? 0 : Math.min(CATCHUP, gap)) * P.dev.speed; // tốc độ game: công cụ thử
+  // dot93 trang dang hien ma khung hitch/bake lau: bu toi da .25s/khung. Bu ca
+  // gap nhieu giay bang hang tram world.update noi tiep tao vong xoai ket ~30s
+  // khi tim duong/di doc tuong live92 (map.path da di thang dot33, khong phai A*).
+  // Tab an van bu dai nhu thiet ke uy thac/tab ngu, gap > vang van bo nhu cu.
+  const tran93 = document.hidden ? CATCHUP : .25;
+  let el = (gap > vang ? 0 : Math.min(tran93, gap)) * P.dev.speed; // tốc độ game: công cụ thử
   simAt = now;
   // bù quãng dài (tab ngủ, điện thoại tắt màn hình — anh 01/11 "nhân vật tự chết"): tự uống thuốc giữa chừng mỗi 0,25 giây như lúc đang chơi —
   // trước chỉ uống 1 lần sau khi đã bù xong cả quãng

@@ -411,6 +411,7 @@ export class GameMap {
         const cv = document.createElement("canvas"); cv.width = I.im.naturalWidth; cv.height = I.im.naturalHeight;
         const g = cv.getContext("2d"); g.drawImage(I.im, 0, 0);
         const img = g.getImageData(0, 0, cv.width, cv.height), d = img.data;
+        const _tuongDen93 = [77,78,79,80,81,82,84,85,86,87,88,89,108,109,110,111,112,113,118,119,120,121,122,170,171,172,173,174,213,214,215,216,219,220,473,476,481,482,483,484,485,486,487,488,489,490,491,492,493].includes(o.i); // dot93 sprite tuong/thap/cong co hoc vom den
         for (let k = 0; k < d.length; k += 4) {
           const a = d[k + 3];
           // dot88 mang chu nhat toi canh thang bot04/08/10/42: gamma dot87 keo
@@ -426,6 +427,15 @@ export class GameMap {
             d[k] = Math.min(255, d[k] * 1.25 + 8); d[k + 1] = Math.min(255, d[k + 1] * 1.25 + 8); d[k + 2] = Math.min(255, d[k + 2] * 1.25 + 8); }
           else if (a > 240 && [111, 112, 115, 116, 117, 138, 171, 172, 173, 214, 215, 216, 219, 220, 482, 483, 488, 489, 493].includes(o.i)) {
             d[k] = Math.min(255, d[k] * 1.22 + 8); d[k + 1] = Math.min(255, d[k + 1] * 1.22 + 8); d[k + 2] = Math.min(255, d[k + 2] * 1.22 + 8); }
+          // dot93 pixel gan den dac cua tuong (hoc vom/tam giac den bot03/10 live92):
+          // keo ve tong da toi co grain tat dinh, giu bien thien goc, het den tuyet
+          // doi phang ma khong thanh va sang. Chi sprite tuong, khong dung mai/nha/cay.
+          if (_tuongDen93 && a > 240) { const _sum93 = d[k] + d[k + 1] + d[k + 2];
+            if (_sum93 < 140) { const _f93 = _sum93 < 90 ? .60 : .60 * (140 - _sum93) / 50;
+              const _gr93 = (((k * 2654435761) >>> 24) / 255 - .5) * 14;
+              d[k] = d[k] * (1 - _f93) + (66 + _gr93) * _f93;
+              d[k + 1] = d[k + 1] * (1 - _f93) + (58 + _gr93) * _f93;
+              d[k + 2] = d[k + 2] * (1 - _f93) + (46 + _gr93) * _f93; } }
           if (a < 34) { d[k + 3] = 0; continue; }
           if (a < 210) {
             d[k + 3] = Math.min(255, Math.round((a - 34) * 1.22));
