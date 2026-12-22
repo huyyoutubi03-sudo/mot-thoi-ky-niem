@@ -5188,8 +5188,9 @@ let vw = 0, vh = 0, dpr = 1;
 // ngoài game) mà lại mờ -> TẮT (RS_MIN = 1: không bao giờ hạ); giữ mã để bật lại nếu cần
 const RS_NAC = 0.15, RS_MIN = 1, RS_THAP = 30;
 let rs = 1, rsXau = 0, rsCho = null;
+const _q110 = new URLSearchParams(location.search); const _dprCap110 = Math.max(.5, Math.min(2, parseFloat(_q110.get("dpr")) || 2)); const _rs110 = parseFloat(_q110.get("rs")); if (_rs110 > 0 && _rs110 <= 1) rs = _rs110; // dot110 ablation ?dpr=1 ?rs=.85 mac dinh khong doi
 function resize() {
-  dpr = Math.min(2, window.devicePixelRatio || 1); vw = innerWidth; vh = innerHeight;
+  dpr = Math.min(_dprCap110, window.devicePixelRatio || 1); // dot110 vw = innerWidth; vh = innerHeight;
   cv.width = Math.round(vw * dpr * rs); cv.height = Math.round(vh * dpr * rs);
   if (ctxGL) ctxGL.datCo(cv.width, cv.height);
 }
@@ -5473,7 +5474,7 @@ function fpsTick(now, drawMs) {
   rsTick(f, (fps.logic + fps.draw) / fps.n);
   fpsEl.textContent = `FPS ${Math.round(f)} · ${(1000 / f).toFixed(1)} ms · logic ${(fps.logic / fps.n).toFixed(1)} ms · vẽ ${(fps.draw / fps.n).toFixed(1)} ms · quái ${world.mobs.filter((m) => m.alive).length}`
     + ` · vẽ ${world._veN || 0}/${world._veTong || 0}`
-    + (world.bk8Mgr ? (() => { const _p108 = world.bk8Mgr._p107pub || world.bk8Mgr._p107 || {}; const _f108 = Math.max(1, _p108.frames || 1); return ` · bake ${(world.bk8Mgr._bakeAvgMs || 0).toFixed(0)}ms/${((_p108.bakeMs || 0) / _f108).toFixed(1)}x${_p108.bakeN || 0} · strip ${((_p108.stripMs || 0) / _f108).toFixed(2)} · kit ${((_p108.kitMs || 0) / _f108).toFixed(2)} · chunk ${((_p108.chunkMs || 0) / _f108).toFixed(2)} · decor ${((_p108.decorMs || 0) / _f108).toFixed(2)}/${Math.round((_p108.decorN || 0) / _f108)} · bg ${((world._p109bg||0)/_f108).toFixed(2)} under ${((_p108.underMs||0)/_f108).toFixed(2)} obj ${((world._p109obj||0)/_f108).toFixed(2)} label ${((world._p109label||0)/_f108).toFixed(2)} · cv ${cv.width}x${cv.height}`; })() : "") // dot108 counter cua so tron + bake ms/khung x so lan
+    + (world.bk8Mgr ? (() => { const _p108 = world.bk8Mgr._p107pub || world.bk8Mgr._p107 || {}; const _f108 = Math.max(1, _p108.frames || 1); return ` · bake ${(world.bk8Mgr._bakeAvgMs || 0).toFixed(0)}ms/${((_p108.bakeMs || 0) / _f108).toFixed(1)}x${_p108.bakeN || 0} · strip ${((_p108.stripMs || 0) / _f108).toFixed(2)} · kit ${((_p108.kitMs || 0) / _f108).toFixed(2)} · chunk ${((_p108.chunkMs || 0) / _f108).toFixed(2)} · decor ${((_p108.decorMs || 0) / _f108).toFixed(2)}/${Math.round((_p108.decorN || 0) / _f108)} · bg ${(((world.bk8Mgr._p110pub||{}).bg||0)/_f108).toFixed(2)} under ${((_p108.underMs||0)/_f108).toFixed(2)} obj ${(((world.bk8Mgr._p110pub||{}).obj||0)/_f108).toFixed(2)} body ${(((world.bk8Mgr._p110pub||{}).body||0)/_f108).toFixed(2)} label ${(((world.bk8Mgr._p110pub||{}).label||0)/_f108).toFixed(2)} · cv ${cv.width}x${cv.height}`; })() : "") // dot108 counter cua so tron + bake ms/khung x so lan
     + (rs < 1 ? ` · nét ${Math.round(rs * 100)}%` : "")
     + (khungNenNay() ? ` · cửa sổ không dùng: tối đa ${khungNen}` : "") + (rafHz && rafHz < 30 ? ` · trình duyệt chỉ cho ${rafHz} lần / giây` : "");
   fpsEl.classList.toggle("low", f < 30);

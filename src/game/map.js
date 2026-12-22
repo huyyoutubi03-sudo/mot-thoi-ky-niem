@@ -565,6 +565,7 @@ export class GameMap {
     if (o.flip100) { // dot100 guong ngang lau goc Dong/Tay quanh truc sprite, giu alpha/art goc
       ctx.save(); ctx.translate(2 * o.x + o.w, 0); ctx.scale(-1, 1);
       ctx.drawImage(_src100, o.x, o.y, o.w, o.h); ctx.restore(); return; }
+    if (this._fade110 && this._fade110.has(o)) { ctx.save(); ctx.globalAlpha = .78; ctx.drawImage(_src100, o.x, o.y, o.w, o.h); ctx.restore(); return; } // dot110 tan che nguoi
     ctx.drawImage(_src100, o.x, o.y, o.w, o.h); // dot68 w/h de thu ti le D2, vat thuong w/h=natural
   }
 
@@ -576,7 +577,10 @@ export class GameMap {
       return;
     }
     const T = this.tiles, S = T.size, C = T.cache;
-    ctx.fillStyle = "#5c6e4a"; ctx.fillRect(0, 0, vw, vh); // fallback: không mảng đen khi ô thiếu/lỗi
+    const _tx0a = Math.floor(cam.x / S), _ty0a = Math.floor(cam.y / S), _tx1a = Math.floor((cam.x + vw) / S), _ty1a = Math.floor((cam.y + vh) / S);
+    let _duTile110 = _tx0a >= 0 && _ty0a >= 0 && _tx1a < T.nx && _ty1a < T.ny;
+    if (_duTile110) for (let ty = _ty0a; ty <= _ty1a && _duTile110; ty++) for (let tx = _tx0a; tx <= _tx1a; tx++) { const im = C.get(tx + "_" + ty); if (!im || !im.complete || !im.naturalWidth) { _duTile110 = false; break; } }
+    if (!_duTile110) { ctx.fillStyle = "#5c6e4a"; ctx.fillRect(0, 0, vw, vh); } // dot110 tile du kin khung thi bo fill toan khung trung lap (overdraw); fallback khi o thieu/loi
     // dot31 bo mini underlay + lighten toan khung: lighten max() xoa van toi + dut mau duong +
     // blend full-screen tut FPS; tile den void duoc chunk procedural dac phu sau (drawGround).
     const tx0 = Math.floor(cam.x / S), ty0 = Math.floor(cam.y / S), tx1 = Math.floor((cam.x + vw) / S), ty1 = Math.floor((cam.y + vh) / S);
