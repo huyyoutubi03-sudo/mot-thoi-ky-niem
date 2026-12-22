@@ -5190,14 +5190,15 @@ const RS_NAC = 0.15, RS_MIN = 1, RS_THAP = 30;
 let rs = 1, rsXau = 0, rsCho = null;
 const _q110 = new URLSearchParams(location.search); const _dprCap110 = Math.max(.5, Math.min(2, parseFloat(_q110.get("dpr")) || 2)); const _rs110 = parseFloat(_q110.get("rs")); if (_rs110 > 0 && _rs110 <= 1) rs = _rs110; // dot110 ablation ?dpr=1 ?rs=.85 mac dinh khong doi
 function resize() {
-  dpr = Math.min(_dprCap110, window.devicePixelRatio || 1); // dot110 vw = innerWidth; vh = innerHeight;
+  vw = innerWidth || vw || 1280; vh = innerHeight || vh || 720; // dot111 khoi phuc + guard khong bao gio 0: dot110 comment nuot 2 lenh nay -> cv0x0 canvas den live110
+  dpr = Math.min(_dprCap110, window.devicePixelRatio || 1);
   cv.width = Math.round(vw * dpr * rs); cv.height = Math.round(vh * dpr * rs);
   if (ctxGL) ctxGL.datCo(cv.width, cv.height);
 }
 function rsTick(f, jsMs) {
   const tk = !!(world && TongKim.laTo()), han = khungNenNay() || (DT && DT.on && DT.khung && DT.khung <= RS_THAP); // game tự hãm khung (cửa sổ nền / điện thoại): không tính
   let moi = rs;
-  if (!tk) { moi = 1; rsXau = 0; }
+  if (!tk) { moi = (_rs110 > 0 && _rs110 <= 1) ? _rs110 : 1; rsXau = 0; } // dot111 giu ?rs= ablation ngoai Tong Kim (dot110 rsTick ep rs=1 -> do delta 0 sai)
   else if (!han && f < RS_THAP && jsMs < 500 / f) { if (++rsXau >= 6) { rsXau = 0; moi = Math.max(RS_MIN, Math.round((rs - RS_NAC) * 100) / 100); } }
   else rsXau = 0;
   if (moi !== rs) rsCho = moi; // đổi đầu khung kế (loop — ngay trước lúc vẽ, không lộ khung đen)
