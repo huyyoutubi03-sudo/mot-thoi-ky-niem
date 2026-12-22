@@ -742,7 +742,7 @@ const DIEM_KIEM_THANH = [
   ["Bot 41 · Cạnh Tây Bắc 12/12", 15852, 6347, "Cạnh Tây Bắc", 16004, 6268],
   ["Bot 42 · Cổng Bắc", 19045, 7660, "4 cổng gốc", 19197, 7740],
   ["Bot 43 · Cổng Đông", 15410, 11839, "4 cổng gốc", 15630, 11949], // dot83 diem vao ra duong ngoai cau (cu chan tuong tren apron/dai den live82)
-  ["Bot 44 · Cổng Nam", 12442, 11554, "4 cổng gốc", 12239, 11683] // dot84 bot tam cau thang truc, diem vao dau cau ngoai, // dot74 bot ra cau, diem vao giu
+  ["Bot 44 · Cổng Nam", 12442, 11554, "4 cổng gốc", 12239, 11683], // dot84 bot tam cau thang truc, diem vao dau cau ngoai, // dot74 bot ra cau, diem vao giu
   ["Bot 45 · Cổng Tây", 11958, 8702, "4 cổng gốc", 12110, 8623],
 ];
 function suGiaBk8() {
@@ -3307,10 +3307,13 @@ function doiHud() {
 function diToaDo(X, Y) {
   if (!world) return;
   if (!Number.isFinite(X) || !Number.isFinite(Y) || X < -45 || X > 330 || Y < 96 || Y > 383) { P.hud.msg(`Tọa độ ${X}/${Y} ngoài bản đồ thế giới (X -45..330, Y 96..383).`); return; }
-  // dot104 goto 4 nhan cong snap diem vao mat dat (entry bot42-45): tam o
-  // fromClient la tam thap/mai cong (Tay 197/187 -> 11808,8736 dap mai live103)
-  const _snap104 = { "235/181": [19197, 7740], "215/203": [15630, 11949], "201/201": [12239, 11683], "197/187": [12110, 8623] }[X + "/" + Y];
-  const [x, y] = _snap104 || P.hud.mmMap.fromClient(X, Y);
+  // dot105 goto 4 nhan cong: diem tren truc cong goc (cong.trong->ngoai) nam
+  // TRONG o nhan 192px, obs=0 (mieng vom/cau mat dat). Entry bot42-45 dot104
+  // ngoai o -> HUD dung lech 1-2 o live104; tam o la thap/mai (live103).
+  const _snap105 = world.zone.id === 37 && world.bk8Mgr
+    ? { "235/181": [19086, 7672], "215/203": [15352, 11806], "201/201": [12488, 11432], "197/187": [11830, 8648] }[X + "/" + Y] : null;
+  const [x, y] = _snap105 || P.hud.mmMap.fromClient(X, Y);
+  if (_snap105 && world.bk8Mgr.warmChunks) world.bk8Mgr.warmChunks(x, y); // dot105 warm dich goto nhu bk8DichChuyen, het spike bake lanh tai cong
   if (world.clickGround(x, y)) P.hud.msg(`Tìm đường tới ${X}/${Y}`);
 }
 // ---------- bảng nhiệm vụ góc trái (anh 28/10 — hud.js setNhiemVu) ----------
@@ -5470,6 +5473,7 @@ function fpsTick(now, drawMs) {
   rsTick(f, (fps.logic + fps.draw) / fps.n);
   fpsEl.textContent = `FPS ${Math.round(f)} · ${(1000 / f).toFixed(1)} ms · logic ${(fps.logic / fps.n).toFixed(1)} ms · vẽ ${(fps.draw / fps.n).toFixed(1)} ms · quái ${world.mobs.filter((m) => m.alive).length}`
     + ` · vẽ ${world._veN || 0}/${world._veTong || 0}`
+    + (world.bk8Mgr ? ` · bake ${(world.bk8Mgr._bakeAvgMs || 0).toFixed(0)}ms` : "") // dot105 do bake live tach spike
     + (rs < 1 ? ` · nét ${Math.round(rs * 100)}%` : "")
     + (khungNenNay() ? ` · cửa sổ không dùng: tối đa ${khungNen}` : "") + (rafHz && rafHz < 30 ? ` · trình duyệt chỉ cho ${rafHz} lần / giây` : "");
   fpsEl.classList.toggle("low", f < 30);

@@ -444,6 +444,12 @@ export class GameMap {
         const cv = document.createElement("canvas"); cv.width = I.im.naturalWidth; cv.height = I.im.naturalHeight;
         const g = cv.getContext("2d"); g.drawImage(I.im, 0, 0);
         const img = g.getImageData(0, 0, cv.width, cv.height), d = img.data;
+        // dot105 co lift tinh 1 lan/sprite, het tao+quet mang includes moi pixel
+        const _lift105 = [77,84,85,86,120,121,170,174].includes(o.i) ? [1.28,12]
+          : [78,79,80,81,82,87,88,89,118,119,122,108,109,110,113,213,473,476].includes(o.i) ? [1.18,8]
+          : o.i === 486 ? [1.30,10]
+          : [111,112,115,116,117,138,171,172,173,214,215,216,219,220,482,483,488,489,493].includes(o.i) ? [1.22,8] : null;
+        const _liftDen105 = [86,88,485].includes(o.i);
         const _tuongDen93 = [77,78,79,80,81,82,84,85,86,87,88,89,108,109,110,111,112,113,118,119,120,121,122,170,171,172,173,174,213,214,215,216,219,220,473,476,481,482,483,484,485,486,487,488,489,490,491,492,493].includes(o.i); // dot93 sprite tuong/thap/cong co hoc vom den
         for (let k = 0; k < d.length; k += 4) {
           const a = d[k + 3];
@@ -458,25 +464,10 @@ export class GameMap {
           // sprite tao bac tong tai bien module, feather khong chua): mat truoc
           // 77,84,85,86,120,121,170,174 chung 1.28+12; mat sau/lan can
           // 78,79,80,81,82,87,88,89,118,119,122 chung 1.18+8.
-          if (a > 240 && [77, 84, 85, 86, 120, 121, 170, 174].includes(o.i)) {
-            d[k] = Math.min(255, d[k] * 1.28 + 12); d[k + 1] = Math.min(255, d[k + 1] * 1.28 + 12); d[k + 2] = Math.min(255, d[k + 2] * 1.28 + 12); }
-          else if (a > 240 && [78, 79, 80, 81, 82, 87, 88, 89, 118, 119, 122].includes(o.i)) {
-            d[k] = Math.min(255, d[k] * 1.18 + 8); d[k + 1] = Math.min(255, d[k + 1] * 1.18 + 8); d[k + 2] = Math.min(255, d[k + 2] * 1.18 + 8); }
-          else if (a > 240 && [486].includes(o.i)) {
-            d[k] = Math.min(255, d[k] * 1.30 + 10); d[k + 1] = Math.min(255, d[k + 1] * 1.30 + 10); d[k + 2] = Math.min(255, d[k + 2] * 1.30 + 10); }
-          // dot94 mat truoc tuong SE/SW (77/84/85/120/121/170/174/481/484/487/
-          // 490/491/492) chua tung duoc nang: mat nau/den lon nuot bong + ten
-          // live93. Nang NHAN TINH giu van gach nhu dot88, khong gamma phang.
-          else if (a > 240 && [77, 84, 85, 120, 121, 170, 174, 481, 484, 487, 490, 491, 492].includes(o.i)) {
-            d[k] = Math.min(255, d[k] * 1.28 + 12); d[k + 1] = Math.min(255, d[k + 1] * 1.28 + 12); d[k + 2] = Math.min(255, d[k + 2] * 1.28 + 12); }
-          // dot94 mat sau/lan can con lai (78-82/108-110/113/118/119/122/213/
-          // 473/476) nang nhe hon mat truoc, giu chieu sau lop stack.
-          else if (a > 240 && [78, 79, 80, 81, 82, 108, 109, 110, 113, 118, 119, 122, 213, 473, 476].includes(o.i)) {
-            d[k] = Math.min(255, d[k] * 1.18 + 8); d[k + 1] = Math.min(255, d[k + 1] * 1.18 + 8); d[k + 2] = Math.min(255, d[k + 2] * 1.18 + 8); }
-          else if (a > 240 && [86, 88, 485].includes(o.i) && d[k] + d[k + 1] + d[k + 2] < 150) {
+          if (a > 240 && _lift105) {
+            d[k] = Math.min(255, d[k] * _lift105[0] + _lift105[1]); d[k + 1] = Math.min(255, d[k + 1] * _lift105[0] + _lift105[1]); d[k + 2] = Math.min(255, d[k + 2] * _lift105[0] + _lift105[1]); }
+          else if (a > 240 && _liftDen105 && d[k] + d[k + 1] + d[k + 2] < 150) {
             d[k] = Math.min(255, d[k] * 1.25 + 8); d[k + 1] = Math.min(255, d[k + 1] * 1.25 + 8); d[k + 2] = Math.min(255, d[k + 2] * 1.25 + 8); }
-          else if (a > 240 && [111, 112, 115, 116, 117, 138, 171, 172, 173, 214, 215, 216, 219, 220, 482, 483, 488, 489, 493].includes(o.i)) {
-            d[k] = Math.min(255, d[k] * 1.22 + 8); d[k + 1] = Math.min(255, d[k + 1] * 1.22 + 8); d[k + 2] = Math.min(255, d[k + 2] * 1.22 + 8); }
           // dot93 pixel gan den dac cua tuong (hoc vom/tam giac den bot03/10 live92):
           // keo ve tong da toi co grain tat dinh, giu bien thien goc, het den tuyet
           // doi phang ma khong thanh va sang. Chi sprite tuong, khong dung mai/nha/cay.
@@ -539,15 +530,26 @@ export class GameMap {
       }
       // dot104 feather vai cong: ve lai dai 48px trong khe alpha giam dan thay
       // cat cung cot dung (tuong cut thang hang live103), vom van mo o tam khe
-      ctx.save();
-      for (let _i104 = 0; _i104 < 6; _i104++) {
-        const _w104 = 48 - _i104 * 8; ctx.globalAlpha = .16;
-        const _a104 = Math.max(o.x, o.clip99[0] - 0), _b104 = Math.min(o.x + o.w, o.clip99[0] + _w104);
-        if (_b104 > _a104) ctx.drawImage(src99, (_a104 - o.x) * kx99, 0, (_b104 - _a104) * kx99, sh99, _a104, o.y, _b104 - _a104, o.h);
-        const _c104 = Math.max(o.x, o.clip99[1] - _w104), _d104 = Math.min(o.x + o.w, o.clip99[1]);
-        if (_d104 > _c104) ctx.drawImage(src99, (_c104 - o.x) * kx99, 0, (_d104 - _c104) * kx99, sh99, _c104, o.y, _d104 - _c104, o.h);
-      }
-      ctx.restore();
+      // dot105 feather vai cong gradient MIN cache theo sprite+offset (2 draw
+      // thay 12 dai alpha bac 8px dot104 = seam x849 + ton ve moi khung)
+      I._clip105 = I._clip105 || new Map();
+      const _feather105 = (x0, dir105) => {
+        const w105 = Math.min(48, dir105 > 0 ? o.x + o.w - x0 : x0 - o.x);
+        if (w105 < 1) return;
+        const key105 = dir105 + ":" + Math.round((x0 - o.x) / 8) + ":" + Math.round(w105);
+        let cv105 = I._clip105.get(key105);
+        if (!cv105) { cv105 = document.createElement("canvas"); cv105.width = Math.ceil(w105); cv105.height = sh99;
+          const g105 = cv105.getContext("2d");
+          const sx105 = dir105 > 0 ? x0 : x0 - w105;
+          g105.drawImage(src99, (sx105 - o.x) * kx99, 0, w105 * kx99, sh99, 0, 0, w105, sh99);
+          g105.globalCompositeOperation = "destination-in";
+          const gr105 = g105.createLinearGradient(dir105 > 0 ? 0 : w105, 0, dir105 > 0 ? w105 : 0, 0);
+          gr105.addColorStop(0, "rgba(0,0,0,.96)"); gr105.addColorStop(1, "rgba(0,0,0,0)");
+          g105.fillStyle = gr105; g105.fillRect(0, 0, w105, sh99);
+          if (I._clip105.size > 64) I._clip105.clear();
+          I._clip105.set(key105, cv105); }
+        ctx.drawImage(cv105, dir105 > 0 ? x0 : x0 - w105, o.y, w105, o.h); };
+      _feather105(o.clip99[0], 1); _feather105(o.clip99[1], -1);
       return;
     }
     if (o.flip100) { // dot100 guong ngang lau goc Dong/Tay quanh truc sprite, giu alpha/art goc
