@@ -1433,7 +1433,8 @@ export class BienKinh8Vanh {
     // họa tiết tính hàng chẵn, hàng lẻ dùng lại khi cùng bãi (lệch 1,5 world): nửa chi phí hoaVan
     const patRow = new Float32Array(384), patKindRow = new Int32Array(384).fill(-999);
     const texMask = new Uint8Array(384 * 192); let _amax31 = 0, _amin37 = 255; // dot37 amin de khoi phuc alpha chunk mixed
-    const _step100 = (this._dtSm89 || this._dt35 || 16) > 34 ? 2 : 1; // dot100 bake chia lat phan giai: dt cao texel 4px (1/4 vong pixel), _lod100 rebake day du khi dt<28
+    // dot112 stale-rebake ep step1, khong thi nuong lai van blocky = vong vo han
+    const _step100 = ((this._dtSm89 || this._dt35 || 16) > 34 && !this._forceFull112) ? 2 : 1; // dot100 bake chia lat phan giai: dt cao texel 4px (1/4 vong pixel), _lod100 rebake day du khi dt<28
     for (let py = 0; py < 192; py += _step100) {
       const wy = y0 + py * 2;
       const ngy = py / 4, iy = Math.floor(ngy); let fy = ngy - iy; fy = fy * fy * (3 - 2 * fy); // dot8: nội suy mượt, hết seam gãy đạo hàm
@@ -1834,7 +1835,7 @@ export class BienKinh8Vanh {
           _g50.putImageData(_im27, _rx0, _ry0); } } catch {}
     }
     if (_S50 === 2) applyGrain52(_g50, 384 * _S50, 192 * _S50, x0, y0, .55); // dot78 // dot52 grain ca chunk dac/chua co texture
-    cv._amin90 = _amin37; cv._texVer = this._texVer || 0; cv._origVer = this._origVer || 0; cv._lod100 = _S50 === 1 && x0 < 28032 + 384 && x0 + CHUNK_W > -384 && y0 < 19584 + 192 && y0 + CHUNK_H > -192; // dot100 chunk LOD cho rebake native khi nhanh // dot90 amin de bo underlay duoi chunk dac (FPS + sang chong lop)
+    cv._amin90 = _amin37; cv._texVer = this._texVer || 0; cv._origVer = this._origVer || 0; cv._lod100 = (_S50 === 1 || _step100 > 1) && x0 < 28032 + 384 && x0 + CHUNK_W > -384 && y0 < 19584 + 192 && y0 + CHUNK_H > -192; // dot100 chunk LOD cho rebake native khi nhanh // dot90 amin de bo underlay duoi chunk dac (FPS + sang chong lop)
     this.groundCache.set(key, cv);
     if (this.groundCache.size > 96) this.groundCache.delete(this.groundCache.keys().next().value);
     { let _big50 = 0; for (const _v50 of this.groundCache.values()) if (_v50.width > 384) _big50++;
@@ -2764,13 +2765,48 @@ export class BienKinh8Vanh {
         // dot28: het ngan sach placeholder thi de tile/mini goc hien, TUYET DOI khong fillRect duc (mang xam chu nhat live)
       } }
     ctx.imageSmoothingEnabled = _sm31; this._p107.chunkMs += performance.now() - _tChunk107;
-    { const _t105 = performance.now(); if (!_AN110.strip) this._drawStrip55(ctx, cam, vw, vh); // dot55A kit hao/apron + loi di trong tuong (clone art goc)
-      this._p107.stripMs += performance.now() - _t105; } // dot107 strip cua so
-    const _veCat83 = (k) => { if (!k) return; // dot83 chi ve phan giao viewport cua canvas kit lon
+    // dot112 composite tinh strip+kit theo o chunk 768x384: 3-5 lop alpha xoay/upscale
+    // thanh 1 lop 1:1 moi o, raster tra 1 lan khi nuong o. Abl strip/kit di duong cu de do delta.
+    const _veCat83 = (k) => { if (!k) return;
       const sx = Math.max(0, cam.x - k.x), sy = Math.max(0, cam.y - k.y);
       const sw = Math.min(k.cv.width - sx, cam.x + vw - k.x - sx), sh = Math.min(k.cv.height - sy, cam.y + vh - k.y - sy);
       if (sw > 0 && sh > 0) ctx.drawImage(k.cv, sx, sy, sw, sh, k.x + sx, k.y + sy, sw, sh); };
-    { const _t107 = performance.now(); if (!_AN110.kit) { _veCat83(this._congDongKit55(cam, vw, vh)); _veCat83(this._congTayVai66(cam, vw, vh)); _veCat83(this._cauNam84(cam, vw, vh)); for (const _k102 of this._kitCong102(cam, vw, vh)) _veCat83(_k102); } this._p107.kitMs += performance.now() - _t107; } // dot107 kit gom MOI cong, cua so 60 khung
+    // dot112 sig toan cuc (khong theo cam o/viewport, tranh lech sig nuong lai vo han)
+    const _sig112Fn = () => [this._strip55 ? 1 : 0, this._kit55 ? this._kit55.cv : null, this._vai66 ? this._vai66.cv : null, this._cauNam84Cv ? this._cauNam84Cv.cv : null, this._kit102_bac ? this._kit102_bac.cv : null, this._kit102_tay ? this._kit102_tay.cv : null];
+    const _kitList112 = () => [this._congDongKit55(cam, vw, vh), this._congTayVai66(cam, vw, vh), this._cauNam84(cam, vw, vh), ...this._kitCong102(cam, vw, vh)];
+    if (_AN110.strip || _AN110.kit) {
+      const _t105 = performance.now();
+      if (!_AN110.strip) this._drawStrip55(ctx, cam, vw, vh);
+      this._p107.stripMs += performance.now() - _t105;
+      const _t107 = performance.now();
+      if (!_AN110.kit) for (const _k112 of _kitList112()) _veCat83(_k112);
+      this._p107.kitMs += performance.now() - _t107;
+    } else {
+      const _t112 = performance.now();
+      const _kits112 = _kitList112();
+      const _sig112 = _sig112Fn();
+      this._tileCache112 = this._tileCache112 || new Map();
+      this._tileQueue112 = this._tileQueue112 || [];
+      for (let _cy112 = cy0; _cy112 <= cy1; _cy112++) for (let _cx112 = cx0; _cx112 <= cx1; _cx112++) {
+        const _key112 = _cx112 + ":" + _cy112;
+        const _hit112 = this._tileCache112.get(_key112);
+        if (_hit112 && _hit112.sig.length === _sig112.length && _hit112.sig.every((v, i) => v === _sig112[i])) {
+          this._tileCache112.delete(_key112);
+          this._tileCache112.set(_key112, _hit112);
+          ctx.drawImage(_hit112.cv, _cx112 * CHUNK_W, _cy112 * CHUNK_H);
+        } else {
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(_cx112 * CHUNK_W, _cy112 * CHUNK_H, CHUNK_W, CHUNK_H);
+          ctx.clip();
+          this._drawStrip55(ctx, cam, vw, vh);
+          for (const _k112 of _kits112) _veCat83(_k112);
+          ctx.restore();
+          if (!this._tileQueue112.some((q) => q[0] === _cx112 && q[1] === _cy112)) this._tileQueue112.push([_cx112, _cy112]);
+        }
+      }
+      this._p107.stripMs += performance.now() - _t112;
+    }
     // dot64: bo _congDong60 thu tuc - cau/duong cong Dong la art goc trong kit55 (cau Nam lat ngang + duong Tay)
     // dot27 prefetch/rebake toi da 1 chunk/khung va chi khi ngan sach bake con du:
     // dot26 quet ca vong 5x5 + rebake stale moi lan texture load -> bao bake, FPS tut,
@@ -2792,8 +2828,9 @@ export class BienKinh8Vanh {
           cx * CHUNK_W < (this.nav.orig?.w || 28032) + 2400 && (cx + 1) * CHUNK_W > -2400 &&
           cy * CHUNK_H < (this.nav.orig?.h || 19584) + 1200 && (cy + 1) * CHUNK_H > -1200;
         if (!_texStale29 && !_origStale29) return false;
-        this.groundCache.delete(k2); this._allowBake53 = 1;
-        const _ok53 = this.groundChunk(cx, cy); this._allowBake53 = 0;
+        this.groundCache.delete(k2); this._allowBake53 = 1; this._forceFull112 = 1;
+        let _ok53 = null;
+        try { _ok53 = this.groundChunk(cx, cy); } finally { this._allowBake53 = 0; this._forceFull112 = 0; }
         if (!_ok53) { this.groundCache.set(k2, old2); return false; }
         return true; };
       for (const [, cx, cy] of chunkList) { if (_pf28) break; if (stale28(cx, cy)) _pf28 = 1; } // dot29 gan tam truoc
@@ -2806,6 +2843,32 @@ export class BienKinh8Vanh {
       if (!_pf28 && !_visMiss91 && this._frameNo % 12 === 0 && (this._dtSm89 || this._dt35 || 16) < 28 && this._warmQueue52) while (this._warmQueue52.length) { // dot93 warm chi khi khung that nhanh (dt<28, 1/12): warm o FPS20-30 gay spike dinh ky doc tuong live92 // dot91 warm/prefetch khong cuop ngan sach chunk nhin thay
         const [_wcx, _wcy] = this._warmQueue52.shift();
         if (!this.groundCache.get(_wcx + ":" + _wcy)) { this._allowBake53 = 1; this.groundChunk(_wcx, _wcy); this._allowBake53 = 0; break; } }
+    }
+    // dot112 nuong toi da 1 o composite/khung khi ngan sach bake trong (khong don chunk bake)
+    if (this._tileQueue112 && this._tileQueue112.length && !(this._bakeCountFrame >= 1)) {
+      const [_tcx112, _tcy112] = this._tileQueue112.shift();
+      const _camT112 = { x: _tcx112 * CHUNK_W, y: _tcy112 * CHUNK_H };
+      const _kitsB112 = [this._congDongKit55(_camT112, CHUNK_W, CHUNK_H), this._congTayVai66(_camT112, CHUNK_W, CHUNK_H), this._cauNam84(_camT112, CHUNK_W, CHUNK_H), ...this._kitCong102(_camT112, CHUNK_W, CHUNK_H)];
+      const _sigB112 = _sig112Fn();
+      const _cv112 = document.createElement("canvas");
+      _cv112.width = CHUNK_W;
+      _cv112.height = CHUNK_H;
+      const _g112 = _cv112.getContext("2d");
+      _g112.imageSmoothingEnabled = true;
+      _g112.translate(-_camT112.x, -_camT112.y);
+      this._drawStrip55(_g112, _camT112, CHUNK_W, CHUNK_H);
+      for (const _k112 of _kitsB112) {
+        if (!_k112) continue;
+        const _sx112 = Math.max(0, _camT112.x - _k112.x);
+        const _sy112 = Math.max(0, _camT112.y - _k112.y);
+        const _sw112 = Math.min(_k112.cv.width - _sx112, CHUNK_W - _sx112);
+        const _sh112 = Math.min(_k112.cv.height - _sy112, CHUNK_H - _sy112);
+        if (_sw112 > 0 && _sh112 > 0) _g112.drawImage(_k112.cv, _sx112, _sy112, _sw112, _sh112, _k112.x + _sx112, _k112.y + _sy112, _sw112, _sh112);
+      }
+      this._tileCache112 = this._tileCache112 || new Map();
+      while (this._tileCache112.size >= 48) this._tileCache112.delete(this._tileCache112.keys().next().value);
+      this._tileCache112.set(_tcx112 + ":" + _tcy112, { cv: _cv112, sig: _sigB112 });
+      this._bakeCountFrame = (this._bakeCountFrame || 0) + 1;
     }
     // vật cảnh trong khung hình (spatial hash), cache theo ô camera 256: đứng yên/di chuyển
     // trong cùng ô không quét + sort lại mỗi khung (FPS); bóng ellipse chân: ngồi trên đất
@@ -2855,14 +2918,15 @@ export class BienKinh8Vanh {
       else { _decorArea31 += dw * dh; if (_decorArea31 > _decorBudget31) continue; }
       if (d.island) { const sp = this._islandSprite(d); // dot25: dao cache sprite, khong ve ~1400 lineTo moi khung
         if (sp) ctx.drawImage(sp.cv, d.x - sp.hw, d.y - sp.hh, sp.hw * 2, sp.hh * 2); }
-      if (vis.length <= 80 && (this._dtSm89 || 16) <= 40) { // dot42 bong ellipse; dot89 dt muot het bong nhap nhay
+      // dot112 bo ellipse cay decor (sprite da co bong nuong, ellipse tat o FPS cong roi pop khi FPS nhich)
+      if (!d.tree && vis.length <= 80 && (this._dtSm89 || 16) <= 40) { // dot42 bong ellipse; dot89 dt muot het bong nhap nhay
         ctx.fillStyle = d.tree ? "rgba(14,22,14,.07)" : "rgba(14,22,14,.05)"; // dot28 bong rat nhe, het oval xam decor
         ctx.beginPath(); ctx.ellipse(d.x + dw * .12, d.y - 2, Math.max(11, dw * (d.tree ? .30 : .22)), Math.max(4, dw * .07), 0, 0, Math.PI * 2); ctx.fill(); }
       // dot89 bong cay quad chu nhat live88: decor ve anh tho, matte alpha thap
       // hinh chu nhat duoi tan cay khong qua clean nhu object. Khu matte 1 lan/anh
       // (cache tren im): alpha<46 cat, alpha<205 keo cong, pixel sang ban trong
       // suot tram thanh bong mem; than cay alpha cao nguyen.
-      if (!d.im._clean89 && !d.im._clean89Fail && ((this._dtSm89 || 16) <= 34 || this._clean108Frame !== this._frameNo)) { this._clean108Frame = this._frameNo; try { // dot108 khu matte toi da 1 anh/khung ke ca khung cham (dot107 hoan han o FPS cong = matte vinh vien)
+      if (!d.im._clean112 && !d.im._clean112Fail && ((this._dtSm89 || 16) <= 34 || this._clean108Frame !== this._frameNo)) { this._clean108Frame = this._frameNo; try { // dot108 khu matte toi da 1 anh/khung ke ca khung cham (dot107 hoan han o FPS cong = matte vinh vien)
         const _cv89 = document.createElement("canvas"); _cv89.width = d.im.naturalWidth; _cv89.height = d.im.naturalHeight;
         const _g89 = _cv89.getContext("2d"); _g89.drawImage(d.im, 0, 0);
         const _im89 = _g89.getImageData(0, 0, _cv89.width, _cv89.height), _d89 = _im89.data;
@@ -2870,10 +2934,10 @@ export class BienKinh8Vanh {
           if (a < 46) { _d89[k + 3] = 0; continue; }
           if (a < 205) { _d89[k + 3] = Math.min(255, Math.round((a - 46) * 1.18));
             const lum = (_d89[k] + _d89[k + 1] + _d89[k + 2]) / 3;
-            if (lum > 120) { _d89[k] *= .45; _d89[k + 1] *= .45; _d89[k + 2] *= .45; } } }
-        _g89.putImageData(_im89, 0, 0); d.im._clean89 = _cv89;
-      } catch { d.im._clean89Fail = true; } }
-      ctx.drawImage(d.im._clean89 || d.im, d.x - dw / 2, d.y - dh, dw, dh); this._p107.decorN++;
+            if (lum > 120) _d89[k + 3] = Math.round(_d89[k + 3] * .35); } }
+        _g89.putImageData(_im89, 0, 0); d.im._clean112 = _cv89;
+      } catch { d.im._clean112Fail = true; } }
+      ctx.drawImage(d.im._clean112 || d.im, d.x - dw / 2, d.y - dh, dw, dh); this._p107.decorN++;
     } this._p107.decorMs += performance.now() - _tDecor107;
     // POI gần khung hình: cache 300 ms / khi người chơi dời > 512, không quét hash mỗi khung
     const p = this.world.player;
