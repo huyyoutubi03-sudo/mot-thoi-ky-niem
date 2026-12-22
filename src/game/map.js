@@ -316,6 +316,11 @@ export class GameMap {
           let _cong54 = false;
           for (const c54 of this.bk8Cong || []) { const q54 = c54.trong || c54.ngoai; if (!q54) continue;
             if (Math.hypot(o.ax - q54[0], (o.ay - q54[1]) * 2) < 420) { _cong54 = true; break; } }
+          // dot109 loc theo TAN: mep bbox sprite cach tuong (iso) - neo qua nguong ma tan van de mat tuong = la noi live108
+          let _dTan109 = 1e9; for (const [_px109,_py109] of [[o.x,o.y+o.h],[o.x+o.w,o.y+o.h],[o.x+o.w/2,o.y+o.h*.55],[o.x,o.y+o.h*.55],[o.x+o.w,o.y+o.h*.55]]) {
+            for (let a=0,b=V54.length-1;a<V54.length;b=a++) { const [xa,ya]=V54[a],[xb,yb]=V54[b]; const vx=xb-xa,vy=(yb-ya)*2,L2=vx*vx+vy*vy||1;
+              const t=Math.max(0,Math.min(1,((_px109-xa)*vx+(_py109-ya)*2*vy)/L2)); _dTan109=Math.min(_dTan109,Math.hypot(_px109-(xa+vx*t),(_py109-(ya+(yb-ya)*t))*2)); } }
+          if (!_do54 && o.w>=200 && d54<680 && _dTan109<120) continue; // dot109 cay lon tan giao dai tuong an bat ke mien cong/id
           // dot67 cay/bui trong hao/apron NGOAI tuong (bot31/36-40): bo ngoai hao
           // cach da giac ~500-650 iso nen nguong 460 khong toi; trong tuong giu 170
           // (khong xoa cay san trong), tuong do 460, tru hanh lang cong.
@@ -409,6 +414,10 @@ export class GameMap {
         if (m.x > vx + vw2 || m.x + 340 < vx || m.y > vy + vh2 || m.y + 340 < vy) continue;
         if (this.bk8OrigAt && m.ax >= 0 && m.ay >= 0 && m.ax < 28032 && m.ay < 19584) { const _oc32 = this.bk8OrigAt(m.ax, m.ay);
           if (_oc32 && _oc32[0] > 72 && _oc32[0] - _oc32[1] > 4 && _oc32[1] - _oc32[2] > 20) continue; } // dot32 fillObjs cung ne duong
+        if (!m.house && this.bk8Wall && this.bk8Wall.vertices) { let _d109=1e9; const _V109=this.bk8Wall.vertices;
+          for (let a=0,b=_V109.length-1;a<_V109.length;b=a++) { const [xa,ya]=_V109[a],[xb,yb]=_V109[b]; const vx=xb-xa,vy=(yb-ya)*2,L2=vx*vx+vy*vy||1;
+            const t=Math.max(0,Math.min(1,((m.ax-xa)*vx+(m.ay-ya)*2*vy)/L2)); _d109=Math.min(_d109,Math.hypot(m.ax-(xa+vx*t),(m.ay-(ya+(yb-ya)*t))*2)); }
+          if (_d109<430) continue; } // dot109 cay fill cung luat tuong nhu cay goc (bypass live108)
         out.push({ i: m.i, x: m.x, y: m.y, w: this.oImgs[m.i].w, h: this.oImgs[m.i].h,
           ax: m.ax, ay: m.ay, bx: m.bx, by: m.by, line: m.bx != null, idx: 1e9, key: m.bx != null ? (m.ay + m.by) / 2 : m.ay }); }
     }

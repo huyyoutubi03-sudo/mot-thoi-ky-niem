@@ -830,7 +830,7 @@ export class BienKinh8Vanh {
         if (hash2(gx, gy, 480) > .55) continue;
         const x = gx * 260 + 40 + hash2(gx, gy, 481) * 180;
         const y = gy * 130 + 20 + hash2(gx, gy, 482) * 90;
-        if (!okVoid48(x, y, 700)) continue; // dot68 cay void ngoai bo hao (>700 iso), 180 moc trong hao/apron bot30/31
+        if (!okVoid48(x, y, 950)) continue; // dot109 cay void xa tuong950 (tan300 de mat tuong la noi); dot68 >700
         if (hash2(gx, gy, 483) < .58) {
           const tp = TREE_POOL[4], [tm, ti] = tp[Math.floor(hash2(gx, gy, 484) * tp.length) % tp.length];
           if (put(H48, R48, x, y, tm, ti, .48 + hash2(gx, gy, 485) * .20, true, 0)) placed48++;
@@ -1720,7 +1720,7 @@ export class BienKinh8Vanh {
     g.putImageData(img, 0, 0);
     // dot50 chunk vung goc: nang canvas 768x384 (1px/world) truoc overlay -> van texture native,
     // gradient 1px void/art 0,23 cu do texel 2px + overlay keo 2x. Chunk xa goc giu 384x192.
-    const _S50 = ((this._dtSm89 || this._dt35 || 16) <= 34 && x0 < 28032 + 384 && x0 + CHUNK_W > -384 && y0 < 19584 + 192 && y0 + CHUNK_H > -192) ? 2 : 1; // dot100 dt cao bake nua phan giai (lat re), danh dau _lod100 rebake native khi dt hoi (stale duoi)
+    const _S50 = (((this._dtSm89 || this._dt35 || 16) <= 34 || (x0 > 9000 && x0 < 21000 && y0 > 5000 && y0 < 15000)) && x0 < 28032 + 384 && x0 + CHUNK_W > -384 && y0 < 19584 + 192 && y0 + CHUNK_H > -192) ? 2 : 1; // dot109 chunk quanh thanh native bat ke dt (het LOD lan seam216/202, bake1 lan ngan sach10ms); xa thanh dt cao nua phan giai dot100
     if (_S50 === 2 && _amax31 > 0) { const _big50 = document.createElement("canvas");
       _big50.width = 768; _big50.height = 384; const _bg50 = _big50.getContext("2d");
       _bg50.imageSmoothingEnabled = true; _bg50.drawImage(cv, 0, 0, 768, 384);
@@ -2677,7 +2677,7 @@ export class BienKinh8Vanh {
     const cx0 = Math.floor(cam.x / CHUNK_W), cx1 = Math.floor((cam.x + vw) / CHUNK_W);
     const cy0 = Math.floor(cam.y / CHUNK_H), cy1 = Math.floor((cam.y + vh) / CHUNK_H);
     this._frameNo = (this._frameNo || 0) + 1;
-    if (!this._p107 || this._frameNo % 60 === 0) { if (this._p107 && this._p107.frames >= 30) this._p107pub = this._p107; this._p107 = { frames: 0, stripMs: 0, kitMs: 0, decorMs: 0, decorN: 0, chunkMs: 0, bakeMs: 0, bakeN: 0 }; } this._p107.frames++; // dot108 snapshot cua so tron cho HUD (doc cua so do 1-8 khung = counter0 live107) + bake ms/khung
+    if (!this._p107 || this._frameNo % 60 === 0) { if (this._p107 && this._p107.frames >= 30) this._p107pub = this._p107; this._p107 = { frames: 0, stripMs: 0, kitMs: 0, decorMs: 0, decorN: 0, chunkMs: 0, bakeMs: 0, bakeN: 0, underMs: 0 }; } this._p107.frames++; if (this._p107.frames===1 && this.world) { this.world._p109bg=0; this.world._p109obj=0; this.world._p109label=0; } // dot109 reset counter world theo cua so; dot108 snapshot cua so tron cho HUD (doc cua so do 1-8 khung = counter0 live107) + bake ms/khung
     { const _now35 = performance.now(); this._dt35 = this._lastDraw35 ? _now35 - this._lastDraw35 : 16; this._lastDraw35 = _now35; this._dtSm89 = this._dtSm89 ? this._dtSm89 * .92 + Math.min(this._dt35, 80) * .08 : this._dt35; } // dot35 dt that; dot89 dt muot cho decor: dt tuc thoi nhay qua nguong shed cay xa pop-in live88
     // dot28: reset ngan sach bake DAU khung. Truoc day chi reset khi cache-miss trong groundChunk:
     // dung yen sau khi texture tai xong, _bakeCountFrame/_bakeMsFrame cu khoa vinh vien duong
@@ -2714,7 +2714,7 @@ export class BienKinh8Vanh {
     // dot52 underlay inpaint ve 1 lan toan viewport (khoi phuc dot50): moi chunk baked/
     // placeholder/cityEmpty cung 1 lop duoi, feather khong composite tren tile den o phia
     // baked va inpaint o phia placeholder (dot51 cat underlay theo chunk = vet chu nhat).
-    if (this._voidUnder && this._grassTile76) { // dot78 underlay GRAIN THAT: clone tile co goc
+    const _tUnder109 = performance.now(); if (this._voidUnder && this._grassTile76) { // dot78 underlay GRAIN THAT: clone tile co goc
       // dung mapping/mirror/alpha .9 tren nen (88,87,50) nhu lop co chunk, cache theo chunk,
       // alpha theo mask warp _voidUnder -> dai feather chunk trong suot van thay grain art,
       // bo duoc san alpha void35 ma khong lo mang phang olive. Chua co tile thi fallback phang duoi.
@@ -2734,13 +2734,13 @@ export class BienKinh8Vanh {
     } else if (this._voidUnder) { const _ux0 = Math.max(0, cam.x), _uy0 = Math.max(0, cam.y);
       const _ux1 = Math.min(28032, cam.x + vw), _uy1 = Math.min(19584, cam.y + vh);
       if (_ux1 > _ux0 && _uy1 > _uy0) ctx.drawImage(this._voidUnder, _ux0 / 48, _uy0 / 48, (_ux1 - _ux0) / 48, (_uy1 - _uy0) / 48, _ux0, _uy0, _ux1 - _ux0, _uy1 - _uy0); }
-    const _tChunk107 = performance.now(); let _visMiss91 = 0; const _sm31 = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true; // dot32 placeholder 96x48 keo mem, chunk that van sac nho grain
+    this._p107.underMs += performance.now() - _tUnder109; const _tChunk107 = performance.now(); let _visMiss91 = 0; const _sm31 = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true; // dot109 counter underlay // dot32 placeholder 96x48 keo mem, chunk that van sac nho grain
     for (const [, cx, cy] of chunkList) {
       const cv = this.groundChunk(cx, cy); if (!cv) _visMiss91++;
       if (cv && cv.cityEmpty) continue; // dot27 tile goc trong thanh hien nguyen
       if (cv) { const _sx105 = Math.max(0, cam.x - cx * CHUNK_W), _sy105 = Math.max(0, cam.y - cy * CHUNK_H);
         const _sw105 = Math.min(CHUNK_W - _sx105, cam.x + vw - cx * CHUNK_W - _sx105), _sh105 = Math.min(CHUNK_H - _sy105, cam.y + vh - cy * CHUNK_H - _sy105);
-        if (_sw105 > 0 && _sh105 > 0) ctx.drawImage(cv, _sx105 * cv.width / CHUNK_W, _sy105 * cv.height / CHUNK_H, Math.min(CHUNK_W-_sx105,_sw105+1) * cv.width / CHUNK_W, Math.min(CHUNK_H-_sy105,_sh105+1) * cv.height / CHUNK_H, cx * CHUNK_W + _sx105, cy * CHUNK_H + _sy105, _sw105 + 1, _sh105 + 1); } // dot107 chong mep 1px bien chunk // dot105 cat chunk giao viewport nhu underlay/kit, het blend phan ngoai khung
+        if (_sw105 > 0 && _sh105 > 0) ctx.drawImage(cv, _sx105 * cv.width / CHUNK_W, _sy105 * cv.height / CHUNK_H, Math.min(CHUNK_W-_sx105,_sw105) * cv.width / CHUNK_W, Math.min(CHUNK_H-_sy105,_sh105) * cv.height / CHUNK_H, cx * CHUNK_W + _sx105, cy * CHUNK_H + _sy105, _sw105, _sh105); } // dot109 bo chong mep +1px smoothing (vet sang bien chunk seam216), cam snap nguyen // dot105 cat chunk giao viewport nhu underlay/kit, het blend phan ngoai khung
       else {
         const mx = (cx + .5) * CHUNK_W, my = (cy + .5) * CHUNK_H, hi = this.habitat(mx, my);
         const mau = hi >= 0 ? this.habRgb[hi].mau : rgbC(frontierAt(mx, my).mau);
@@ -2782,9 +2782,9 @@ export class BienKinh8Vanh {
         // dot100 siet stale khi dt cao: dt>34 chi rebake stale 1/15 khung, LOD
         // chi nang native khi dt<28 - stale/prefetch khong tranh khung voi bake
         // nhin thay (spike FPS tuong/cau live99).
-        if ((this._dtSm89 || this._dt35 || 16) > 34 && this._frameNo % 30 !== 0) return false; // dot108 cat rebake LOD dt cao: bake lai van nua phan giai (_S50=1) nen vong vo han bake306-316 live107, ve trang thai106
+        if ((this._dtSm89 || this._dt35 || 16) > 34 && this._frameNo % 30 !== 0) return false; // dot109 stale LOD quanh thanh 1/30 khung dt cao, ngan sach bake giu; dot108 cat rebake LOD dt cao: bake lai van nua phan giai (_S50=1) nen vong vo han bake306-316 live107, ve trang thai106
         const _texStale29 = (((old2._texWant || 0) & (this._texLoadedMask || 0)) !== (old2._texMask || 0))
-          || (old2._lod100 && (this._dtSm89 || this._dt35 || 16) < 28) // dot106 het vong rebake LOD vo han live105; // dot105 LOD len native 1 chunk/30 khung ke ca dt cao, het seam tron do net dong cung o FPS cong // dot40 so voi lop MUON ve
+          || (old2._lod100 && ((this._dtSm89 || this._dt35 || 16) < 28 || (cx*CHUNK_W>9000 && cx*CHUNK_W<21000 && cy*CHUNK_H>5000 && cy*CHUNK_H<15000))) // dot106 het vong rebake LOD vo han live105; // dot105 LOD len native 1 chunk/30 khung ke ca dt cao, het seam tron do net dong cung o FPS cong // dot40 so voi lop MUON ve
         const _origStale29 = (this._origVer || 0) > 0 && (old2._origVer || 0) < this._origVer &&
           cx * CHUNK_W < (this.nav.orig?.w || 28032) + 2400 && (cx + 1) * CHUNK_W > -2400 &&
           cy * CHUNK_H < (this.nav.orig?.h || 19584) + 1200 && (cy + 1) * CHUNK_H > -1200;

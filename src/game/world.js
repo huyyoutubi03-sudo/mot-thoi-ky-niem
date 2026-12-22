@@ -1922,7 +1922,7 @@ export class World {
     // dot53 bo fillRect toan khung trung lap (map.drawBg da fill #5c6e4a toan khung ngay sau): tiet kiem 1 lop viewport/khung FPS bac/dong
     // đo giật (anh 06/11 Tống Kim — Công cụ thử → Tống Kim "Đo giật", chỉ máy mình): ẩn tạm từng loại hình để biết loại nào làm card đồ họa nặng
     const AN = this.anVe || {};
-    if (!AN.nen) map.drawBg(ctx, cam, vw, vh);
+    { const _t109=performance.now(); if (!AN.nen) map.drawBg(ctx, cam, vw, vh); this._p109bg=(this._p109bg||0)+performance.now()-_t109; } // dot109 counter bg
     ctx.save(); ctx.translate(-Math.round(cam.x), -Math.round(cam.y));
     if (this.bk8Mgr) this.bk8Mgr.drawGround(ctx, cam, vw, vh);
     if (this.dev.grid) this.drawGrid(ctx, cam, vw, vh);
@@ -2052,20 +2052,20 @@ export class World {
         // ve lai phan tren sau vat (vong duoi) chi bang pixel sprite.
         if (o._sau93) for (const e of list) if (e._veXong && e._daiTuong54 && !e._sauChe94 &&
           e.x > o.x - 24 && e.x < o.x + o.w + 24 && e.y > o.y && e.y - 110 < o.y + o.h) e._sauChe94 = true;
-        map.drawObj(ctx, o);
+        if (!(o.x+o.w<cam.x||o.x>cam.x+vw||o.y+o.h<cam.y||o.y>cam.y+vh)) { const _t109=performance.now(); map.drawObj(ctx, o); this._p109obj=(this._p109obj||0)+performance.now()-_t109; } // dot109 cat vat ngoai khung (objectsIn le384) + counter
       }
       for (const e of list) if (!e._veXong) body(e);
       // dot92 than dai tuong ve truoc mat truoc (dot91) bi mat di/lan can nuot
       // gan het than canh Tay Bac (bot31-41 harness mirror dung world). Ve lai
       // phan than tren (tren mep lan can y-28) sau vat, chan van sau lan can.
-      for (const e of list) if ((e._biTuongChe92 || e._sauChe94) && (e.kind === "hero" || e.kind === "other" || (e.tkb && !e.tkq)) && !objs.some((o) => !o._tuong94 && e.x > o.x - 24 && e.x < o.x + o.w + 24 && e.y > o.y && e.y - 110 < o.y + o.h && (o.line ? o.ay + (o.by - o.ay) * (o.bx - o.ax ? Math.max(0, Math.min(1, (e.x - o.ax) / (o.bx - o.ax))) : .5) : o.ay) > e.y)) { // dot106 khong ve lai de mai/cay tien canh
+      for (const e of list) { e._veto109 = (e._biTuongChe92 || e._sauChe94) && objs.some((o) => !o._tuong94 && e.x > o.x - 24 && e.x < o.x + o.w + 24 && e.y > o.y && e.y - 110 < o.y + o.h && (o.line ? o.ay + (o.by - o.ay) * (o.bx - o.ax ? Math.max(0, Math.min(1, (e.x - o.ax) / (o.bx - o.ax))) : .5) : o.ay) > e.y); if ((e._biTuongChe92 || e._sauChe94) && (e.kind === "hero" || e.kind === "other" || (e.tkb && !e.tkq)) && !e._veto109 && !objs.some((o) => !o._tuong94 && e.x > o.x - 24 && e.x < o.x + o.w + 24 && e.y > o.y && e.y - 110 < o.y + o.h && (o.line ? o.ay + (o.by - o.ay) * (o.bx - o.ax ? Math.max(0, Math.min(1, (e.x - o.ax) / (o.bx - o.ax))) : .5) : o.ay) > e.y)) { // dot106 khong ve lai de mai/cay tien canh
         ctx.save(); ctx.beginPath(); ctx.rect(e.x - 75, e.y - 190, 150, 162); ctx.clip(); // dot93 clip rong/cao cho dau-duoi ngua, clip 68px dot92 cat ngua live92
-        this.drawHeroBody(ctx, e, null); ctx.restore(); } // giu _biTuongChe92 den vong bong duoi
+        this.drawHeroBody(ctx, e, null); ctx.restore(); } } // dot109 predicate veto chung than+bong; giu _biTuongChe92 den vong bong duoi
       // dot92 bong chan dai tuong ve SAU vat tuong: bong trong body bi mat truoc/
       // lan can che gan het (bot mo live91 du alpha .44). Ellipse mem tren mat tuong.
       for (const e of list) if (e._daiTuong54 && (e.kind === "hero" || e.kind === "other" || (e.tkb && !e.tkq)) && e.act !== "die") { // dot93 than sau lan can thi khong ve bong sau vat (bong ngua tach lan can live92)
-        ctx.save(); ctx.globalAlpha = (e._biTuongChe92 || e._sauChe94) ? .34 : .55; ctx.fillStyle = "#050604"; ctx.beginPath(); // dot108 beginPath truoc comment: dot107 nam sau // bi nuot, fill lai path cu (rect clip+ellipse bot truoc) = tam giac den de than bot18/19 + O(n^2)
-        ctx.ellipse(e.x, e.y - 2, e.act === "sit" ? 28 : 24, 8, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.save(); ctx.globalAlpha = e._veto109 ? .15 : (e._biTuongChe92 || e._sauChe94) ? .34 : .55; ctx.fillStyle = "#050604"; ctx.beginPath(); // dot109 veto cay/mai bong mo theo than // dot108 beginPath truoc comment: dot107 nam sau // bi nuot, fill lai path cu (rect clip+ellipse bot truoc) = tam giac den de than bot18/19 + O(n^2)
+        ctx.ellipse(e.x, (e._biTuongChe92 || e._sauChe94) ? e.y - 30 : e.y - 2, e.act === "sit" ? 28 : ((e._biTuongChe92 || e._sauChe94) ? 18 : 24), 8, 0, 0, Math.PI * 2); ctx.fill(); // dot109 bong neo day clip y-28, het tach 26px bot18/19 live108
         ctx.globalAlpha = .38; ctx.strokeStyle = "#d2be96"; ctx.lineWidth = 1.5; ctx.stroke(); ctx.restore(); } // dot94 vien sang mo quanh bong: ellipse den tren mat thanh nau/den bi nuot live93
       if (biChe && _ghostAlpha43 > .03) this.drawHeroBody(ctx, pl, fxSau, _ghostAlpha43); // dot43 ghost mo dan theo do sau, het chay tren mat tuong/vom khi xuyen cong
     } else for (const e of list) body(e);
@@ -2074,7 +2074,7 @@ export class World {
     if (!this.hero.auto || this.hero.auto.hien.tenVat) for (const d of drops) if (d.top != null) this.label(ctx, d.x, d.top - 4, d.name, d.color);
     if (this.bk8Mgr) this.bk8Mgr.drawParticles(ctx, cam, vw, vh);
     if (this.bk8Mgr) this.bk8Mgr.drawFog(ctx, cam, vw, vh); // sương chân trời phủ cảnh xa, nhãn vẫn vẽ sau nên đọc rõ
-    if (!AN.ten) { this._declutterNhan(list); for (const e of list) {
+    if (!AN.ten) { const _t109=performance.now(); this._declutterNhan(list); for (const e of list) {
       // dot90 ten xuyen mai live89: nhan ve sau het vat nen ten bot sau nha
       // hien ro tren mai. Vat tien canh (key > chan hieu dung) chua diem nhan
       // thi mo nhan .35 (van doc duoc, dung sau mai ve thi giac).
@@ -2089,7 +2089,7 @@ export class World {
       e._cheA92 = e._cheA92 == null || _aDich92 < e._cheA92 ? _aDich92 : e._cheA92 + (_aDich92 - e._cheA92) * .35; // dot108 mo snap xuong ngay, chi lerp khi hien lai
       if (e._cheA92 < .99) ctx.globalAlpha = e._cheA92;
       e.kind === "hero" || e.kind === "other" || (e.tkb && !e.tkq) ? this.drawHeroLabel(ctx, e) : e.kind === "npc" ? this.drawNpcLabel(ctx, e) : this.drawMobLabel(ctx, e);
-      if (e._cheA92 < .99) ctx.globalAlpha = 1; } }
+      if (e._cheA92 < .99) ctx.globalAlpha = 1; } this._p109label=(this._p109label||0)+performance.now()-_t109; } // dot109 counter nhan
     if (this.chiDan) this.veChiDan(ctx, this.chiDan); // chỉ đường tân thủ (tanthu.js)
     if (this.veThem) this.veThem(ctx, jxText); // lớp vẽ thêm của hoạt động trên cảnh (đua ngựa — duangua.js veDem: đồng hồ đếm ngược trên 2 cổng Hậu doanh, anh 16/11)
     for (const s of this.shots) if (inView(s)) this.P.fx.drawFly(ctx, s.id, s.dx, s.dy, s.t, s.x, s.y);
