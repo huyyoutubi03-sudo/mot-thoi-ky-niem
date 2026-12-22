@@ -537,6 +537,17 @@ export class GameMap {
         if (px1 - px0 < 1) continue;
         ctx.drawImage(src99, (px0 - o.x) * kx99, 0, (px1 - px0) * kx99, sh99, px0, o.y, px1 - px0, o.h);
       }
+      // dot104 feather vai cong: ve lai dai 48px trong khe alpha giam dan thay
+      // cat cung cot dung (tuong cut thang hang live103), vom van mo o tam khe
+      ctx.save();
+      for (let _i104 = 0; _i104 < 6; _i104++) {
+        const _w104 = 48 - _i104 * 8; ctx.globalAlpha = .16;
+        const _a104 = Math.max(o.x, o.clip99[0] - 0), _b104 = Math.min(o.x + o.w, o.clip99[0] + _w104);
+        if (_b104 > _a104) ctx.drawImage(src99, (_a104 - o.x) * kx99, 0, (_b104 - _a104) * kx99, sh99, _a104, o.y, _b104 - _a104, o.h);
+        const _c104 = Math.max(o.x, o.clip99[1] - _w104), _d104 = Math.min(o.x + o.w, o.clip99[1]);
+        if (_d104 > _c104) ctx.drawImage(src99, (_c104 - o.x) * kx99, 0, (_d104 - _c104) * kx99, sh99, _c104, o.y, _d104 - _c104, o.h);
+      }
+      ctx.restore();
       return;
     }
     if (o.flip100) { // dot100 guong ngang lau goc Dong/Tay quanh truc sprite, giu alpha/art goc

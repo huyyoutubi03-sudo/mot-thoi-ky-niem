@@ -3307,7 +3307,10 @@ function doiHud() {
 function diToaDo(X, Y) {
   if (!world) return;
   if (!Number.isFinite(X) || !Number.isFinite(Y) || X < -45 || X > 330 || Y < 96 || Y > 383) { P.hud.msg(`Tọa độ ${X}/${Y} ngoài bản đồ thế giới (X -45..330, Y 96..383).`); return; }
-  const [x, y] = P.hud.mmMap.fromClient(X, Y);
+  // dot104 goto 4 nhan cong snap diem vao mat dat (entry bot42-45): tam o
+  // fromClient la tam thap/mai cong (Tay 197/187 -> 11808,8736 dap mai live103)
+  const _snap104 = { "235/181": [19197, 7740], "215/203": [15630, 11949], "201/201": [12239, 11683], "197/187": [12110, 8623] }[X + "/" + Y];
+  const [x, y] = _snap104 || P.hud.mmMap.fromClient(X, Y);
   if (world.clickGround(x, y)) P.hud.msg(`Tìm đường tới ${X}/${Y}`);
 }
 // ---------- bảng nhiệm vụ góc trái (anh 28/10 — hud.js setNhiemVu) ----------
