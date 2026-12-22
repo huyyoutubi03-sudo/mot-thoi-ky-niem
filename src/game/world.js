@@ -317,12 +317,17 @@ const PHAI_TEN = new Map(); // cache tên môn phái theo fac|facKey (trước f
 // vong objs x list va list x objs moi khung (cap phat/tra cuu lap khi dong bot).
 const TUONG54_93 = new Set([77,78,79,80,81,82,84,85,86,87,88,89,90,91,92,93,94,
   108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,170,171,172,173,174,175,
-  213,214,215,216,219,220,473,476,481,482,483,484,485,486,487,488,489,490,491,492,493,138,217,222,223,224,232,233]);
+  211,212,213,214,215,216,218,219,220,473,476,481,482,483,484,485,486,487,488,489,490,491,492,493,138,217,222,223,224,232,233]); // dot101 du id kit Tay 211,212,218 (3 danh sach lech nhau CV3)
 const SAU91_93 = new Set([78,79,80,81,82,88,89,108,109,110,111,112,113,118,119,122,171,172,173,213,214,215,216,219,220,473,476,482,483]);
+// dot101 kit cong Bac 90-94/114-117 + Tay 175/211,212,218 vao hang sau CHI
+// tai cong Bac/Tay (cung sprite id o cong Nam giu nguyen, bot24): depth +600
+// du id (map.js) ma thieu o day thi than bot07 bi thap cong nuot 0% (audit101),
+// co hang sau thi ve ghost nhu dai tuong.
+const KIT101_SAU = new Set([90,91,92,93,94,114,115,116,117,175,211,212,218]);
 const TRUOC91_93 = new Set([77,84,85,86,87,120,121,170,174,217,222,223,224,232,233,481,484,485,486,487,488,489,490,491,492,493]);
 const MAT_TRUOC92_93 = new Set([77,84,85,86,87,120,121,138,170,174,217,222,223,224,232,233,481,484,485,486,487,488,489,490,491,492,493]);
 const laTuong54_93 = (o) => o.idx >= 2e9 || TUONG54_93.has(o.i);
-const laSau91_93 = (o) => SAU91_93.has(o.i);
+const laSau91_93 = (o) => SAU91_93.has(o.i) || (KIT101_SAU.has(o.i) && [[19175,7598],[11829,8640]].some(([gx,gy]) => Math.hypot(o.ax - gx, (o.ay - gy) * 2) < 600));
 const laTruoc91_93 = (o) => o.idx >= 2e9 ? !SAU91_93.has(o.i) : TRUOC91_93.has(o.i);
 // bảng hiệu bày bán của client (摆摊广告条.ini — win.json bienhieu: mảnh trái 18 + giữa kéo dài + phải 18, cao 20, chữ vàng TextColor) — nạp 1 lần
 let BH = null;

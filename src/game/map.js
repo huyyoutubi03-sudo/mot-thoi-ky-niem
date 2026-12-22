@@ -95,6 +95,11 @@ export class GameMap {
       out.push(wait(im));
     }
     for (const o of this.objectsIn(cam, vw, vh)) { const I = this.oImgs[o.i]; if (!I.im) { I.im = new Image(); I.im.src = I.src; } out.push(wait(I.im)); }
+    // dot100 preload kit thap/lau 4 goc + kit cong: vao goc/cong lan dau lau/vom
+    // khong vang vai khung vi tai luoi (drawObj bo qua anh chua complete, CV1).
+    if (this.bk8Wall && this.oImgs) for (const I of this.oImgs) {
+      if (!/\/(171|172|173|473|476|485|486|90|91|108|109|112|113|138|211|213|214|215|216|219|220|222|224|481|482|483|484|487|488|489|490|491|492|493)\.png$/.test(I.src)) continue;
+      if (!I.im) { I.im = new Image(); I.im.src = I.src; } out.push(wait(I.im)); }
     return out;
   }
 
@@ -280,6 +285,20 @@ export class GameMap {
              [27,15354,12088],[19,15424,12046],[53,15407,12044],[33,15348,12080],[33,15410,12066],
              [23,15209,11835],[24,15194,11853],[36,15164,11855],[19,15213,11859],[39,15218,11865],[24,15152,11870]] // dot67 cum co/hoa do goc trong trai chan cau cong Dong (test live66 bot43)
             .some(([i55, ax55, ay55]) => o.i === i55 && Math.abs(o.ax - ax55) < 40 && Math.abs(o.ay - ay55) < 40)) continue;
+        // dot102 don hanh lang duong da ngoai cong Bac/Tay (kit tron bo nhu Dong):
+        // cay/buoi/da goc nam giua mat duong clone s480-1480 |h|<135 (anh ngoai101
+        // s700: da/xe giua vet dat) - dich danh (i,ax,ay) tu objects.json, khong
+        // dung tuong/cong/cua/bang hieu, khong nang nguong chung.
+        if ([[50,20357,6780],[18,19889,7297],[45,19832,7277],[65,20026,7163],[64,20000,7032],
+             [63,20162,7120],[33,20289,6990],[27,20447,6946],[27,20342,7012],[28,20378,6961],
+             [20,20445,6938],[35,20306,6982],[24,20346,6991],[22,20389,6962],[21,20422,6966],
+             [33,19833,7322],[23,19804,7341],
+             [0,11020,7977],[0,10874,7887],[13,10896,7964],[0,10954,8002],[4,10804,8009],
+             [17,10888,7983],[18,10808,7998],[19,10792,8028],[17,10820,7940],[18,10739,7956],
+             [19,10725,7985],[20,10882,8001],[21,10865,8008],[22,10807,8020],[23,10796,8054],
+             [24,10811,8029],[24,10812,7988],[20,10815,7958],[21,10798,7966],[22,10739,7978],
+             [23,10729,8012],[24,10744,7987],[24,10744,7946]]
+            .some(([i102, ax102, ay102]) => o.i === i102 && Math.abs(o.ax - ax102) < 40 && Math.abs(o.ay - ay102) < 40)) continue;
         // dot54 don hanh lang tuong bao (khung that 45 bot): cay moc tren/sat mat tuong
         // (bot7,33-38 than bot khuất trong tan cay, cay de len mat thanh) va tuong trong
         // do o/391/392/417/439/440 chay song song cach tuong bao ~150-250px thanh tuong
@@ -329,9 +348,21 @@ export class GameMap {
           o = { ...o, x: o.x - 38, y: o.y + 3, ax: o.ax - 38, ay: o.ay + 3, bx: o.bx - 38, by: o.by + 3, key: o.key + 3 }; // dot86 ha thap Nam 36 ngang loi tuong bot22
         if ([138,222,224].includes(o.i) && o.ax > 15050 && o.ax < 15500 && o.ay > 11350 && o.ay < 11600)
           o = { ...o, x: o.x + 254, y: o.y + 127, ax: o.ax + 254, ay: o.ay + 127, bx: o.bx == null ? null : o.bx + 254, by: o.by == null ? null : o.by + 127, key: o.key + 127 }; // dot87 lau cong Dong dich them (+72,+36) doc truc vom/cau, live86 con lech Tay Bac bot43
-        if ([91,108,109,112].includes(o.i) && o.ax > 18900 && o.ax < 19300 && o.ay > 7500 && o.ay < 7700)
-          o = { ...o, x: o.x - 230, y: o.y - 115, ax: o.ax - 230, ay: o.ay - 115, bx: o.bx == null ? null : o.bx - 230, by: o.by == null ? null : o.by - 115, key: o.key - 115 }; // dot87 mai lau cong Bac dich them (-90,-45) ve truc duong/vom, live86 con lech Dong Nam bot08/42
+        // dot101 BO dich mot phan kit cong Bac dot87 (-230,-115 chi 4/13 manh
+        // 91/108/109/112): xe kit thanh seam doc + void chan vom bot42 (CV1/CV2
+        // do mep phai o/112 khop seam). Kit Bac nguyen trang nhu cong Nam.
         // dot85 depth bot13: bo tan cay i49 o tren; cat mai nha gay vet cat ngang (sentinel85) nen khong cat.
+        // dot100 kit cong goc (vom/lau/cua/bang) ve SAU tuong clone vai cong
+        // (key+600 trong 800px tam cong): tuong clone idx2e9 tung de vai vom.
+        // dot101 du id kit Bac 90-94/108-117 + Tay 171-175/211-220 (thieu
+        // 91,92,112,114-117/213-216,219,220 bi tuong clone chen xe lop); id
+        // moi CHI tai cong Bac/Tay (cung sprite o cong Nam +600 oan che diem
+        // vao bot24 audit101), id cu giu moi cong, ban kinh 500 nhu dot100.
+        if (([90,93,94,108,109,110,111,113,211,212,218,481,483,484,487,488,489,490,491,492,493].includes(o.i) &&
+            [[19175,7598],[15289,11751],[12515,11408],[11829,8640]].some(([gx,gy]) => Math.hypot(o.ax-gx,(o.ay-gy)*2) < 500)) ||
+            ([91,92,112,114,115,116,117,171,172,173,174,175,213,214,215,216,217,219,220].includes(o.i) &&
+            [[19175,7598],[11829,8640]].some(([gx,gy]) => Math.hypot(o.ax-gx,(o.ay-gy)*2) < 500)))
+          o = { ...o, key: o.key + 600 };
         out.push(o); }
     if (this.bk8Wall && this.oImgs) { // dot39 lap ho bang chuoi module goc A/B/C, D/E (stack sprite + dy nhu vi tri goc)
       const idx = (f) => this.oImgs.findIndex((I) => I.src.endsWith("/" + f));
@@ -343,10 +374,10 @@ export class GameMap {
         const bot = sg.ay + Math.max(...sg.stack.map(([f, dy]) => { const i = idxCache[f] ?? (idxCache[f] = idx(f));
           return dy + (i >= 0 ? this.oImgs[i].h : 0); })) + 8;
         if (sg.ax > vx + vw2 || sg.bx < vx || top > vy + vh2 || bot < vy) continue;
-        sg.stack.forEach(([f, dy, dx50, sy68, sx68], si40) => { // dot68 sy68: thu ti le doc sprite mat sau D2
+        sg.stack.forEach(([f, dy, dx50, sy68, sx68, flip100], si40) => { // dot68 sy68: thu ti le doc sprite mat sau D2; dot100 flip100 guong lau
           const i = idxCache[f] ?? (idxCache[f] = idx(f)); if (i < 0) return;
           out.push({ i, x: sg.ax + (dx50 || 0), y: sg.ay + dy, w: this.oImgs[i].w * (sx68 || 1), h: this.oImgs[i].h * (sy68 || 1),
-            ax: sg.ax, ay: sg.ay, bx: sg.bx, by: sg.by, line: true, wall69: sg.dir, wallMod70: sg.mod, clip99: sg.clip99 || null, idx: 2e9 + si40, key: (sg.ay + sg.by) / 2 + (sg.tower50 ? 4000 : 0) - (sg.aux || sg.mod === "D2" ? 200 : 0) }); // dot99 hang sau aux/D2 ve truoc mat truoc nhu thu tu goc // dot96 thap de len mang tuong chong mat thap // dot40 thu tu lop stack on dinh nhu goc
+            ax: sg.ax, ay: sg.ay, bx: sg.bx, by: sg.by, line: true, wall69: sg.dir, wallMod70: sg.mod, clip99: sg.clip99 || null, flip100: !!flip100, lau100: !!sg.lau100, tower100: !!sg.tower50, idx: 2e9 + si40, key: (sg.ay + sg.by) / 2 + (sg.lau100 ? 5000 : sg.tower50 ? 4000 : 0) - (sg.aux || sg.mod === "D2" ? 200 : 0) }); // dot100 lau segment rieng key cao nhat // dot99 hang sau aux/D2 ve truoc mat truoc nhu thu tu goc
         });
       }
     }
@@ -387,8 +418,10 @@ export class GameMap {
     const _lineY90 = (o, x) => { const dx = o.bx - o.ax, t = dx ? Math.max(0, Math.min(1, (x - o.ax) / dx)) : .5;
       return o.ay + (o.by - o.ay) * t; };
     out.sort((a, b) => { let ka = a.key, kb = b.key;
-      if (a.line && !b.line) ka = _lineY90(a, b.ax);
-      else if (b.line && !a.line) kb = _lineY90(b, a.ax);
+      // dot100 thap/lau key +4000/+5000 khong bi _lineY90 xoa khi so vat diem
+      // (vat tien canh tung de lau 3 goc live99); tuong thuong giu dot90.
+      if (a.line && !b.line && !a.tower100 && !a.lau100) ka = _lineY90(a, b.ax);
+      else if (b.line && !a.line && !b.tower100 && !b.lau100) kb = _lineY90(b, a.ax);
       return ka - kb || a.idx - b.idx; }); // dot23 trung khoa dung thu tu goc
     this._objCacheRect = { x: vx, y: vy, w: vw2, h: vh2 }; this._objCache = out; return out;
   }
@@ -421,7 +454,15 @@ export class GameMap {
           // ~63-71 ngang mat sang o/86+88+485 lum 68-71); mat sang chi nang
           // pixel rat toi sum<150 (long vom) *1.25+8; mat bong cong
           // Bac/Tay/Dong/Nam (lum 38-57, vom den bot22/cong) *1.22+8.
-          if (a > 240 && [87, 89, 486].includes(o.i)) {
+          // dot101 dong bo tong trong cung mat tuong (CV5: lift khac he so theo
+          // sprite tao bac tong tai bien module, feather khong chua): mat truoc
+          // 77,84,85,86,120,121,170,174 chung 1.28+12; mat sau/lan can
+          // 78,79,80,81,82,87,88,89,118,119,122 chung 1.18+8.
+          if (a > 240 && [77, 84, 85, 86, 120, 121, 170, 174].includes(o.i)) {
+            d[k] = Math.min(255, d[k] * 1.28 + 12); d[k + 1] = Math.min(255, d[k + 1] * 1.28 + 12); d[k + 2] = Math.min(255, d[k + 2] * 1.28 + 12); }
+          else if (a > 240 && [78, 79, 80, 81, 82, 87, 88, 89, 118, 119, 122].includes(o.i)) {
+            d[k] = Math.min(255, d[k] * 1.18 + 8); d[k + 1] = Math.min(255, d[k + 1] * 1.18 + 8); d[k + 2] = Math.min(255, d[k + 2] * 1.18 + 8); }
+          else if (a > 240 && [486].includes(o.i)) {
             d[k] = Math.min(255, d[k] * 1.30 + 10); d[k + 1] = Math.min(255, d[k + 1] * 1.30 + 10); d[k + 2] = Math.min(255, d[k + 2] * 1.30 + 10); }
           // dot94 mat truoc tuong SE/SW (77/84/85/120/121/170/174/481/484/487/
           // 490/491/492) chua tung duoc nang: mat nau/den lon nuot bong + ten
@@ -455,11 +496,41 @@ export class GameMap {
         g.putImageData(img, 0, 0); I.clean = cv;
       } catch { I.cleanFail = true; }
     }
-    // dot99: chuoi module lien tuc toan chu vi dung offset goc, bo feather/clip/
-    // can tong clone-only dot97/98 (va mep cat cua he lap-lo). Chi cat sprite tai
-    // khe cong (clip99) de vom cong mo, tuong lien toi vai cong.
+    // dot100 khoi phuc feather mep dan dot98 (dot99 bo feather -> seam doc noi
+    // module quay lai, CV1/CV2): dir+1 mep trai o/77,84,86; dir-1 mep phai
+    // o/170,174,121,118,119,122; san alpha .8 mat truoc/.6 hang sau, cache 1
+    // ban/anh. Khong khoi phuc clip/tone dot97/98 (offset da ve goc dot99).
+    // dot101 feather TOAN stack (dot100 chi mat truoc 77,84,86, hang sau/aux
+    // 78-82,85,87-89 seam nguyen): dir+1 mep trai moi sprite A/B/C+B2/C2,
+    // dir-1 mep phai moi sprite D2/D/E; rong 64 mat truoc/40 hang sau, san
+    // alpha .55/.45 (dot100 40/16 san .8/.6 chi pha 20%).
+    const _f100 = o.wall69 === 1 && [77, 78, 79, 80, 81, 82, 84, 85, 86, 87, 88, 89].includes(o.i) ? "L"
+      : o.wall69 === -1 && [170, 174, 121, 118, 119, 122].includes(o.i) ? "R" : null;
+    if (_f100 && this.bk8Safe && !I["feather102" + _f100] && !I.feather100Fail) {
+      try {
+        const srcF = I.clean || I.im, cvF = document.createElement("canvas");
+        cvF.width = srcF.width || I.im.naturalWidth; cvF.height = srcF.height || I.im.naturalHeight;
+        const gF = cvF.getContext("2d"); gF.drawImage(srcF, 0, 0);
+        const imgF = gF.getImageData(0, 0, cvF.width, cvF.height), dF = imgF.data;
+        const _sau101 = [78, 79, 80, 81, 82, 88, 89, 118, 119, 122].includes(o.i);
+        const F100 = _f100 === "R" ? (_sau101 ? 64 : 96) : (_sau101 ? 40 : 64); // dot102 dir-1 feather rong hon, san cao hon: san .55 cot mo lo nen sau thanh seam doc moi
+        const san100 = _f100 === "R" ? (_sau101 ? .6 : .7) : (_sau101 ? .45 : .55);
+        for (let y = 0; y < cvF.height; y++) for (let x = 0; x < cvF.width; x++) {
+          // dot102 feather HAI mep dir-1 (seam slab Tay bot45 x849 nam trong long
+          // module D sau mep feather E, chu ky chong sprite ~195px CV5 S1: feather
+          // mot mep phai dot101 khong cham bien chong nay, gradient con 20,7).
+          const tF = (_f100 === "L" ? x : Math.min(x, cvF.width - 1 - x)) / F100;
+          if (tF >= 1) continue;
+          const oF = (y * cvF.width + x) * 4;
+          dF[oF + 3] = Math.round(dF[oF + 3] * (san100 + (1 - san100) * tF * tF * (3 - 2 * tF)));
+        }
+        gF.putImageData(imgF, 0, 0); I["feather102" + _f100] = cvF;
+      } catch { I.feather100Fail = true; }
+    }
+    const _src100 = (_f100 && I["feather102" + _f100]) || I.clean || I.im;
+    // dot99: cat sprite tai khe cong (clip99) de vom cong mo, tuong lien toi vai cong.
     if (o.clip99 && o.x < o.clip99[1] && o.x + o.w > o.clip99[0]) {
-      const src99 = I.clean || I.im, sw99 = src99.width || I.im.naturalWidth, sh99 = src99.height || I.im.naturalHeight;
+      const src99 = _src100, sw99 = src99.width || I.im.naturalWidth, sh99 = src99.height || I.im.naturalHeight;
       const kx99 = sw99 / o.w;
       const parts99 = [[o.x, Math.min(o.x + o.w, o.clip99[0])], [Math.max(o.x, o.clip99[1]), o.x + o.w]];
       for (const [px0, px1] of parts99) {
@@ -468,7 +539,10 @@ export class GameMap {
       }
       return;
     }
-    ctx.drawImage(I.clean || I.im, o.x, o.y, o.w, o.h); // dot68 w/h de thu ti le D2, vat thuong w/h=natural
+    if (o.flip100) { // dot100 guong ngang lau goc Dong/Tay quanh truc sprite, giu alpha/art goc
+      ctx.save(); ctx.translate(2 * o.x + o.w, 0); ctx.scale(-1, 1);
+      ctx.drawImage(_src100, o.x, o.y, o.w, o.h); ctx.restore(); return; }
+    ctx.drawImage(_src100, o.x, o.y, o.w, o.h); // dot68 w/h de thu ti le D2, vat thuong w/h=natural
   }
 
   // nền trong khung nhìn (cam = góc trên-trái, vw × vh px bản đồ)

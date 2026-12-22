@@ -1009,7 +1009,10 @@ export function cityWall(city, gates = [], objects = null) {
     const anchor = (gate ? gate.x : x0) + (dir > 0 ? cyc * sx / 2 : 0); // dot99 bastion B/C xa goc/cong, het khoi sat thap bot22
     const phase = ((anchor - x0) % (cyc * sx) + cyc * sx) % (cyc * sx);
     phases.push(Math.round(phase)); phaseScores.push(Math.round(sx * 1000) / 1000);
-    const clip99 = gate ? [gate.x - GATE_HALF[e], gate.x + GATE_HALF[e]] : null;
+    // dot100 can clip theo tam vom that do tu objects.json (CV1: lech 60-75px o
+    // Dong/Nam/Tay, 7px Bac) thay tam proj cong: vai tuong clone het de 1 ben vom.
+    const _clipShift100 = { 0: 7, 1: 71, 2: 75, 3: 66 }[e];
+    const clip99 = gate ? [gate.x + _clipShift100 - GATE_HALF[e], gate.x + _clipShift100 + GATE_HALF[e]] : null;
     if (clip99) holes.push({ edge: e, hs: clip99[0], he: clip99[1], hole: clip99[1] - clip99[0] });
     // Chuoi module lien tuc tu x0-phase den x1 (module vuot dinh bi thap goc che).
     const start = x0 - phase;
@@ -1021,13 +1024,30 @@ export function cityWall(city, gates = [], objects = null) {
         if (bx <= x0 - 260 || ax >= x1 + 260) continue;
         const dyOff = M.mod === "D2" ? -173 : 0; // offset goc do tu objects.json
         const ay = m * ax + b + dyOff, by = m * bx + b + dyOff;
-        const stack = M.stack.map(([f, dy]) => [f, dy, 0, 1, sx]);
+        // dot100 cam bastion B/C sat cong (pha neo cong dat B ngay tam cong dir+1,
+        // khoi bastion che canh vom bot42/44): module B/C giao vung cong +-180 thay
+        // bang mat phang A keo gian theo be module, vai cong phang nhu module vai goc.
+        const _satCong100 = clip99 && (M.mod === "B" || M.mod === "C") && bx > clip99[0] - 180 && ax < clip99[1] + 180;
+        // dot101 het scale nhay B->A 1.20x (dot100 keo A 217->261, gach to han
+        // tai vai cong): vai cong van mat A phang nhung dung scale 1.0, module
+        // B be 261 lap bang 2 luot A chong nhau (dx 0 va 44, feather mep trai
+        // luot 2 pha khop), C be 212 mot luot A 217 chong vai ke 5px. Module
+        // C thuong keo nhe 217/212 lap khe chu ky 5px C->A (675->680).
+        const stack = _satCong100
+          ? (M.mod === "B"
+              ? [...MODS["1"][0].stack.map(([f, dy]) => [f, dy, 0, 1, sx]),
+                 ...MODS["1"][0].stack.map(([f, dy]) => [f, dy, 44 * sx, 1, sx])]
+              : MODS["1"][0].stack.map(([f, dy]) => [f, dy, 0, 1, sx]))
+          : M.stack.map(([f, dy]) => [f, dy, 0, 1, sx * (M.mod === "C" ? 217 / 212 : 1)]);
         segments.push({ ax, ay, bx, by, edge: e, dir, mod: M.mod, stack, gap: false, old: false, sx99: sx, clip99 });
       }
     }
     for (const sg of [...segments.filter((s) => s.edge === e)]) {
       const mk = AUX[sg.mod]; if (!mk) continue;
       const a = mk(sg);
+      // dot100 aux B2/C2 (hang sau bastion) khong dung vung cong +-120: het khoi
+      // sau che lau/vom cong, mat truoc A phang da phu vai cong.
+      if (clip99 && a.bx > clip99[0] - 120 && a.ax < clip99[1] + 120) continue;
       segments.push({ ax: a.ax, ay: m * a.ax + b, bx: a.bx, by: m * a.bx + b, edge: e, dir,
         mod: a.mod, stack: a.stack.map(([f, dy]) => [f, dy, 0, 1, sx]), gap: false, old: false, aux: true, sx99: sx, clip99 });
     }
@@ -1035,11 +1055,23 @@ export function cityWall(city, gates = [], objects = null) {
   // Thap 4 goc cung mot kit (thap Nam goc o/473-486 + lau kit cong o/171-173 thu
   // 0,88 gon trong san 468), neo mui vao dinh, ve sau cung de len khop goc.
   const _thap99 = { 0: [-191, 159], 1: [-414, 32], 2: [-179, -75], 3: [-64, 12] };
+  // dot100 lau SEGMENT RIENG key cao nhat (map.js +5000, sort giu key) + preload
+  // o/171-173: live99 3 goc khong lau la depth/tai luoi/cat khung, khong thieu
+  // segment (meta99 du sprite ca 4 goc). Nang 34px + thu .88->.94 cho mai vuot
+  // lan can ro hon; guong ngang lau goc Dong/Tay (vi1/3, mai quay vao san thap
+  // nhu goc Bac/Nam, het cat doc mep mai phai bot10/30); neo dx rieng tung goc
+  // (Nam dich tay 36 keo lau tu sau tuong ve san thap bot22).
+  const _lau100 = { 0: [0, 0, 0], 1: [-10, -6, 1], 2: [-100, 10, 0], 3: [0, -6, 1] }; // v2 Nam dich tay 100 (v1 -36 lau van sau tuong bot22) // [dx, dy, guong]
   for (let vi = 0; vi < 4; vi++) {
     const ax = V[vi][0] + _thap99[vi][0], ay = V[vi][1] + _thap99[vi][1];
     segments.push({ ax, ay, bx: ax + 468, by: ay + 33, edge: 9, dir: 0, mod: "THAP" + vi, gap: false, old: false, tower50: true,
-      stack: [["o/473.png", -534, 0], ["o/476.png", -534, 216], ["o/485.png", -243, 0], ["o/486.png", -243, 216],
-        ["o/171.png", -581, 46, .88, .88], ["o/172.png", -580, 233, .88, .88], ["o/173.png", -587, 331, .88, .88]] });
+      stack: [["o/473.png", -534, 0], ["o/476.png", -534, 216], ["o/485.png", -243, 0], ["o/486.png", -243, 216]] });
+    const [ldx, ldy, lmir] = _lau100[vi];
+    // dx thu quanh tam san 234 o ti le .94 (be sprite 212/111/107 do PNG goc);
+    // guong: dx' = 468 - dx - w*.94, co flip100 cho map.js lat sprite giu alpha.
+    const _lauStack100 = [["o/171.png", -615, 32, 212], ["o/172.png", -614, 231, 111], ["o/173.png", -621, 336, 107]]
+      .map(([f, dy, dx, w]) => [f, dy + ldy, (lmir ? 468 - dx - w * .94 : dx) + ldx, .94, .94, lmir]);
+    segments.push({ ax, ay, bx: ax + 468, by: ay + 33, edge: 9, dir: 0, mod: "LAU" + vi, gap: false, old: false, lau100: true, stack: _lauStack100 });
   }
   segments.sort((a, bb) => a.edge - bb.edge || a.ax - bb.ax);
   return { cx, cy, vertices: V, gaps, segments, holes, lines: L, phases, phaseScores };
