@@ -2039,7 +2039,9 @@ export class World {
       // vat sau giao than ve sau thi cat bbox than bang clip evenodd.
       const _sau91 = laSau91_93, _truoc91 = laTruoc91_93; // dot93 Set dung san
       let _conVe93 = list.length;
-      map._fade110 = new Set(objs.filter((o) => o.w >= 160 && [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,49,63,64,65,75,83,95,134,145,164,168,176,177,188,189].includes(o.i) && list.some((e) => o.ay > e.y - 20 && e.x + 34 > o.x && e.x - 34 < o.x + o.w && e.y > o.y && e.y - 120 < o.y + o.h))); // dot110 tan cay tien canh che than/nguoi thi mo .78, het la day dac che mai/bot live109
+      // dot114 Set id tan dung san, het tao mang 40 phan tu cho tung vat moi khung
+      if (!this._fadeId114) this._fadeId114 = new Set([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,49,63,64,65,75,83,95,134,145,164,168,176,177,188,189]);
+      map._fade110 = new Set(objs.filter((o) => o.w >= 160 && this._fadeId114.has(o.i) && list.some((e) => o.ay > e.y - 20 && e.x + 34 > o.x && e.x - 34 < o.x + o.w && e.y > o.y && e.y - 120 < o.y + o.h))); // dot110 tan cay tien canh che than/nguoi thi mo .78, het la day dac che mai/bot live109
       for (let _oi54 = 0; _oi54 < objs.length; _oi54++) { const o = objs[_oi54];
         o._sau93 = _sau91(o); o._truoc93 = _truoc91(o); o._matTruoc93 = o.idx >= 2e9 || MAT_TRUOC92_93.has(o.i); o._tuong94 = _tuong54(o); // dot93 co vat tinh 1 lan/khung
         if (_conVe93 > 0) for (const e of list) { if (e._veXong) continue;
@@ -2060,7 +2062,9 @@ export class World {
       // dot92 than dai tuong ve truoc mat truoc (dot91) bi mat di/lan can nuot
       // gan het than canh Tay Bac (bot31-41 harness mirror dung world). Ve lai
       // phan than tren (tren mep lan can y-28) sau vat, chan van sau lan can.
-      for (const e of list) { e._veto109 = (e._biTuongChe92 || e._sauChe94) && objs.some((o) => !o._tuong94 && e.x > o.x - 24 && e.x < o.x + o.w + 24 && e.y > o.y && e.y - 110 < o.y + o.h && (o.line ? o.ay + (o.by - o.ay) * (o.bx - o.ax ? Math.max(0, Math.min(1, (e.x - o.ax) / (o.bx - o.ax))) : .5) : o.ay) > e.y); if ((e._biTuongChe92 || e._sauChe94) && (e.kind === "hero" || e.kind === "other" || (e.tkb && !e.tkq)) && !e._veto109 && !objs.some((o) => !o._tuong94 && e.x > o.x - 24 && e.x < o.x + o.w + 24 && e.y > o.y && e.y - 110 < o.y + o.h && (o.line ? o.ay + (o.by - o.ay) * (o.bx - o.ax ? Math.max(0, Math.min(1, (e.x - o.ax) / (o.bx - o.ax))) : .5) : o.ay) > e.y)) { // dot106 khong ve lai de mai/cay tien canh
+      for (const e of list) { e._veto109 = (e._biTuongChe92 || e._sauChe94) && objs.some((o) => !o._tuong94 && e.x > o.x - 24 && e.x < o.x + o.w + 24 && e.y > o.y && e.y - 110 < o.y + o.h && (o.line ? o.ay + (o.by - o.ay) * (o.bx - o.ax ? Math.max(0, Math.min(1, (e.x - o.ax) / (o.bx - o.ax))) : .5) : o.ay) > e.y);
+        // dot114 veto tinh 1 lan (cu quet objs.some hai lan trung het)
+        if ((e._biTuongChe92 || e._sauChe94) && (e.kind === "hero" || e.kind === "other" || (e.tkb && !e.tkq)) && !e._veto109) { // dot106 khong ve lai de mai/cay tien canh
         ctx.save(); ctx.beginPath(); ctx.rect(e.x - 75, e.y - 190, 150, 162); ctx.clip(); // dot93 clip rong/cao cho dau-duoi ngua, clip 68px dot92 cat ngua live92
         this.drawHeroBody(ctx, e, null); ctx.restore(); } } // dot109 predicate veto chung than+bong; giu _biTuongChe92 den vong bong duoi
       // dot92 bong chan dai tuong ve SAU vat tuong: bong trong body bi mat truoc/

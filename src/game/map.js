@@ -449,7 +449,7 @@ export class GameMap {
     // dot6 thành: sprite gốc có matte alpha thấp hình chữ nhật dưới cây/tượng (ảnh Huy gửi).
     // Khử matte 1 lần/vật khi bk8: cắt alpha <34, kéo cong alpha còn lại, làm trầm pixel sáng
     // bán trong suốt thành bóng mềm — hết ô alpha chữ nhật, giữ thân vật nguyên.
-    if (this.bk8Safe && !I.clean113 && !I.clean113Fail) {
+    if (this.bk8Safe && !I.clean114 && !I.clean114Fail) {
       try {
         const cv = document.createElement("canvas"); cv.width = I.im.naturalWidth; cv.height = I.im.naturalHeight;
         const g = cv.getContext("2d"); g.drawImage(I.im, 0, 0);
@@ -461,6 +461,7 @@ export class GameMap {
           : [111,112,115,116,117,138,171,172,173,214,215,216,219,220,482,483,488,489,493].includes(o.i) ? [1.22,8] : null;
         const _liftDen105 = [86,88,485].includes(o.i);
         const _tuongDen93 = [77,78,79,80,81,82,84,85,86,87,88,89,108,109,110,111,112,113,118,119,120,121,122,170,171,172,173,174,213,214,215,216,219,220,473,476,481,482,483,484,485,486,487,488,489,490,491,492,493].includes(o.i); // dot93 sprite tuong/thap/cong co hoc vom den
+        let _bbx0 = cv.width, _bby0 = cv.height, _bbx1 = -1, _bby1 = -1;
         for (let k = 0; k < d.length; k += 4) {
           const a = d[k + 3];
           // dot88 mang chu nhat toi canh thang bot04/08/10/42: gamma dot87 keo
@@ -487,18 +488,26 @@ export class GameMap {
               d[k] = d[k] * (1 - _f93) + (66 + _gr93) * _f93;
               d[k + 1] = d[k + 1] * (1 - _f93) + (58 + _gr93) * _f93;
               d[k + 2] = d[k + 2] * (1 - _f93) + (46 + _gr93) * _f93; } }
-          if (a < 34) { d[k + 3] = 0; continue; }
-          if (a < 210) {
-            let _a113 = Math.min(255, (a - 34) * 1.22);
-            const _mx113 = Math.max(d[k], d[k + 1], d[k + 2]), _mn113 = Math.min(d[k], d[k + 1], d[k + 2]);
-            const lum = (d[k] + d[k + 1] + d[k + 2]) / 3, _sat113 = _mx113 ? (_mx113 - _mn113) / _mx113 : 0;
-            _a113 *= 1 - .68 * Math.min(1, Math.max(0, (lum - 90) / 80));
-            if (lum < 150 && _sat113 < .25) _a113 *= .6 + .4 * Math.min(1, Math.max(0, (lum - 90) / 60));
-            d[k + 3] = Math.round(_a113);
+          // dot114 alpha lien tuc: dot113 vach a209->128 a210->210 + vach sat.25
+          // thanh contour sac seam bong216/220; nay he so matte truot ve 1 khi a->255.
+          if (a < 34) d[k + 3] = 0;
+          else {
+            const _mx114 = Math.max(d[k], d[k + 1], d[k + 2]), _mn114 = Math.min(d[k], d[k + 1], d[k + 2]);
+            const lum = (d[k] + d[k + 1] + d[k + 2]) / 3, _sat114 = _mx114 ? (_mx114 - _mn114) / _mx114 : 0;
+            const _ss114 = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
+            let _m114 = 1 - .68 * _ss114((lum - 90) / 80);
+            _m114 *= 1 - .4 * (1 - _ss114((_sat114 - .15) / .2)) * (1 - _ss114((lum - 90) / 60));
+            const _a114 = Math.min(255, (a - 34) * 1.22) * _m114;
+            const _s114 = _ss114((a - 180) / 75);
+            d[k + 3] = Math.round(_a114 * (1 - _s114) + a * _s114);
           }
+          if (d[k + 3] > 4) { const _px114 = (k >> 2) % cv.width, _py114 = (k >> 2) / cv.width | 0;
+            if (_px114 < _bbx0) _bbx0 = _px114; if (_px114 > _bbx1) _bbx1 = _px114;
+            if (_py114 < _bby0) _bby0 = _py114; if (_py114 > _bby1) _bby1 = _py114; }
         }
-        g.putImageData(img, 0, 0); I.clean113 = cv;
-      } catch { I.clean113Fail = true; }
+        g.putImageData(img, 0, 0); I.clean114 = cv;
+        I._bb114 = _bbx1 >= 0 ? [_bbx0, _bby0, _bbx1 - _bbx0 + 1, _bby1 - _bby0 + 1] : null;
+      } catch { I.clean114Fail = true; }
     }
     // dot100 khoi phuc feather mep dan dot98 (dot99 bo feather -> seam doc noi
     // module quay lai, CV1/CV2): dir+1 mep trai o/77,84,86; dir-1 mep phai
@@ -510,9 +519,9 @@ export class GameMap {
     // alpha .55/.45 (dot100 40/16 san .8/.6 chi pha 20%).
     const _f100 = o.wall69 === 1 && [77, 78, 79, 80, 81, 82, 84, 85, 86, 87, 88, 89].includes(o.i) ? "L"
       : o.wall69 === -1 && [170, 174, 121, 118, 119, 122].includes(o.i) ? "R" : null;
-    if (_f100 && this.bk8Safe && !I["feather113" + _f100] && !I.feather100Fail) {
+    if (_f100 && this.bk8Safe && !I["feather114" + _f100] && !I.feather100Fail) {
       try {
-        const srcF = I.clean113 || I.im, cvF = document.createElement("canvas");
+        const srcF = I.clean114 || I.im, cvF = document.createElement("canvas");
         cvF.width = srcF.width || I.im.naturalWidth; cvF.height = srcF.height || I.im.naturalHeight;
         const gF = cvF.getContext("2d"); gF.drawImage(srcF, 0, 0);
         const imgF = gF.getImageData(0, 0, cvF.width, cvF.height), dF = imgF.data;
@@ -528,10 +537,10 @@ export class GameMap {
           const oF = (y * cvF.width + x) * 4;
           dF[oF + 3] = Math.round(dF[oF + 3] * (san100 + (1 - san100) * tF * tF * (3 - 2 * tF)));
         }
-        gF.putImageData(imgF, 0, 0); I["feather113" + _f100] = cvF;
+        gF.putImageData(imgF, 0, 0); I["feather114" + _f100] = cvF;
       } catch { I.feather100Fail = true; }
     }
-    const _src100 = (_f100 && I["feather113" + _f100]) || I.clean113 || I.im;
+    const _src100 = (_f100 && I["feather114" + _f100]) || I.clean113 || I.im;
     // dot99: cat sprite tai khe cong (clip99) de vom cong mo, tuong lien toi vai cong.
     if (o.clip99 && o.x < o.clip99[1] && o.x + o.w > o.clip99[0]) {
       const src99 = _src100, sw99 = src99.width || I.im.naturalWidth, sh99 = src99.height || I.im.naturalHeight;
@@ -568,8 +577,13 @@ export class GameMap {
     if (o.flip100) { // dot100 guong ngang lau goc Dong/Tay quanh truc sprite, giu alpha/art goc
       ctx.save(); ctx.translate(2 * o.x + o.w, 0); ctx.scale(-1, 1);
       ctx.drawImage(_src100, o.x, o.y, o.w, o.h); ctx.restore(); return; }
-    if (this._fade110 && this._fade110.has(o)) { ctx.save(); ctx.globalAlpha = .78; ctx.drawImage(_src100, o.x, o.y, o.w, o.h); ctx.restore(); return; } // dot110 tan che nguoi
-    ctx.drawImage(_src100, o.x, o.y, o.w, o.h); // dot68 w/h de thu ti le D2, vat thuong w/h=natural
+    // dot114 cat alpha-bbox sprite sach: het blend vung trong suot quanh cay/vat
+    const _bb114 = _src100 === I.clean114 ? I._bb114 : null;
+    const _ve114 = () => { if (_bb114) { const _kx114 = o.w / I.im.naturalWidth, _ky114 = o.h / I.im.naturalHeight;
+        ctx.drawImage(_src100, _bb114[0], _bb114[1], _bb114[2], _bb114[3], o.x + _bb114[0] * _kx114, o.y + _bb114[1] * _ky114, _bb114[2] * _kx114, _bb114[3] * _ky114); }
+      else ctx.drawImage(_src100, o.x, o.y, o.w, o.h); };
+    if (this._fade110 && this._fade110.has(o)) { ctx.save(); ctx.globalAlpha = .78; _ve114(); ctx.restore(); return; }
+    _ve114();
   }
 
   // nền trong khung nhìn (cam = góc trên-trái, vw × vh px bản đồ)
@@ -596,7 +610,12 @@ export class GameMap {
     };
     for (let ty = ty0 - 1; ty <= ty1 + 1; ty++) for (let tx = tx0 - 1; tx <= tx1 + 1; tx++) {
       const im = get(tx, ty);
-      if (im && tx >= tx0 && tx <= tx1 && ty >= ty0 && ty <= ty1 && im.complete && im.naturalWidth) ctx.drawImage(im, Math.round(tx * S - cam.x), Math.round(ty * S - cam.y));
+      if (im && tx >= tx0 && tx <= tx1 && ty >= ty0 && ty <= ty1 && im.complete && im.naturalWidth) {
+        // dot114 crop tile giao viewport, het submit phan ngoai khung
+        const _sx114 = Math.max(0, Math.round(cam.x) - tx * S), _sy114 = Math.max(0, Math.round(cam.y) - ty * S);
+        const _sw114 = Math.min(S - _sx114, Math.round(cam.x) + vw - tx * S - _sx114);
+        const _sh114 = Math.min(S - _sy114, Math.round(cam.y) + vh - ty * S - _sy114);
+        if (_sw114 > 0 && _sh114 > 0) ctx.drawImage(im, _sx114, _sy114, _sw114, _sh114, tx * S + _sx114 - Math.round(cam.x), ty * S + _sy114 - Math.round(cam.y), _sw114, _sh114); }
     }
     // giữ vừa đủ ô quanh khung nhìn (+ vòng kề + 4 ô dư) — bộ nhớ theo cỡ màn hình (1024×768: ~20 ô × 2,25 MB đã giải)
     const keep = (tx1 - tx0 + 3) * (ty1 - ty0 + 3) + 4;
