@@ -329,7 +329,7 @@ export class GameMap {
           // giu 170 (cay d357+ bot36/37 than trong co, tan chi cham chan tuong, giu nguyen).
           // Cay 3/5/12 chi loc phia TRONG: ngoai tuong chung dung bo hao tu nhien
           // (i3/i5 ngoai d434..664), khong ap nguong ngoai 700 cua dot67 cho chung.
-          if (!_cong54 && d54 < (_do54 ? 460 : _trong67 ? (o.w >= 200 ? 340 : 170) : [3,5,12].includes(o.i) ? 0 : 700)) continue;
+          if (!_cong54 && d54 < (_do54 ? 460 : _trong67 ? (o.w >= 200 ? 430 : 170) : [3,5,12].includes(o.i) ? 0 : 700)) continue;
         }
         // dot22: an rao/vat nho chan loi vao trang vien (khong dung tuong/cong goc)
         if (this.bk8Manors && o.w < 220) {
