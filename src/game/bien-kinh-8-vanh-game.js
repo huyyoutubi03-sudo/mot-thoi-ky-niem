@@ -300,8 +300,12 @@ export class BienKinh8Vanh {
     this.loadDecor(); this.loadGroundTex();
     this._strip55Build(); // dot55A nap tile nguon strip som, dung canvas 1 lan
     this._congDongKit55({ x: 13900, y: 10850 }, 3400, 2050); // dot55-B tai tile kit cong Dong som, vao khung la co
-    this._kitCong102({ x: 17625, y: 6198 }, 3100, 2300); // dot102 preload kit tron bo cong Bac
-    this._kitCong102({ x: 10279, y: 7240 }, 3100, 2300); // dot102 preload kit tron bo cong Tay
+    // dot103 preload kit Bac/Tay hoan idle: live102 tai 510/1895, preload ngay
+    // tranh bang thong voi tai-truoc/sprite tuong -> kit tam olive + pop-in.
+    const _pre103 = () => { this._kitCong102({ x: 17625, y: 6198 }, 3100, 2300);
+      setTimeout(() => this._kitCong102({ x: 10279, y: 7240 }, 3100, 2300), 2500); };
+    if (window.requestIdleCallback) requestIdleCallback(_pre103, { timeout: 9000 });
+    else setTimeout(_pre103, 6000);
     this.metaByRing = Array.from({ length: TOTAL_RINGS + 1 }, (_, r) => this.hab.meta.filter((H) => H.ring === r));
     // Chỉ thủ lĩnh vùng người chơi đang đứng mới tồn tại (đợt4: spawn cả 10 boss từ đầu làm
     // bộ đếm toàn cục ở Bồng Lai hiện 10 quái); đổi vùng thì dọn quái/boss vùng cũ.
@@ -1256,7 +1260,7 @@ export class BienKinh8Vanh {
     if (this._bakeFrame !== frame) { this._bakeFrame = frame; this._bakeMsFrame = 0; this._bakeCountFrame = 0; }
     if (this._bakeCountFrame >= 1 && (this._bakeMsFrame || 0) + (this._bakeAvgMs || 999) > 10) return null; // dot72 ngan sach ms THAT: tran 24ms dot71 chi kiem truoc bake, 1 bake cloud ~100ms x4 = ve 400ms FPS 2-4 live71; du doan bang EMA, tong bake <=10ms/khung, may cham 1/khung, may nhanh nhieu hon
     if (this._reserve53 && !this._allowBake53) return null;
-    if ((this._dtSm89 || this._dt35 || 16) > 34 && frame % 12 !== 0 && (this._bakeAvgMs || 999) > 18 && !this._allowBake53) return null; // dot100 bake chia lat theo khung: dt cao chi 1 bake/12 khung (cu 1/6), placeholder/underlay phu, het spike 5 FPS dinh ky (CV1/CV4: spike bake 443ms la nut that, khong phai draw tuong)
+    if ((this._dtSm89 || this._dt35 || 16) > 34 && frame % 4 !== 0 && (this._bakeAvgMs || 999) > 18 && !this._allowBake53) return null; // dot100 bake chia lat theo khung: dot103 dt cao van 1 bake/4 khung (dot100 1/12 khoa hoi phuc o FPS11-22 live102, chunk/underlay olive keo dai), placeholder/underlay phu, het spike 5 FPS dinh ky (CV1/CV4: spike bake 443ms la nut that, khong phai draw tuong)
     const _bakeT0 = performance.now(); this._bakeCountFrame++;
     cv = document.createElement("canvas"); cv.width = 384; cv.height = 192; // dot49 texel vuong 2x2 (192x192 cu texel 4x2: van void 1/6 art, di huong, seam chunk 4x)
     const g = cv.getContext("2d"), img = g.createImageData(384, 192), d = img.data;
@@ -2459,7 +2463,7 @@ export class BienKinh8Vanh {
       need102(11228, 10632, 13828, 12132); // kit cong Nam: dai hao + cau
       need102(11600, 8600, 13100, 9550); // doan thang duong da cong Tay
       const tiles = [...tileSet].map((k) => k.split("_").map(Number));
-      const imgs = new Map(); let left = tiles.length, done102 = false;
+      const imgs = new Map(); let left = tiles.length, done102 = false, loi103 = 0;
       const build = (final102) => { try {
         const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
         const g = cv.getContext("2d");
@@ -2558,10 +2562,27 @@ export class BienKinh8Vanh {
         this[key] = { cv, x: DX, y: DY };
       } catch (e) { if (final102) this[key] = null; }
         if (final102) { done102 = true; this[key + "Loading"] = false; } };
-      setTimeout(() => { if (!done102) build(false); }, 3500);
-      for (const [tx, ty] of tiles) { const im = new Image();
-        im.onload = im.onerror = () => { if (--left <= 0) build(true); };
-        im.src = `assets/web/map/full/37/${tx}_${ty}.jpg`; imgs.set(tx + "_" + ty, im); }
+      // dot103 KHONG ban tam fill phang: live102 tile cham >3,5s -> dai hao olive
+      // rgb(88,94,68)/duong da phang phu man, tile treo thi vinh vien. Chi build
+      // khi du tile that; tile loi/treo 12s retry 1 lan, van loi thi bo kit
+      // (strip/underlay phu apron) thay olive vinh vien. Cache tile dung chung
+      // 2 cong (cung bo tile nguon, dot102 tai trung 42 luot).
+      this._tile37_103 = this._tile37_103 || new Map();
+      const tai103 = (tx, ty, lan) => { const k = tx + "_" + ty;
+        let im = this._tile37_103.get(k);
+        if (im && im.complete && im.naturalWidth) { imgs.set(k, im);
+          if (--left <= 0) { if (loi103) { this[key] = null; this[key + "Loading"] = false; } else build(true); } return; }
+        if (!im || lan) { im = new Image(); this._tile37_103.set(k, im); }
+        imgs.set(k, im); let xong = false;
+        const het = (ok) => { if (xong) return; xong = true;
+          if (!ok && !lan) { tai103(tx, ty, 1); return; }
+          if (!ok) loi103++;
+          if (--left <= 0) { if (loi103) { this[key] = null; this[key + "Loading"] = false; } else build(true); } };
+        im.addEventListener("load", () => het(!!im.naturalWidth), { once: true });
+        im.addEventListener("error", () => het(false), { once: true });
+        setTimeout(() => het(!!(im.complete && im.naturalWidth)), 12000);
+        if (lan || !im.src) im.src = `assets/web/map/full/37/${tx}_${ty}.jpg` + (lan ? "?thu103=1" : ""); };
+      for (const [tx, ty] of tiles) tai103(tx, ty, 0);
     }
     return out102;
   }

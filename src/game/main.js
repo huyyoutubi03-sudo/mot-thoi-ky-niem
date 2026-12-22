@@ -1467,7 +1467,12 @@ function npcApi() {
 // Bản đồ nhỏ: ảnh + đổi tọa độ bản đồ web <-> tọa độ hiện trên client (X = x logic / 256, Y = y logic / 512 — như ô tọa độ
 // của client; x logic = vùng × 512 + x màn hình, y logic = vùng × 1024 + 2 × y màn hình; bản đồ web = màn hình client × 0.75)
 function setHudMap() {
-  const m = P.maps.maps[world.zone.map], c = m && m.client, reg = c && c.region ? c.region : [0, 0], s = P.maps.scale;
+  const m = P.maps.maps[world.zone.map], c = m && m.client, s = P.maps.scale;
+  // dot103 zone37 bk8: goc hien thi/goto la rect [68,71] (nhan cong goc Bac
+  // 235/181 Dong 215/203 Nam 201/201 Tay 197/187 khop 4/4), KHONG client.region
+  // [108,92] lech +80/+42 o: go nhan goc dap cach cong ~17,4k px, chi thay nen
+  // olive/den (live102). Hien thi + goto cung 1 he, nhat quan.
+  const reg = (world.zone.id === 37 && c && c.rect) ? [c.rect[0], c.rect[1]] : (c && c.region ? c.region : [0, 0]);
   const fromClient = (X, Y) => [((X + 0.5) * 256 - reg[0] * 512) * s, (((Y + 0.5) * 512 - reg[1] * 1024) / 2) * s];
   // Tọa độ hiển thị quy đổi ở nguồn: không âm (bản đồ thế giới đi ra ngoài biên gốc tọa độ cũ).
   // Tên map bk8 là vùng hiện tại, không cố định "Biện Kinh" (capNhatTenMap đổi khi dịch chuyển/đi xa).

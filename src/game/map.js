@@ -95,10 +95,10 @@ export class GameMap {
       out.push(wait(im));
     }
     for (const o of this.objectsIn(cam, vw, vh)) { const I = this.oImgs[o.i]; if (!I.im) { I.im = new Image(); I.im.src = I.src; } out.push(wait(I.im)); }
-    // dot100 preload kit thap/lau 4 goc + kit cong: vao goc/cong lan dau lau/vom
+    // dot103 preload DU kit thap/lau/cong + module tuong (dot100 thieu 92-94,110,111,114-117,174,175,212,217,218 -> live102 cong Bac/Tay thieu manh/pop-in): vao goc/cong lan dau lau/vom
     // khong vang vai khung vi tai luoi (drawObj bo qua anh chua complete, CV1).
     if (this.bk8Wall && this.oImgs) for (const I of this.oImgs) {
-      if (!/\/(171|172|173|473|476|485|486|90|91|108|109|112|113|138|211|213|214|215|216|219|220|222|224|481|482|483|484|487|488|489|490|491|492|493)\.png$/.test(I.src)) continue;
+      if (!/\/(77|78|79|80|81|82|83|84|85|86|87|88|89|90|91|92|93|94|108|109|110|111|112|113|114|115|116|117|118|119|120|121|122|138|170|171|172|173|174|175|211|212|213|214|215|216|217|218|219|220|222|224|473|476|481|482|483|484|485|486|487|488|489|490|491|492|493)\.png$/.test(I.src)) continue;
       if (!I.im) { I.im = new Image(); I.im.src = I.src; } out.push(wait(I.im)); }
     return out;
   }
