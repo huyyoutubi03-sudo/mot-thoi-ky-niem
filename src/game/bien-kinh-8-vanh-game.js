@@ -1434,7 +1434,7 @@ export class BienKinh8Vanh {
     const patRow = new Float32Array(384), patKindRow = new Int32Array(384).fill(-999);
     const texMask = new Uint8Array(384 * 192); let _amax31 = 0, _amin37 = 255; // dot37 amin de khoi phuc alpha chunk mixed
     // dot112 stale-rebake ep step1, khong thi nuong lai van blocky = vong vo han
-    const _step100 = ((this._dtSm89 || this._dt35 || 16) > 34 && !this._forceFull112) ? 2 : 1; // dot100 bake chia lat phan giai: dt cao texel 4px (1/4 vong pixel), _lod100 rebake day du khi dt<28
+    const _step100 = ((this._dtSm89 || this._dt35 || 16) > 34 && !this._forceFull112 && !(x0 > 9000 && x0 < 21000 && y0 > 5000 && y0 < 15000)) ? 2 : 1; // dot113 gan thanh nuong step1 tu dau, het blocky roi rebake %30 seam216/220 // dot100 bake chia lat phan giai: dt cao texel 4px (1/4 vong pixel), _lod100 rebake day du khi dt<28
     for (let py = 0; py < 192; py += _step100) {
       const wy = y0 + py * 2;
       const ngy = py / 4, iy = Math.floor(ngy); let fy = ngy - iy; fy = fy * fy * (3 - 2 * fy); // dot8: nội suy mượt, hết seam gãy đạo hàm
@@ -2680,7 +2680,7 @@ export class BienKinh8Vanh {
     this._frameNo = (this._frameNo || 0) + 1;
     if (!this._abl110) { this._abl110 = {}; try { for (const k of (new URLSearchParams(location.search).get("abl") || "").split(",")) if (k) this._abl110[k] = 1; } catch {} }
     const _AN110 = { ...((this.world && this.world.anVe) || {}), ...this._abl110 };
-    if (!this._p107 || this._frameNo % 60 === 0) { if (this._p107 && this._p107.frames >= 30) { this._p107pub = this._p107; this._p110pub = { bg: this.world ? this.world._p109bg || 0 : 0, obj: this.world ? this.world._p109obj || 0 : 0, label: this.world ? this.world._p109label || 0 : 0, body: this.world ? this.world._p110body || 0 : 0 }; } this._p107 = { frames: 0, stripMs: 0, kitMs: 0, decorMs: 0, decorN: 0, chunkMs: 0, bakeMs: 0, bakeN: 0, underMs: 0 }; } this._p107.frames++; if (this._p107.frames===1 && this.world) { this.world._p109bg=0; this.world._p109obj=0; this.world._p109label=0; this.world._p110body=0; } // dot109 reset counter world theo cua so; dot108 snapshot cua so tron cho HUD (doc cua so do 1-8 khung = counter0 live107) + bake ms/khung
+    if (!this._p107 || this._frameNo % 60 === 0) { if (this._p107 && this._p107.frames >= 30) { this._p107pub = this._p107; this._p110pub = { bg: this.world ? this.world._p109bg || 0 : 0, obj: this.world ? this.world._p109obj || 0 : 0, label: this.world ? this.world._p109label || 0 : 0, body: this.world ? this.world._p110body || 0 : 0 }; } this._p107 = { frames: 0, stripMs: 0, kitMs: 0, decorMs: 0, decorN: 0, chunkMs: 0, bakeMs: 0, bakeN: 0, underMs: 0, compHit: 0, compMiss: 0, compEmpty: 0, compBakeN: 0 }; } this._p107.frames++; if (this._p107.frames===1 && this.world) { this.world._p109bg=0; this.world._p109obj=0; this.world._p109label=0; this.world._p110body=0; } // dot109 reset counter world theo cua so; dot108 snapshot cua so tron cho HUD (doc cua so do 1-8 khung = counter0 live107) + bake ms/khung
     { const _now35 = performance.now(); this._dt35 = this._lastDraw35 ? _now35 - this._lastDraw35 : 16; this._lastDraw35 = _now35; this._dtSm89 = this._dtSm89 ? this._dtSm89 * .92 + Math.min(this._dt35, 80) * .08 : this._dt35; } // dot35 dt that; dot89 dt muot cho decor: dt tuc thoi nhay qua nguong shed cay xa pop-in live88
     // dot28: reset ngan sach bake DAU khung. Truoc day chi reset khi cache-miss trong groundChunk:
     // dung yen sau khi texture tai xong, _bakeCountFrame/_bakeMsFrame cu khoa vinh vien duong
@@ -2765,16 +2765,26 @@ export class BienKinh8Vanh {
         // dot28: het ngan sach placeholder thi de tile/mini goc hien, TUYET DOI khong fillRect duc (mang xam chu nhat live)
       } }
     ctx.imageSmoothingEnabled = _sm31; this._p107.chunkMs += performance.now() - _tChunk107;
-    // dot112 composite tinh strip+kit theo o chunk 768x384: 3-5 lop alpha xoay/upscale
-    // thanh 1 lop 1:1 moi o, raster tra 1 lan khi nuong o. Abl strip/kit di duong cu de do delta.
+    // dot113 composite strip+kit theo o: sua crop kit nuong o sai cong thuc dot112
+    // (kit mat sau khi o nuong xong = seam216/220), fallback miss ve duong cu 1 lan,
+    // o rong khong ve, hit crop alpha-bbox giao viewport + tat smoothing, sig theo o.
     const _veCat83 = (k) => { if (!k) return;
       const sx = Math.max(0, cam.x - k.x), sy = Math.max(0, cam.y - k.y);
       const sw = Math.min(k.cv.width - sx, cam.x + vw - k.x - sx), sh = Math.min(k.cv.height - sy, cam.y + vh - k.y - sy);
       if (sw > 0 && sh > 0) ctx.drawImage(k.cv, sx, sy, sw, sh, k.x + sx, k.y + sy, sw, sh); };
-    // dot112 sig toan cuc (khong theo cam o/viewport, tranh lech sig nuong lai vo han)
-    const _sig112Fn = () => [this._strip55 ? 1 : 0, this._kit55 ? this._kit55.cv : null, this._vai66 ? this._vai66.cv : null, this._cauNam84Cv ? this._cauNam84Cv.cv : null, this._kit102_bac ? this._kit102_bac.cv : null, this._kit102_tay ? this._kit102_tay.cv : null];
     const _kitList112 = () => [this._congDongKit55(cam, vw, vh), this._congTayVai66(cam, vw, vh), this._cauNam84(cam, vw, vh), ...this._kitCong102(cam, vw, vh)];
-    if (_AN110.strip || _AN110.kit) {
+    const _giao113 = (ax, ay, aw, ah, bx, by, bw, bh) => ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
+    const _stripBb113 = () => { const strips = this._strip55Build(); if (!strips) return [];
+      return strips.map((st) => { if (!st._bb113) { const pts = [[st.t0, st.d0], [st.t0 + st.W, st.d0], [st.t0, st.d0 + st.H], [st.t0 + st.W, st.d0 + st.H]]
+        .map(([t, d]) => [st.a[0] + st.ux * t + st.nx * d, st.a[1] + st.uy * t + st.ny * d]);
+        st._bb113 = [Math.min(...pts.map((q) => q[0])), Math.min(...pts.map((q) => q[1])),
+          Math.max(...pts.map((q) => q[0])), Math.max(...pts.map((q) => q[1]))]; } return st._bb113; }); };
+    const _sigO113 = (cx, cy, kits, bbs) => { const x = cx * CHUNK_W, y = cy * CHUNK_H;
+      const coStrip = bbs.some((b) => _giao113(x, y, CHUNK_W, CHUNK_H, b[0], b[1], b[2] - b[0], b[3] - b[1]));
+      const sig = [coStrip ? 1 : 0, ...kits.map((k) => k && _giao113(x, y, CHUNK_W, CHUNK_H, k.x, k.y, k.cv.width, k.cv.height) ? k.cv : null)];
+      return { sig, lienQuan: coStrip || sig.slice(1).some(Boolean) }; };
+    this._sigO113 = _sigO113; this._stripBb113 = _stripBb113; this._giao113 = _giao113;
+    if (_AN110.strip || _AN110.kit || _AN110.comp) {
       const _t105 = performance.now();
       if (!_AN110.strip) this._drawStrip55(ctx, cam, vw, vh);
       this._p107.stripMs += performance.now() - _t105;
@@ -2784,27 +2794,39 @@ export class BienKinh8Vanh {
     } else {
       const _t112 = performance.now();
       const _kits112 = _kitList112();
-      const _sig112 = _sig112Fn();
+      const _bbs113 = _stripBb113();
       this._tileCache112 = this._tileCache112 || new Map();
       this._tileQueue112 = this._tileQueue112 || [];
+      const _hits113 = [], _miss113 = [];
       for (let _cy112 = cy0; _cy112 <= cy1; _cy112++) for (let _cx112 = cx0; _cx112 <= cx1; _cx112++) {
+        const _s113 = _sigO113(_cx112, _cy112, _kits112, _bbs113);
+        if (!_s113.lienQuan) { this._p107.compEmpty++; continue; }
         const _key112 = _cx112 + ":" + _cy112;
         const _hit112 = this._tileCache112.get(_key112);
-        if (_hit112 && _hit112.sig.length === _sig112.length && _hit112.sig.every((v, i) => v === _sig112[i])) {
+        if (_hit112 && _hit112.sig.length === _s113.sig.length && _hit112.sig.every((v, i) => v === _s113.sig[i])) {
           this._tileCache112.delete(_key112);
           this._tileCache112.set(_key112, _hit112);
-          ctx.drawImage(_hit112.cv, _cx112 * CHUNK_W, _cy112 * CHUNK_H);
-        } else {
-          ctx.save();
-          ctx.beginPath();
-          ctx.rect(_cx112 * CHUNK_W, _cy112 * CHUNK_H, CHUNK_W, CHUNK_H);
-          ctx.clip();
-          this._drawStrip55(ctx, cam, vw, vh);
-          for (const _k112 of _kits112) _veCat83(_k112);
-          ctx.restore();
-          if (!this._tileQueue112.some((q) => q[0] === _cx112 && q[1] === _cy112)) this._tileQueue112.push([_cx112, _cy112]);
-        }
+          if (_hit112.empty) this._p107.compEmpty++; else { _hits113.push([_cx112, _cy112, _hit112]); this._p107.compHit++; }
+        } else { _miss113.push([_cx112, _cy112]); this._p107.compMiss++; }
       }
+      if (_miss113.length) {
+        this._drawStrip55(ctx, cam, vw, vh);
+        for (const _k112 of _kits112) _veCat83(_k112);
+        _miss113.sort((a, b) => Math.hypot((a[0] + .5) * CHUNK_W - cam.x - vw / 2, ((a[1] + .5) * CHUNK_H - cam.y - vh / 2) * 2)
+          - Math.hypot((b[0] + .5) * CHUNK_W - cam.x - vw / 2, ((b[1] + .5) * CHUNK_H - cam.y - vh / 2) * 2));
+        for (const q of _miss113) if (!this._tileQueue112.some((z) => z[0] === q[0] && z[1] === q[1])) this._tileQueue112.push(q);
+      } else {
+        const _sm113 = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
+        for (const [_cx112, _cy112, _hit112] of _hits113) {
+          const _bx = _cx112 * CHUNK_W + _hit112.bx, _by = _cy112 * CHUNK_H + _hit112.by;
+          const _sx = Math.max(0, cam.x - _bx), _sy = Math.max(0, cam.y - _by);
+          const _sw = Math.min(_hit112.bw - _sx, cam.x + vw - _bx - _sx);
+          const _sh = Math.min(_hit112.bh - _sy, cam.y + vh - _by - _sy);
+          if (_sw > 0 && _sh > 0) ctx.drawImage(_hit112.cv, _hit112.bx + _sx, _hit112.by + _sy, _sw, _sh, _bx + _sx, _by + _sy, _sw, _sh);
+        }
+        ctx.imageSmoothingEnabled = _sm113;
+      }
+      this._compQueue113 = this._tileQueue112.length;
       this._p107.stripMs += performance.now() - _t112;
     }
     // dot64: bo _congDong60 thu tuc - cau/duong cong Dong la art goc trong kit55 (cau Nam lat ngang + duong Tay)
@@ -2844,31 +2866,45 @@ export class BienKinh8Vanh {
         const [_wcx, _wcy] = this._warmQueue52.shift();
         if (!this.groundCache.get(_wcx + ":" + _wcy)) { this._allowBake53 = 1; this.groundChunk(_wcx, _wcy); this._allowBake53 = 0; break; } }
     }
-    // dot112 nuong toi da 1 o composite/khung khi ngan sach bake trong (khong don chunk bake)
-    if (this._tileQueue112 && this._tileQueue112.length && !(this._bakeCountFrame >= 1)) {
-      const [_tcx112, _tcy112] = this._tileQueue112.shift();
-      const _camT112 = { x: _tcx112 * CHUNK_W, y: _tcy112 * CHUNK_H };
-      const _kitsB112 = [this._congDongKit55(_camT112, CHUNK_W, CHUNK_H), this._congTayVai66(_camT112, CHUNK_W, CHUNK_H), this._cauNam84(_camT112, CHUNK_W, CHUNK_H), ...this._kitCong102(_camT112, CHUNK_W, CHUNK_H)];
-      const _sigB112 = _sig112Fn();
-      const _cv112 = document.createElement("canvas");
-      _cv112.width = CHUNK_W;
-      _cv112.height = CHUNK_H;
-      const _g112 = _cv112.getContext("2d");
-      _g112.imageSmoothingEnabled = true;
-      _g112.translate(-_camT112.x, -_camT112.y);
-      this._drawStrip55(_g112, _camT112, CHUNK_W, CHUNK_H);
-      for (const _k112 of _kitsB112) {
-        if (!_k112) continue;
-        const _sx112 = Math.max(0, _camT112.x - _k112.x);
-        const _sy112 = Math.max(0, _camT112.y - _k112.y);
-        const _sw112 = Math.min(_k112.cv.width - _sx112, CHUNK_W - _sx112);
-        const _sh112 = Math.min(_k112.cv.height - _sy112, CHUNK_H - _sy112);
-        if (_sw112 > 0 && _sh112 > 0) _g112.drawImage(_k112.cv, _sx112, _sy112, _sw112, _sh112, _k112.x + _sx112, _k112.y + _sy112, _sw112, _sh112);
+    // dot113 nuong toi da 2 o composite/khung, ngan sach rieng khong nhin chunk bake;
+    // abl=bake chan ca nuong o. Crop kit dung cong thuc giao o (dot112 thieu _sx).
+    if (this._tileQueue112 && this._tileQueue112.length && !_AN110.bake && !_AN110.comp && !_AN110.strip && !_AN110.kit) {
+      let _nuong113 = 0;
+      while (this._tileQueue112.length && _nuong113 < 2) {
+        const [_tcx112, _tcy112] = this._tileQueue112.shift();
+        const _camT112 = { x: _tcx112 * CHUNK_W, y: _tcy112 * CHUNK_H };
+        const _kitsB112 = [this._congDongKit55(_camT112, CHUNK_W, CHUNK_H), this._congTayVai66(_camT112, CHUNK_W, CHUNK_H), this._cauNam84(_camT112, CHUNK_W, CHUNK_H), ...this._kitCong102(_camT112, CHUNK_W, CHUNK_H)];
+        const _sB113 = this._sigO113(_tcx112, _tcy112, _kitsB112, this._stripBb113());
+        if (!_sB113.lienQuan) continue;
+        const _cv112 = document.createElement("canvas");
+        _cv112.width = CHUNK_W;
+        _cv112.height = CHUNK_H;
+        const _g112 = _cv112.getContext("2d");
+        _g112.imageSmoothingEnabled = true;
+        _g112.translate(-_camT112.x, -_camT112.y);
+        this._drawStrip55(_g112, _camT112, CHUNK_W, CHUNK_H);
+        for (const _k112 of _kitsB112) {
+          if (!_k112) continue;
+          const _sx112 = Math.max(0, _camT112.x - _k112.x);
+          const _sy112 = Math.max(0, _camT112.y - _k112.y);
+          const _sw112 = Math.min(_k112.cv.width - _sx112, _camT112.x + CHUNK_W - _k112.x - _sx112);
+          const _sh112 = Math.min(_k112.cv.height - _sy112, _camT112.y + CHUNK_H - _k112.y - _sy112);
+          if (_sw112 > 0 && _sh112 > 0) _g112.drawImage(_k112.cv, _sx112, _sy112, _sw112, _sh112, _k112.x + _sx112, _k112.y + _sy112, _sw112, _sh112);
+        }
+        let _bx113 = CHUNK_W, _by113 = CHUNK_H, _bx2 = -1, _by2 = -1;
+        try { const _d113 = _g112.getImageData(0, 0, CHUNK_W, CHUNK_H).data;
+          for (let _y = 0; _y < CHUNK_H; _y += 2) for (let _x = 0; _x < CHUNK_W; _x += 2)
+            if (_d113[(_y * CHUNK_W + _x) * 4 + 3] > 4) { if (_x < _bx113) _bx113 = _x; if (_x > _bx2) _bx2 = _x; if (_y < _by113) _by113 = _y; if (_y > _by2) _by2 = _y; }
+        } catch { _bx113 = 0; _by113 = 0; _bx2 = CHUNK_W - 1; _by2 = CHUNK_H - 1; }
+        this._tileCache112 = this._tileCache112 || new Map();
+        while (this._tileCache112.size >= 48) this._tileCache112.delete(this._tileCache112.keys().next().value);
+        if (_bx2 < 0) this._tileCache112.set(_tcx112 + ":" + _tcy112, { empty: true, sig: _sB113.sig });
+        else { _bx113 = Math.max(0, _bx113 - 2); _by113 = Math.max(0, _by113 - 2);
+          _bx2 = Math.min(CHUNK_W - 1, _bx2 + 2); _by2 = Math.min(CHUNK_H - 1, _by2 + 2);
+          this._tileCache112.set(_tcx112 + ":" + _tcy112, { cv: _cv112, sig: _sB113.sig, bx: _bx113, by: _by113, bw: _bx2 - _bx113 + 1, bh: _by2 - _by113 + 1 }); }
+        _nuong113++; this._p107.compBakeN++;
       }
-      this._tileCache112 = this._tileCache112 || new Map();
-      while (this._tileCache112.size >= 48) this._tileCache112.delete(this._tileCache112.keys().next().value);
-      this._tileCache112.set(_tcx112 + ":" + _tcy112, { cv: _cv112, sig: _sigB112 });
-      this._bakeCountFrame = (this._bakeCountFrame || 0) + 1;
+      this._compQueue113 = this._tileQueue112.length;
     }
     // vật cảnh trong khung hình (spatial hash), cache theo ô camera 256: đứng yên/di chuyển
     // trong cùng ô không quét + sort lại mỗi khung (FPS); bóng ellipse chân: ngồi trên đất
@@ -2926,18 +2962,21 @@ export class BienKinh8Vanh {
       // hinh chu nhat duoi tan cay khong qua clean nhu object. Khu matte 1 lan/anh
       // (cache tren im): alpha<46 cat, alpha<205 keo cong, pixel sang ban trong
       // suot tram thanh bong mem; than cay alpha cao nguyen.
-      if (!d.im._clean112 && !d.im._clean112Fail && ((this._dtSm89 || 16) <= 34 || this._clean108Frame !== this._frameNo)) { this._clean108Frame = this._frameNo; try { // dot108 khu matte toi da 1 anh/khung ke ca khung cham (dot107 hoan han o FPS cong = matte vinh vien)
+      if (!d.im._clean113 && !d.im._clean113Fail && ((this._dtSm89 || 16) <= 34 || this._clean108Frame !== this._frameNo)) { this._clean108Frame = this._frameNo; try { // dot108 khu matte toi da 1 anh/khung ke ca khung cham (dot107 hoan han o FPS cong = matte vinh vien)
         const _cv89 = document.createElement("canvas"); _cv89.width = d.im.naturalWidth; _cv89.height = d.im.naturalHeight;
         const _g89 = _cv89.getContext("2d"); _g89.drawImage(d.im, 0, 0);
         const _im89 = _g89.getImageData(0, 0, _cv89.width, _cv89.height), _d89 = _im89.data;
         for (let k = 0; k < _d89.length; k += 4) { const a = _d89[k + 3];
           if (a < 46) { _d89[k + 3] = 0; continue; }
-          if (a < 205) { _d89[k + 3] = Math.min(255, Math.round((a - 46) * 1.18));
-            const lum = (_d89[k] + _d89[k + 1] + _d89[k + 2]) / 3;
-            if (lum > 120) _d89[k + 3] = Math.round(_d89[k + 3] * .35); } }
-        _g89.putImageData(_im89, 0, 0); d.im._clean112 = _cv89;
-      } catch { d.im._clean112Fail = true; } }
-      ctx.drawImage(d.im._clean112 || d.im, d.x - dw / 2, d.y - dh, dw, dh); this._p107.decorN++;
+          if (a < 205) { let _a113 = Math.min(255, (a - 46) * 1.18);
+            const _mx113 = Math.max(_d89[k], _d89[k + 1], _d89[k + 2]), _mn113 = Math.min(_d89[k], _d89[k + 1], _d89[k + 2]);
+            const lum = (_d89[k] + _d89[k + 1] + _d89[k + 2]) / 3, _sat113 = _mx113 ? (_mx113 - _mn113) / _mx113 : 0;
+            _a113 *= 1 - .68 * Math.min(1, Math.max(0, (lum - 90) / 80));
+            if (lum < 150 && _sat113 < .25) _a113 *= .6 + .4 * Math.min(1, Math.max(0, (lum - 90) / 60));
+            _d89[k + 3] = Math.round(_a113); } }
+        _g89.putImageData(_im89, 0, 0); d.im._clean113 = _cv89;
+      } catch { d.im._clean113Fail = true; } }
+      ctx.drawImage(d.im._clean113 || d.im, d.x - dw / 2, d.y - dh, dw, dh); this._p107.decorN++;
     } this._p107.decorMs += performance.now() - _tDecor107;
     // POI gần khung hình: cache 300 ms / khi người chơi dời > 512, không quét hash mỗi khung
     const p = this.world.player;

@@ -449,7 +449,7 @@ export class GameMap {
     // dot6 thành: sprite gốc có matte alpha thấp hình chữ nhật dưới cây/tượng (ảnh Huy gửi).
     // Khử matte 1 lần/vật khi bk8: cắt alpha <34, kéo cong alpha còn lại, làm trầm pixel sáng
     // bán trong suốt thành bóng mềm — hết ô alpha chữ nhật, giữ thân vật nguyên.
-    if (this.bk8Safe && !I.clean112 && !I.clean112Fail) {
+    if (this.bk8Safe && !I.clean113 && !I.clean113Fail) {
       try {
         const cv = document.createElement("canvas"); cv.width = I.im.naturalWidth; cv.height = I.im.naturalHeight;
         const g = cv.getContext("2d"); g.drawImage(I.im, 0, 0);
@@ -489,14 +489,16 @@ export class GameMap {
               d[k + 2] = d[k + 2] * (1 - _f93) + (46 + _gr93) * _f93; } }
           if (a < 34) { d[k + 3] = 0; continue; }
           if (a < 210) {
-            d[k + 3] = Math.min(255, Math.round((a - 34) * 1.22));
-            const lum = (d[k] + d[k + 1] + d[k + 2]) / 3;
-            // dot112 matte sang mo alpha thay tram RGB thanh blob toi
-            if (lum > 140) d[k + 3] = Math.round(d[k + 3] * .35);
+            let _a113 = Math.min(255, (a - 34) * 1.22);
+            const _mx113 = Math.max(d[k], d[k + 1], d[k + 2]), _mn113 = Math.min(d[k], d[k + 1], d[k + 2]);
+            const lum = (d[k] + d[k + 1] + d[k + 2]) / 3, _sat113 = _mx113 ? (_mx113 - _mn113) / _mx113 : 0;
+            _a113 *= 1 - .68 * Math.min(1, Math.max(0, (lum - 90) / 80));
+            if (lum < 150 && _sat113 < .25) _a113 *= .6 + .4 * Math.min(1, Math.max(0, (lum - 90) / 60));
+            d[k + 3] = Math.round(_a113);
           }
         }
-        g.putImageData(img, 0, 0); I.clean112 = cv;
-      } catch { I.clean112Fail = true; }
+        g.putImageData(img, 0, 0); I.clean113 = cv;
+      } catch { I.clean113Fail = true; }
     }
     // dot100 khoi phuc feather mep dan dot98 (dot99 bo feather -> seam doc noi
     // module quay lai, CV1/CV2): dir+1 mep trai o/77,84,86; dir-1 mep phai
@@ -508,9 +510,9 @@ export class GameMap {
     // alpha .55/.45 (dot100 40/16 san .8/.6 chi pha 20%).
     const _f100 = o.wall69 === 1 && [77, 78, 79, 80, 81, 82, 84, 85, 86, 87, 88, 89].includes(o.i) ? "L"
       : o.wall69 === -1 && [170, 174, 121, 118, 119, 122].includes(o.i) ? "R" : null;
-    if (_f100 && this.bk8Safe && !I["feather102" + _f100] && !I.feather100Fail) {
+    if (_f100 && this.bk8Safe && !I["feather113" + _f100] && !I.feather100Fail) {
       try {
-        const srcF = I.clean112 || I.im, cvF = document.createElement("canvas");
+        const srcF = I.clean113 || I.im, cvF = document.createElement("canvas");
         cvF.width = srcF.width || I.im.naturalWidth; cvF.height = srcF.height || I.im.naturalHeight;
         const gF = cvF.getContext("2d"); gF.drawImage(srcF, 0, 0);
         const imgF = gF.getImageData(0, 0, cvF.width, cvF.height), dF = imgF.data;
@@ -526,10 +528,10 @@ export class GameMap {
           const oF = (y * cvF.width + x) * 4;
           dF[oF + 3] = Math.round(dF[oF + 3] * (san100 + (1 - san100) * tF * tF * (3 - 2 * tF)));
         }
-        gF.putImageData(imgF, 0, 0); I["feather102" + _f100] = cvF;
+        gF.putImageData(imgF, 0, 0); I["feather113" + _f100] = cvF;
       } catch { I.feather100Fail = true; }
     }
-    const _src100 = (_f100 && I["feather102" + _f100]) || I.clean112 || I.im;
+    const _src100 = (_f100 && I["feather113" + _f100]) || I.clean113 || I.im;
     // dot99: cat sprite tai khe cong (clip99) de vom cong mo, tuong lien toi vai cong.
     if (o.clip99 && o.x < o.clip99[1] && o.x + o.w > o.clip99[0]) {
       const src99 = _src100, sw99 = src99.width || I.im.naturalWidth, sh99 = src99.height || I.im.naturalHeight;
