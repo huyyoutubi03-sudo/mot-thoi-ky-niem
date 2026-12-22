@@ -1260,7 +1260,7 @@ export class BienKinh8Vanh {
     if (this._bakeFrame !== frame) { this._bakeFrame = frame; this._bakeMsFrame = 0; this._bakeCountFrame = 0; }
     if (this._bakeCountFrame >= 1 && (this._bakeMsFrame || 0) + (this._bakeAvgMs || 999) > 10) return null; // dot72 ngan sach ms THAT: tran 24ms dot71 chi kiem truoc bake, 1 bake cloud ~100ms x4 = ve 400ms FPS 2-4 live71; du doan bang EMA, tong bake <=10ms/khung, may cham 1/khung, may nhanh nhieu hon
     if (this._reserve53 && !this._allowBake53) { (this._p105 = this._p105 || {}).chanReserve = (this._p105.chanReserve || 0) + 1; return null; } // dot105 counter chan bake theo ly do
-    if ((this._dtSm89 || this._dt35 || 16) > 34 && frame % 16 !== 0 && (this._bakeAvgMs || 999) > 18 && !this._allowBake53) { (this._p105 = this._p105 || {}).chanDt = (this._p105.chanDt || 0) + 1; return null; } // dot105 bake nhin thay 1/16 khi dt cao (reserve het chan oan) // dot100 bake chia lat theo khung: dot103 dt cao van 1 bake/4 khung (dot100 1/12 khoa hoi phuc o FPS11-22 live102, chunk/underlay olive keo dai), placeholder/underlay phu, het spike 5 FPS dinh ky (CV1/CV4: spike bake 443ms la nut that, khong phai draw tuong)
+    if ((this._dtSm89 || this._dt35 || 16) > 34 && frame % ((this._bakeAvgMs || 0) > 180 ? 32 : (this._bakeAvgMs || 0) > 90 ? 24 : 16) !== 0 && (this._bakeAvgMs || 999) > 18 && !this._allowBake53) { (this._p105 = this._p105 || {}).chanDt = (this._p105.chanDt || 0) + 1; return null; } // dot105 bake nhin thay 1/16 khi dt cao (reserve het chan oan) // dot100 bake chia lat theo khung: dot103 dt cao van 1 bake/4 khung (dot100 1/12 khoa hoi phuc o FPS11-22 live102, chunk/underlay olive keo dai), placeholder/underlay phu, het spike 5 FPS dinh ky (CV1/CV4: spike bake 443ms la nut that, khong phai draw tuong)
     const _bakeT0 = performance.now(); this._bakeCountFrame++;
     cv = document.createElement("canvas"); cv.width = 384; cv.height = 192; // dot49 texel vuong 2x2 (192x192 cu texel 4x2: van void 1/6 art, di huong, seam chunk 4x)
     const g = cv.getContext("2d"), img = g.createImageData(384, 192), d = img.data;
@@ -2689,7 +2689,7 @@ export class BienKinh8Vanh {
     if ((this._frameNo % 30 === 0) || (this._frameNo % 12 === 0 && (this._dtSm89 || 16) < 28 && this._warmQueue52 && this._warmQueue52.length)) {
       if (this._frameNo % 12 === 0 && (this._dtSm89 || 16) < 28 && this._warmQueue52 && this._warmQueue52.length) this._reserve53 = true;
       else for (const c of this.groundCache.values()) if (c && !c.cityEmpty &&
-        (((c._texWant || 0) & (this._texLoadedMask || 0)) !== (c._texMask || 0) || c._lod100 ||
+        (((c._texWant || 0) & (this._texLoadedMask || 0)) !== (c._texMask || 0) || (c._lod100 && (this._dtSm89 || 16) < 28) ||
          ((this._origVer || 0) > 0 && (c._origVer || 0) < this._origVer))) { this._reserve53 = true; break; } }
     // dot25: nuong chunk giua man truoc (noi nhan vat dung), placeholder van noise theo
     // mau/phu bai thay mang phang xam hinh chu nhat chunk khi chua nuong kip.
@@ -2786,7 +2786,7 @@ export class BienKinh8Vanh {
         // nhin thay (spike FPS tuong/cau live99).
         if ((this._dtSm89 || this._dt35 || 16) > 34 && this._frameNo % 30 !== 0) return false;
         const _texStale29 = (((old2._texWant || 0) & (this._texLoadedMask || 0)) !== (old2._texMask || 0))
-          || (old2._lod100 && ((this._dtSm89 || this._dt35 || 16) < 28 || this._frameNo % 30 === 0)); // dot105 LOD len native 1 chunk/30 khung ke ca dt cao, het seam tron do net dong cung o FPS cong // dot40 so voi lop MUON ve
+          || (old2._lod100 && (this._dtSm89 || this._dt35 || 16) < 28) // dot106 het vong rebake LOD vo han live105; // dot105 LOD len native 1 chunk/30 khung ke ca dt cao, het seam tron do net dong cung o FPS cong // dot40 so voi lop MUON ve
         const _origStale29 = (this._origVer || 0) > 0 && (old2._origVer || 0) < this._origVer &&
           cx * CHUNK_W < (this.nav.orig?.w || 28032) + 2400 && (cx + 1) * CHUNK_W > -2400 &&
           cy * CHUNK_H < (this.nav.orig?.h || 19584) + 1200 && (cy + 1) * CHUNK_H > -1200;

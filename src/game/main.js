@@ -5473,7 +5473,7 @@ function fpsTick(now, drawMs) {
   rsTick(f, (fps.logic + fps.draw) / fps.n);
   fpsEl.textContent = `FPS ${Math.round(f)} · ${(1000 / f).toFixed(1)} ms · logic ${(fps.logic / fps.n).toFixed(1)} ms · vẽ ${(fps.draw / fps.n).toFixed(1)} ms · quái ${world.mobs.filter((m) => m.alive).length}`
     + ` · vẽ ${world._veN || 0}/${world._veTong || 0}`
-    + (world.bk8Mgr ? ` · bake ${(world.bk8Mgr._bakeAvgMs || 0).toFixed(0)}ms` : "") // dot105 do bake live tach spike
+    + (world.bk8Mgr ? ` · bake ${(world.bk8Mgr._bakeAvgMs || 0).toFixed(0)}ms · strip ${((world.bk8Mgr._p105?.stripMs || 0) / Math.max(1, world.bk8Mgr._p105?.frames || 1)).toFixed(1)} · kit ${((world.bk8Mgr._p105?.kitMs || 0) / Math.max(1, world.bk8Mgr._p105?.frames || 1)).toFixed(1)}` : "") // dot106 counter lop HUD
     + (rs < 1 ? ` · nét ${Math.round(rs * 100)}%` : "")
     + (khungNenNay() ? ` · cửa sổ không dùng: tối đa ${khungNen}` : "") + (rafHz && rafHz < 30 ? ` · trình duyệt chỉ cho ${rafHz} lần / giây` : "");
   fpsEl.classList.toggle("low", f < 30);
