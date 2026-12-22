@@ -2673,14 +2673,14 @@ export class BienKinh8Vanh {
     while (this._underCache78.size >= 48) this._underCache78.delete(this._underCache78.keys().next().value);
     this._underCache78.set(key, cv); return cv;
   }
-  drawGround(ctx, cam, vw, vh) {
+  drawGround(ctx, cam, vw, vh, bgSkipped115) {
     cam = { x: Math.round(cam.x), y: Math.round(cam.y) }; // dot107 snap camera nguyen: chunk/underlay/strip cung bien nguyen, het seam doc nhay khi di qua bien chunk 216/202
     const cx0 = Math.floor(cam.x / CHUNK_W), cx1 = Math.floor((cam.x + vw) / CHUNK_W);
     const cy0 = Math.floor(cam.y / CHUNK_H), cy1 = Math.floor((cam.y + vh) / CHUNK_H);
     this._frameNo = (this._frameNo || 0) + 1;
     if (!this._abl110) { this._abl110 = {}; try { for (const k of (new URLSearchParams(location.search).get("abl") || "").split(",")) if (k) this._abl110[k] = 1; } catch {} }
     const _AN110 = { ...((this.world && this.world.anVe) || {}), ...this._abl110 };
-    if (!this._p107 || this._frameNo % 60 === 0) { if (this._p107 && this._p107.frames >= 30) { this._p107pub = this._p107; this._p110pub = { bg: this.world ? this.world._p109bg || 0 : 0, obj: this.world ? this.world._p109obj || 0 : 0, label: this.world ? this.world._p109label || 0 : 0, body: this.world ? this.world._p110body || 0 : 0 }; } this._p107 = { frames: 0, stripMs: 0, kitMs: 0, decorMs: 0, decorN: 0, chunkMs: 0, bakeMs: 0, bakeN: 0, underMs: 0, compHit: 0, compMiss: 0, compEmpty: 0, compBakeN: 0, mHit: 0, mMiss: 0, mBakeN: 0 }; } this._p107.frames++; if (this._p107.frames===1 && this.world) { this.world._p109bg=0; this.world._p109obj=0; this.world._p109label=0; this.world._p110body=0; } // dot109 reset counter world theo cua so; dot108 snapshot cua so tron cho HUD (doc cua so do 1-8 khung = counter0 live107) + bake ms/khung
+    if (!this._p107 || this._frameNo % 60 === 0) { if (this._p107 && this._p107.frames >= 30) { this._p107pub = this._p107; this._p110pub = { bg: this.world ? this.world._p109bg || 0 : 0, obj: this.world ? this.world._p109obj || 0 : 0, label: this.world ? this.world._p109label || 0 : 0, body: this.world ? this.world._p110body || 0 : 0 }; } this._p107 = { frames: 0, stripMs: 0, kitMs: 0, decorMs: 0, decorN: 0, chunkMs: 0, bakeMs: 0, bakeN: 0, underMs: 0, compHit: 0, compMiss: 0, compEmpty: 0, compBakeN: 0, mHit: 0, mMiss: 0, mBakeN: 0, bSkip: 0 }; } this._p107.frames++; if (this._p107.frames===1 && this.world) { this.world._p109bg=0; this.world._p109obj=0; this.world._p109label=0; this.world._p110body=0; } // dot109 reset counter world theo cua so; dot108 snapshot cua so tron cho HUD (doc cua so do 1-8 khung = counter0 live107) + bake ms/khung
     { const _now35 = performance.now(); this._dt35 = this._lastDraw35 ? _now35 - this._lastDraw35 : 16; this._lastDraw35 = _now35; this._dtSm89 = this._dtSm89 ? this._dtSm89 * .92 + Math.min(this._dt35, 80) * .08 : this._dt35; } // dot35 dt that; dot89 dt muot cho decor: dt tuc thoi nhay qua nguong shed cay xa pop-in live88
     // dot28: reset ngan sach bake DAU khung. Truoc day chi reset khi cache-miss trong groundChunk:
     // dung yen sau khi texture tai xong, _bakeCountFrame/_bakeMsFrame cu khoa vinh vien duong
@@ -2721,13 +2721,19 @@ export class BienKinh8Vanh {
     // dot114 o nen gop under+chunk+comp 768x384: san ve 44-50 live113 la chong
     // 3 lop alpha toan man; hit het thi 1 blit/o, miss 1 o thi duong cu toan khung
     // (nhu comp113, het ve chong alpha), sig identity chunk/under/comp, abl=merged tat.
-    const _mergedOn114 = !_AN110.merged && !_AN110.under && !_AN110.chunk && !_AN110.strip && !_AN110.kit && !_AN110.comp && this._voidUnder && this._grassTile76;
+    // dot115 merged co bg o day chi khi world da bo drawBg (bgSkipped115);
+    // abl=bgmerge/merged/... world ve bg cu + merged tat nhu dot114 de AB.
+    const _mergedOn114 = !!bgSkipped115 && !_AN110.merged && !_AN110.under && !_AN110.chunk && !_AN110.strip && !_AN110.kit && !_AN110.comp && this._voidUnder && this._grassTile76;
     this._mergedCache114 = this._mergedCache114 || new Map();
     this._mergedQueue114 = this._mergedQueue114 || [];
     const _sigMerged114 = (cx, cy, kits, bbs) => {
       if (cx < 0 || cy < 0 || cx > 36 || cy > 50) return null;
       const chunk = this.groundCache.get(cx + ":" + cy);
       if (!chunk) return null;
+      // dot115 bg la nua tile goc (tx=cx, ty=cy>>1); tile chua tai xong thi sig
+      // null de o miss ve bg duong cu, khong nuong thieu bg vinh vien.
+      const bg115 = this.world && this.world.map ? this.world.map.bgTile115(cx, cy >> 1) : "X";
+      if (!bg115) return null;
       let under = null;
       if (!(!chunk.cityEmpty && (chunk._amin90 ?? 0) >= 250)) {
         if (!this._underCache78 || !this._underCache78.has(cx + ":" + cy)) return null;
@@ -2741,7 +2747,7 @@ export class BienKinh8Vanh {
         if (!hit || hit.sig.length !== _s113m.sig.length || !hit.sig.every((v, i) => v === _s113m.sig[i])) return null;
         comp = hit.empty ? "E" : hit;
       }
-      return [chunk, under, comp];
+      return [bg115, chunk, under, comp];
     };
     this._sigMerged114 = _sigMerged114;
     let _mHit114 = false;
@@ -2758,6 +2764,15 @@ export class BienKinh8Vanh {
       // dot114 hit tung o: o miss ve duong cu cat clip dung o do, het cho ca khung
       // (o mep chunk/comp chua nuong khoa merged vinh vien, probe114 mHit0)
       _mHit114 = _mMissCells114.length === 0 && _mCells114.length > 0;
+      // dot115 bg chi ve dung o miss (o hit da co bg trong merged), preload vong
+      // ke tile bg nhu drawBg cu de di chuyen khong pop-in tile chua nap.
+      if (this.world && this.world.map) {
+        for (let ty = Math.floor(cy0 / 2) - 1; ty <= Math.floor(cy1 / 2) + 1; ty++)
+          for (let tx = cx0 - 1; tx <= cx1 + 1; tx++) this.world.map.bgTile115(tx, ty);
+        for (const [cx, cy] of _mMissCells114)
+          this.world.map.drawBgRect115(ctx, cx * CHUNK_W, cy * CHUNK_H, CHUNK_W, CHUNK_H);
+      }
+      this._p107.bSkip += _mCells114.length;
       if (_mCells114.length) {
         const _sm114 = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
         for (const [cx, cy, ent] of _mCells114) {
@@ -2778,6 +2793,10 @@ export class BienKinh8Vanh {
         this._mClip114 = true;
       } else this._mClip114 = false;
     }
+    // dot115 khung dau _sigO113 chua co hoac merged khong bat du world da bo bg:
+    // ve bg ca khung nhin dung rect the gioi, khong de nen den.
+    if (bgSkipped115 && (!_mergedOn114 || !this._sigO113) && this.world && this.world.map)
+      this.world.map.drawBgRect115(ctx, cam.x, cam.y, vw, vh);
     const _tUnder109 = performance.now(); if (!_mHit114 && !_AN110.under && this._voidUnder && this._grassTile76) { // dot78 underlay GRAIN THAT: clone tile co goc
       // dung mapping/mirror/alpha .9 tren nen (88,87,50) nhu lop co chunk, cache theo chunk,
       // alpha theo mask warp _voidUnder -> dai feather chunk trong suot van thay grain art,
@@ -3000,12 +3019,25 @@ export class BienKinh8Vanh {
         const _cv114 = document.createElement("canvas");
         _cv114.width = CHUNK_W; _cv114.height = CHUNK_H;
         const _g114 = _cv114.getContext("2d");
-        const [_chunk114, _under114, _comp114] = _msig;
+        const [_bg115, _chunk114, _under114, _comp114] = _msig;
+        // dot115 day o: fill olive (mep/ngoai rect) roi nua tile bg crop 1:1,
+        // thu tu bg -> under -> chunk -> comp giong duong cu tung lop.
+        _g114.fillStyle = "#5c6e4a";
+        _g114.fillRect(0, 0, CHUNK_W, CHUNK_H);
+        if (_bg115 && _bg115 !== "X") {
+          _g114.imageSmoothingEnabled = false;
+          const _bw115 = Math.min(CHUNK_W, _bg115.naturalWidth);
+          const _bh115 = Math.min(CHUNK_H, _bg115.naturalHeight - (_mcy & 1) * CHUNK_H);
+          if (_bw115 > 0 && _bh115 > 0)
+            _g114.drawImage(_bg115, 0, (_mcy & 1) * CHUNK_H, _bw115, _bh115, 0, 0, _bw115, _bh115);
+        }
         if (_under114) { _g114.imageSmoothingEnabled = true; _g114.drawImage(_under114, 0, 0, CHUNK_W, CHUNK_H); }
         if (_chunk114 && !_chunk114.cityEmpty) { _g114.imageSmoothingEnabled = _chunk114.width !== CHUNK_W; _g114.drawImage(_chunk114, 0, 0, CHUNK_W, CHUNK_H); }
         if (_comp114 && _comp114 !== "E") { _g114.imageSmoothingEnabled = false;
           _g114.drawImage(_comp114.cv, _comp114.bx, _comp114.by, _comp114.bw, _comp114.bh, _comp114.bx, _comp114.by, _comp114.bw, _comp114.bh); }
-        while (this._mergedCache114.size >= 24) this._mergedCache114.delete(this._mergedCache114.keys().next().value);
+        // dot115 LRU dong theo viewport: 24 o co the nho hon man lon gay miss luan phien.
+        const _cap115 = Math.min(40, Math.max(24, (cx1 - cx0 + 1) * (cy1 - cy0 + 1) + 8));
+        while (this._mergedCache114.size >= _cap115) this._mergedCache114.delete(this._mergedCache114.keys().next().value);
         this._mergedCache114.set(_mcx + ":" + _mcy, { cv: _cv114, sig: _msig });
         _nuong114++; this._p107.mBakeN++;
       }

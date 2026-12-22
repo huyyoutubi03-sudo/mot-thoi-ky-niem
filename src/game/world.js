@@ -1923,9 +1923,15 @@ export class World {
     // đo giật (anh 06/11 Tống Kim — Công cụ thử → Tống Kim "Đo giật", chỉ máy mình): ẩn tạm từng loại hình để biết loại nào làm card đồ họa nặng
     if (!this._abl110) { this._abl110 = {}; try { for (const k of (new URLSearchParams(location.search).get("abl") || "").split(",")) if (k) this._abl110[k] = 1; } catch {} }
     const AN = { ...(this.anVe || {}), ...this._abl110 }; // dot110 ablation query ?abl=bg,ground,under,chunk,strip,kit,decor,obj,body,fx,fog,ten,shadow,bake (mac dinh tat)
-    { const _t109=performance.now(); if (!AN.nen && !AN.bg) map.drawBg(ctx, cam, vw, vh); this._p109bg=(this._p109bg||0)+performance.now()-_t109; } // dot109 counter bg
+    // dot115 bg da nuong vao day o merged: bo drawBg toan man khi merged115 bat,
+    // drawGround tu ve bg dung o miss. abl=bgmerge/merged/under/chunk/strip/kit/comp
+    // giu duong cu de AB live; abl=bg/nen/ground giu nguyen ngu nghia cu.
+    const _skipBg115 = !!(this.bk8Mgr && !AN.ground && !AN.nen && !AN.bg && !AN.bgmerge && !AN.merged &&
+      !AN.under && !AN.chunk && !AN.strip && !AN.kit && !AN.comp &&
+      this.bk8Mgr._voidUnder && this.bk8Mgr._grassTile76);
+    { const _t109=performance.now(); if (!AN.nen && !AN.bg && !_skipBg115) map.drawBg(ctx, cam, vw, vh); this._p109bg=(this._p109bg||0)+performance.now()-_t109; } // dot109 counter bg
     ctx.save(); ctx.translate(-Math.round(cam.x), -Math.round(cam.y));
-    if (this.bk8Mgr && !AN.ground) this.bk8Mgr.drawGround(ctx, cam, vw, vh);
+    if (this.bk8Mgr && !AN.ground) this.bk8Mgr.drawGround(ctx, cam, vw, vh, _skipBg115);
     if (this.dev.grid) this.drawGrid(ctx, cam, vw, vh);
     // vòng chọn mục tiêu
     const tg = this.player.target;

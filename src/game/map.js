@@ -622,6 +622,44 @@ export class GameMap {
     while (C.size > keep) C.delete(C.keys().next().value);
   }
 
+  // dot115 tile bg goc cho o merged: dung chung cache/LRU voi drawBg, cham/tao tile
+  // nhu get() cu de preload khong chet khi o hit bo drawBg. Tra Image khi da tai
+  // xong, "X" ngoai rect goc (bake fill), null khi dang tai/loi (o merged miss).
+  bgTile115(tx, ty) {
+    if (!this.tiles) return "X";
+    const T = this.tiles, C = T.cache;
+    if (tx < 0 || ty < 0 || tx >= T.nx || ty >= T.ny) return "X";
+    const k = tx + "_" + ty;
+    let im = C.get(k);
+    if (im) C.delete(k);
+    else { im = new Image(); im.src = T.base + T.dir + k + ".jpg"; }
+    C.set(k, im);
+    while (C.size > 48) C.delete(C.keys().next().value);
+    return im.complete && im.naturalWidth ? im : null;
+  }
+
+  // dot115 ve bg goc dung rect the gioi (o merged miss): fill olive day rect roi
+  // tile crop 1:1 de len, giong thu tu drawBg cu (fill chi lo o tile thieu/mep).
+  drawBgRect115(ctx, x, y, w, h) {
+    ctx.fillStyle = "#5c6e4a";
+    ctx.fillRect(x, y, w, h);
+    if (!this.tiles) return;
+    const S = this.tiles.size;
+    const tx0 = Math.floor(x / S), ty0 = Math.floor(y / S);
+    const tx1 = Math.floor((x + w - 1) / S), ty1 = Math.floor((y + h - 1) / S);
+    const sm115 = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
+      const im = this.bgTile115(tx, ty);
+      if (!im || im === "X") continue;
+      const sx = Math.max(0, x - tx * S), sy = Math.max(0, y - ty * S);
+      const sw = Math.min(S - sx, x + w - tx * S - sx, im.naturalWidth - sx);
+      const sh = Math.min(S - sy, y + h - ty * S - sy, im.naturalHeight - sy);
+      if (sw > 0 && sh > 0) ctx.drawImage(im, sx, sy, sw, sh, tx * S + sx, ty * S + sy, sw, sh);
+    }
+    ctx.imageSmoothingEnabled = sm115;
+  }
+
   cellOf(x, y) {
     const cx = Math.floor((x - this.ox) / this.cw), cy = Math.floor((y - this.oy) / this.ch);
     return cx < 0 || cy < 0 || cx >= this.gw || cy >= this.gh ? -1 : cy * this.gw + cx;
