@@ -305,7 +305,7 @@ export class GameMap {
         // doi (bot13-15,36). An theo khoang cach iso toi da giac tuong, tru hanh lang cong
         // (cay/nha quanh cong goc giu nguyen), khong dung nha/tuong/cong/hao/cau goc.
         if (this.bk8Wall && this.bk8Wall.vertices &&
-            ([0,1,2,3,4,5,6,7,10,12,13,17,18,19,20,21,22,23,24,49,63,64,95].includes(o.i) || [391,392,417,439,440].includes(o.i))) { // dot85 them i49 tan cay bot13; dot81 them cay lon 3/5/12 thieu trong danh sach cu (i5 bot37 lot luoi)
+            ([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,49,63,64,65,75,83,95,134,145,164,168,176,177,188,189].includes(o.i) || [391,392,417,439,440].includes(o.i))) { // dot85 them i49 tan cay bot13; dot81 them cay lon 3/5/12 thieu trong danh sach cu (i5 bot37 lot luoi)
           const V54 = this.bk8Wall.vertices; let d54 = 1e9;
           for (let a = 0, b = V54.length - 1; a < V54.length; b = a++) {
             const [xa, ya] = V54[a], [xb, yb] = V54[b];
@@ -329,8 +329,9 @@ export class GameMap {
           // giu 170 (cay d357+ bot36/37 than trong co, tan chi cham chan tuong, giu nguyen).
           // Cay 3/5/12 chi loc phia TRONG: ngoai tuong chung dung bo hao tu nhien
           // (i3/i5 ngoai d434..664), khong ap nguong ngoai 700 cua dot67 cho chung.
-          if (!_cong54 && d54 < (_do54 ? 460 : _trong67 ? (o.w >= 200 ? 430 : 170) : [3,5,12].includes(o.i) ? 0 : 700)) continue;
+          if (!_cong54 && d54 < (_do54 ? 460 : _trong67 ? (o.w >= 200 ? 430 : 170) : [3,5,12,8,9,11,14,15,16,65,75,83,134,145,164,168,176,177,188,189].includes(o.i) ? 0 : 700)) continue;
         }
+        if ((o.i === 83 && Math.abs(o.ax - 15842) < 40 && Math.abs(o.ay - 11182) < 40) || (o.i === 145 && Math.abs(o.ax - 15658) < 40 && Math.abs(o.ay - 11264) < 40)) continue; // dot108 la lo mat tuong SE bot19: i83/i145 trong thanh d402/419 tan chong mat tuong than bi che
         // dot22: an rao/vat nho chan loi vao trang vien (khong dung tuong/cong goc)
         if (this.bk8Manors && o.w < 220) {
           let chan = false;

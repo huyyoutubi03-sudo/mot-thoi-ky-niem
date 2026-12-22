@@ -2064,7 +2064,7 @@ export class World {
       // dot92 bong chan dai tuong ve SAU vat tuong: bong trong body bi mat truoc/
       // lan can che gan het (bot mo live91 du alpha .44). Ellipse mem tren mat tuong.
       for (const e of list) if (e._daiTuong54 && (e.kind === "hero" || e.kind === "other" || (e.tkb && !e.tkq)) && e.act !== "die") { // dot93 than sau lan can thi khong ve bong sau vat (bong ngua tach lan can live92)
-        ctx.save(); ctx.globalAlpha = e._biTuongChe92 ? .34 : .55; ctx.fillStyle = "#050604"; // dot107 bot18 bi mat truoc che van co bong mo neo chan, het bong tach/lệch ctx.beginPath();
+        ctx.save(); ctx.globalAlpha = (e._biTuongChe92 || e._sauChe94) ? .34 : .55; ctx.fillStyle = "#050604"; ctx.beginPath(); // dot108 beginPath truoc comment: dot107 nam sau // bi nuot, fill lai path cu (rect clip+ellipse bot truoc) = tam giac den de than bot18/19 + O(n^2)
         ctx.ellipse(e.x, e.y - 2, e.act === "sit" ? 28 : 24, 8, 0, 0, Math.PI * 2); ctx.fill();
         ctx.globalAlpha = .38; ctx.strokeStyle = "#d2be96"; ctx.lineWidth = 1.5; ctx.stroke(); ctx.restore(); } // dot94 vien sang mo quanh bong: ellipse den tren mat thanh nau/den bi nuot live93
       if (biChe && _ghostAlpha43 > .03) this.drawHeroBody(ctx, pl, fxSau, _ghostAlpha43); // dot43 ghost mo dan theo do sau, het chay tren mat tuong/vom khi xuyen cong
@@ -2082,11 +2082,11 @@ export class World {
       const _che90 = (this._objs90 || []).some((o) => { // dot107 predicate cu la ma chet (_ly90>y-60 khong bao gio; _ey93=y+430/520 lam nguong nha/cay khong toi) -> ten xuyen che live106
         const _giaoTen107 = e.x + 55 > o.x + 8 && e.x - 55 < o.x + o.w - 8 && _ly90 + 8 > o.y + 8 && _ly90 - 18 < o.y + o.h - 8;
         if (!_giaoTen107) return false;
-        if (o._tuong94) return !!(e._biTuongChe92 || e._sauChe94); // than tren mat tuong thay duoc thi ten ro; than bi tuong che thi ten mo
+        if (o._tuong94) return false; // dot108 than dai tuong da ve lai sau vat tuong, ten ro; chi cay/mai tien canh (nhanh duoi) moi mo ten
         const _ky107 = o.line ? o.ay + (o.by - o.ay) * (o.bx - o.ax ? Math.max(0, Math.min(1, (e.x - o.ax) / (o.bx - o.ax))) : .5) : o.ay;
         return _ky107 > e.y - 20; }); // khoa sau so chan THAT, khong offset tuong
       const _aDich92 = _che90 ? .18 : 1; // dot107 ten bi che mo han, het doc xuyen mai/tuong // dot106 // dot94 san .65 (dot93 .5 van mo live93)
-      e._cheA92 = e._cheA92 == null ? _aDich92 : e._cheA92 + (_aDich92 - e._cheA92) * .35;
+      e._cheA92 = e._cheA92 == null || _aDich92 < e._cheA92 ? _aDich92 : e._cheA92 + (_aDich92 - e._cheA92) * .35; // dot108 mo snap xuong ngay, chi lerp khi hien lai
       if (e._cheA92 < .99) ctx.globalAlpha = e._cheA92;
       e.kind === "hero" || e.kind === "other" || (e.tkb && !e.tkq) ? this.drawHeroLabel(ctx, e) : e.kind === "npc" ? this.drawNpcLabel(ctx, e) : this.drawMobLabel(ctx, e);
       if (e._cheA92 < .99) ctx.globalAlpha = 1; } }
