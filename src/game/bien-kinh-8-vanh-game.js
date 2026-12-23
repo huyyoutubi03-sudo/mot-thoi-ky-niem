@@ -2815,7 +2815,8 @@ export class BienKinh8Vanh {
           const _sx = Math.max(0, cam.x - cx * CHUNK_W), _sy = Math.max(0, cam.y - cy * CHUNK_H);
           const _sw = Math.min(CHUNK_W - _sx, cam.x + vw - cx * CHUNK_W - _sx);
           const _sh = Math.min(CHUNK_H - _sy, cam.y + vh - cy * CHUNK_H - _sy);
-          if (_sw > 0 && _sh > 0) ctx.drawImage(ent.cv, _sx, _sy, _sw, _sh, cx * CHUNK_W + _sx, cy * CHUNK_H + _sy, _sw, _sh);
+          const _ap120 = _AN110.edgeoff ? 0 : 2; // dot120 gutter extrude quanh o merged: blit bilinear scale le khong tron alpha ngoai bitmap = dip cot bien
+          if (_sw > 0 && _sh > 0) ctx.drawImage(ent.cv, _sx, _sy, _sw + _ap120 * 2, _sh + _ap120 * 2, cx * CHUNK_W + _sx - _ap120, cy * CHUNK_H + _sy - _ap120, _sw + _ap120 * 2, _sh + _ap120 * 2);
           this._mergedCache114.delete(cx + ":" + cy); this._mergedCache114.set(cx + ":" + cy, ent);
         }
         ctx.imageSmoothingEnabled = _sm114;
@@ -2998,7 +2999,7 @@ export class BienKinh8Vanh {
         _cv112.width = CHUNK_W;
         _cv112.height = CHUNK_H;
         const _g112 = _cv112.getContext("2d");
-        _g112.imageSmoothingEnabled = true;
+        _g112.imageSmoothingEnabled = false; // dot120 kit crop 1:1, smoothing muon alpha ngoai crop = dip cot bien o
         _g112.translate(-_camT112.x, -_camT112.y);
         this._drawStrip55(_g112, _camT112, CHUNK_W, CHUNK_H);
         for (const _k112 of _kitsB112) {
@@ -3052,9 +3053,11 @@ export class BienKinh8Vanh {
         const [_mcx, _mcy, _msig] = this._mergedQueue114.shift();
         const _sigNow = _sigMerged114(_mcx, _mcy, _kitsQ114, _bbsQ114);
         if (!_sigNow || !_sigNow.every((v, i) => v === _msig[i])) continue;
+        const _apB120 = _AN110.edgeoff ? 0 : 2; // dot120 canvas merged +gutter2 extrude mep (abl=edgeoff giu119, reload cung)
         const _cv114 = document.createElement("canvas");
-        _cv114.width = CHUNK_W; _cv114.height = CHUNK_H;
+        _cv114.width = CHUNK_W + _apB120 * 2; _cv114.height = CHUNK_H + _apB120 * 2;
         const _g114 = _cv114.getContext("2d");
+        _g114.translate(_apB120, _apB120);
         const [_bg115, _chunk114, _under114, _comp114] = _msig;
         // dot115 day o: fill olive (mep/ngoai rect) roi nua tile bg crop 1:1,
         // thu tu bg -> under -> chunk -> comp giong duong cu tung lop.
@@ -3067,10 +3070,20 @@ export class BienKinh8Vanh {
           if (_bw115 > 0 && _bh115 > 0)
             _g114.drawImage(_bg115, 0, (_mcy & 1) * CHUNK_H, _bw115, _bh115, 0, 0, _bw115, _bh115);
         }
-        if (_under114) { _g114.imageSmoothingEnabled = true; _g114.drawImage(_under114, 0, 0, CHUNK_W, CHUNK_H); }
+        if (_under114) { _g114.imageSmoothingEnabled = true; _g114.drawImage(_under114, 0, 0, CHUNK_W, CHUNK_H);
+          _g114.imageSmoothingEnabled = false; // dot120 extrude mep underlay upscale 384->768 het alpha-dip cot/hang bien o
+          _g114.drawImage(_under114, 0, 0, 1, CHUNK_H / 2, 0, 0, 2, CHUNK_H);
+          _g114.drawImage(_under114, CHUNK_W / 2 - 1, 0, 1, CHUNK_H / 2, CHUNK_W - 2, 0, 2, CHUNK_H);
+          _g114.drawImage(_under114, 0, 0, CHUNK_W / 2, 1, 0, 0, CHUNK_W, 2);
+          _g114.drawImage(_under114, 0, CHUNK_H / 2 - 1, CHUNK_W / 2, 1, 0, CHUNK_H - 2, CHUNK_W, 2); }
         if (_chunk114 && !_chunk114.cityEmpty) { _g114.imageSmoothingEnabled = _chunk114.width !== CHUNK_W; _g114.drawImage(_chunk114, 0, 0, CHUNK_W, CHUNK_H); }
         if (_comp114 && _comp114 !== "E") { _g114.imageSmoothingEnabled = false;
           _g114.drawImage(_comp114.cv, _comp114.bx, _comp114.by, _comp114.bw, _comp114.bh, _comp114.bx, _comp114.by, _comp114.bw, _comp114.bh); }
+        if (_apB120) { _g114.imageSmoothingEnabled = false; // dot120 keo mep noi dung ra gutter2
+          _g114.drawImage(_cv114, _apB120, _apB120, 1, CHUNK_H, -_apB120, 0, _apB120, CHUNK_H);
+          _g114.drawImage(_cv114, _apB120 + CHUNK_W - 1, _apB120, 1, CHUNK_H, CHUNK_W, 0, _apB120, CHUNK_H);
+          _g114.drawImage(_cv114, 0, _apB120, CHUNK_W + _apB120 * 2, 1, -_apB120, -_apB120, CHUNK_W + _apB120 * 2, _apB120);
+          _g114.drawImage(_cv114, 0, _apB120 + CHUNK_H - 1, CHUNK_W + _apB120 * 2, 1, -_apB120, CHUNK_H, CHUNK_W + _apB120 * 2, _apB120); }
         // dot115 LRU dong theo viewport: 24 o co the nho hon man lon gay miss luan phien.
         const _cap115 = Math.min(40, Math.max(24, (cx1 - cx0 + 1) * (cy1 - cy0 + 1) + 8));
         while (this._mergedCache114.size >= _cap115) this._mergedCache114.delete(this._mergedCache114.keys().next().value);
