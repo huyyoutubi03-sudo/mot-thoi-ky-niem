@@ -2046,6 +2046,7 @@ export class BienKinh8Vanh {
   // truoc decor/vat/entity: tuong/bot de len dung lop, khong ve tay, khong doi art goc.
   _strip55Build() {
     if (this._strip55 !== undefined) return this._strip55;
+    if (this._abl119walk === undefined) { this._abl119walk = 0; try { for (const v of new URLSearchParams(location.search).getAll("abl")) for (let k of v.split(/[,+;|\s]+/)) if (k.trim().toLowerCase().replace(/-/g, "") === "walkold") this._abl119walk = 1; } catch {} }
     this._strip55 = null;
     const V = this.nav.wall && this.nav.wall.vertices;
     if (!V || V.length < 4) return null;
@@ -2107,7 +2108,12 @@ export class BienKinh8Vanh {
           return [0, 1, 2].map((c) => a[c] + (b[c] - a[c]) * k); }
         return stone97(); }
       const bank = () => sample(2300 + mod850(t - 2300), -d - 190);
-      const grass = () => sample(1000 + mod850(t - 1000), d);
+      // dot119 co clone walk olive R~G sang hon co goc G>R (mean clone
+      // 87/86/48 vs co goc 64/79/37) thanh cung oval sang song song tuong
+      // 216/220, tintoff lo nhat vi tint chi che tong. Khop tong ve co goc
+      // (he so tu prototype vai2), abl=walkold giu tong cu de falsify.
+      const grass = () => { const c119 = sample(1000 + mod850(t - 1000), d);
+        return this._abl119walk ? c119 : [c119[0] * .82, c119[1] * .96, c119[2] * .9]; };
       // dot101 BO clamp walkAt: dot97 d>-25 lay 1 hang nguon d=45 keo vet
       // 49px duoi chan tuong canh truoc. Nay d-25..24 lay nguon 2D that
       // 45->95 + warp t don dieu theo d (dao ham .09..81).
@@ -2162,7 +2168,7 @@ export class BienKinh8Vanh {
         for (let j = 0; j < H2; j++) { const d = d0 + j * ST, jj = j * ST;
           for (let i = 0; i < W2; i++) { const t = t0 + i * ST, ii = i * ST, sh = shiftAt(t);
             const _wob104 = 16 * Math.sin(t * .011 + e * 1.7) + 9 * Math.sin(t * .027 + e); const aD = kind === "kit" ? sstep(0, 25, jj - sh + _wob104 * .4) * (1 - sstep(dMax81 ? dMax81 - 60 - sh : 298, dMax81 ? dMax81 - sh : 330, jj - sh + _wob104)) // dot104 mep apron uon noise theo t, het duong d=hang so thang dai quanh tuong/hao // dot81 mep ngoai hep hon, het apron fade ma
-              : sstep(0, (e === 0 || e === 3) ? 90 : 85, jj + 30 * Math.sin(t * .009 + e) + 20 * Math.sin(t * .0037)); // dot81 mep trong walk gon song rong; dot97 canh sau fade 120 hoa vao co goc
+              : sstep(0, (e === 0 || e === 3) ? 90 : (this._abl119walk ? 85 : 150), jj + 30 * Math.sin(t * .009 + e) + 20 * Math.sin(t * .0037)); // dot119 feather mep trong walk 85->150 het cung oval cung; abl=walkold giu 85
             const aT = (f0 ? sstep(0, f0, ii) : 1) * (f1 ? 1 - sstep(W - f1, W, ii) : 1);
             // dot58 clip Voronoi goc: diem gan canh ke hon canh nay thi cat (feather
             // 90) -> 2 dai gap nhau dung duong phan giac, het X/cut/chong slab o 4 goc

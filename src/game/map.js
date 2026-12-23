@@ -449,7 +449,14 @@ export class GameMap {
     // dot6 thành: sprite gốc có matte alpha thấp hình chữ nhật dưới cây/tượng (ảnh Huy gửi).
     // Khử matte 1 lần/vật khi bk8: cắt alpha <34, kéo cong alpha còn lại, làm trầm pixel sáng
     // bán trong suốt thành bóng mềm — hết ô alpha chữ nhật, giữ thân vật nguyên.
-    if (this.bk8Safe && !I.clean114 && !I.clean114Fail) {
+    // dot119 clean114 chi sprite tuong/cong/lift: kich hoat toan bo o dot118
+    // doi moi object tu Image tho sang canvas getImageData (CPU-backed) +
+    // matte cat bong oval lo co sang, FPS Bac 104->53-69 live118.
+    // abl=cleanall ve hanh vi 118, abl=cleanoff tat clean ke ca tuong.
+    if (!this._abl119) { this._abl119 = {}; try { for (const v of new URLSearchParams(location.search).getAll("abl")) for (let k of v.split(/[,+;|\s]+/)) { k = k.trim().toLowerCase().replace(/-/g, ""); if (k) this._abl119[k] = 1; } } catch {} }
+    const _clean119 = this.bk8Safe && !this._abl119.cleanoff &&
+      (this._abl119.cleanall || [77,78,79,80,81,82,84,85,86,87,88,89,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,138,170,171,172,173,174,213,214,215,216,219,220,473,476,481,482,483,484,485,486,487,488,489,490,491,492,493].includes(o.i));
+    if (_clean119 && !I.clean114 && !I.clean114Fail) {
       try {
         const cv = document.createElement("canvas"); cv.width = I.im.naturalWidth; cv.height = I.im.naturalHeight;
         const g = cv.getContext("2d"); g.drawImage(I.im, 0, 0);
@@ -540,7 +547,7 @@ export class GameMap {
         gF.putImageData(imgF, 0, 0); I["feather114" + _f100] = cvF;
       } catch { I.feather100Fail = true; }
     }
-    const _src100 = (_f100 && I["feather114" + _f100]) || I.clean114 || I.im; // dot118 clean113 khong ai gan: matte/lift/alpha-bbox dot114 chet, object ve anh tho matte chu nhat slab/nau
+    const _src100 = (_f100 && I["feather114" + _f100]) || (_clean119 ? I.clean114 : null) || I.im;
     // dot99: cat sprite tai khe cong (clip99) de vom cong mo, tuong lien toi vai cong.
     if (o.clip99 && o.x < o.clip99[1] && o.x + o.w > o.clip99[0]) {
       const src99 = _src100, sw99 = src99.width || I.im.naturalWidth, sh99 = src99.height || I.im.naturalHeight;

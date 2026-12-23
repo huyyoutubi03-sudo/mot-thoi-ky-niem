@@ -2091,12 +2091,22 @@ export class World {
       // hien ro tren mai. Vat tien canh (key > chan hieu dung) chua diem nhan
       // thi mo nhan .35 (van doc duoc, dung sau mai ve thi giac).
       const _ly90 = (e.top ?? e.y - 90) - 22, _ey90 = e._ey93 ?? e.y; // dot93 dung chan hieu dung da tinh
-      const _che90 = (this._objs90 || []).some((o) => { // dot107 predicate cu la ma chet (_ly90>y-60 khong bao gio; _ey93=y+430/520 lam nguong nha/cay khong toi) -> ten xuyen che live106
+      // dot119 cache che nhan theo identity mang objs + vi tri entity:
+      // quet objs.some moi entity moi khung la CPU thua khi dung yen;
+      // abl=cheold chay predicate cu nguyen van de falsify label cost.
+      const _cheKey119 = (this._objs90 || null);
+      let _che90;
+      if (!AN.cheold && e._che119 && e._che119.objs === _cheKey119 &&
+          Math.abs(e._che119.x - e.x) < 6 && Math.abs(e._che119.y - e.y) < 6 &&
+          Math.abs(e._che119.ly - _ly90) < 6) _che90 = e._che119.v;
+      else {
+      _che90 = (this._objs90 || []).some((o) => { // dot107 predicate cu la ma chet (_ly90>y-60 khong bao gio; _ey93=y+430/520 lam nguong nha/cay khong toi) -> ten xuyen che live106
         const _giaoTen107 = e.x + 55 > o.x + 8 && e.x - 55 < o.x + o.w - 8 && _ly90 + 8 > o.y + 8 && _ly90 - 18 < o.y + o.h - 8;
         if (!_giaoTen107) return false;
         if (o._tuong94) return false; // dot108 than dai tuong da ve lai sau vat tuong, ten ro; chi cay/mai tien canh (nhanh duoi) moi mo ten
         const _ky107 = o.line ? o.ay + (o.by - o.ay) * (o.bx - o.ax ? Math.max(0, Math.min(1, (e.x - o.ax) / (o.bx - o.ax))) : .5) : o.ay;
         return _ky107 > e.y - 20; }); // khoa sau so chan THAT, khong offset tuong
+      e._che119 = { objs: _cheKey119, x: e.x, y: e.y, ly: _ly90, v: _che90 }; }
       const _aDich92 = _che90 ? .18 : 1; // dot107 ten bi che mo han, het doc xuyen mai/tuong // dot106 // dot94 san .65 (dot93 .5 van mo live93)
       e._cheA92 = e._cheA92 == null || _aDich92 < e._cheA92 ? _aDich92 : e._cheA92 + (_aDich92 - e._cheA92) * .35; // dot108 mo snap xuong ngay, chi lerp khi hien lai
       if (e._cheA92 < .99) ctx.globalAlpha = e._cheA92;
