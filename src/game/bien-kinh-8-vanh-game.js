@@ -2678,8 +2678,11 @@ export class BienKinh8Vanh {
     const cx0 = Math.floor(cam.x / CHUNK_W), cx1 = Math.floor((cam.x + vw) / CHUNK_W);
     const cy0 = Math.floor(cam.y / CHUNK_H), cy1 = Math.floor((cam.y + vh) / CHUNK_H);
     this._frameNo = (this._frameNo || 0) + 1;
-    if (!this._abl110) { this._abl110 = {}; try { for (const k of (new URLSearchParams(location.search).get("abl") || "").split(",")) if (k) this._abl110[k] = 1; } catch {} }
+    if (!this._abl110) { this._abl110 = {}; try { for (const v of new URLSearchParams(location.search).getAll("abl")) for (let k of v.split(/[,+;|\s]+/)) { k = k.trim().toLowerCase().replace(/-/g, ""); if (k) this._abl110[k] = 1; } } catch {} } // dot117 AB robust: getAll + ,+;|space + hoa/thuong + bg-merge, het sai cu phap im lang
     const _AN110 = { ...((this.world && this.world.anVe) || {}), ...this._abl110 };
+    const _scale117 = Math.abs((ctx.getTransform && ctx.getTransform().a) || 1);
+    const _frac117 = Math.abs(_scale117 - Math.round(_scale117)) > .001 && !_AN110.nearest;
+    this._scale117 = _scale117; this._frac117 = _frac117;
     if (!this._p107 || this._frameNo % 60 === 0) { if (this._p107 && this._p107.frames >= 30) { this._p107pub = this._p107; this._p110pub = { bg: this.world ? this.world._p109bg || 0 : 0, obj: this.world ? this.world._p109obj || 0 : 0, label: this.world ? this.world._p109label || 0 : 0, body: this.world ? this.world._p110body || 0 : 0 }; } this._p107 = { frames: 0, stripMs: 0, kitMs: 0, decorMs: 0, decorN: 0, chunkMs: 0, bakeMs: 0, bakeN: 0, underMs: 0, compHit: 0, compMiss: 0, compEmpty: 0, compBakeN: 0, mHit: 0, mMiss: 0, mBakeN: 0, bSkip: 0 }; } this._p107.frames++; if (this._p107.frames===1 && this.world) { this.world._p109bg=0; this.world._p109obj=0; this.world._p109label=0; this.world._p110body=0; } // dot109 reset counter world theo cua so; dot108 snapshot cua so tron cho HUD (doc cua so do 1-8 khung = counter0 live107) + bake ms/khung
     { const _now35 = performance.now(); this._dt35 = this._lastDraw35 ? _now35 - this._lastDraw35 : 16; this._lastDraw35 = _now35; this._dtSm89 = this._dtSm89 ? this._dtSm89 * .92 + Math.min(this._dt35, 80) * .08 : this._dt35; } // dot35 dt that; dot89 dt muot cho decor: dt tuc thoi nhay qua nguong shed cay xa pop-in live88
     // dot28: reset ngan sach bake DAU khung. Truoc day chi reset khi cache-miss trong groundChunk:
@@ -2780,7 +2783,7 @@ export class BienKinh8Vanh {
       }
       this._p107.bSkip += _mCells114.length;
       if (_mCells114.length) {
-        const _sm114 = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
+        const _sm114 = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = _frac117; // dot117 scale le bilinear o merged duc, scale nguyen nearest nhu116
         for (const [cx, cy, ent] of _mCells114) {
           const _sx = Math.max(0, cam.x - cx * CHUNK_W), _sy = Math.max(0, cam.y - cy * CHUNK_H);
           const _sw = Math.min(CHUNK_W - _sx, cam.x + vw - cx * CHUNK_W - _sx);
@@ -2829,7 +2832,7 @@ export class BienKinh8Vanh {
       if (cv && cv.cityEmpty) continue; // dot27 tile goc trong thanh hien nguyen
       if (cv) { const _sx105 = Math.max(0, cam.x - cx * CHUNK_W), _sy105 = Math.max(0, cam.y - cy * CHUNK_H);
         const _sw105 = Math.min(CHUNK_W - _sx105, cam.x + vw - cx * CHUNK_W - _sx105), _sh105 = Math.min(CHUNK_H - _sy105, cam.y + vh - cy * CHUNK_H - _sy105);
-        if (_sw105 > 0 && _sh105 > 0) { ctx.imageSmoothingEnabled = cv.width !== CHUNK_W; ctx.drawImage(cv, // dot110 chunk native 768 ve 1:1 tat smoothing: blend mep source voi trong suot ngoai chunk = seam doc 216/202
+        if (_sw105 > 0 && _sh105 > 0) { ctx.imageSmoothingEnabled = cv.width !== CHUNK_W || _frac117; ctx.drawImage(cv, // dot110 chunk native 768 ve 1:1 tat smoothing: blend mep source voi trong suot ngoai chunk = seam doc 216/202
  _sx105 * cv.width / CHUNK_W, _sy105 * cv.height / CHUNK_H, Math.min(CHUNK_W-_sx105,_sw105) * cv.width / CHUNK_W, Math.min(CHUNK_H-_sy105,_sh105) * cv.height / CHUNK_H, cx * CHUNK_W + _sx105, cy * CHUNK_H + _sy105, _sw105, _sh105); ctx.imageSmoothingEnabled = true; } } // dot109 bo chong mep +1px smoothing (vet sang bien chunk seam216), cam snap nguyen // dot105 cat chunk giao viewport nhu underlay/kit, het blend phan ngoai khung
       else {
         const mx = (cx + .5) * CHUNK_W, my = (cy + .5) * CHUNK_H, hi = this.habitat(mx, my);
@@ -2903,7 +2906,7 @@ export class BienKinh8Vanh {
           - Math.hypot((b[0] + .5) * CHUNK_W - cam.x - vw / 2, ((b[1] + .5) * CHUNK_H - cam.y - vh / 2) * 2));
         for (const q of _miss113) if (!this._tileQueue112.some((z) => z[0] === q[0] && z[1] === q[1])) this._tileQueue112.push(q);
       } else {
-        const _sm113 = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
+        const _sm113 = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = _frac117; // dot117 comp hit cung pha loc voi merged khi scale le
         for (const [_cx112, _cy112, _hit112] of _hits113) {
           const _bx = _cx112 * CHUNK_W + _hit112.bx, _by = _cy112 * CHUNK_H + _hit112.by;
           const _sx = Math.max(0, cam.x - _bx), _sy = Math.max(0, cam.y - _by);

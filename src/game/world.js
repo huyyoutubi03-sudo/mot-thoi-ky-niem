@@ -1921,7 +1921,7 @@ export class World {
     // nền: chỉ phần ảnh trong khung nhìn (1 ảnh, hoặc ô ảnh của bản đồ dựng nguyên từ client)
     // dot53 bo fillRect toan khung trung lap (map.drawBg da fill #5c6e4a toan khung ngay sau): tiet kiem 1 lop viewport/khung FPS bac/dong
     // đo giật (anh 06/11 Tống Kim — Công cụ thử → Tống Kim "Đo giật", chỉ máy mình): ẩn tạm từng loại hình để biết loại nào làm card đồ họa nặng
-    if (!this._abl110) { this._abl110 = {}; try { for (const k of (new URLSearchParams(location.search).get("abl") || "").split(",")) if (k) this._abl110[k] = 1; } catch {} }
+    if (!this._abl110) { this._abl110 = {}; try { for (const v of new URLSearchParams(location.search).getAll("abl")) for (let k of v.split(/[,+;|\s]+/)) { k = k.trim().toLowerCase().replace(/-/g, ""); if (k) this._abl110[k] = 1; } } catch {} } // dot117 AB robust dong bo bk8
     const AN = { ...(this.anVe || {}), ...this._abl110 }; // dot110 ablation query ?abl=bg,ground,under,chunk,strip,kit,decor,obj,body,fx,fog,ten,shadow,bake (mac dinh tat)
     // dot115 bg da nuong vao day o merged: bo drawBg toan man khi merged115 bat,
     // drawGround tu ve bg dung o miss. abl=bgmerge/merged/under/chunk/strip/kit/comp
