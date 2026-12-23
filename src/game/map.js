@@ -540,7 +540,7 @@ export class GameMap {
         gF.putImageData(imgF, 0, 0); I["feather114" + _f100] = cvF;
       } catch { I.feather100Fail = true; }
     }
-    const _src100 = (_f100 && I["feather114" + _f100]) || I.clean113 || I.im;
+    const _src100 = (_f100 && I["feather114" + _f100]) || I.clean114 || I.im; // dot118 clean113 khong ai gan: matte/lift/alpha-bbox dot114 chet, object ve anh tho matte chu nhat slab/nau
     // dot99: cat sprite tai khe cong (clip99) de vom cong mo, tuong lien toi vai cong.
     if (o.clip99 && o.x < o.clip99[1] && o.x + o.w > o.clip99[0]) {
       const src99 = _src100, sw99 = src99.width || I.im.naturalWidth, sh99 = src99.height || I.im.naturalHeight;

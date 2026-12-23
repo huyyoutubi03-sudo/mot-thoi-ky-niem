@@ -2629,16 +2629,30 @@ export class BienKinh8Vanh {
   // dot78 underlay grain theo chunk (768x384 native): nen tong co goc + tile co clone
   // guong parity dung nhu lop co chunk nuong + grain52 cung offset the gioi, roi cat alpha
   // theo mask warp _voidUnder (16x8 cell/chunk keo mem, lien qua bien chunk). Cache LRU 24.
-  _tintGrad79(g, w, h, x0, y0, sw116 = CHUNK_W, sh116 = CHUNK_H) { // dot116 span world that cua layer (apron native 896x448), cu mau co dinh 768x384 lech 109,7px o bien chunk // dot79 nhuom gradient 4 goc _fillAt (nhuom tam chunk dot78 = bac tong dung bien chunk bot27/28)
+  _tintGrad79(g, w, h, x0, y0, sw116 = CHUNK_W, sh116 = CHUNK_H) {
+    // dot118 tint luoi endpoint-aligned buoc ~96 world: gradient 2x2 cu kep phang
+    // ngoai 1/4-3/4 span + crop apron lam tint nhay bac dung bien ngang chunk
+    // (pha 0,929 tren / 0,071 duoi) va plateau slab tong. Luoi moi: diem mau tai
+    // bien chung dung chung 2 phia, tam texel trung diem mau (ve lech nua texel).
     if (!this._origFill) return;
-    const tc = document.createElement("canvas"); tc.width = 2; tc.height = 2;
-    const tg = tc.getContext("2d"), ti = tg.createImageData(2, 2);
-    [[x0, y0], [x0 + sw116, y0], [x0, y0 + sh116], [x0 + sw116, y0 + sh116]].forEach(([fx, fy], i) => {
-      const fc = this._fillAt(fx, fy) || [88, 87, 50];
-      ti.data[i * 4] = fc[0]; ti.data[i * 4 + 1] = fc[1]; ti.data[i * 4 + 2] = fc[2]; ti.data[i * 4 + 3] = 255; });
+    if (!this._abl110) { this._abl110 = {}; try { for (const v of new URLSearchParams(location.search).getAll("abl")) for (let k of v.split(/[,+;|\s]+/)) { k = k.trim().toLowerCase().replace(/-/g, ""); if (k) this._abl110[k] = 1; } } catch {} }
+    if (this._abl110.tintoff) return;
+    const _old118 = !!this._abl110.tintold;
+    const nx118 = _old118 ? 2 : Math.max(2, Math.round(sw116 / 96) + 1);
+    const ny118 = _old118 ? 2 : Math.max(2, Math.round(sh116 / 96) + 1);
+    const tc = document.createElement("canvas"); tc.width = nx118; tc.height = ny118;
+    const tg = tc.getContext("2d"), ti = tg.createImageData(nx118, ny118);
+    for (let j118 = 0; j118 < ny118; j118++) for (let i118 = 0; i118 < nx118; i118++) {
+      const fc = this._fillAt(x0 + sw116 * i118 / (nx118 - 1), y0 + sh116 * j118 / (ny118 - 1)) || [88, 87, 50];
+      const o118 = (j118 * nx118 + i118) * 4;
+      ti.data[o118] = fc[0]; ti.data[o118 + 1] = fc[1]; ti.data[o118 + 2] = fc[2]; ti.data[o118 + 3] = 255;
+    }
     tg.putImageData(ti, 0, 0);
-    g.save(); g.globalCompositeOperation = "source-atop"; g.globalAlpha = .14; // dot93 giam nhuom gradient: .22 thanh va vang/bac tong bien chunk live92
-    g.imageSmoothingEnabled = true; g.drawImage(tc, 0, 0, w, h); g.restore();
+    g.save(); g.globalCompositeOperation = "source-atop"; g.globalAlpha = .14;
+    g.imageSmoothingEnabled = true;
+    if (_old118) g.drawImage(tc, 0, 0, w, h);
+    else g.drawImage(tc, -w / (2 * (nx118 - 1)), -h / (2 * (ny118 - 1)), w * nx118 / (nx118 - 1), h * ny118 / (ny118 - 1));
+    g.restore();
   }
   _underChunk78(cx, cy) {
     this._underCache78 = this._underCache78 || new Map();
@@ -2647,7 +2661,7 @@ export class BienKinh8Vanh {
     if (cv !== undefined) { this._underCache78.delete(key); this._underCache78.set(key, cv); return cv; }
     // chunk khong void (art dac) thi khong bake: mau voidAt35 luoi 9x5 trong chunk
     let _vmax78 = 0;
-    for (let _gy = 0; _gy <= 4; _gy++) for (let _gx = 0; _gx <= 8; _gx++)
+    for (let _gy = -1; _gy <= 5; _gy++) for (let _gx = -1; _gx <= 9; _gx++) // dot118 gate mau vong ke: 2 o chung bien khong lech quyet dinh bake/null
       _vmax78 = Math.max(_vmax78, voidAt35(cx * CHUNK_W + _gx * 96, cy * CHUNK_H + _gy * 96), sampleCov79(this._cov79, cx * CHUNK_W + _gx * 96, cy * CHUNK_H + _gy * 96)); // dot79 gate underlay gom coverage dilate, khong dung bien chunk bot27/28
     if (_vmax78 < .008) { while (this._underCache78.size >= 48) this._underCache78.delete(this._underCache78.keys().next().value);
       this._underCache78.set(key, null); return null; } // dot92 null cung phai evict, cache khong tran; dot84 gate .03->.008
@@ -2666,8 +2680,15 @@ export class BienKinh8Vanh {
     applyGrain52(g, CHUNK_W / 2, CHUNK_H / 2, cx * CHUNK_W / 2, cy * CHUNK_H / 2, .30); // dot93 underlay nua phan giai grain .55 keo 2x thanh co vuong live92; clone da co grain that
     this._tintGrad79(g, CHUNK_W / 2, CHUNK_H / 2, cx * CHUNK_W, cy * CHUNK_H); // dot79 underlay nhuom gradient nhu chunk
     const _sw78 = Math.min(16, 584 - cx * 16), _sh78 = Math.min(8, 408 - cy * 8);
+    // dot118 apron 1 cell mask underlay: cat dung sub-rect chunk kep alpha mep o,
+    // alpha nhay toan hieu 2 cell 48px tai bien ngang y=384k lo bg nau. Mo rong
+    // nguon 1 cell moi phia (kep bien anh) + dich dich tuong ung: noi suy lien
+    // qua bien nhu drawGround fallback ve mask toan cuc.
+    const _ux118 = Math.max(0, cx * 16 - 1), _uy118 = Math.max(0, cy * 8 - 1);
+    const _uw118 = Math.min(this._voidUnder.width, cx * 16 + _sw78 + 1) - _ux118;
+    const _uh118 = Math.min(this._voidUnder.height, cy * 8 + _sh78 + 1) - _uy118;
     g.globalCompositeOperation = "destination-in"; g.imageSmoothingEnabled = true;
-    g.drawImage(this._voidUnder, cx * 16, cy * 8, _sw78, _sh78, 0, 0, _sw78 * 24, _sh78 * 24);
+    g.drawImage(this._voidUnder, _ux118, _uy118, _uw118, _uh118, (_ux118 - cx * 16) * 24, (_uy118 - cy * 8) * 24, _uw118 * 24, _uh118 * 24);
     // dot92 GOC TREO TAB live91: dot91 viet while(...) roi comment nuot mat lenh
     // delete, than vong lap thanh set(key,cv) o dong sau -> size dung 49, lap vo han.
     while (this._underCache78.size >= 48) this._underCache78.delete(this._underCache78.keys().next().value);
