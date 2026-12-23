@@ -206,7 +206,7 @@ export class BienKinh8Vanh {
         const _oc = document.createElement("canvas"); _oc.width = 584; _oc.height = 408;
         const _og = _oc.getContext("2d"); _og.drawImage(_mini28, 0, 0, 584, 408);
         this._origMini = { w: 584, h: 408, d: _og.getImageData(0, 0, 584, 408).data };
-        this._origVer = 1;
+        this._origVer = (this._origVer || 0) + 1; // dot116 version don dieu: mini tai sau co clone khong ha version, chunk thieu tint/inpaint duoc stale rebake
         // dot50 inpaint mini: loang mau art vao void (BFS nearest + blur) -> mau void khop art ke,
         // underlay alpha theo mask blur phu tile den de alpha chunk warp doi xung khong lo den.
         { const _W50 = 584, _H50 = 408, _src50 = this._origMini.d;
@@ -1808,7 +1808,7 @@ export class BienKinh8Vanh {
         lg.globalCompositeOperation = "destination-in";
         lg.imageSmoothingEnabled = true; lg.drawImage(maskCv, 0, 0, AW * _LS77, AH * _LS77);
         const texA = { water: [.36, .08], mist: [.30, .06], forest: [.42, .04], grass: [.38, .03], dry: [.40, .03] }[cat] || [.27, .03];
-        if (cat === "grass" && this._grassTile76) this._tintGrad79(lg, AW * _LS77, AH * _LS77, x0 - APX * 2, y0 - APY * 2); // dot79 nhuom gradient lien bien chunk
+        if (cat === "grass" && this._grassTile76) this._tintGrad79(lg, AW * _LS77, AH * _LS77, x0 - APX * 2, y0 - APY * 2, AW * 2, AH * 2); // dot79 nhuom gradient lien bien chunk
         _g50.save(); const _clone77 = cat === "grass" && !!this._grassTile76; // dot77 chua co tile clone thi overlay nhu cat khac (source-over pattern chuan hoa mean116 = dai xam bien chunk khi chunk nuong truoc tile tai, rebake 1/khung khong kip khung lanh)
         _g50.globalCompositeOperation = _clone77 ? "source-over" : "overlay"; _g50.globalAlpha = _clone77 ? .9 : Math.min(.75, texA[0] * (_S50 === 2 ? 1.28 : 1)); // dot50 van native manh hon
         _g50.imageSmoothingEnabled = true; _g50.drawImage(layer, APX * _LS77, APY * _LS77, 384 * _LS77, 192 * _LS77, 0, 0, 384 * _S50, 192 * _S50); _g50.restore(); // dot72
@@ -2629,11 +2629,11 @@ export class BienKinh8Vanh {
   // dot78 underlay grain theo chunk (768x384 native): nen tong co goc + tile co clone
   // guong parity dung nhu lop co chunk nuong + grain52 cung offset the gioi, roi cat alpha
   // theo mask warp _voidUnder (16x8 cell/chunk keo mem, lien qua bien chunk). Cache LRU 24.
-  _tintGrad79(g, w, h, x0, y0) { // dot79 nhuom gradient 4 goc _fillAt (nhuom tam chunk dot78 = bac tong dung bien chunk bot27/28)
+  _tintGrad79(g, w, h, x0, y0, sw116 = CHUNK_W, sh116 = CHUNK_H) { // dot116 span world that cua layer (apron native 896x448), cu mau co dinh 768x384 lech 109,7px o bien chunk // dot79 nhuom gradient 4 goc _fillAt (nhuom tam chunk dot78 = bac tong dung bien chunk bot27/28)
     if (!this._origFill) return;
     const tc = document.createElement("canvas"); tc.width = 2; tc.height = 2;
     const tg = tc.getContext("2d"), ti = tg.createImageData(2, 2);
-    [[x0, y0], [x0 + CHUNK_W, y0], [x0, y0 + CHUNK_H], [x0 + CHUNK_W, y0 + CHUNK_H]].forEach(([fx, fy], i) => {
+    [[x0, y0], [x0 + sw116, y0], [x0, y0 + sh116], [x0 + sw116, y0 + sh116]].forEach(([fx, fy], i) => {
       const fc = this._fillAt(fx, fy) || [88, 87, 50];
       ti.data[i * 4] = fc[0]; ti.data[i * 4 + 1] = fc[1]; ti.data[i * 4 + 2] = fc[2]; ti.data[i * 4 + 3] = 255; });
     tg.putImageData(ti, 0, 0);
@@ -2730,6 +2730,10 @@ export class BienKinh8Vanh {
       if (cx < 0 || cy < 0 || cx > 36 || cy > 50) return null;
       const chunk = this.groundCache.get(cx + ":" + cy);
       if (!chunk) return null;
+      // dot116 cham LRU o dang nhin: merged all-hit khong goi groundChunk nen
+      // chunk visible bi warm/prefetch day ra, o goc miss ve duong cu khac loc
+      // voi o hit ke = seam goc tren trai 216/202. Cham sig 0 chi phi khung.
+      this.groundCache.delete(cx + ":" + cy); this.groundCache.set(cx + ":" + cy, chunk);
       // dot115 bg la nua tile goc (tx=cx, ty=cy>>1); tile chua tai xong thi sig
       // null de o miss ve bg duong cu, khong nuong thieu bg vinh vien.
       const bg115 = this.world && this.world.map ? this.world.map.bgTile115(cx, cy >> 1) : "X";
@@ -2738,6 +2742,7 @@ export class BienKinh8Vanh {
       if (!(!chunk.cityEmpty && (chunk._amin90 ?? 0) >= 250)) {
         if (!this._underCache78 || !this._underCache78.has(cx + ":" + cy)) return null;
         under = this._underCache78.get(cx + ":" + cy);
+        this._underCache78.delete(cx + ":" + cy); this._underCache78.set(cx + ":" + cy, under); // dot116 cham LRU under visible
       }
       let comp = null;
       const _s113m = this._sigO113 ? this._sigO113(cx, cy, kits, bbs) : null;
@@ -2746,6 +2751,7 @@ export class BienKinh8Vanh {
         const hit = this._tileCache112 && this._tileCache112.get(cx + ":" + cy);
         if (!hit || hit.sig.length !== _s113m.sig.length || !hit.sig.every((v, i) => v === _s113m.sig[i])) return null;
         comp = hit.empty ? "E" : hit;
+        this._tileCache112.delete(cx + ":" + cy); this._tileCache112.set(cx + ":" + cy, hit); // dot116 cham LRU comp visible
       }
       return [bg115, chunk, under, comp];
     };
@@ -2981,8 +2987,8 @@ export class BienKinh8Vanh {
         this._tileCache112 = this._tileCache112 || new Map();
         while (this._tileCache112.size >= 48) this._tileCache112.delete(this._tileCache112.keys().next().value);
         if (_bx2 < 0) this._tileCache112.set(_tcx112 + ":" + _tcy112, { empty: true, sig: _sB113.sig });
-        else { _bx113 = Math.max(0, _bx113 - 2); _by113 = Math.max(0, _by113 - 2);
-          _bx2 = Math.min(CHUNK_W - 1, _bx2 + 2); _by2 = Math.min(CHUNK_H - 1, _by2 + 2);
+        else { _bx113 = Math.max(0, _bx113 - 16); _by113 = Math.max(0, _by113 - 16);
+          _bx2 = Math.min(CHUNK_W - 1, _bx2 + 16); _by2 = Math.min(CHUNK_H - 1, _by2 + 16); // dot116 pad16: bong alpha<=4 khong bi cat bac hit/miss, chi bake
           this._tileCache112.set(_tcx112 + ":" + _tcy112, { cv: _cv112, sig: _sB113.sig, bx: _bx113, by: _by113, bw: _bx2 - _bx113 + 1, bh: _by2 - _by113 + 1 }); }
         _nuong113++; this._p107.compBakeN++;
       }
@@ -3006,13 +3012,13 @@ export class BienKinh8Vanh {
         const seen = this._mSigSeen114.get(cx + ":" + cy);
         this._mSigSeen114.set(cx + ":" + cy, sig);
         if (!seen || !seen.every((v, i) => v === sig[i])) continue;
-        if (!this._mergedQueue114.some((z) => z[0] === cx && z[1] === cy)) this._mergedQueue114.push([cx, cy, sig]);
+        if (!this._mergedQueue114.some((z) => z[0] === cx && z[1] === cy)) this._mergedQueue114.push([cx, cy, sig, this._frameNo]); // dot116 tuoi hang: o goc miss lau nhat duoc nuong truoc
       }
-      this._mergedQueue114.sort((a, b) => Math.hypot((a[0] + .5) * CHUNK_W - cam.x - vw / 2, ((a[1] + .5) * CHUNK_H - cam.y - vh / 2) * 2)
-        - Math.hypot((b[0] + .5) * CHUNK_W - cam.x - vw / 2, ((b[1] + .5) * CHUNK_H - cam.y - vh / 2) * 2));
+      this._mergedQueue114.sort((a, b) => ((a[3] || 0) - (b[3] || 0)) || (Math.hypot((a[0] + .5) * CHUNK_W - cam.x - vw / 2, ((a[1] + .5) * CHUNK_H - cam.y - vh / 2) * 2)
+        - Math.hypot((b[0] + .5) * CHUNK_W - cam.x - vw / 2, ((b[1] + .5) * CHUNK_H - cam.y - vh / 2) * 2))); // dot116 cu truoc gan sau: het o goc cho cuoi hang vinh vien
       if (this._mergedQueue114.length > 64) this._mergedQueue114.length = 64;
       let _nuong114 = 0;
-      while (this._mergedQueue114.length && _nuong114 < 1 && !_AN110.bake) {
+      while (this._mergedQueue114.length && _nuong114 < ((this._dtSm89 || 16) < 20 ? 2 : 1) && !_AN110.bake) { // dot116 khung nhanh (live115 dt~10-14) nuong 2 o, khung cham giu 1: miss goc het nhanh, all-hit 0 doi
         const [_mcx, _mcy, _msig] = this._mergedQueue114.shift();
         const _sigNow = _sigMerged114(_mcx, _mcy, _kitsQ114, _bbsQ114);
         if (!_sigNow || !_sigNow.every((v, i) => v === _msig[i])) continue;
