@@ -16,7 +16,7 @@ export const KY = `© 2026 Chiến Võ Lâm Xưa — bản dùng cá nhân của
 export const KY_NGAN = `© ${TAC_GIA} · Chiến Võ Lâm Xưa`;
 export const CANH = "Chế độ gốc ban đầu, dàn bot tư duy riêng.";
 export const TIN_VAO = `${KY}. ${CANH}`;
-const LOGO = "assets/ui/dang-nhap/logo.webp", LOGO_NHO = "assets/ui/dang-nhap/logo-nho.webp";
+const LOGO = "assets/ui/dang-nhap/logo-chien-vo-lam.webp", LOGO_NHO = "assets/ui/dang-nhap/logo-mo-rong.webp"; // Huy chốt 25/12/2026: mẫu 1 kiếm khí đỏ + logo mờ rồng
 export const bam32 = (s) => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h; };
 export const kyChuan = () => bam32(KY + "|" + CANH + "|" + MIEN);
 // translate="no": trình duyệt tự dịch trang không đổi chữ ký
@@ -34,9 +34,14 @@ export function loiChao() {
 export function dungDangNhap() {
   const s = document.getElementById("s-login"); if (!s) return;
   if (!s.querySelector(".ak-logo")) {
-    const img = tao("img", "ak-logo"); img.src = LOGO; img.alt = "Đồ Xanh · Võ Lâm Idle"; img.draggable = false;
+    const img = tao("img", "ak-logo"); img.src = LOGO; img.alt = "Chiến Võ Lâm"; img.draggable = false;
     const chan = tao("div", "ak-chan"); chan.innerHTML = chanHtml();
     s.prepend(img); s.append(chan);
+  }
+  const sv = document.getElementById("s-server");
+  if (sv && !sv.querySelector(".ak-logo-sv")) {
+    const img = tao("img", "ak-logo-sv"); img.src = LOGO; img.alt = "Chiến Võ Lâm"; img.draggable = false;
+    sv.prepend(img);
   }
   setTimeout(() => { const c = s.querySelector(".ak-chan"); if (!s.querySelector(".ak-logo") || !c || bam32(c.textContent) !== bam32(`${KY}${CANH}`)) voKy("đăng nhập"); }, 1500);
 }

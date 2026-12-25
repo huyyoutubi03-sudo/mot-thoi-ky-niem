@@ -126,6 +126,25 @@ export class VoCongPack {
   constructor(base, M) {
     this.base = base; this.M = M; this.files = new Map();
     for (const [id, r] of Object.entries(SUA_DAN)) if (M.mi && M.mi[id]) Object.assign(M.mi[id], r);
+    // TEST1 24/12/2026: goi vocong.json maxReq 120 thieu 25 chieu 150 -> bam bao "chua dung duoc".
+    // Bo sung tu mau chieu 80 cung phai (dan/form) + thong so skills.json (style/phys/series/radius/anim);
+    // hinh dung lop PixelFX, khong hinh goc (pre=null). Sat thuong theo bang cap cua chinh chieu 150.
+    const CHIEU150 = [
+      [1055, 318, "Đại Lực Kim Cang Chưởng", 1, 1, 0, 200, 10], [1056, 321, "Vi Đà Hiến Xử", 0, 1, 0, 180, 9], [1057, 319, "Tam Giới Quy Thiền", 0, 1, 0, 400, 11],
+      [1058, 322, "Hào Hùng Trảm", 1, 1, 0, 280, 9], [1059, 322, "Tung Hoành Bát Hoang", 1, 1, 0, 72, 9], [1060, 322, "Bá Vương Tạm Kim", 1, 1, 0, 108, 9],
+      [1069, 302, "Vô ảnh Xuyên", 0, 1, 1, 360, 11], [1070, 339, "Thiết Liên Tứ Sát", 0, 1, 1, 470, 11], [1071, 351, "Càn Khôn Nhất Trịch", 0, 1, 1, 360, 11], [1110, 351, "Tích Lịch Loạn Hoàn Kích", 0, 0, -1, 420, 11],
+      [1066, 353, "Hình Tiêu Cốt Lập", 0, 0, 1, 420, 11], [1067, 355, "U Hồn Phệ ảnh", 0, 1, 1, 420, 11],
+      [1061, 328, "Kiếm Hoa Vãn Tinh", 0, 1, 2, 360, 10], [1062, 380, "Băng Vũ Lạc Tinh", 0, 0, 2, 512, 11], [1114, 328, "Ngọc Tuyền Tâm Kinh", 0, 1, -1, 470, 11],
+      [1063, 336, "Băng Tước Hoạt Kỳ", 0, 1, 2, 360, 11], [1065, 337, "Thủy Anh Man Tú", 0, 0, 2, 240, 11],
+      [1073, 357, "Thời Thặng Lục Long", 0, 0, 3, 400, 11], [1074, 359, "Bổng Huýnh Lược Địa", 0, 1, 3, 400, 11],
+      [1075, 361, "Giang Hải Nộ Lan", 0, 1, 3, 60, 10], [1076, 362, "Tật Hỏa Liệu Nguyên", 0, 0, 3, 570, 11],
+      [1078, 365, "Tạo Hóa Thái Thanh", 0, 0, 4, 470, 11], [1079, 368, "Kiếm Thùy Tinh Hà", 0, 1, 4, 470, 10],
+      [1080, 372, "Cửu Thiên Cương Phong", 0, 1, 4, 400, 11], [1081, 375, "Thiên Lôi Chấn Nhạc", 0, 0, 4, 512, 11],
+    ];
+    for (const [id, tpl, n, style, phys, series, radius, anim] of CHIEU150) {
+      if (M.sk[id] || !M.sk[tpl]) continue;
+      M.sk[id] = { ...JSON.parse(JSON.stringify(M.sk[tpl])), n, style, phys, series, radius, anim, pre: null, state: 0, ev: {}, tgt: { only: 0, enemy: 1, ally: 0, self: 0 } };
+    }
   }
   sk(id) { return this.M.sk[id] || null; }
   mi(id) { return this.M.mi[id] || null; }

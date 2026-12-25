@@ -1166,7 +1166,7 @@
       "ms:71": 0.0005,
       "ms:72": 0.0005,
       "ms:73": 0.0005,
-      "biKip": 0.00001
+      "biKip": 1e-05
     },
     "satThu": {
       "qk:353": 0.002,
@@ -2339,9 +2339,9 @@
   },
   "thuoc": {
     "chongToiDa": 60,
-    "muaToiDa": 60,
+    "muaToiDa": 999,
     "banLai": 0.5,
-    "mangToiDa": 60,
+    "mangToiDa": 9999,
     "chongRieng": {
       "ms:196": 9999,
       "ms:399": 9999,
@@ -2358,10 +2358,11 @@
       "ms:191": 50,
       "ms:215": 10,
       "ms:216": 10,
-      "ms:217": 10
+      "ms:217": 10,
+      "potion:*": 999
     }
   },
-  "_thuoc": "thuốc (anh chốt 25/10): 1 ô xếp chồng tối đa chongToiDa bình; mỗi lần mua tối đa muaToiDa bình (mọi loại); bán lại cho NPC = giá mua × banLai mỗi bình; mang trong túi tối đa mangToiDa bình TỔNG mọi loại (anh 25/10: vd 30 máu + 30 nội lực) — mua / nhặt / Trợ Thủ mua đều không vượt. Giá mua + tác dụng: assets/data/thuoc.json (giá client). chongRieng: món xếp chồng tới số riêng thay cho chongToiDa (anh 02/11: Mật đồ thần bí ms:196 tối đa 9999; khuya: Sát Thủ lệnh ms:399:* / Sát thủ giản ms:400:* tối đa 9999 — khóa kết thúc * = mọi món có khóa bắt đầu như vậy; anh 06/11 Tống Kim như client: Nhạc Vương Hồn Thạch qk:507, các hoàn Tống Kim, Chiến cổ, Lệnh Bài 50, Càn Khôn Tạo Hóa Đan 10)",
+  "_thuoc": "thuốc (anh chốt 25/10): 1 ô xếp chồng tối đa chongToiDa bình; mỗi lần mua tối đa muaToiDa bình (mọi loại); bán lại cho NPC = giá mua × banLai mỗi bình; mang trong túi tối đa mangToiDa bình TỔNG mọi loại (anh 25/10: vd 30 máu + 30 nội lực) — mua / nhặt / Trợ Thủ mua đều không vượt. Giá mua + tác dụng: assets/data/thuoc.json (giá client). chongRieng: món xếp chồng tới số riêng thay cho chongToiDa (anh 02/11: Mật đồ thần bí ms:196 tối đa 9999; khuya: Sát Thủ lệnh ms:399:* / Sát thủ giản ms:400:* tối đa 9999 — khóa kết thúc * = mọi món có khóa bắt đầu như vậy; anh 06/11 Tống Kim như client: Nhạc Vương Hồn Thạch qk:507, các hoàn Tống Kim, Chiến cổ, Lệnh Bài 50, Càn Khôn Tạo Hóa Đan 10) | 25/12/2026 Huy: bình máu/mana (potion:*) xếp chồng 999/ô, mua tối đa 999/lần, mang tối đa 9999 bình.",
   "trenDat": {
     "giay": 133,
     "toiDa": 100

@@ -63,7 +63,7 @@ const SLOT_N = 3, SLOT_PTR = "vlidle.slot"; // ô đang chọn: nhớ theo máy
 // cài đặt của máy (không theo nhân vật)
 // bright / music / sound: thanh trượt 0..100 của cửa sổ Tùy chọn (50 = độ sáng gốc; nhạc 45, tiếng 70 = mặc định của audio.js)
 // showName / showLife: phím F7 / F8 của client (hiện tên / thanh máu trên đầu nhân vật)
-const SETTINGS_KEY = "vlidle.settings", SETTINGS_DEF = { mobShadow: true, bright: 50, music: 45, sound: 70, showName: true, showLife: false, muted: false, hieuUngNguoi: true, nguoiHien: -1, anSap: false }; // nguoiHien / anSap: ẩn bớt người chơi khác / sạp hàng (Trợ Thủ → Khác — anh 11/11, world.js nguoiHien)
+const SETTINGS_KEY = "vlidle.settings", SETTINGS_DEF = { mobShadow: true, bright: 50, music: 45, sound: 70, showName: true, showLife: false, muted: false, hieuUngNguoi: true, nguoiHien: -1, anSap: false, doHoaThap: false } // doHoaThap: lag200 mức đồ hoạ Thấp (đông người xa vẽ đơn giản); // nguoiHien / anSap: ẩn bớt người chơi khác / sạp hàng (Trợ Thủ → Khác — anh 11/11, world.js nguoiHien)
 // gói 1 server (assets/server.json — tools/build-server-packs.mjs) chỉ hiện đúng server đó (P.only)
 // id 1 = gói luật Đồ xanh; khai mở lại thành S2 (anh 10/11: "giờ anh mở S2, S1 không cần nữa … người chơi sẽ cày lại từ đầu" — giữ luật S1,
 // giữ tài khoản, nhân vật mới) -> chỉ đổi tên hiện ra, không đổi id (id 2 là gói Hoàng Kim môn phái chưa dựng)
@@ -1531,7 +1531,7 @@ function mountHud() {
     uyThac: moUyThac, // Esc → Ủy thác (anh 11/11)
     khoe: khoeDo, // Ctrl + bấm món ở Hành trang / Trang bị: khoe đồ lên kênh chat (anh 12/11)
     P, hero: () => hero, world: () => world, hang: () => hangCap, save, saveSettings, oThanh: () => !!world && TOWN_KINDS.has(world.zone.kind), doi: (b) => doiLam(b), msg: (t) => P.hud.msg(t), leaveGame, toggleAuto, toggleSound, get dev() { return devOn() ? dev : null; }, applyBright, doItem, thuongDN, xepHang: () => Net.xepHang(),
-    applyLooks: () => world && world.applyLooks(), help: showHelp, drink, dungPhu: (b) => dungPhu(b), dungVat: (b) => dungVat(b), luat, bought: quickAdd, troThu: () => TT && TT.open(), nhiemVu: () => (hero && world ? nhiemVuDs() : []), bamNv: (k) => bamNhiemVu(k),
+    applyLooks: () => world && world.applyLooks(), help: showHelp, drink, dungPhu: (b) => dungPhu(b), dungVat: (b) => dungVat(b), luat, bought: quickAdd, troThu: () => TT && TT.open(), nguHanh: (h, lai) => TT && TT.nguHanhDom(h, lai), nhiemVu: () => (hero && world ? nhiemVuDs() : []), bamNv: (k) => bamNhiemVu(k),
     tin: () => P.tin || [], moUngHo: () => UH && UH.open(0), tinXem: () => (hero && hero.auto && hero.auto.tinXem) | 0, daXemTin, quanTri: () => !!(Net.me && Net.me.admin), qtBang: () => qt, // Tin cập nhật, Giúp đỡ (anh 29/10)
     gd: (b) => gdLam(b), // khung giao dịch (anh 30/10 — windows.js _giaoDich)
     khamNam: (b, o) => khamGoi(b, o), // khảm nạm Thủy tinh (o.sau: promise hiệu ứng — câu báo đợi xong) (anh 17/11 — windows.js _kham, may-chu/kham-nam.js)
@@ -5521,7 +5521,7 @@ function hud() {
   if (GW && GW.storeOpen) { const p0 = world.player, gan = world.npcs.reduce((d, n) => (n.viec === "ruong" ? Math.min(d, ldist(p0.x, p0.y, n.x, n.y)) : d), Infinity); if (gan > 220) GW.W.get("store").hide(); }
   (mocNhan = mocNhan || new MocNhanPanel(P)).update(world, false, !!(GW && GW.W.get("shop").visible)); // bảng mộc nhân: hiện khi đứng gần (ẩn khi mở cửa hàng — cùng góc trái)
   const p = world.player, need = P.chr.exp[hero.lvl - 1] || 1;
-  P.hud.update({ lvl: hero.lvl, life: Math.max(0, Math.min(p.hpMax, p.hp)), lifeMax: p.hpMax, mana: Math.max(0, Math.min(p.mpMax, p.mp)), manaMax: p.mpMax, stamina: Math.max(0, Math.min(p.stMax, p.st)), staminaMax: p.stMax, exp: hero.exp || 0, expMax: need, rank: hangCap ?? "?" });
+  P.hud.update({ name: hero.name, lvl: hero.lvl, life: Math.max(0, Math.min(p.hpMax, p.hp)), lifeMax: p.hpMax, mana: Math.max(0, Math.min(p.mpMax, p.mp)), manaMax: p.mpMax, stamina: Math.max(0, Math.min(p.stMax, p.st)), staminaMax: p.stMax, exp: hero.exp || 0, expMax: need, rank: hangCap ?? "?" });
 }
 
 // ---------- lưu ----------

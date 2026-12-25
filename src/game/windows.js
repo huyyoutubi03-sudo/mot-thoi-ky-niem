@@ -59,6 +59,7 @@ function khangO(w, ten, A, v, c) {
 }
 
 const SERIES = ["Kim", "Mộc", "Thủy", "Hỏa", "Thổ"];
+const MAU_HE = ["rgb(246,255,117)", "rgb(0,255,120)", "rgb(78,124,255)", "rgb(255,90,0)", "rgb(254,207,179)"]; // màu hệ ngũ hành (mẫu A 27/11/2026)
 const fmt = (n) => Math.round(n).toLocaleString("vi-VN");
 // mua lại đồ đã bán cho NPC (anh 13/11 lượt 88 — may-chu/do.js act muaLai): câu khịa của chủ tiệm; danh sách hero.muaLai [{ it: món, gia, het: giờ máy chủ }] còn hạn —
 // now = giờ máy chủ ước tính (lech: GameWindows.mlLech — main.js applyServer)
@@ -86,7 +87,7 @@ const bhTen = (s) => String(s ?? "").replace(/[<>]/g, "").replace(/%/g, "%\u200b
 const bhVang = (s) => `<color=yellow>${bhTen(s)}<color>`;
 const bhSo = (v) => { const n = v == null || v === "" ? -1 : Math.floor(+v); return Number.isFinite(n) ? n : -1; }; // mục menu chiêu mộ: số từ 0, -1 = chưa chọn
 const KBH_DAT = "Không thể đặt vào vật phẩm đã được khóa bảo hiểm!"; // client G_STR_NO_BINDITEM — món khóa bảo hiểm (anh 05/11) vào khung giao dịch / sạp
-const STATUS_TABS = { BtnAttribPage: "attr", BtnEquipPage: "equip", BtnJudgePage: "judge", BtnMeridianPage: "meridian" };
+const STATUS_TABS = { BtnAttribPage: "attr", BtnEquipPage: "equip", BtnNguHanhPage: "nguhanh", BtnJudgePage: "judge", BtnMeridianPage: "meridian" };
 const EQUIP_SLOTS = ["Cap", "Weapon", "Necklace", "Mask", "Bangle", "Cloth", "Sash", "Ring1", "Ring2", "Pendant", "Shoes", "Horse", "Mantle", "Signet", "Shipin"];
 const UNIT = 28; // 1 ô túi đồ = 28 px (ItemBox 168×280 / HUnits 6 × VUnits 10)
 // cửa hàng bán bằng điểm (openShop(id, tiền)): pd — phúc duyên (Thần bí Thương Nhân Liễu Ất, Sale 93); tk — điểm Tống Kim (Quân Nhu quan Biện Kinh, anh 06/11 —
@@ -149,7 +150,7 @@ export class GameWindows {
     const h = this.api.hero(), w = this.api.world();
     if (!h || !w) return;
     const st = this.W.get("status");
-    if (st.visible) { if (st.cur === "attr") this._fillAttr(h, w); if (st.cur === "equip") this._fillEquip(h); }
+    if (st.visible) { if (st.cur === "attr") this._fillAttr(h, w); if (st.cur === "equip") this._fillEquip(h); if (st.cur === "nguhanh") this._nhVe(); }
     if (this.W.get("items").visible) this._fillItems(h);
     if (this.W.get("shop").visible && !this.shopTien) this._muaLaiFill(); // mua lại (lượt 88): vừa bán / mua lại -> danh sách + số trên nút
     if (this.W.get("store").visible) this._fillStore(h);
@@ -168,6 +169,7 @@ export class GameWindows {
     const w = this.W.get("status"), api = this.api;
     this._suaNen(w, "Nhân vật"); // tiêu đề / nhãn Xếp hạng in sai trong hình nền client (anh 17/11)
     const tab = (p) => { w.page(p); for (const [b, pp] of Object.entries(STATUS_TABS)) w.check(b, pp === p); this.refresh(true); };
+    this._nhTab(w); // tab Ngũ hành F3 (bản duyệt 01-02/12/2026) — dựng trước vòng nối dây
     for (const [b, p] of Object.entries(STATUS_TABS)) w.on(b, () => { api.P.audio.ui("click"); tab(p); });
     tab(["attr", "equip", "judge"][w.def.sec.Init?.initPage ?? 0] || "attr");
     w.on("Item", () => this.W.get("items").toggle());
@@ -218,6 +220,63 @@ export class GameWindows {
     w.on("BtnLock", () => this._khoaBam(), E);
     w.cb.hide = () => { this._hideTip(); if (this.hand && this.hand.from === "equip") this._handDrop(); };
   }
+  // tab Ngũ hành trong khung Nhân vật (TroThu.nguHanhDom — panel gốc: hàng nút chọn hệ, khung trang bị, danh sách theo hệ, dòng ghi hệ kích): nút tab mượn khung art
+  // của nút tab có sẵn; hàng tab vốn kín 4 nút × 77px nên co cả 5 nút về 61px (khung art vẽ lại theo tỉ lệ, chữ 11px) cho vừa hàng, nút mới
+  // đứng giữa, ngay sau tab Trang bị ("kế ô trang bị"). Chỉ đổi s riêng của từng item — không đụng def chung win.json, khỏi ảnh hưởng khung soi đồ
+  _nhTab(w) {
+    if (this._nhTabDone) return; this._nhTabDone = true;
+    const TAB_W = 61, X0 = [2, 65, 128, 191, 254], TEN = ["BtnAttribPage", "BtnEquipPage", "BtnNguHanhPage", "BtnJudgePage", "BtnMeridianPage"];
+    const s0 = w.def.sec.BtnJudgePage;
+    const el = document.createElement("div");
+    el.className = "jw-i jw-btn"; el.dataset.n = "BtnNguHanhPage";
+    const lab = document.createElement("span"); lab.className = "jw-t"; lab.textContent = "Ngũ hành";
+    Object.assign(lab.style, { textAlign: "center", lineHeight: "13px", paddingTop: "1px", whiteSpace: "nowrap", fontSize: "11px" });
+    el.appendChild(lab);
+    Object.assign(el.style, { left: X0[2] + "px", top: s0.y + "px", width: TAB_W + "px", height: s0.h + "px" });
+    const item = { s: { ...s0, label: "Ngũ hành", tip: undefined, img: { ...s0.img, w: TAB_W } }, el, lab, on: false, dis: false, over: false };
+    w.it.BtnNguHanhPage = item;
+    w.el.appendChild(el);
+    w._wire(item, "BtnNguHanhPage"); w._paint(item);
+    for (let i = 0; i < TEN.length; i++) {
+      const t = w.item(TEN[i]); if (!t) continue;
+      t.s = { ...t.s, img: t.s.img ? { ...t.s.img, w: TAB_W } : t.s.img };
+      t.el.style.left = X0[i] + "px"; t.el.style.width = TAB_W + "px";
+      t.lab.style.fontSize = "11px";
+      w._paint(t);
+    }
+    // trang nội dung: hộp bằng trang Đánh giá, nền hoa như trang Đánh giá, cuộn dọc nếu nội dung dài
+    const pg = document.createElement("div");
+    pg.className = "jw-page";
+    Object.assign(pg.style, { left: "1px", top: "56px", width: "314px", height: "356px", boxSizing: "border-box", overflowY: "auto" });
+    const nen = w.def.pages.judge && w.def.pages.judge.sec.Main && w.def.pages.judge.sec.Main.img;
+    if (nen) { pg.style.backgroundImage = `url(${this.W.base}${nen.file})`; pg.style.backgroundSize = "314px 356px"; }
+    const nd = document.createElement("div"); nd.className = "jw-nh-tab"; pg.appendChild(nd);
+    this._nhEl = nd;
+    w.el.appendChild(pg);
+    w.pages.nguhanh = { el: pg, it: {} };
+  }
+  // tab Ngũ hành trong khung Nhân vật: dời NGUYÊN BẢN panel Hướng dẫn (huongdan.js _veNh cũ, mẫu C: hàng nút chọn hệ + khung trang bị
+  // vẽ lại + danh sách "Mặc đồ theo hệ" + dòng ghi hệ kích) vào làm trang của tab. 21D (anh 02/12: mobi chữ nhỏ quá): XẾP DỌC — khung art trên,
+  // danh sách xuống dưới, chữ to, không co nhỏ toàn panel nữa; trang cuộn dọc nếu dài
+  _nhVe() {
+    const nd = this._nhEl; if (!nd) return;
+    const st = this.W.get("status");
+    if (!st.visible || st.cur !== "nguhanh") return;
+    const h = this.api.hero();
+    if (!h || !h.auto || !this.api.nguHanh) { nd.replaceChildren(); return; }
+    const N = this.api.nguHanh(h, () => this._nhVe());
+    if (!N || !N.bang) { nd.replaceChildren(); return; }
+    const o = document.createElement("div"); o.className = "hd-nh hd-nh-doc"; // 21D: xếp dọc — khung art trên, danh sách xuống dưới
+    const bang = document.createElement("div"); bang.className = "hd-nh-bang"; bang.append(N.bang);
+    const ds = document.createElement("div"); ds.className = "hd-nh-ds";
+    ds.innerHTML = `<div class="hd-nh-tieu">Mặc đồ theo hệ</div>` + N.nhom.map((x) => `<div class="hd-nh-o" style="border-left-color:${x.mau}"><b style="color:${x.mau}">${esc(x.ten.toUpperCase())}</b><div>${x.o.map(esc).join(" · ")}</div></div>`).join("");
+    if (N.ghi) { N.ghi.className = "hd-nh-ghi"; ds.append(N.ghi); }
+    o.append(N.hang, bang, ds);
+    const go = document.createElement("div"); go.className = "jw-nh-go"; go.append(o);
+    nd.replaceChildren(go);
+    // khung art giữ tỉ lệ 1:1 (296px); khung bọc cao đúng khung để không thừa/khuyết, trang cuộn dọc phần còn lại
+    bang.style.height = N.bang.offsetHeight + "px";
+  }
   _fillAttr(h, wd) {
     const w = this.W.get("status"), A = "attr", p = wd.player, P = this.api.P;
     const need = P.chr.exp[h.lvl - 1] || 0;
@@ -261,6 +320,7 @@ export class GameWindows {
       const x = eq[s] && s !== held && ItemDB.item(eq[s].k); // món đang cầm trên tay: ô để trống
       el.querySelector("img")?.remove();
       if (x && x.ic) { const im = document.createElement("img"); im.src = "assets/web/icon/" + x.ic; im.className = "jw-icon"; el.appendChild(im); }
+      this._toHe(el, eq[s], x, true); this._nhanHe(el, x ? eq[s] : null, x); // nhãn hệ ngũ hành trên ô đang mặc (G1 30/11/2026)
     }
   }
 
@@ -326,6 +386,7 @@ export class GameWindows {
       const x = w.soi.equip[s] && ItemDB.item(w.soi.equip[s].k);
       el.querySelector("img")?.remove();
       if (x && x.ic) { const im = document.createElement("img"); im.src = "assets/web/icon/" + x.ic; im.className = "jw-icon"; el.appendChild(im); }
+      this._toHe(el, w.soi.equip[s], x, true); this._nhanHe(el, w.soi.equip[s], x);
     }
     // thẻ Thuộc tính (mẫu B)
     this._suaNen(w, "Thông tin nhân vật");
@@ -763,6 +824,36 @@ export class GameWindows {
       };
       box.appendChild(el);
     }
+  }
+
+  // Mẫu A (Huy chốt 27/11/2026): hệ của món lấy từ món thực tế (trường s do máy chủ gieo — như ô xem món itemtip.js), dự phòng kho đồ.
+  // Không hệ (s = -1 / vắng) hoặc thuốc / phù / Kỳ Trân Các: -1 = giữ nguyên như cũ, không tô.
+  _heCua(inst, pack) {
+    const x = pack || {};
+    if (x.thuoc || x.phu || x.ktc) return -1;
+    if (inst && inst.s != null && inst.s >= 0 && inst.s < 5) return inst.s;
+    return x.s >= 0 && x.s < 5 ? x.s : -1;
+  }
+  // Tô ô theo mẫu A: lưới (chiVien = 0: viền + nền nhẹ) hoặc ô cố định / hàng danh sách (chiVien = 1: chỉ viền). Không hệ: gỡ sạch để ô dùng lại không dính màu cũ.
+  _toHe(el, inst, pack, chiVien) {
+    const s = this._heCua(inst, pack);
+    el.classList.remove("jw-he", "jw-he-v"); el.style.removeProperty("--he");
+    if (s < 0) return;
+    el.style.setProperty("--he", MAU_HE[s]);
+    el.classList.add(chiVien ? "jw-he-v" : "jw-he");
+  }
+  // G1 (Huy chốt 23:38 30/11/2026) — nhãn hệ ngũ hành trên ô lắp trang bị (F3): 1 chữ hệ (Kim/Mộc/Thủy/Hỏa/Thổ), màu MAU_HE của hệ,
+  // đặt ở mép dưới bên trong ô (cạnh dưới tên món khi xem món; tên ô như "Y Phục" nằm trong hình nền khung nên không gắn nhãn vào đó được).
+  // Nguồn hệ: _heCua — it.s của món đang mặc, dự phòng pack.s (ngựa có hệ cố định trong kho). Ô trống / món không hệ: không nhãn, giữ nguyên như cũ.
+  // 5 ô ngoài bảng KICH (Mask/Mantle/Signet/Shipin/Horse) vẫn hiện nhãn như các ô khác: nhãn chỉ cần hệ của món, không cần cặp ô liên kết kích
+  // dòng ẩn — patch này không hiện số kích nào. Chỉ dùng ở 2 chỗ vẽ khung lắp trang bị (_fillEquip, soiDo); không đụng _toHe (túi/rương/giao dịch giữ nguyên).
+  _nhanHe(el, inst, pack) {
+    el.querySelector(".jw-he-nhan")?.remove();
+    const s = this._heCua(inst, pack);
+    if (s < 0) return;
+    const b = document.createElement("span");
+    b.className = "jw-he-nhan"; b.textContent = SERIES[s]; b.style.color = MAU_HE[s];
+    el.appendChild(b);
   }
 
   // 1 món của lưới (túi / rương): nền từng ô (trang bị: xanh mặc được / đỏ sậm không mặc được), icon, số bình (món xếp chồng)
@@ -2865,6 +2956,7 @@ export class GameWindows {
     // ô bật / tắt: client có 4 ô (rung hình, thời tiết, trong suốt, lựa chọn — game này không có) -> dùng chỗ của client cho tùy chọn của game
     const opts = [
       ["Bóng quái", () => set.mobShadow, () => { set.mobShadow = !set.mobShadow; api.saveSettings(); }],
+      ["Đồ hoạ Thấp", () => !!set.doHoaThap, () => { set.doHoaThap = !set.doHoaThap; api.saveSettings(); }], // lag200
       // anh 08/11 "riêng tài khoản admin em bỏ cái tự đánh này thành công cụ xử lý sever, vì trên mobile anh k mở dc f10": ô này mở / đóng bảng quản trị (F10)
       api.quanTri && api.quanTri() ? ["Công cụ server", () => api.qtBang().on, () => { Promise.resolve(api.qtBang().toggle()).then(() => { if (api.qtBang().on) w.hide(); }); }] : ["Tự đánh", () => api.world() && api.world().auto, () => api.toggleAuto()], // mở bảng chờ khóa an toàn (quantri.js toggle async — anh 10/11)
       ["Tắt tiếng", () => P.audio.muted, () => api.toggleSound()],

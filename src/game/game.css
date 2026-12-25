@@ -455,6 +455,12 @@ body.dt .bc-chon > div > i { transform: scale(1.5); }
 #jxwin .jw-btn.gd-tat { filter: grayscale(.85) brightness(.7); }
 #jxwin .jw-slot:hover { outline: 1px solid rgba(255,217,78,.55); outline-offset: -1px; }
 #jxwin .jw-icon { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none; }
+/* hình đồ nằm gọn đúng 1 ô (UNIT = 28 điểm) — Huy 14:01 ngày 28/11/2026, chỉnh 09:31 ngày 25/12/2026:
+   MỌI icon trang bị kể cả món ĐANG MẶC trên thẻ Trang bị F3 (.jw-slot[data-o]) đều thu trong 1 ô,
+   căn giữa (left/top 50% + translate ở .jw-icon), không tràn ô/khung, nhãn hệ vẫn hiện đáy ô.
+   Ô chiêu KHÔNG đụng: icon chiêu 30–36 điểm, ô 36. */
+#jxwin .jw-it > .jw-icon, #jxwin .jw-slot[data-kham] > .jw-icon, #jxwin .jw-slot[data-o] > .jw-icon { max-width: 28px; max-height: 28px; object-fit: contain; }
+#jxwin .jw-slot[data-o], #jxwin .jw-slot[data-kham] { overflow: hidden; }
 #jxwin .jw-box .jw-it, #jxwin .gd-xem .jw-it { position: absolute; cursor: pointer; }
 /* nền ô món trong túi như client (màu đo trên ảnh game thật 25/10): mặc được xanh, thiếu yêu cầu đỏ sậm — tô từng ô, chừa đường lưới;
    món đang cầm trên tay: ẩn. gd-xem: lưới món của đối phương trong khung giao dịch — chỉ xem, không phải chỗ thả món (windows.js _giaoDich) */
@@ -1778,6 +1784,7 @@ body.dt.dt-ngang:not(.dt-gon) #dt .dt-kat { display: none; }
 @media (max-width: 760px) { .ak-cho { height: min(10vh, 84px); top: 8px; left: 8px; } }
 .ak-ky-cho { margin-top: 8px; text-align: center; font-size: 11px; color: rgba(233,220,192,.85); text-shadow: 0 1px 2px #000; }
 /* trong game: logo mờ góc phải trên thanh kỹ năng — dưới lớp giao diện (#jxhud z 3, khung cửa sổ đè lên), không chặn bấm; điện thoại không hiện */
+.ak-logo-sv { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); width: min(34vw, 380px); max-height: 26vh; object-fit: contain; z-index: 1; pointer-events: none; user-select: none; filter: drop-shadow(0 6px 18px rgba(0,0,0,.55)); }
 .ak-goc { display: none; position: fixed; right: 16px; bottom: 112px; width: 110px; opacity: .5; z-index: 2; pointer-events: none; user-select: none; }
 #hud.on ~ .ak-goc { display: block; }
 body.dt .ak-goc { display: none !important; }
@@ -2169,3 +2176,181 @@ body.dt .poster .pt-goi { font-size: 11px; }
 #jxwin .soi-bang .vang { color: rgb(255,217,78); } #jxwin .soi-bang .lam { color: #9fd8ff; }
 #jxwin .soi-chu { margin-top: 14px; text-align: center; font-size: 12px; color: #8f8a78; }
 #jxwin .soi-chua { display: flex; align-items: center; justify-content: center; height: 100%; padding: 4px; box-sizing: border-box; text-align: center; font: 12px/14px var(--jx); color: #8f8a78; }
+
+/* ===== HUD mới GIAOD2 (24/12/2026, ?hud=cu = gốc): mực tàu viền đồng thống nhất trên markup sẵn, không ảnh mới.
+   Khung chân dung góc trái trên + thanh máu/nội lực; dải chiêu/nút dưới khung mới; nhiệm vụ/chat/bản đồ nhỏ cùng phong cách ===== */
+#jxhud.hud-moi {
+  --hud-chu: "Segoe UI", Roboto, "Noto Sans", Arial, sans-serif;
+  --hud-nen: linear-gradient(160deg, rgba(24,30,26,.92), rgba(10,14,12,.88));
+  --hud-nen2: linear-gradient(180deg, rgba(38,46,38,.94), rgba(14,18,15,.92));
+  --hud-dong: rgba(216,178,90,.85); --hud-dong-mo: rgba(216,178,90,.38);
+  --hud-vang: #ffe9a8; --hud-chu2: #f3ecd8;
+  font-family: var(--hud-chu);
+}
+/* --- khung chân dung + thanh --- */
+#jxhud.hud-moi .jx-top { background-image: none !important; pointer-events: none; }
+#jxhud.hud-moi .jx-logo { position: absolute; left: 50% !important; top: 6px !important; transform: translateX(-50%); width: auto !important;
+  padding: 3px 14px; border: 1px solid var(--hud-dong-mo); border-radius: 999px; background: rgba(10,14,12,.72);
+  font: 600 12px/16px var(--hud-chu); color: var(--hud-vang); pointer-events: auto; cursor: pointer; }
+#jxhud.hud-moi .jx-hud2-chan { position: absolute; left: 10px; top: 10px; z-index: 4; display: flex; gap: 10px; align-items: stretch;
+  width: 318px; padding: 9px 12px 10px 9px; box-sizing: border-box; pointer-events: auto; transform-origin: top left;
+  background: var(--hud-nen); border: 1px solid var(--hud-dong); border-radius: 14px;
+  box-shadow: 0 0 0 1px rgba(0,0,0,.75), inset 0 0 0 1px rgba(255,233,168,.14), 0 8px 22px rgba(0,0,0,.55); }
+#jxhud.hud-moi .jx-hud2-mat { position: relative; flex: 0 0 66px; width: 66px; height: 66px; align-self: center; border-radius: 50%;
+  background: radial-gradient(circle at 35% 28%, #5d7263 0, #2c3a30 46%, #131a15 78%);
+  border: 2px solid var(--hud-dong); box-shadow: inset 0 0 0 3px rgba(0,0,0,.55), inset 0 -10px 16px rgba(0,0,0,.6), 0 3px 8px rgba(0,0,0,.6);
+  display: flex; align-items: center; justify-content: center; overflow: visible; }
+#jxhud.hud-moi .jx-hud2-mat::before { content: ""; position: absolute; inset: 5px; border-radius: 50%;
+  border: 1px solid rgba(255,233,168,.35); }
+#jxhud.hud-moi .jx-hud2-chu { font: 700 32px/1 Georgia, "Times New Roman", serif; color: var(--hud-vang);
+  text-shadow: 0 2px 3px #000, 0 0 12px rgba(255,210,90,.35); }
+#jxhud.hud-moi .jx-hud2-cap { position: absolute; right: -5px; bottom: -4px; min-width: 24px; height: 24px; padding: 0 4px; box-sizing: border-box;
+  border-radius: 999px; background: linear-gradient(180deg, #8a6420, #5d4210); border: 1px solid var(--hud-vang);
+  color: #fff7dd; font: 700 13px/22px var(--hud-chu); text-align: center; box-shadow: 0 2px 5px rgba(0,0,0,.65); }
+#jxhud.hud-moi .jx-hud2-than { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; justify-content: center; }
+#jxhud.hud-moi .jx-hud2-ten { display: flex; align-items: center; gap: 7px; min-width: 0; }
+#jxhud.hud-moi .jx-hud2-name { font: 700 16px/19px var(--hud-chu); color: #fff7dd; white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; text-shadow: 0 1px 2px #000; }
+#jxhud.hud-moi .jx-hud2-lv, #jxhud.hud-moi .jx-hud2-rank { position: static !important; width: auto !important; height: auto !important;
+  padding: 1px 7px; border-radius: 999px; border: 1px solid var(--hud-dong-mo); background: rgba(216,178,90,.14);
+  font: 600 11px/15px var(--hud-chu); color: var(--hud-vang); white-space: nowrap; }
+#jxhud.hud-moi .jx-hud2-rank { cursor: pointer; }
+#jxhud.hud-moi .jx-hud2-rank:hover { background: rgba(216,178,90,.3); color: #fff; }
+#jxhud.hud-moi .jx-hud2-hang { display: flex; align-items: center; gap: 7px; }
+#jxhud.hud-moi .jx-hud2-hang label { flex: 0 0 58px; font: 600 11px/14px var(--hud-chu); color: #cfc39f; text-align: right;
+  white-space: nowrap; text-shadow: 0 1px 1px #000; }
+#jxhud.hud-moi .jx-hud2-hang .jx-bar { position: relative !important; left: auto !important; top: auto !important;
+  flex: 1; width: auto !important; height: 13px !important; border-radius: 999px; overflow: hidden;
+  background: rgba(0,0,0,.68); box-shadow: inset 0 0 0 1px rgba(216,178,90,.45), inset 0 2px 4px rgba(0,0,0,.8); }
+#jxhud.hud-moi .jx-hud2-hang.life .jx-bar { height: 17px !important; }
+#jxhud.hud-moi .jx-hud2-hang.mana .jx-bar { height: 14px !important; }
+#jxhud.hud-moi .jx-hud2-hang.stamina .jx-bar, #jxhud.hud-moi .jx-hud2-hang.exp .jx-bar { height: 10px !important; }
+#jxhud.hud-moi .jx-bar i { width: 100%; transform-origin: left center; will-change: transform;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.45), inset 0 -3px 5px rgba(0,0,0,.35); }
+#jxhud.hud-moi .jx-bar span { font: 700 11px/13px var(--hud-chu); color: #fff; letter-spacing: .2px;
+  text-shadow: 0 1px 2px #000, 0 0 4px rgba(0,0,0,.8); display: flex; align-items: center; justify-content: center; }
+#jxhud.hud-moi .jx-hud2-hang.life .jx-bar span { font-size: 12px; }
+/* trạng thái/đội/nhiệm vụ dời xuống dưới khung chân dung */
+#jxhud.hud-moi .jx-stbar { left: 338px; top: 14px; }
+#jxhud.hud-moi .jx-st img { border-radius: 6px; box-shadow: 0 0 0 1px var(--hud-dong-mo), 0 2px 5px rgba(0,0,0,.55); background: rgba(10,14,12,.7); }
+#jxhud.hud-moi .jx-doi { top: 136px; left: 10px; }
+#jxhud.hud-moi .jx-nvbang { top: 136px; left: 10px; width: 228px; padding: 0 0 4px; box-sizing: border-box;
+  background: var(--hud-nen); border: 1px solid var(--hud-dong-mo); border-radius: 12px; overflow: hidden;
+  box-shadow: 0 6px 18px rgba(0,0,0,.5); font-family: var(--hud-chu); }
+#jxhud.hud-moi .jx-nv-dau { height: 26px; padding: 0 8px 0 12px; background: linear-gradient(90deg, rgba(216,178,90,.28), rgba(216,178,90,.05));
+  border-bottom: 1px solid var(--hud-dong-mo); color: var(--hud-vang); font: 700 13px/26px var(--hud-chu); letter-spacing: .4px; }
+#jxhud.hud-moi .jx-nv-than { background: none; padding: 5px 10px 6px; font-size: 12.5px; line-height: 17px; color: var(--hud-chu2); }
+#jxhud.hud-moi .jx-doi-ten { border-radius: 7px; background: rgba(10,14,12,.82); box-shadow: inset 0 0 0 1px var(--hud-dong-mo); font-family: var(--hud-chu); }
+/* --- bản đồ nhỏ --- */
+#jxhud.hud-moi .jx-mm { border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 1px var(--hud-dong), 0 0 0 3px rgba(0,0,0,.55), 0 8px 20px rgba(0,0,0,.55); }
+#jxhud.hud-moi .jx-mm-name, #jxhud.hud-moi .jx-mm-pos { font-family: var(--hud-chu); font-weight: 600;
+  background: rgba(10,14,12,.78); border: 1px solid var(--hud-dong-mo); border-radius: 999px; padding: 1px 8px; }
+#jxhud.hud-moi .jx-auto { font-family: var(--hud-chu); font-weight: 600; }
+/* --- chat --- */
+#jxhud.hud-moi .jx-chat, #jxhud.hud-moi .jx-sys { font-family: var(--hud-chu); font-size: 12.5px; line-height: 17px;
+  background: linear-gradient(90deg, rgba(10,14,12,.82), rgba(10,14,12,.62) 78%, rgba(10,14,12,.18));
+  border: 1px solid rgba(216,178,90,.28); border-radius: 10px; padding: 5px 9px; }
+#jxhud.hud-moi .jx-tab { font-family: var(--hud-chu); font-size: 12px; font-weight: 600; line-height: 17px;
+  background: rgba(10,14,12,.78); border: 1px solid rgba(216,178,90,.32); border-radius: 999px; }
+#jxhud.hud-moi .jx-tab:hover { background: rgba(216,178,90,.32); }
+/* --- dải chiêu + nút dưới: khung mới đồng bộ --- */
+#jxhud.hud-moi .jx-bot { background-image: none !important; border-radius: 20px 20px 0 0;
+  background: var(--hud-nen2); border-top: 1px solid var(--hud-dong);
+  box-shadow: 0 -2px 0 rgba(0,0,0,.6), 0 -12px 30px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,233,168,.16); }
+#jxhud.hud-moi .jx-inback { display: none; }
+#jxhud.hud-moi .jx-input { background: rgba(0,0,0,.62); border: 1px solid var(--hud-dong-mo); border-radius: 999px;
+  padding: 2px 12px; box-sizing: border-box; font: 13px/16px var(--hud-chu); color: #fff7dd !important; }
+#jxhud.hud-moi .jx-input:focus { border-color: var(--hud-dong); box-shadow: 0 0 0 2px rgba(216,178,90,.25); }
+#jxhud.hud-moi .jx-slot { border-radius: 9px; background: radial-gradient(circle at 50% 35%, rgba(74,90,76,.95), rgba(16,22,18,.97) 78%);
+  box-shadow: inset 0 0 0 1px var(--hud-dong-mo), inset 0 0 0 3px rgba(0,0,0,.55), 0 3px 7px rgba(0,0,0,.55); }
+#jxhud.hud-moi .jx-slot .jx-qi { width: 30px; height: 30px; object-fit: contain; filter: drop-shadow(0 2px 2px rgba(0,0,0,.7)); }
+#jxhud.hud-moi .jx-slot:hover { box-shadow: inset 0 0 0 1px rgba(255,230,120,.95), inset 0 0 0 3px rgba(0,0,0,.55), 0 0 10px rgba(255,217,78,.45); }
+#jxhud.hud-moi .jx-slot:active { transform: translateY(1px); }
+#jxhud.hud-moi .jx-slot.jx-skill { transform: scale(1.32); z-index: 2; border-radius: 11px;
+  box-shadow: inset 0 0 0 2px var(--hud-dong), inset 0 0 0 4px rgba(0,0,0,.6), 0 4px 12px rgba(0,0,0,.65), 0 0 12px rgba(216,178,90,.35); }
+#jxhud.hud-moi .jx-slot.jx-skill .jx-qi { width: 32px; height: 32px; }
+#jxhud.hud-moi .jx-slot .jx-qn, #jxhud.hud-moi .jx-slot .jx-qa { font-family: var(--hud-chu); font-weight: 700; font-size: 12px; }
+#jxhud.hud-moi .jx-slot .jx-cd { inset: 0; border-radius: 9px; font: 800 16px/1 var(--hud-chu); color: #fff;
+  text-shadow: 0 1px 3px #000, 0 0 6px rgba(0,0,0,.9); }
+#jxhud.hud-moi .jx-bot .jx-btn { border-radius: 9px; background-color: rgba(216,178,90,.13);
+  box-shadow: inset 0 0 0 1px rgba(216,178,90,.4), 0 3px 7px rgba(0,0,0,.5); filter: brightness(1.12) saturate(1.08); }
+#jxhud.hud-moi .jx-bot .jx-btn:hover { background-color: rgba(216,178,90,.3); box-shadow: inset 0 0 0 1px var(--hud-dong), 0 0 9px rgba(255,217,78,.4); }
+#jxhud.hud-moi .jx-top, #jxhud.hud-moi .jx-bot, #jxhud.hud-moi .jx-hud2-chan { transition: opacity .18s ease; }
+#jxhud.hud-moi.hud-gon .jx-top, #jxhud.hud-moi.hud-gon .jx-bot, #jxhud.hud-moi.hud-gon .jx-hud2-chan { opacity: .12; pointer-events: none; }
+#jxhud.hud-moi.hud-gon .jx-bot > *, #jxhud.hud-moi.hud-gon .jx-hud2-chan > * { pointer-events: none; }
+#jxhud .jx-hud-gon { position: absolute; right: 8px; bottom: 8px; z-index: 5; pointer-events: auto; cursor: pointer;
+  font: 600 12px/1 "Segoe UI", Roboto, "Noto Sans", Arial, sans-serif; color: #ffe9a8;
+  background: rgba(18,24,20,.88); border: 1px solid rgba(216,178,90,.75); border-radius: 999px; padding: 7px 12px; }
+#jxhud .jx-hud-gon:hover { background: rgba(42,52,38,.94); }
+body.dt #jxhud .jx-hud-gon { display: none; } /* điện thoại đã có HUD riêng dienthoai.js */
+body.dt #jxhud.hud-moi .jx-hud2-chan { display: none; }
+body:has(#jxhud.hud-moi) #fps { left: auto; right: 14px; top: 196px; text-align: right; }
+@media (max-width: 800px) {
+  #jxhud .jx-hud-gon { display: none; }
+  #jxhud.hud-moi .jx-nvbang { width: 196px; top: 92px; }
+  #jxhud.hud-moi .jx-stbar { left: 250px; }
+}
+
+/* ===== HUD GIAOD3 (24/12/2026): ô chiêu rõ icon/phím/hồi chiêu, nền chat che tên, ẩn FPS, thanh công cụ phải đồng bộ ===== */
+/* (1) ô trống sáng + viền rõ, số phím góc ô */
+#jxhud.hud-moi .jx-slot.trong { background: radial-gradient(circle at 50% 35%, rgba(112,128,104,.92), rgba(40,52,42,.95) 80%);
+  box-shadow: inset 0 0 0 1.5px rgba(255,233,168,.75), inset 0 0 0 4px rgba(0,0,0,.35), 0 3px 7px rgba(0,0,0,.55); }
+#jxhud.hud-moi .jx-slot .jx-phim { position: absolute; left: 2px; top: 2px; z-index: 3; min-width: 13px; height: 13px; padding: 0 2px;
+  box-sizing: border-box; border-radius: 4px; background: rgba(10,14,12,.85); border: 1px solid rgba(216,178,90,.65);
+  font: 700 10px/12px var(--hud-chu); font-style: normal; color: var(--hud-vang); text-align: center; pointer-events: none; }
+#jxhud.hud-moi .jx-slot.trong .jx-phim { color: #fff7dd; border-color: rgba(255,233,168,.9); }
+#jxhud.hud-moi .jx-slot .jx-cd { z-index: 2; }
+#jxhud.hud-moi .jx-slot .jx-qi { position: relative; z-index: 1; }
+/* (2) khung chat có nền đặc che tên người chơi/quái phía sau, không tràn */
+#jxhud.hud-moi .jx-chatbox::before { content: ""; position: absolute; left: -4px; right: -4px; top: -4px; bottom: -2px;
+  background: linear-gradient(160deg, rgba(20,26,22,.94), rgba(9,13,11,.92));
+  border: 1px solid var(--hud-dong-mo); border-radius: 12px; box-shadow: 0 8px 22px rgba(0,0,0,.55); }
+#jxhud.hud-moi .jx-chat, #jxhud.hud-moi .jx-sys { background: rgba(9,13,11,.94); border-color: rgba(216,178,90,.4); }
+#jxhud.hud-moi .jx-tab { background: rgba(16,22,18,.96); border-color: rgba(216,178,90,.55); }
+/* (3) FPS ẩn mặc định, chỉ hiện khi ?fps=1 (body.fps-hien) */
+body:has(#jxhud.hud-moi):not(.fps-hien) #fps { display: none !important; }
+body.fps-hien:has(#jxhud.hud-moi) #fps { left: auto; right: 14px; top: 196px; text-align: right; }
+/* (4) thanh công cụ bên phải (thư/nhận thưởng, Trợ Thủ, hướng dẫn, phân thân, Zalo, khóa, nút bản đồ nhỏ) cùng khung đồng/mực tàu */
+#jxhud.hud-moi .jx-mmbox .jx-btn { border-radius: 8px; background-color: rgba(16,22,18,.92);
+  box-shadow: inset 0 0 0 1px var(--hud-dong-mo), inset 0 0 0 3px rgba(0,0,0,.45), 0 3px 7px rgba(0,0,0,.55);
+  filter: brightness(1.1) saturate(1.05); }
+#jxhud.hud-moi .jx-mmbox .jx-btn:hover { background-color: rgba(52,64,46,.96);
+  box-shadow: inset 0 0 0 1.5px var(--hud-dong), 0 0 9px rgba(255,217,78,.45); }
+#jxhud.hud-moi .jx-mmbox .jx-bcbtn { border-radius: 8px; box-shadow: inset 0 0 0 1px var(--hud-dong-mo), 0 3px 7px rgba(0,0,0,.55); }
+
+/* ===== HUD GIAOD4 (24/12/2026): hết chồng lấn — chat trên thanh chiêu, nền trong mờ; nhiệm vụ dưới chân dung (hud.js _nvCao/layout) ===== */
+#jxhud.hud-moi .jx-chatbox::before { background: linear-gradient(160deg, rgba(20,26,22,.58), rgba(9,13,11,.5));
+  box-shadow: 0 6px 18px rgba(0,0,0,.4); }
+#jxhud.hud-moi .jx-chat, #jxhud.hud-moi .jx-sys { background: rgba(9,13,11,.55); }
+#jxhud.hud-moi .jx-tab { background: rgba(16,22,18,.78); }
+@media (max-width: 800px) {
+  #jxhud.hud-moi .jx-stbar { left: 204px; } /* cạnh khung chân dung thu nhỏ, không tràn mép phải/đè bản đồ nhỏ */
+}
+
+/* F3 Ngũ hành + nhãn hệ (bản duyệt 01-02/12/2026, gộp lại 25/12/2026) */
+#jxwin .jw-nh-tab { padding: 0; box-sizing: border-box; }
+#jxwin .jw-nh-go { position: relative; overflow: hidden; }
+#jxwin .hd-nh.hd-nh-doc { position: relative; left: auto; top: auto; width: auto; height: auto; padding: 10px 9px 14px; box-sizing: border-box; }
+#jxwin .hd-nh.hd-nh-doc > .tt-r { position: static; width: auto; margin: 0 0 8px; }
+#jxwin .hd-nh.hd-nh-doc .hd-nh-bang { position: relative; left: auto; top: auto; width: 296px; height: auto; margin: 0 auto; overflow: hidden; }
+#jxwin .hd-nh.hd-nh-doc .hd-nh-bang .tt-nh1 { transform: scale(1); }
+#jxwin .hd-nh.hd-nh-doc .hd-nh-ds { position: static; width: auto; margin-top: 10px; }
+#jxwin .hd-nh.hd-nh-doc .hd-nh-tieu { font-size: 15px; line-height: 26px; }
+#jxwin .hd-nh.hd-nh-doc .hd-nh-o { padding: 9px 10px; margin-bottom: 8px; }
+#jxwin .hd-nh.hd-nh-doc .hd-nh-o b { font-size: 15px; line-height: 20px; }
+#jxwin .hd-nh.hd-nh-doc .hd-nh-o div { font-size: 14px; line-height: 20px; }
+#jxwin .hd-nh.hd-nh-doc .hd-nh-ghi { font-size: 13px; line-height: 18px; }
+#jxwin .hd-nh.hd-nh-doc { padding: 8px 9px 6px; }
+#jxwin .hd-nh.hd-nh-doc > .tt-r { margin: 0 0 4px; }
+#jxwin .hd-nh.hd-nh-doc .hd-nh-bang { display: none; }
+#jxwin .hd-nh.hd-nh-doc .hd-nh-ds { margin-top: 6px; }
+#jxwin .hd-nh.hd-nh-doc .hd-nh-tieu { line-height: 24px; margin-bottom: 4px; }
+#jxwin .hd-nh.hd-nh-doc .hd-nh-o { padding: 3px 10px; margin-bottom: 4px; }
+#jxwin .hd-nh.hd-nh-doc .hd-nh-ghi { margin-top: 6px; }
+/* Mẫu A (Huy chốt 01:59 ngày 27/11/2026): ô trang bị có viền + nền nhẹ theo màu ngũ hành của món (--he do windows.js/chotroi.js đặt theo tip.json), icon giữ nguyên; thuốc/phù/KTC và đồ trắng (không hệ) không có lớp này nên giữ nguyên. Rê chuột: viền đậm lên 2px. jw-he-v: chỉ viền (ô trang bị đang mặc, ô khảm — đã có nền riêng; hàng chợ tô viền trực tiếp trong chotroi.js) */
+#jxwin .jw-it.jw-he { box-shadow: inset 0 0 0 1px var(--he); background: color-mix(in srgb, var(--he) 14%, transparent); }
+#jxwin .jw-it.jw-he:hover { box-shadow: inset 0 0 0 2px var(--he); }
+#jxwin .jw-slot.jw-he-v, #jxwin .jw-it.jw-he-v { box-shadow: inset 0 0 0 1px var(--he); }
+/* G1 (Huy chốt 23:38 30/11/2026): nhãn hệ ngũ hành trên ô lắp trang bị F3 — 1 chữ hệ, màu do windows.js đặt inline theo MAU_HE, nằm ở mép dưới
+   trong ô, không chặn bấm/chạm (pointer-events: none) để hành vi ô đồ giữ nguyên; viền đen như số bình để đọc được trên mọi nền ô. */
+#jxwin .jw-slot .jw-he-nhan { position: absolute; left: 0; right: 0; bottom: 1px; text-align: center; font: bold 12px/13px var(--jx); pointer-events: none; z-index: 2; text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000, 1px 1px #000, -1px -1px #000, 1px -1px #000, -1px 1px #000; }

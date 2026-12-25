@@ -199,6 +199,37 @@ export class Hud {
     // HUD vùng (main truyền s.zoneHud trong drawMinimap): góc trên giữa, dưới dải trên, không che minimap (game.css .jx-zonehud)
     const zh = document.createElement("div"); zh.className = "jx-zonehud"; zh.style.display = "none";
     root.append(top, bot, chat, mm, sb, doi, nv, zh); this.zoneEl = zh;
+    // Giao diện HUD mới (24/12/2026, ?hud=cu = giao diện gốc để so sánh): khung chân dung góc trái trên chứa
+    // thanh máu/nội lực/thể lực/kinh nghiệm (dời nút thanh sẵn có, giữ nguyên hành vi), nút thu gọn/mở nhớ lựa chọn
+    this.hudCu = /[?&]hud=cu\b/.test(location.search);
+    if (/[?&]fps=1\b/.test(location.search)) document.body.classList.add("fps-hien"); // GIAOD3: FPS ẩn mặc định, ?fps=1 mới hiện
+    if (!this.hudCu) {
+      root.classList.add("hud-moi");
+      const chan = document.createElement("div");
+      chan.className = "jx-hud2-chan";
+      chan.innerHTML = `<div class="jx-hud2-mat"><span class="jx-hud2-chu">V</span><b class="jx-hud2-cap"></b></div>
+        <div class="jx-hud2-than"><div class="jx-hud2-ten"><span class="jx-hud2-name">Nhân vật</span></div></div>`;
+      const than = chan.querySelector(".jx-hud2-than");
+      const nhan = { life: "Sinh lực", mana: "Nội lực", stamina: "Thể lực", exp: "Kinh nghiệm" };
+      for (const k of ["life", "mana", "stamina", "exp"]) {
+        const bar = top.querySelector(`.jx-bar.${k}`); if (!bar) continue;
+        const hang = document.createElement("div"); hang.className = `jx-hud2-hang ${k}`;
+        hang.innerHTML = `<label>${nhan[k]}</label>`; hang.appendChild(bar); than.appendChild(hang);
+      }
+      const tenHang = chan.querySelector(".jx-hud2-ten");
+      const lv = top.querySelector(".jx-lv"), rk2 = top.querySelector(".jx-rank");
+      if (lv) { lv.classList.add("jx-hud2-lv"); tenHang.appendChild(lv); }
+      if (rk2) { rk2.classList.add("jx-hud2-rank"); rk2.title = "Hạng cấp trong máy chủ — bấm: bảng xếp hạng"; tenHang.appendChild(rk2); }
+      root.appendChild(chan); this.hud2Chan = chan;
+      const gon = document.createElement("button");
+      gon.type = "button"; gon.className = "jx-hud-gon"; gon.textContent = "Thu gọn HUD";
+      gon.title = "Thu gọn / mở thanh máu, nội lực, kinh nghiệm và hàng chiêu";
+      const datGon = (g) => { root.classList.toggle("hud-gon", g); gon.textContent = g ? "Mở HUD" : "Thu gọn HUD"; gon.setAttribute("aria-expanded", String(!g)); };
+      try { datGon(localStorage.getItem("vl-hud-gon") === "1"); } catch { datGon(false); }
+      gon.onclick = (e) => { e.preventDefault(); e.stopPropagation(); const g = !root.classList.contains("hud-gon"); datGon(g); try { localStorage.setItem("vl-hud-gon", g ? "1" : "0"); } catch {} };
+      gon.onpointerdown = (e) => e.stopPropagation();
+      root.appendChild(gon); this.hudGonBtn = gon;
+    }
     // Bản đồ thế giới: overlay gắn thẳng vào body — nằm trong #jxhud (z-index 3 + pointer-events:none) thì bị cửa sổ
     // #jxwin (z 4) che và click xuyên qua không đóng/chạy được (lỗi live 15/12). Ở body + z 9500 + pointer-events:auto
     // (game.css) mới chắc chắn trên mọi HUD.
@@ -377,7 +408,10 @@ export class Hud {
     this._qSig = sig;
     this.bot.querySelectorAll(".jx-slot[data-slot]").forEach((el) => {
       const q = list[+el.dataset.slot];
-      el.innerHTML = q ? `<img class="jx-qi" src="assets/web/icon/${esc(q.ic)}" alt="" draggable="false">${q.skill ? "" : `<b class="jx-qn">${q.n}</b>`}${q.tu ? `<i class="jx-qa">${q.tu}%</i>` : ""}` : "";
+      // GIAOD3: số phím 1–9 luôn hiện ở góc ô (kể cả ô trống), ô trống viền sáng rõ (game.css .trong)
+      el.innerHTML = (q ? `<img class="jx-qi" src="assets/web/icon/${esc(q.ic)}" alt="" draggable="false">${q.skill ? "" : `<b class="jx-qn">${q.n}</b>`}${q.tu ? `<i class="jx-qa">${q.tu}%</i>` : ""}` : "")
+        + `<b class="jx-phim">${+el.dataset.slot + 1}</b>`;
+      el.classList.toggle("trong", !q);
       el.classList.toggle("empty", !!q && !q.skill && !q.n);
       el.classList.toggle("ky", !!(q && q.skill)); // ô đang là võ công (điện thoại ngang: hình cắt tròn — game.css)
     });
@@ -391,7 +425,9 @@ export class Hud {
     this._sSig = sig;
     for (const side of ["left", "right"]) {
       const el = this.bot.querySelector(`.jx-skill[data-skill="${side}"]`), q = o[side]; if (!el) continue;
-      el.innerHTML = q && q.ic ? `<img class="jx-qi" src="assets/web/icon/${esc(q.ic)}" alt="" draggable="false">` : "";
+      el.innerHTML = (q && q.ic ? `<img class="jx-qi" src="assets/web/icon/${esc(q.ic)}" alt="" draggable="false">` : "")
+        + `<b class="jx-phim">${side === "left" ? "T" : "P"}</b>`; // GIAOD3: phím ô chiêu T/P
+      el.classList.toggle("trong", !(q && q.ic));
       if (q && q.tip) el.dataset.tip = q.tip; else delete el.dataset.tip; // ô T đang là đòn thường: chữ gợi ý (windows.js _tipChu)
     }
   }
@@ -492,6 +528,8 @@ export class Hud {
     dat(this.stBar, bc.st, 28 + (this.lech || 0) + "px");
     if (mn) dat(mn, bc.mn, "");
     let y = 28 + (this.lech || 0) + (bc.st ? 4 : 76 * s);
+    // GIAOD4: HUD mới có khung chân dung góc trái trên — bảng đội/nhiệm vụ xuống dưới chân dung, không che tiêu đề + nút thu gọn
+    if (this.hud2Chan && !bc.doi && !bc.nv) y = Math.max(y, this.hud2Chan.getBoundingClientRect().bottom + 8);
     if (mn && !bc.mn && (mn.classList.contains("on") || mn.classList.contains("bc-keo"))) y = Math.max(y, mn.getBoundingClientRect().bottom + 6);
     // bảng đội ngũ (có đội) nằm ngay dưới, bảng nhiệm vụ xuống dưới nó
     if (d) { dat(d, bc.doi, Math.round(y) + "px"); if (!bc.doi && (d.classList.contains("on") || d.classList.contains("bc-keo"))) y += d.offsetHeight * s + 4; }
@@ -656,9 +694,14 @@ export class Hud {
   // cửa sổ hẹp hơn 1024 px: thu nhỏ cho vừa (2 dải căn giữa; bản đồ nhỏ dán góc phải trên, khung chat dán góc trái dưới)
   layout() {
     const s = Math.min(1, innerWidth / this.M.frame.w);
-    this.top.style.transform = `translateX(-50%) scale(${s})`;
-    this.bot.style.transform = `translateX(-50%) scale(${s})`;
-    this.mm.style.transform = this.chatBox.style.transform = this.stBar.style.transform = this.nvBang.style.transform = this.doiBang.style.transform = `scale(${s})`;
+    const sg = this.hudCu ? s : s * 0.86; // HUD mới gọn 14%: thấy nhiều màn chơi hơn, ô chiêu vẫn đủ bấm
+    this.top.style.transform = `translateX(-50%) scale(${sg})`;
+    this.bot.style.transform = `translateX(-50%) scale(${sg})`;
+    this.mm.style.transform = this.stBar.style.transform = this.nvBang.style.transform = this.doiBang.style.transform = `scale(${s})`;
+    // GIAOD4: khung chat thấp/gọn hơn (0,85) và nằm TRÊN thanh chiêu — neo đáy chat cách đỉnh dải dưới 8px, không che ô chiêu 1–9
+    this.chatBox.style.transform = `scale(${this.hudCu ? s : s * 0.85})`;
+    this.chatBox.style.bottom = this.hudCu ? "" : Math.round(this.bot.getBoundingClientRect().height + 8) + "px";
+    if (this.hud2Chan) this.hud2Chan.style.transform = `scale(${Math.min(1, Math.max(0.58, innerWidth / 1150))})`;
     this._nvCao();
   }
 
@@ -667,13 +710,26 @@ export class Hud {
     const M = this.M, key = JSON.stringify(s);
     if (key === this.lastKey) return;
     this.lastKey = key;
-    this.top.querySelector(".jx-lv").textContent = s.lvl;
-    this.top.querySelector(".jx-rank").textContent = s.rank ?? "?";
+    this.el.querySelector(".jx-lv").textContent = this.hudCu ? s.lvl : "Cấp " + s.lvl;
+    this.el.querySelector(".jx-rank").textContent = this.hudCu ? (s.rank ?? "?") : "Hạng " + (s.rank ?? "?");
+    if (this.hud2Chan) {
+      const cap = this.hud2Chan.querySelector(".jx-hud2-cap");
+      if (cap && cap.textContent !== String(s.lvl)) cap.textContent = s.lvl;
+      if (s.name) {
+        const nm = this.hud2Chan.querySelector(".jx-hud2-name"), chu = this.hud2Chan.querySelector(".jx-hud2-chu");
+        if (nm && nm.textContent !== s.name) nm.textContent = s.name;
+        const dau = [...String(s.name).trim()][0] || "V";
+        if (chu && chu.textContent !== dau) chu.textContent = dau;
+      }
+    }
     const vals = { stamina: [s.stamina, s.staminaMax], life: [s.life, s.lifeMax], mana: [s.mana, s.manaMax], exp: [s.exp, s.expMax] };
-    this.top.querySelectorAll(".jx-bar").forEach((el, i) => {
+    this.el.querySelectorAll(".jx-bar").forEach((el, i) => {
       const k = M.bars[i].key, [v, mx] = vals[k], r = mx > 0 ? Math.max(0, Math.min(1, v / mx)) : 0;
-      el.firstChild.style.width = Math.round(r * M.bars[i].w) + "px";
-      el.lastChild.textContent = k === "exp" ? (r * 100).toFixed(2) + "%" : `${Math.ceil(v)}/${mx}`;
+      // vẽ thanh bằng transform (không đổi width gây layout); chỉ ghi khi giá trị thật đổi
+      const tr = `scaleX(${r.toFixed(4)})`;
+      if (el.firstChild.style.transform !== tr) el.firstChild.style.transform = tr;
+      const chu = k === "exp" ? (r * 100).toFixed(2) + "%" : `${Math.ceil(v)}/${mx}`;
+      if (el.lastChild.textContent !== chu) el.lastChild.textContent = chu;
     });
   }
 

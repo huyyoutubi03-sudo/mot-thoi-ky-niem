@@ -28,7 +28,7 @@ const NGAY = [
   ["online", "Online nhận thưởng", "Nút Nhận thưởng", "online"], ["laHan", "Thiết La Hán", "Dùng trong túi", "thiết la hán"],
   ["uyThac", "Ủy thác", "Tự đánh rồi thoát game", "ủy thác"], ["dangNhap", "Đăng nhập nhận thưởng", "Nút Nhận thưởng", "đăng nhập"],
 ];
-const THE = ["Lịch trình hoạt động", "Tra cứu", "Phần thưởng", "Tin cập nhật", "Ngũ hành"], THE_X = [18, 123, 229, 334, 439]; // Ngũ hành: anh 08/11 (trước ở Trợ Thủ → Tiện ích)
+const THE = ["Lịch trình hoạt động", "Tra cứu", "Phần thưởng", "Tin cập nhật"], THE_X = [18, 123, 229, 334]; // Ngũ hành dời sang tab F3 khung Nhân vật (01/12/2026)
 
 export class HuongDan {
   constructor(W, api) {
@@ -214,7 +214,7 @@ export class HuongDan {
     const now = this.now(), d = vnD(now);
     this.ngayEl.textContent = `${THU[d.getUTCDay()]} ${p2(d.getUTCDate())}/${p2(d.getUTCMonth() + 1)} · ${hmCua(now)}`;
     this.trang.className = "hd-trang hd-t" + this.tab;
-    if (this.tab === 0) this._veLich(); else if (this.tab === 4) this._veNh(this.trang); else this._veTc();
+    if (this.tab === 0) this._veLich(); else this._veTc();
   }
   _veLich() {
     if (!this.L) this.taiLich();
@@ -316,17 +316,16 @@ export class HuongDan {
       this._esc = this._esc || ((e) => { if (e.key === "Escape" && this.dt && this.dt.isConnected) { e.stopPropagation(); e.preventDefault(); this.dongDt(); } });
       addEventListener("keydown", this._esc, true);
     }
-    if (this.tab === 3) this.tab = 0;
+    if (this.tab === 3 || this.tab === 4) this.tab = 0;
     this.taiLich(); if (this.tab) this.layTc();
     this.veDt();
   }
   dongDt() { if (this._esc) removeEventListener("keydown", this._esc, true); if (this.dt && this.dt.isConnected) { this.dt.remove(); this.api.dangMo(this.w.visible); } }
   veDt() {
     const d = this.dt; if (!d) return;
-    d.innerHTML = `<div class="hd-dt-dau">Hướng dẫn hoạt động<b class="hd-dt-x" data-dt="x">✕</b></div><div class="hd-dt-the">${[["Lịch trình", 0], ["Tra cứu", 1], ["Phần thưởng", 2], ["Ngũ hành", 4]].map(([t, i]) => `<span data-dt="t${i}"${i === this.tab ? ' class="on"' : ""}>${t}</span>`).join("")}</div>` +
-      `<div class="hd-dt-noi">${this.tab === 0 ? this._dtLich() : this.tab === 4 ? "" : this._dtTc()}</div>`;
-    if (this.tab === 4) this._veNh(d.querySelector(".hd-dt-noi"));
-    else if (this.tab !== 0) this._veDsDt();
+    d.innerHTML = `<div class="hd-dt-dau">Hướng dẫn hoạt động<b class="hd-dt-x" data-dt="x">✕</b></div><div class="hd-dt-the">${[["Lịch trình", 0], ["Tra cứu", 1], ["Phần thưởng", 2]].map(([t, i]) => `<span data-dt="t${i}"${i === this.tab ? ' class="on"' : ""}>${t}</span>`).join("")}</div>` +
+      `<div class="hd-dt-noi">${this.tab === 0 ? this._dtLich() : this._dtTc()}</div>`;
+    if (this.tab !== 0) this._veDsDt();
   }
   _dtLich() {
     if (!this.TC) this.layTc();
