@@ -53,6 +53,7 @@ export class JxChar {
     this._load = new Map();   // chỉ số file -> { p, failed }
     this._tint = new Map();   // "file|màu" -> tấm hiệu ứng đã nhuộm (Canvas2D; WebGL nhuộm bằng shader)
     this._fxPool = [];        // pool mảnh fx hoãn vẽ: đông bot không cấp phát object mỗi khung
+    this._spriteCache = new Map(); this._spriteBytes = 0; this._spriteHit = 0; this._spriteMiss = 0; // lag200 (a): ghép thân 1 ảnh, LRU trần 1600 ô / ~64MB, lượng tử khung 4, chỉ nướng khi khóa lặp ≥2, ngân sách 6 nướng/16ms
   }
 
   // ---------- kiểu dáng ----------
@@ -195,6 +196,54 @@ export class JxChar {
     const k = opt.frame != null ? Math.max(0, Math.min(n - 1, opt.frame | 0)) : this.frameAt(n, name, opt.t, opt.ms, opt.duration);
     const g = this.row(MF, dir) * n + k;
     const tOwn = opt.frame != null ? null : opt.t || 0;
+    // lag200 (a): người khác/bot ghép sẵn các bộ phận thường thành 1 sprite (khóa: look|động tác|hướng|khung),
+    // hiệu ứng cộng sáng (lighter) KHÔNG nướng vào cache — vẽ riêng sau thân như cũ. Thiếu sheet nào thì đường cũ.
+    if (opt.spriteCache && !opt.loc && sc === 1 && !ctx.__gl) {
+      const kq = k & ~3; // lượng tử khung 4: halving working-set, chống thrash khi 200 người chạy
+      const khoa = look.key + "|" + ai + "|" + dir + "|" + kq + "|" + (opt.shadow === false ? 0 : 1);
+      let ent = this._spriteCache.get(khoa);
+      if (ent) { this._spriteCache.delete(khoa); this._spriteCache.set(khoa, ent); this._spriteHit++; }
+      else if ((this._spriteSeen = this._spriteSeen || new Map(), this._spriteSeen.set(khoa, (this._spriteSeen.get(khoa) || 0) + 1), this._spriteSeen.size > 6000 && this._spriteSeen.clear(), this._spriteSeen.get(khoa) >= 2 && (performance.now() - (this._spriteBakeLuc || 0) > 16 ? (this._spriteBakeLuc = performance.now(), this._spriteBakeN = 0, true) : (this._spriteBakeN = (this._spriteBakeN || 0) + 1) <= 6))) {
+        const manh = [], fxManh = []; let thieu = false, topC = 0, drewC = false;
+        const gom = (fi, own, fx) => { const F = this.file(fi), S = this._sheets.get(fi);
+          if (!S) { thieu = true; this._sheet(fi); return null; }
+          const r = S.rects[this.partFrame(F, dir, kq, n, tOwn, own)]; if (!r || !r.w || !r.h) return null;
+          const ax = F.length > 4 ? F[4] : this.meta.anchor[0], ay = F.length > 4 ? F[5] : this.meta.anchor[1];
+          const m = { fi, own, fx, S, r, dx: r.ox - ax, dy: r.oy - ay }; (fx ? fxManh : manh).push(m); return m; };
+        if (opt.shadow !== false) { const sh = this.shadowFile(look, ai); if (sh) gom(sh, false); }
+        for (const code of this.order(look.sex, ai, dir, g)) { const part = this.codePart[code];
+          if (!part || !look.parts[part]) continue; const fi = this.partFile(look, part, ai); if (!fi) continue;
+          const F = this.file(fi), m = gom(fi, F[2] === 1 && F[3] !== n);
+          if (m && (part === "body" || part === "head" || part === "horsem")) topC = Math.min(topC, m.dy);
+          if (m && part === main) drewC = true;
+          for (const fx of this.fxOf[part] || []) { const ff = this.partFile(look, fx, ai); if (ff) gom(ff, true, { color: this.fxColor(look, fx) }); } }
+        if (!thieu && drewC && manh.length > 1) {
+          let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+          for (const m of manh) { x0 = Math.min(x0, m.dx); y0 = Math.min(y0, m.dy); x1 = Math.max(x1, m.dx + m.r.w); y1 = Math.max(y1, m.dy + m.r.h); }
+          const cv = document.createElement("canvas"); cv.width = x1 - x0; cv.height = y1 - y0;
+          const gg = cv.getContext("2d");
+          for (const m of manh) gg.drawImage(m.S.canvas, m.r.x, m.r.y, m.r.w, m.r.h, m.dx - x0, m.dy - y0, m.r.w, m.r.h);
+          ent = { cv, x0, y0, top: topC, bytes: cv.width * cv.height * 4, fx: fxManh.map(m => ({ fi: m.fi, own: m.own, fx: m.fx })) };
+          this._spriteCache.set(khoa, ent); this._spriteBytes += ent.bytes; this._spriteMiss++;
+          while (this._spriteCache.size > 1600 || this._spriteBytes > 64 * 1048576) { const k0 = this._spriteCache.keys().next().value; if (k0 === khoa) break; this._spriteBytes -= this._spriteCache.get(k0).bytes; this._spriteCache.delete(k0); }
+        }
+      }
+      if (ent) {
+        const pa0 = ctx.globalAlpha, ps0 = ctx.imageSmoothingEnabled;
+        ctx.globalAlpha = opt.alpha == null ? 1 : opt.alpha; ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(ent.cv, Math.round(opt.x + ent.x0), Math.round(opt.y + ent.y0));
+        ctx.globalAlpha = pa0; ctx.imageSmoothingEnabled = ps0;
+        for (const m of ent.fx) { // fx cộng sáng vẽ riêng sau thân (không nướng)
+          if (opt.fxSau) { const o = this._fxPool.pop() || {}; Object.assign(o, { fi: m.fi, own: m.own, fx: m.fx, dir, k: kq, n, tOwn, x: opt.x, y: opt.y, sc, alpha: opt.alpha, loc: opt.loc }); opt.fxSau.push(o); continue; }
+          const F = this.file(m.fi), S = this._sheets.get(m.fi); if (!S) continue;
+          const r = S.rects[this.partFrame(F, dir, kq, n, tOwn, m.own)]; if (!r || !r.w || !r.h) continue;
+          const ax = F.length > 4 ? F[4] : this.meta.anchor[0], ay = F.length > 4 ? F[5] : this.meta.anchor[1];
+          const src = m.fx.color != null ? this._tinted(m.fi, S, m.fx.color) : S.canvas;
+          ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = opt.alpha == null ? 1 : opt.alpha;
+          ctx.drawImage(src, r.x, r.y, r.w, r.h, Math.round(opt.x + r.ox - ax), Math.round(opt.y + r.oy - ay), r.w, r.h); ctx.restore(); }
+        return { act: name, ai, frame: k, n, g, top: ent.top, missing: [] };
+      }
+    }
     const pa = ctx.globalAlpha, ps = ctx.imageSmoothingEnabled;
     ctx.globalAlpha = opt.alpha == null ? 1 : opt.alpha;
     ctx.imageSmoothingEnabled = sc !== 1;
