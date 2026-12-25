@@ -52,10 +52,14 @@ function phatTep(req, res, p) {
     if (res.destroyed) return;
     if (err || !st.isFile()) return het(res, 404);
     const ext = path.extname(file).toLowerCase(), lm = st.mtime.toUTCString(), ims = Date.parse(req.headers["if-modified-since"] || "");
+    // code + bảng dữ liệu: ETag theo kích thước + mtime ms, KHÔNG tin If-Modified-Since (chỉ tới giây; bản deploy
+    // giữ mtime cũ/bằng bản trước thì trình duyệt nhận 304 và giữ JSON cũ — vd npc-them.json thêm Xa phu Ba Lăng
+    // 25/12/2026 đã deploy mà live vẫn không thấy NPC). Không có If-None-Match khớp thì luôn gửi bản mới.
+    const etag = NEN.has(ext) ? `"${st.size}-${Math.floor(st.mtimeMs)}"` : null;
     // private: tài nguyên chỉ cho người đã đăng nhập (lượt 61) — không để bộ đệm dùng chung nào giữ hộ
-    const head = { "Cache-Control": GIU.has(ext) ? "private, max-age=86400" : "no-cache", "Last-Modified": lm, ...(NEN.has(ext) ? { Vary: "Accept-Encoding" } : {}),
+    const head = { "Cache-Control": GIU.has(ext) ? "private, max-age=86400" : "no-cache", "Last-Modified": lm, ...(etag ? { ETag: etag } : {}), ...(NEN.has(ext) ? { Vary: "Accept-Encoding" } : {}),
       ...(rel === "src/sw.js" ? { "Service-Worker-Allowed": "/" } : {}), ...(rel === "game.html" ? DAU_TRANG : {}) }; // service worker nằm ở src/ mà lo cả trang (phạm vi "/")
-    if (ims && Math.floor(st.mtimeMs / 1000) <= Math.floor(ims / 1000)) { res.writeHead(304, head); return res.end(); }
+    if (etag ? req.headers["if-none-match"] === etag : ims && Math.floor(st.mtimeMs / 1000) <= Math.floor(ims / 1000)) { res.writeHead(304, head); return res.end(); }
     head["Content-Type"] = MIME[ext] || "application/octet-stream";
     if (NEN.has(ext) && st.size > 1024 && /\bgzip\b/.test(req.headers["accept-encoding"] || "")) {
       return banNen(file, st, (e, buf) => {

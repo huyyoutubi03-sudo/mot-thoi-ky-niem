@@ -54,7 +54,7 @@ self.addEventListener("fetch", (e) => {
 // File dữ liệu .json (danh sách bãi, NPC, giá Kỳ Trân Các…): luôn hỏi máy chủ trước (304 nếu không đổi — nhẹ), lỗi / quá JSON_MS mới dùng bản
 // đã cất (anh 28/10: bấm đi đảo Tẩy Tủy mà không di chuyển — F5 trong 10 phút vẫn dùng bảng phiên bản cũ nên trang lấy map.json cũ chưa có đảo).
 // Hình / tiếng / bản đồ ảnh vẫn lấy bản đã cất theo phiên bản như trước
-const JSON_MS = 6000;
+const JSON_MS = 20000; // như TEP_MS: 6 giây lúc tải kho đông file dễ quá hạn -> rơi về JSON cũ đã cất (npc-them.json cũ thiếu Xa phu Ba Lăng, 25/12/2026)
 async function phat(req, u) {
   let p; try { p = decodeURIComponent(u.pathname).slice(1); } catch { return fetch(req); }
   if (p.endsWith(".json")) return phatJson(req, u);
