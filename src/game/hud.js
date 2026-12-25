@@ -1030,7 +1030,7 @@ export class Hud {
       set(".jx-katbtn", () => ({ left: R.x - dx - 21 - X0 })); // ổ khóa an toàn: vẫn sát trái bản đồ nhỏ
       return;
     }
-    if (k === "WorldMapBtn") { if (this.mmWorld) { this._dongWorldMap(); return; }
+    if (k === "WorldMapBtn") { if (!this.bk8Canvas) { this.msg("Bản đồ Ba Lăng — dùng Xa phu để đi các bãi"); return; } if (this.mmWorld) { this._dongWorldMap(); return; }
       this.mmWorld = true; this.mmMode = "world";
       if (this.worldEl) this.worldEl.style.display = "flex";
       this.msg("Bản đồ thế giới: 11 vùng, 255 bãi — bấm lên bản đồ để chạy tới, Esc để đóng"); return; }

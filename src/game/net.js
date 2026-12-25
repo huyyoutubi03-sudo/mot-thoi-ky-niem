@@ -116,7 +116,8 @@ export const Net = {
   doiPhai(o, b) { return this.call("POST", "doi-phai", { o, ...b }); }, // đổi môn phái — NPC môn phái Ba Lăng (may-chu/doi-phai.js): b = { viec: roi | nhap, phai?, chon? } // mã kích hoạt — Lễ quan (may-chu/ma-qua.js): -> { ds, loi, nv, tui }
   xepHang() { return this.call("GET", "xep-hang"); },
   ungHo() { return this.call("GET", "ung-ho"); }, // danh sách ủng hộ tác giả (may-chu/ung-ho.js — anh 12/11) // bảng xếp hạng (may-chu/xep-hang.js)
-  daTau(o, b) { return this.call("POST", "da-tau", { o, ...b }); }, // Dã Tẩu (may-chu/da-tau.js): { viec, … }
+  daTau(o, b) { return this.call("POST", "da-tau", { o, ...b }); },
+  chuyenSinh(o, b) { return this.call("POST", "chuyen-sinh", { o, ...b }); }, // Chuyển sinh (may-chu/chuyen-sinh.js — Lễ quan Ba Lăng): { viec: "mo" | "nhan" | "nop" | "xacNhan" | "xem" } // Dã Tẩu (may-chu/da-tau.js): { viec, … }
   thuongOnline(o, b) { return this.call("POST", "thuong-online", { o, ...b }); },
   thuongCap(o, b) { return this.call("POST", "thuong-cap", { o, ...b }); }, // Thưởng thăng cấp (may-chu/thuong-cap.js): { viec: "mo" | "xem" | "nhan" } // Online nhận thưởng (may-chu/online.js): { viec: "mo" | "xem" | "nhan" }
   phanThan(o, b) { return this.call("POST", "phan-than", { o, ...b }); }, // Phân Thân (may-chu/phan-than.js — anh 05/11): { viec: "mo" | "thue" | "goi" | "cat", id? } -> { pt, ds?, msg?, tui?, nv? }
@@ -162,6 +163,7 @@ export const Net = {
   // khảm nạm Thủy tinh (anh 17/11 — may-chu/kham-nam.js): { viec: tt | kham (u, da, oKham) | muaHl (n) } -> { ok?, loai?, u?, msg?, tin?, daiCat?, khamNam } + nv, tui
   khamNam(o, b, opt) { return this.call("POST", "kham-nam", { o, ...b }, opt); },
   phuQuy(o, b) { return this.call("POST", "phu-quy", { o, ...b }); }, // Phú Quý Cẩm Hạp — Thần Tài (may-chu/phu-quy.js): { viec, n? }
+  vongChan(o, b) { return this.call("POST", "vong-chan", { o, ...b }); }, // Thần Long đổi hiệu ứng vòng dưới chân (may-chu/vong-chan.js)
   bauCua(o, b) { return this.call("POST", "bau-cua", { o, ...b }); }, // Bầu Cua — Chủ sòng bạc (may-chu/bau-cua.js): { viec: "mo" | "luat" | "xem" | "dat" (cua, n) }
   tayTuy(o, b) { return this.call("POST", "tay-tuy", { o, ...b }); }, // đảo Tẩy Tủy — Xa phu / Thích Minh (may-chu/tay-tuy.js): { viec }
   vuotAi(o, b) { return this.call("POST", "vuot-ai", { o, ...b }); }, // Vượt Ải trong ải (may-chu/vuot-ai.js): { viec: "ra" | "chet" | "xem" }

@@ -36,7 +36,93 @@ import { nhatMon, BOSS_TAM, laBoss } from "./auto.js";
 import { installNhanVatMay } from "./nhanvatmay.js";
 import { installTkBot, CHUC_TK } from "./tkbot.js";
 import { installChieu10 } from "./chieu10.js"; // hiệu ứng chiêu mới 10 phái (chỉ hình/tiếng, không đổi số)
-import { installLopHieuUng } from "./rap-hieu-ung.js"; // lớp làm đẹp giám đốc gửi 24/12: vẽ chồng sau vcDraw, đợt 1 Thiếu Lâm + Đường Môn
+import { installLopHieuUng } from "./rap-hieu-ung.js";
+import { MyPham, looksMoi, looksKhach } from "./mypham.js"; // mỹ phẩm P4: chỉ ngoại hình, 0 chỉ số // lớp làm đẹp giám đốc gửi 24/12: vẽ chồng sau vcDraw, đợt 1 Thiếu Lâm + Đường Môn
+
+// Bảng màu 10 kiểu vòng chuyển sinh (Huy chốt 15:58 ngày 27/11/2026: 4 kiểu Tứ Linh; lệnh 29/11/2026: thêm 6 màu khác rõ 4 màu cũ,
+// nhìn phân biệt được dưới chân. Chọn lúc chuyển sinh 16:16 — may-chu/chuyen-sinh.js KIEU_VONG, lưu h.vongKieu, người khác xem qua p.vongKieu — snapshot the-gioi.js gửi vongKieu, KHÔNG dùng p.vk vì vk là id sáng vũ khí P4). Kiểu không hợp lệ -> Long lam.
+const VONG_KIEU = {
+  long: { dang: "vay", // Long — lam
+    canh: ["rgba(96, 214, 248, 0.95)", "rgba(32, 132, 206, 0.92)", "rgba(10, 46, 112, 0.94)"],
+    vien: "rgba(216, 233, 255, 0.95)", gan: "rgba(230, 244, 255, 0.55)",
+    khac: "rgba(228, 240, 255, 0.85)", khacDiem: "rgba(238, 246, 255, 0.95)",
+    nu: ["rgba(70, 220, 212, 0.95)", "rgba(16, 120, 158, 0.95)"], nuBen: "rgba(38, 170, 190, 0.92)",
+    quau: "rgba(90, 200, 255, 0.10)", vong: "rgba(205, 228, 255, 0.75)", vongMo: "rgba(140, 190, 240, 0.35)",
+    ngoc: "rgba(120, 220, 255, 0.9)", nen: "rgba(120, 210, 255, 0.55)", nenMo: "rgba(120, 210, 255, 0.30)",
+  },
+  lan: { dang: "sen", // Lân — vàng
+    canh: ["rgba(255, 233, 168, 0.95)", "rgba(245, 184, 29, 0.92)", "rgba(138, 90, 0, 0.94)"],
+    vien: "rgba(255, 243, 208, 0.95)", gan: "rgba(255, 244, 214, 0.55)",
+    khac: "rgba(255, 240, 200, 0.85)", khacDiem: "rgba(255, 250, 225, 0.95)",
+    nu: ["rgba(255, 220, 120, 0.95)", "rgba(180, 120, 20, 0.95)"], nuBen: "rgba(220, 170, 60, 0.92)",
+    quau: "rgba(255, 210, 110, 0.10)", vong: "rgba(255, 238, 200, 0.75)", vongMo: "rgba(240, 200, 120, 0.35)",
+    ngoc: "rgba(255, 217, 77, 0.9)", nen: "rgba(255, 210, 110, 0.55)", nenMo: "rgba(255, 210, 110, 0.30)",
+  },
+  quy: { dang: "la", // Quy — xanh lục
+    canh: ["rgba(125, 232, 176, 0.95)", "rgba(47, 168, 102, 0.92)", "rgba(11, 77, 51, 0.94)"],
+    vien: "rgba(226, 255, 233, 0.95)", gan: "rgba(230, 255, 238, 0.55)",
+    khac: "rgba(230, 255, 238, 0.85)", khacDiem: "rgba(240, 255, 244, 0.95)",
+    nu: ["rgba(90, 220, 160, 0.95)", "rgba(20, 130, 100, 0.95)"], nuBen: "rgba(50, 180, 130, 0.92)",
+    quau: "rgba(110, 230, 170, 0.10)", vong: "rgba(215, 250, 228, 0.75)", vongMo: "rgba(150, 210, 170, 0.35)",
+    ngoc: "rgba(92, 232, 154, 0.9)", nen: "rgba(110, 230, 170, 0.55)", nenMo: "rgba(110, 230, 170, 0.30)",
+  },
+  phung: { dang: "longvu", // Phụng — đỏ tím
+    canh: ["rgba(255, 179, 200, 0.95)", "rgba(226, 58, 110, 0.92)", "rgba(90, 14, 60, 0.94)"],
+    vien: "rgba(255, 224, 234, 0.95)", gan: "rgba(255, 232, 240, 0.55)",
+    khac: "rgba(255, 228, 236, 0.85)", khacDiem: "rgba(255, 240, 246, 0.95)",
+    nu: ["rgba(230, 130, 200, 0.95)", "rgba(140, 40, 140, 0.95)"], nuBen: "rgba(190, 90, 170, 0.92)",
+    quau: "rgba(255, 140, 190, 0.10)", vong: "rgba(255, 220, 232, 0.75)", vongMo: "rgba(230, 150, 190, 0.35)",
+    ngoc: "rgba(255, 126, 176, 0.9)", nen: "rgba(255, 140, 190, 0.55)", nenMo: "rgba(255, 140, 190, 0.30)",
+  },
+  do: { dang: "lua", // Hỏa — đỏ tươi (khác Phụng đỏ tím: đỏ thuần, không hồng)
+    canh: ["rgba(255, 120, 130, 0.95)", "rgba(230, 40, 50, 0.92)", "rgba(120, 10, 25, 0.94)"],
+    vien: "rgba(255, 220, 225, 0.95)", gan: "rgba(255, 230, 232, 0.55)",
+    khac: "rgba(255, 225, 228, 0.85)", khacDiem: "rgba(255, 240, 242, 0.95)",
+    nu: ["rgba(255, 90, 90, 0.95)", "rgba(170, 20, 35, 0.95)"], nuBen: "rgba(210, 60, 65, 0.92)",
+    quau: "rgba(255, 90, 90, 0.10)", vong: "rgba(255, 205, 210, 0.75)", vongMo: "rgba(240, 140, 145, 0.35)",
+    ngoc: "rgba(255, 80, 80, 0.9)", nen: "rgba(255, 100, 100, 0.55)", nenMo: "rgba(255, 100, 100, 0.30)",
+  },
+  cam: { dang: "kiem", // Dương — cam (khác Lân vàng: cam đậm, không vàng)
+    canh: ["rgba(255, 205, 140, 0.95)", "rgba(245, 140, 30, 0.92)", "rgba(140, 70, 0, 0.94)"],
+    vien: "rgba(255, 238, 210, 0.95)", gan: "rgba(255, 240, 215, 0.55)",
+    khac: "rgba(255, 236, 205, 0.85)", khacDiem: "rgba(255, 248, 228, 0.95)",
+    nu: ["rgba(255, 175, 90, 0.95)", "rgba(185, 95, 15, 0.95)"], nuBen: "rgba(225, 140, 55, 0.92)",
+    quau: "rgba(255, 170, 90, 0.10)", vong: "rgba(255, 230, 195, 0.75)", vongMo: "rgba(240, 180, 110, 0.35)",
+    ngoc: "rgba(255, 160, 60, 0.9)", nen: "rgba(255, 165, 80, 0.55)", nenMo: "rgba(255, 165, 80, 0.30)",
+  },
+  chanh: { dang: "sao", // Chanh — vàng chanh (khác Lân vàng ấm: vàng pha lục, chanh)
+    canh: ["rgba(235, 255, 150, 0.95)", "rgba(190, 220, 40, 0.92)", "rgba(90, 110, 5, 0.94)"],
+    vien: "rgba(245, 255, 210, 0.95)", gan: "rgba(246, 255, 215, 0.55)",
+    khac: "rgba(242, 255, 205, 0.85)", khacDiem: "rgba(250, 255, 230, 0.95)",
+    nu: ["rgba(220, 240, 110, 0.95)", "rgba(140, 170, 25, 0.95)"], nuBen: "rgba(185, 205, 65, 0.92)",
+    quau: "rgba(220, 240, 110, 0.10)", vong: "rgba(240, 250, 200, 0.75)", vongMo: "rgba(205, 225, 120, 0.35)",
+    ngoc: "rgba(210, 235, 70, 0.9)", nen: "rgba(215, 235, 90, 0.55)", nenMo: "rgba(215, 235, 90, 0.30)",
+  },
+  ngoc: { dang: "song", // Ngọc — lục lam (khác Long lam: pha lục rõ; khác Quy lục: pha lam)
+    canh: ["rgba(130, 245, 225, 0.95)", "rgba(35, 195, 175, 0.92)", "rgba(5, 95, 95, 0.94)"],
+    vien: "rgba(215, 255, 250, 0.95)", gan: "rgba(218, 255, 250, 0.55)",
+    khac: "rgba(210, 252, 245, 0.85)", khacDiem: "rgba(232, 255, 252, 0.95)",
+    nu: ["rgba(110, 230, 205, 0.95)", "rgba(25, 150, 140, 0.95)"], nuBen: "rgba(65, 195, 175, 0.92)",
+    quau: "rgba(110, 230, 205, 0.10)", vong: "rgba(200, 250, 242, 0.75)", vongMo: "rgba(130, 215, 200, 0.35)",
+    ngoc: "rgba(90, 225, 200, 0.9)", nen: "rgba(100, 225, 200, 0.55)", nenMo: "rgba(100, 225, 200, 0.30)",
+  },
+  tim: { dang: "tinh", // Tím (khác Phụng đỏ tím: tím thuần, không hồng)
+    canh: ["rgba(225, 170, 255, 0.95)", "rgba(165, 80, 235, 0.92)", "rgba(70, 15, 120, 0.94)"],
+    vien: "rgba(240, 225, 255, 0.95)", gan: "rgba(242, 230, 255, 0.55)",
+    khac: "rgba(238, 228, 255, 0.85)", khacDiem: "rgba(246, 240, 255, 0.95)",
+    nu: ["rgba(205, 140, 250, 0.95)", "rgba(125, 50, 190, 0.95)"], nuBen: "rgba(170, 95, 220, 0.92)",
+    quau: "rgba(205, 140, 250, 0.10)", vong: "rgba(232, 215, 255, 0.75)", vongMo: "rgba(195, 150, 235, 0.35)",
+    ngoc: "rgba(190, 120, 245, 0.9)", nen: "rgba(195, 140, 245, 0.55)", nenMo: "rgba(195, 140, 245, 0.30)",
+  },
+  bac: { dang: "tuyet", // Ngân — bạc (vô sắc: trắng bạc, khác mọi màu còn lại)
+    canh: ["rgba(245, 248, 252, 0.95)", "rgba(185, 200, 215, 0.92)", "rgba(95, 110, 130, 0.94)"],
+    vien: "rgba(252, 253, 255, 0.95)", gan: "rgba(250, 251, 255, 0.55)",
+    khac: "rgba(246, 248, 252, 0.85)", khacDiem: "rgba(255, 255, 255, 0.95)",
+    nu: ["rgba(225, 232, 240, 0.95)", "rgba(140, 155, 175, 0.95)"], nuBen: "rgba(185, 198, 212, 0.92)",
+    quau: "rgba(225, 232, 240, 0.10)", vong: "rgba(238, 242, 248, 0.75)", vongMo: "rgba(190, 200, 212, 0.35)",
+    ngoc: "rgba(220, 228, 238, 0.9)", nen: "rgba(215, 224, 235, 0.55)", nenMo: "rgba(215, 224, 235, 0.30)",
+  },
+};
 
 const TICK = 1 / 18;
 const SCALE = 0.75;                   // kho web ×0.75 so với client
@@ -393,7 +479,7 @@ export class World {
     this.auto = false;
     // cờ của công cụ thử (src/game/devtool.js): bất tử, 1 đòn chết, dừng sinh quái, bấm đất = dịch chuyển, vẽ lưới vật cản + đường đi
     this.dev = { god: !!opt.batTu, oneHit: false, noSpawn: false, tp: false, grid: false }; this.batTu = !!opt.batTu; // test1-test5 bat tu de test toan map
-    const look = P.jx.look({ sex: hero.sex, ...looksOf(hero), nvMoi: NV_MOI }); // nv-moi: chỉ nhân vật mình
+    const look = P.jx.look({ sex: hero.sex, ...looksMoi(P.jx, hero.sex, hero), nvMoi: NV_MOI }); // nv-moi: chỉ nhân vật mình
     R.fixPoints(hero);
     this.wk = weaponKind(hero);
     this.vcOpen = opt.vcOpen !== false; // phái đã mở võ công (cau-hinh.json voCong.moPhai — main.js vcOpen)
@@ -414,7 +500,8 @@ export class World {
     // độ bền đồ (anh 26/10 "sửa đồ"): số lần [ra đòn, bị đánh trúng mất máu, sang vùng bản đồ client khác] — main.js gửi kèm nhịp, máy chủ
     // trừ độ bền theo tỉ lệ client (may-chu/do.js hao)
     this.hao = [0, 0, 0]; this._atkN = 0; this._vung = null;
-    this.others = new Map(); // người chơi khác cùng bản đồ (setOthers) — tên -> { kind: "other", … }
+    this.others = new Map();
+    MyPham.load().then(() => { if (this.hero && (this.hero.ngoaiTrang || this.hero.vkSang)) this.applyLooks(); }).catch(() => {}); // mỹ phẩm P4: dữ liệu tải lười // người chơi khác cùng bản đồ (setOthers) — tên -> { kind: "other", … }
     this.phanThan = []; // phân thân đang theo mình ở bãi train (Phân Thân — anh 05/11, nhanvatmay.js datPhanThan; kind "other" + pt)
     this.tk = null; // Tống Kim: trạng thái trận khi mình ở trong trận (src/game/tongkim.js — bot, người phe kia, phe mình, máy chủ trận) | null
     this.bhMinh = null; // dòng bang trên đầu mình { nhan: "Tên bang(Chức)" } | null (anh 14/11 — main.js bhMinhApply)
@@ -551,11 +638,13 @@ export class World {
     return true;
   }
   // vẽ lại theo đồ đang mặc (hero.looks) + lên / xuống ngựa (hero.rideOff)
-  applyLooks() { this.refreshStats(false); this.player.look = this.P.jx.look({ sex: this.hero.sex, ...looksOf(this.hero), nvMoi: NV_MOI }); return this.player.look; } // nv-moi: đổi đồ/ngựa vẫn giữ bản chỉnh
+  applyLooks() { this.refreshStats(false); this.player.look = this.P.jx.look({ sex: this.hero.sex, ...looksMoi(this.P.jx, this.hero.sex, this.hero), nvMoi: NV_MOI }); return this.player.look; } // nv-moi: đổi đồ/ngựa vẫn giữ bản chỉnh
   // đòn thường theo vũ khí đang cầm: tầm (logic), đạn, có bay không (ám khí)
   weaponAtk() {
     const F = this.P.fx, b = F ? F.basic((this.hero.looks || {}).weapon || 1, !!this.hero.ranged) : { fx: HIT_FX, range: 75, fly: false };
-    return { reach: b.range * SCALE, atkFx: b.fx, ranged: b.fly };
+    const vk = MyPham.defVk(this.hero && this.hero.vkSang); // P4: vũ khí sáng đổi đạn trúng đòn, giữ nguyên tầm/cách bay
+    const fx = vk && vk.fx && F && F.has(vk.fx) ? vk.fx : b.fx;
+    return { reach: b.range * SCALE, atkFx: fx, ranged: b.fly };
   }
 
   // ---------- điều khiển ----------
@@ -795,14 +884,18 @@ export class World {
       let e = M.get(s.name);
       if (!e) { e = { kind: "other", name: s.name, x: f[1], y: f[2], dir: f[3], t: 0, act: "stand", buf: [], gap: 0.1, lag: 0.2, off: 0, ...(s.pt ? { pt: 1 } : {}) }; M.set(s.name, e); }
       if (s.pt) { e.chu = s.chu; e.so = s.so | 0; } // người thuê + thứ tự phân thân (chiêu của phân thân — main.js "chieu")
-      const key = s.sex + JSON.stringify(s.look);
-      if (e.lookKey !== key) { e.lookKey = key; e.sex = s.sex; e.look = this.P.jx.look({ sex: s.sex, ...s.look });
+      const nt = s.nt | 0, vg = s.vg | 0, vk = s.vk | 0; // mỹ phẩm P4 người khác (main.js pulse nt/vg/vk)
+      const key = s.sex + JSON.stringify(s.look) + "|" + nt;
+      if (e.lookKey !== key) { e.lookKey = key; e.sex = s.sex; e.look = this.P.jx.look({ sex: s.sex, ...looksKhach(this.P.jx, s.sex, s.look || {}, nt) });
         if (s.look && s.look.horse) e.maNgua = s.look.horse;
         // nạp trước đứng/chạy/đánh + cả hình đi bộ/cưỡi ngựa: bot lên xuống ngựa không còn nhãn mà thiếu thân chờ sheet
         if (this.P.jx.ensure) { const looks = [e.look];
           if (e.maNgua) looks.push(this.P.jx.look({ sex: s.sex, ...s.look, horse: s.look && s.look.horse ? 0 : e.maNgua }));
           for (const look of looks) for (const a of ["NormalRun", "FightStand", "NormalStand1", "Attack1"]) this.P.jx.ensure(look, a).catch(() => {}); } }
       e.lvl = s.lvl; e.fac = s.fac ?? null; e.series = s.series; e.co = !!s.co; e.gd = s.gd | 0; e.cp = s.cp ?? this.campPhai(s.fac); // cp: phe đang theo (máy chủ — màu tên, vòng sáng) // co: đội trưởng của đội đang mở, gd: 1 mở giao dịch / 2 đang giao dịch -> cờ trên đầu
+      e.rb = s.rb | 0; // chuyển sinh: số lần — nhãn trên đầu hiện "×N", vòng sen dưới chân
+      e.vongKieu = VONG_KIEU[s.vongKieu] ? s.vongKieu : "long"; // kiểu vòng chuyển sinh của người khác
+      e.nt = nt; e.vg = vg; e.vk = vk;
       e.cc = s.cc | 0; // vầng trăng Nhất Kỷ / Càn khôn đang có (anh 16/11 — bit 1 Hồng Nguyệt, 2 Lam Nguyệt: vocong.js TRANG_CC; máy chủ the-gioi.js ccDau)
       e.hp = s.hp ?? 100; e.mp = s.mp ?? 100; e.vs = s.vs || null; e.qt = !!s.qt; // % sinh lực / nội lực (bảng đội ngũ), vòng sáng hỗ trợ đang bật (vongDoi)
       e.bh = typeof s.bh === "string" && s.bh ? s.bh : null; // dòng bang trên đầu "Tên bang(Chức)" (anh 14/11 — máy chủ dựng 1 lần ở nhịp người đó; Tống Kim / phân thân không có)
@@ -2220,6 +2313,8 @@ export class World {
     // dot90 bot khong bong chan live89: shadow sprite jx thieu/khong thay tren
     // mat tuong. Bong ellipse mem duoi chan (nhu quai/decor), ve cung luc than
     // nen depth dung (lan can tien canh che duoc), tat shadow sprite tranh doi.
+    this._veVongSen(ctx, p, other, kcZ); // vòng chuyển sinh: số cánh = số lần, xoay 1 vòng/30 giây (Huy chốt mẫu 15:52 ngày 27/11/2026)
+    this._veVongSang(ctx, p, other, kcZ); // P4: vòng sáng mỹ phẩm dưới chân, trước thân
     if (alphaVe > .5 && p.act !== "die" && !p._daiTuong54 && !p._xaLag) { ctx.save(); ctx.globalAlpha = hid ? .12 : .30; // lag200 (d) người xa đông: ẩn bóng // dot110 dong bo bong than // dot92 dai tuong bong ve sau vat (tranh doi); dot91 bong bot10
       ctx.fillStyle = "#050604"; ctx.beginPath();
       ctx.ellipse(p.x, p.y - 2, p.act === "sit" ? 22 : 19, 6, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
@@ -2232,7 +2327,375 @@ export class World {
         if (r) break;
       }
     }
+    this._veVkSang(ctx, p, other, jx, A, p.dir, sw ? p.t % p.swing : p.t, sw ? p.swing : dur, kcZ); // P4: phủ sáng vũ khí sau thân
     p.top = p.y - kcZ + (r ? Math.max(-150, r.top) : -90);
+  }
+  // Hiệu ứng chuyển sinh — VÒNG RỒNG LAM (Huy chốt mẫu 15:52 ngày 27/11/2026, lệnh 15:53 "10 kiểu 1→10 cánh",
+  // "xoay tròn nhẹ nhàng"): vòng pháp trận dưới chân; số cánh = số lần chuyển sinh (1–10). Thuần mỹ phẩm, 0 chỉ số.
+  // Vẽ bằng đường canvas (không thêm file art): cánh pointed gradient lam đậm, viền bạc, mỗi cánh 1 nét rồng nhỏ
+  // khắc bạc đơn giản; vòng nụ sen nhỏ màu lam ngọc ở trong; viền tròn mảnh + chấm ngọc sáng ĐỨNG YÊN; giữa trống
+  // (nhân vật đứng). Cánh + nụ xoay chậm đều 1 vòng/30 giây. Vẽ trước thân như vòng sáng mỹ phẩm.
+  // Lớp cánh: mỗi kiểu 1 HÌNH CÁNH khác nhau (Huy đính chính 29/11/2026: khác hình dáng, không chỉ khác màu —
+  // nhìn là phân biệt ngay cả khi cùng màu). dang = hình cánh; số cánh = số lần chuyển sinh n. Vẽ 1 cánh hướng -y (ra ngoài).
+  // Giảm nhẹ lag 29/11/2026: cánh vẽ 1 lần vào sprite cache theo (mẫu, kiểu màu, cỡ);
+  // mỗi khung chỉ còn 1 drawImage thay cho 1 gradient + nhiều đường bezier. Cánh "lua"
+  // nhấp nháy theo thời gian nên vẫn vẽ trực tiếp như cũ. Hình/màu/cỡ cánh không đổi.
+  _veCanhVong(ctx, dang, K, L, W, t, i) {
+    if (dang === "lua") {
+      // Độ mượt 30/11/2026 (P3): cánh lửa nhấp nháy theo sin(t*6 + i*1.7) — lượng tử hóa thành 8 pha, mỗi pha 1 sprite như các dạng cánh khác
+      // (bước pha 0,13 giây, dài cánh lệch tối đa ~1,1 px so với vẽ liên tục — mắt thường không phân biệt). Hình/màu/cỡ không đổi.
+      const PHA = 8, BUOC = (Math.PI * 2) / PHA, goc = ((t * 6 + i * 1.7) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2), ph = Math.floor(goc / BUOC);
+      const sp = this._canhVongSprite("lua|" + ph, K, L, W, (ph + 0.5) * BUOC / 6);
+      if (sp) { ctx.drawImage(sp.cv, -sp.hw, -sp.hh); return; }
+    } else {
+      const sp = this._canhVongSprite(dang, K, L, W);
+      if (sp) { ctx.drawImage(sp.cv, -sp.hw, -sp.hh); return; }
+    }
+    this._veCanhVongThan(ctx, dang, K, L, W, t, i);
+  }
+  _canhVongSprite(dang, K, L, W, tVe = 0) {
+    if (typeof document === "undefined") return null;
+    const cache = K._vongCanh || (K._vongCanh = new Map());
+    const key = dang + "|" + L + "|" + W;
+    let sp = cache.get(key);
+    if (sp) return sp;
+    const PAD = 4, cw = Math.ceil(W) + PAD * 2, ch = Math.ceil(L) + PAD * 2;
+    const cv = document.createElement("canvas"); cv.width = cw; cv.height = ch;
+    const c = cv.getContext("2d");
+    c.translate(cw / 2, ch / 2);
+    this._veCanhVongThan(c, dang.split("|")[0], K, L, W, tVe, 0);
+    sp = { cv, hw: cw / 2, hh: ch / 2 };
+    cache.set(key, sp);
+    return sp;
+  }
+  _veCanhVongThan(ctx, dang, K, L, W, t, i) {
+    const g = ctx.createLinearGradient(0, L / 2, 0, -L / 2);
+    g.addColorStop(0, K.canh[0]); g.addColorStop(0.45, K.canh[1]); g.addColorStop(1, K.canh[2]);
+    const fillStroke = () => { ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = K.vien; ctx.lineWidth = 1.2; ctx.stroke(); };
+    const gan = () => { ctx.beginPath(); ctx.moveTo(0, L / 2 - 3); ctx.lineTo(0, -L / 2 + 4); ctx.strokeStyle = K.gan; ctx.lineWidth = 0.8; ctx.stroke(); };
+    switch (dang) {
+      case "sen": { // Lân: cánh sen — bầu vai tròn, chóp nhọn, gân giữa + 2 gân bên cong
+        ctx.beginPath();
+        ctx.moveTo(0, -L / 2);
+        ctx.bezierCurveTo(W / 2, -L / 5, W / 2, L / 5, 0, L / 2);
+        ctx.bezierCurveTo(-W / 2, L / 5, -W / 2, -L / 5, 0, -L / 2);
+        fillStroke(); gan();
+        ctx.strokeStyle = K.khac; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(0, L / 2 - 4); ctx.quadraticCurveTo(-W / 3, 0, -2, -L / 2 + 5); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, L / 2 - 4); ctx.quadraticCurveTo(W / 3, 0, 2, -L / 2 + 5); ctx.stroke();
+        break;
+      }
+      case "la": { // Quy: lá — rộng, tròn, gân giữa + 3 cặp gân chéo
+        ctx.beginPath();
+        ctx.moveTo(0, -L / 2 + 1);
+        ctx.bezierCurveTo(W * 0.62, -L / 6, W * 0.58, L / 4, 0, L / 2);
+        ctx.bezierCurveTo(-W * 0.58, L / 4, -W * 0.62, -L / 6, 0, -L / 2 + 1);
+        fillStroke();
+        ctx.strokeStyle = K.gan; ctx.lineWidth = 0.9;
+        ctx.beginPath(); ctx.moveTo(0, L / 2 - 2); ctx.lineTo(0, -L / 2 + 3); ctx.stroke();
+        ctx.strokeStyle = K.khac; ctx.lineWidth = 0.8;
+        for (const s of [-1, 1]) for (let k = 0; k < 3; k++) {
+          const y = L / 2 - 6 - k * 6;
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(s * W * 0.42, y - 3.5); ctx.stroke();
+        }
+        break;
+      }
+      case "longvu": { // Phụng: lông vũ — hẹp, dài, trục cong, tia lông xòe 2 bên
+        ctx.beginPath();
+        ctx.moveTo(0, -L / 2);
+        ctx.quadraticCurveTo(W * 0.32, -L / 6, W * 0.18, L / 5);
+        ctx.quadraticCurveTo(W * 0.1, L / 2.4, 0, L / 2);
+        ctx.quadraticCurveTo(-W * 0.28, L / 5, -W * 0.3, -L / 6);
+        ctx.quadraticCurveTo(-W * 0.22, -L / 3, 0, -L / 2);
+        fillStroke();
+        ctx.strokeStyle = K.gan; ctx.lineWidth = 0.9;
+        ctx.beginPath(); ctx.moveTo(0, L / 2 - 2); ctx.quadraticCurveTo(2, 0, 0, -L / 2 + 3); ctx.stroke();
+        ctx.strokeStyle = K.khac; ctx.lineWidth = 0.8;
+        for (const s of [-1, 1]) for (let k = 0; k < 4; k++) {
+          const y = L / 2 - 5 - k * 5.5;
+          ctx.beginPath(); ctx.moveTo(s * 0.5, y); ctx.lineTo(s * W * 0.5, y - 4); ctx.stroke();
+        }
+        break;
+      }
+      case "lua": { // Hỏa: ngọn lửa — giọt lửa nghiêng, chóp uốn sang một bên, lửa con bên trong, nhấp nháy theo thời gian
+        const f = 0.92 + 0.1 * Math.sin(t * 6 + i * 1.7), L2 = L * f, xoff = 3;
+        ctx.beginPath();
+        ctx.moveTo(xoff, -L2 / 2);
+        ctx.bezierCurveTo(W / 2 + 1, -L2 / 6, W / 2.4, L2 / 4, 0, L2 / 2);
+        ctx.bezierCurveTo(-W / 2.4, L2 / 4, -W / 2 - 1, -L2 / 8, xoff, -L2 / 2);
+        fillStroke();
+        ctx.fillStyle = K.nu[0]; // lửa con
+        ctx.beginPath();
+        ctx.moveTo(xoff * 0.4, -L2 / 2 + 6);
+        ctx.bezierCurveTo(W / 4, -L2 / 8, W / 5, L2 / 4, 0, L2 / 2 - 3);
+        ctx.bezierCurveTo(-W / 5, L2 / 4, -W / 4, -L2 / 10, xoff * 0.4, -L2 / 2 + 6);
+        ctx.fill();
+        break;
+      }
+      case "kiem": { // Dương: lưỡi kiếm — thẳng, nhọn, sống kiếm giữa, chắn ngang ở gốc, chuôi tròn
+        ctx.beginPath();
+        ctx.moveTo(0, -L / 2);
+        ctx.lineTo(W * 0.3, L / 2 - 5);
+        ctx.lineTo(-W * 0.3, L / 2 - 5);
+        ctx.closePath();
+        fillStroke();
+        ctx.strokeStyle = K.gan; ctx.lineWidth = 0.9;
+        ctx.beginPath(); ctx.moveTo(0, -L / 2 + 3); ctx.lineTo(0, L / 2 - 6); ctx.stroke();
+        ctx.strokeStyle = K.vien; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(-W / 2, L / 2 - 5); ctx.lineTo(W / 2, L / 2 - 5); ctx.stroke();
+        ctx.fillStyle = K.khacDiem;
+        ctx.beginPath(); ctx.arc(0, L / 2 - 1.5, 1.4, 0, Math.PI * 2); ctx.fill();
+        break;
+      }
+      case "sao": { // Chanh: sao 4 cánh — cánh lõm, nhọn 4 đầu, chấm sáng giữa
+        const R1 = L / 2, R2 = W * 0.32;
+        ctx.beginPath();
+        for (let k = 0; k < 4; k++) {
+          const a = (k * Math.PI) / 2 - Math.PI / 2, ax = Math.cos(a), ay = Math.sin(a);
+          const na = a + Math.PI / 2, nx = Math.cos(na), ny = Math.sin(na);
+          if (!k) ctx.moveTo(ax * R1, ay * R1);
+          ctx.quadraticCurveTo(ax * R2 * 1.6, ay * R2 * 1.6, nx * R2, ny * R2);
+          ctx.quadraticCurveTo(nx * R2 * 1.6, ny * R2 * 1.6, nx * R1, ny * R1);
+        }
+        ctx.closePath();
+        fillStroke();
+        ctx.fillStyle = K.khacDiem;
+        ctx.beginPath(); ctx.arc(0, 0, 1.5, 0, Math.PI * 2); ctx.fill();
+        break;
+      }
+      case "song": { // Ngọc: sóng — lưỡi liềm cong, bọt sóng ở chóp
+        ctx.beginPath();
+        ctx.moveTo(2.5, -L / 2);
+        ctx.bezierCurveTo(-W / 2 - 1, -L / 6, -W / 2, L / 4, 0, L / 2);
+        ctx.bezierCurveTo(-W / 6, L / 5, -W / 6, -L / 5, 2.5, -L / 2);
+        fillStroke();
+        ctx.strokeStyle = K.gan; ctx.lineWidth = 0.8;
+        ctx.beginPath(); ctx.moveTo(1, -L / 2 + 4); ctx.quadraticCurveTo(-W / 4, 0, -0.5, L / 2 - 4); ctx.stroke();
+        ctx.fillStyle = K.khacDiem;
+        ctx.beginPath(); ctx.arc(2.5, -L / 2 + 1.5, 1.1, 0, Math.PI * 2); ctx.fill();
+        break;
+      }
+      case "tinh": { // Tím: mảnh tinh thể — lục giác hẹp, đường nứt tinh thể, điểm lấp lánh
+        ctx.beginPath();
+        ctx.moveTo(0, -L / 2);
+        ctx.lineTo(W * 0.32, -L / 6);
+        ctx.lineTo(W * 0.26, L / 2 - 2);
+        ctx.lineTo(-W * 0.26, L / 2 - 2);
+        ctx.lineTo(-W * 0.32, -L / 6);
+        ctx.closePath();
+        fillStroke();
+        ctx.strokeStyle = K.khac; ctx.lineWidth = 0.8;
+        ctx.beginPath(); ctx.moveTo(0, -L / 2 + 2); ctx.lineTo(W * 0.26, L / 2 - 2); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, -L / 2 + 2); ctx.lineTo(-W * 0.26, L / 2 - 2); ctx.stroke();
+        ctx.fillStyle = K.khacDiem;
+        ctx.beginPath(); ctx.arc(0, -L / 6, 1.2, 0, Math.PI * 2); ctx.fill();
+        break;
+      }
+      case "tuyet": { // Ngân: cành tuyết — thân giữa + 3 cặp nhánh chéo + chấm kim cương ở chóp (vẽ nét, không tô)
+        ctx.strokeStyle = K.canh[1]; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(0, L / 2); ctx.lineTo(0, -L / 2 + 2); ctx.stroke();
+        ctx.lineWidth = 1.4;
+        for (const s of [-1, 1]) for (let k = 0; k < 3; k++) {
+          const y = L / 2 - 5 - k * 6.5;
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(s * W * 0.5, y - 5); ctx.stroke();
+        }
+        ctx.strokeStyle = K.vien; ctx.lineWidth = 0.8;
+        ctx.beginPath(); ctx.moveTo(0, L / 2); ctx.lineTo(0, -L / 2 + 2); ctx.stroke();
+        ctx.fillStyle = K.khacDiem;
+        ctx.beginPath(); ctx.moveTo(0, -L / 2 - 1); ctx.lineTo(1.6, -L / 2 + 1.5); ctx.lineTo(0, -L / 2 + 4); ctx.lineTo(-1.6, -L / 2 + 1.5); ctx.closePath(); ctx.fill();
+        break;
+      }
+      default: { // vay — Long: vảy rồng — cánh nhọn + 3 vảy xếp chồng + chấm đầu rồng
+        ctx.beginPath();
+        ctx.moveTo(0, -L / 2);
+        ctx.bezierCurveTo(W / 2, -L / 5, W / 2, L / 5, 0, L / 2);
+        ctx.bezierCurveTo(-W / 2, L / 5, -W / 2, -L / 5, 0, -L / 2);
+        fillStroke(); gan();
+        ctx.strokeStyle = K.khac; ctx.lineWidth = 1;
+        for (let k = 0; k < 3; k++) {
+          const y = -6 + k * 6;
+          ctx.beginPath(); ctx.arc(0, y, 4.6, 0.35, Math.PI - 0.35); ctx.stroke();
+        }
+        ctx.fillStyle = K.khacDiem;
+        ctx.beginPath(); ctx.arc(0, -L / 2 + 4, 1.1, 0, Math.PI * 2); ctx.fill();
+        break;
+      }
+    }
+  }
+  _veVongSen(ctx, p, other, kcZ) {
+    const n = Math.max(0, Math.min(10, other ? (p.rb | 0) : (this.hero ? (this.hero.reborn | 0) : 0)));
+    if (!n) return;
+    const K = VONG_KIEU[other ? p.vongKieu : (this.hero && this.hero.vongKieu)] || VONG_KIEU.long;
+    const x = p.x, y = p.y - kcZ;
+    // Giảm nhẹ lag 29/11/2026 — người khác/bot: ghép sẵn cả vòng vào canvas riêng,
+    // vẽ lại cách khung (luân phiên theo thực thể, P2: 1/3 khung), khung còn lại vẽ lại ảnh cũ tại vị trí mới:
+    // vòng xoay chậm (1 vòng/30 giây) nên mắt thường không thấy khựng, không nhấp nháy, không mất vòng.
+    if (other && typeof document !== "undefined") {
+      let vc = p._vongCv;
+      if (!vc || vc.K !== K || vc.n !== n) {
+        const cv = document.createElement("canvas"); cv.width = 124; cv.height = 78;
+        vc = p._vongCv = { cv, K, n, dem: (this._vongDem = (this._vongDem || 0) + 1) % 3 };
+      }
+      // Độ mượt 30/11/2026 (P2): vẽ lại 1/3 khung thay vì 1/2 — vòng xoay 1 vòng/30 giây nên bước xoay chỉ từ 0,8° lên 1,2° mỗi lần vẽ lại, mắt thường không phân biệt; luân phiên lệch nhau theo thực thể như cũ.
+      // LOD Phần B1 + chất lượng P4: bước vẽ lại vòng = max(bước theo tầng xa, bước theo mức chất lượng).
+      // Tầng: 0→3, 1→4, 2→6. Mức: 0→3, 1→5, 2→6. Bộ đếm %12 để mọi bước đều chia hết, giữ lệch pha theo thực thể.
+      const _tangVong = this._tangXa(p);
+      const _buocVong = Math.max(_tangVong === 2 ? 6 : _tangVong === 1 ? 4 : 3, this.mucChatLuong === 2 ? 6 : this.mucChatLuong === 1 ? 5 : 3);
+      vc.dem = (vc.dem + 1) % 12;
+      if (vc.dem % _buocVong === 0) {
+        // Độ mượt đợt 2 (H3): lần vẽ lại vòng chỉ phụ thuộc (K, n, this.time) — mọi thực thể cùng kiểu vòng / số cánh vẽ lại trong
+        // cùng khung đều ra đúng 1 ảnh; vẽ 1 lần vào ảnh chia sẻ rồi dán sang từng canvas vòng, thay vì vẽ lại ~40 thao tác đường / cánh
+        // cho mỗi thực thể. Ảnh dán là bản sao điểm-ảnh của đúng lần vẽ trực tiếp (cùng hàm, cùng góc xoay, cùng alpha 0.92, dán 1:1
+        // không phóng) nên hình trên màn hình không đổi; ảnh chia sẻ chỉ sống trong khung hiện tại (đổi khung là xóa).
+        const c = vc.cv.getContext("2d");
+        const sh = K._vongChia || (K._vongChia = { t: -1, m: new Map() });
+        if (sh.t !== this.time) { sh.t = this.time; sh.m.clear(); }
+        const khoaChia = n + "|" + (this.time * (Math.PI * 2 / 30));
+        let anhChia = sh.m.get(khoaChia);
+        if (!anhChia && sh.m.size < 8) {
+          const cv2 = document.createElement("canvas"); cv2.width = 124; cv2.height = 78;
+          const c2 = cv2.getContext("2d");
+          c2.save(); c2.clearRect(0, 0, 124, 78); c2.translate(62, 39); c2.globalAlpha = 0.92;
+          this._veVongSenThan(c2, 0, 0, other, K, n);
+          c2.restore();
+          anhChia = cv2; sh.m.set(khoaChia, cv2);
+        }
+        c.save(); c.clearRect(0, 0, 124, 78);
+        if (anhChia) c.drawImage(anhChia, 0, 0);
+        else { c.translate(62, 39); c.globalAlpha = 0.92; this._veVongSenThan(c, 0, 0, other, K, n); }
+        c.restore();
+      }
+      ctx.save(); ctx.globalAlpha = this._matDoK ?? 1; ctx.drawImage(vc.cv, Math.round(x - 62), Math.round(y - 39)); ctx.restore(); // H4b: ảnh vòng trong cache giữ alpha 0,92 gốc — chỉ mờ lúc dán theo mật độ, không phá cache chia sẻ
+      return;
+    }
+    ctx.save();
+    ctx.globalAlpha = 0.92 * (this._matDoK ?? 1); // H4b: giảm nhẹ theo mật độ, không tắt hẳn
+    this._veVongSenThan(ctx, x, y, other, K, n);
+    ctx.restore();
+  }
+  // Thân vòng chuyển sinh: vẽ tại (x, y), alpha ngoài 0.92 do nơi gọi đặt sẵn.
+  // Lớp tĩnh lấy từ sprite cache theo K; cung năng lượng + vạch phù văn + cánh vẫn vẽ
+  // trực tiếp để giữ xoay đúng thời gian, mẫu/màu/số cánh/tốc độ xoay không đổi.
+  _veVongSenThan(ctx, x, y, other, K, n) {
+    const rx = 56, ry = 28; // ellipse mặt đất 2:1
+    const rot = this.time * (Math.PI * 2 / 30); // 1 vòng/30 giây — cánh + nền VL2 cùng xoay
+    // quầng sáng mờ ở tâm (giữa trống, chỉ sáng nhẹ quanh chân)
+    const sp = this._vongSenTinhSprite(K);
+    if (sp) {
+      ctx.drawImage(sp.cv, x - sp.cx, y - sp.cy);
+    } else {
+      // Không có document (Node): vẽ trực tiếp như cũ.
+    ctx.fillStyle = K.quau;
+    ctx.beginPath(); ctx.ellipse(x, y, rx * 0.44, ry * 0.44, 0, 0, Math.PI * 2); ctx.fill();
+    // VIỀN NGOÀI ĐỨNG YÊN: vòng mảnh đôi + 10 chấm ngọc sáng cố định
+    ctx.strokeStyle = K.vong; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = K.vongMo; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.ellipse(x, y, rx * 1.07, ry * 1.07, 0, 0, Math.PI * 2); ctx.stroke();
+    for (let i = 0; i < 10; i++) {
+      const a = (i + 0.5) * Math.PI * 2 / 10;
+      const gx = x + Math.cos(a) * rx * 1.07, gy = y + Math.sin(a) * ry * 1.07;
+      ctx.fillStyle = K.ngoc;
+      ctx.beginPath(); ctx.arc(gx, gy, 1.8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+      ctx.beginPath(); ctx.arc(gx - 0.5, gy - 0.5, 0.7, 0, Math.PI * 2); ctx.fill();
+    }
+    // vòng trong mảnh quanh vùng trống (đứng yên)
+    ctx.strokeStyle = K.vong; ctx.globalAlpha = 0.55; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.ellipse(x, y, rx * 0.44, ry * 0.44, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.globalAlpha = 0.92;
+    }
+    // LỚP DƯỚI — nền chuyển sinh VL2 (vòng tròn ma pháp phát sáng, xoay cùng cánh; chỉ vẽ ở vành 0,44–1,0 rx, giữa trống):
+    // 2 vòng đồng tâm + 3 cung năng lượng xoáy + 12 vạch phù văn nhỏ
+    ctx.strokeStyle = K.nenMo; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.ellipse(x, y, rx * 0.98, ry * 0.98, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(x, y, rx * 0.82, ry * 0.82, 0, 0, Math.PI * 2); ctx.stroke();
+    for (let s = 0; s < 3; s++) { // cung năng lượng: mỗi cung ~70°, lệch nhau 120°, xoay theo rot
+      const a0 = rot * 1 + (s * Math.PI * 2) / 3;
+      ctx.strokeStyle = K.nen; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.ellipse(x, y, rx * 0.9, ry * 0.9, 0, a0, a0 + 1.22); ctx.stroke();
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.75)"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.ellipse(x, y, rx * 0.9, ry * 0.9, 0, a0, a0 + 1.22); ctx.stroke();
+    }
+    ctx.strokeStyle = K.nenMo; ctx.lineWidth = 1;
+    for (let i = 0; i < 12; i++) { // vạch phù văn quanh vành, xoay theo rot
+      const a = rot + (i * Math.PI * 2) / 12;
+      const x1 = x + Math.cos(a) * rx * 0.86, y1 = y + Math.sin(a) * ry * 0.86;
+      const x2 = x + Math.cos(a) * rx * 0.94, y2 = y + Math.sin(a) * ry * 0.94;
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    }
+    // LỚP TRÊN — cánh + nụ: sắp theo py tăng dần (xa trước, gần sau) để cái gần đè lên cái xa
+    const doi = [];
+    for (let i = 0; i < n; i++) {
+      const a = rot + (i * Math.PI * 2) / n;
+      doi.push({ loai: 0, i, a, px: x + Math.cos(a) * rx * 0.78, py: y + Math.sin(a) * ry * 0.78 });
+      doi.push({ loai: 1, i, a, px: x + Math.cos(a) * rx * 0.56, py: y + Math.sin(a) * ry * 0.56 });
+    }
+    doi.sort((u, v) => u.py - v.py);
+    const dang = K.dang || "vay";
+    for (const d of doi) {
+      const huong = Math.atan2(Math.sin(d.a) * ry, Math.cos(d.a) * rx); // hướng ra ngoài trên màn hình
+      ctx.save();
+      ctx.translate(d.px, d.py);
+      ctx.rotate(huong + Math.PI / 2);
+      if (d.loai === 0) this._veCanhVong(ctx, dang, K, 30, 13, this.time, d.i); // cánh lớn: hình theo kiểu
+      else { ctx.scale(0.45, 0.45); this._veCanhVong(ctx, dang, K, 30, 13, this.time, d.i); } // cánh nhỏ: cùng hình, thu nhỏ
+      ctx.restore();
+    }
+  }
+  // Sprite lớp tĩnh của vòng chuyển sinh theo K (quầng tâm, viền, ngọc, vòng trong; 2 vòng
+  // đồng tâm vẫn vẽ trực tiếp trong thân vòng). Vẽ ở alpha 1.0 để lớp ngoài 0.92 phủ đúng 1 lần lúc blit, như bản gốc.
+  _vongSenTinhSprite(K) {
+    if (typeof document === "undefined") return null;
+    let sp = K._vongTinh;
+    if (sp) return sp;
+    const rx = 56, ry = 28, cx = 63, cy = 33;
+    const cv = document.createElement("canvas"); cv.width = cx * 2; cv.height = cy * 2;
+    const ctx = cv.getContext("2d");
+    ctx.translate(cx, cy);
+    const x = 0, y = 0;
+    ctx.fillStyle = K.quau;
+    ctx.beginPath(); ctx.ellipse(x, y, rx * 0.44, ry * 0.44, 0, 0, Math.PI * 2); ctx.fill();
+    // VIỀN NGOÀI ĐỨNG YÊN: vòng mảnh đôi + 10 chấm ngọc sáng cố định
+    ctx.strokeStyle = K.vong; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = K.vongMo; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.ellipse(x, y, rx * 1.07, ry * 1.07, 0, 0, Math.PI * 2); ctx.stroke();
+    for (let i = 0; i < 10; i++) {
+      const a = (i + 0.5) * Math.PI * 2 / 10;
+      const gx = x + Math.cos(a) * rx * 1.07, gy = y + Math.sin(a) * ry * 1.07;
+      ctx.fillStyle = K.ngoc;
+      ctx.beginPath(); ctx.arc(gx, gy, 1.8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+      ctx.beginPath(); ctx.arc(gx - 0.5, gy - 0.5, 0.7, 0, Math.PI * 2); ctx.fill();
+    }
+    // vòng trong mảnh quanh vùng trống (đứng yên)
+    ctx.strokeStyle = K.vong; ctx.globalAlpha = 0.55; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.ellipse(x, y, rx * 0.44, ry * 0.44, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.globalAlpha = 1;
+    sp = K._vongTinh = { cv, cx, cy };
+    return sp;
+  }
+  // Mỹ phẩm P4 — vòng sáng thường trực dưới chân (vẽ TRƯỚC thân: nhãn tên vẽ sau nên không bị đè).
+  // t lặp theo tocDo của món; fx chưa tải xong / chưa có dữ liệu thì không vẽ gì.
+  _veVongSang(ctx, p, other, kcZ) {
+    const F = this.P.fx; if (!F) return;
+    const def = MyPham.defVg(other ? (p.vg | 0) : (this.hero.vongSang | 0));
+    if (!def || !def.fx || !F.has(def.fx)) return;
+    const d = F.duration(def.fx);
+    F.draw(ctx, def.fx, d > 0 ? (this.time * (def.tocDo || 1)) % d : 0, p.x, p.y - kcZ);
+  }
+  // Mỹ phẩm P4 — phủ sáng vũ khí TẠI NEO TAY CẦM (jx-char.js partCenter, đúng khung/hướng đang vẽ), vẽ SAU thân để thấy
+  // được quanh vũ khí. Đợt 1 chỉ overlay — chưa làm vệt sáng khi chém. FxPack.draw lấy (x, y) là điểm trúng trên đất nên
+  // cộng thêm độ nâng của sprite để tâm hiệu ứng trùng đúng tâm khung vũ khí.
+  _veVkSang(ctx, p, other, jx, A, dir, t, duration, kcZ) {
+    const F = this.P.fx; if (!F) return;
+    const def = MyPham.defVk(other ? (p.vk | 0) : (this.hero.vkSang | 0));
+    if (!def || !def.fx || !F.has(def.fx)) return;
+    const c = jx.partCenter(p.look, "rweapon", { act: A, dir, t, duration }) || { dx: 0, dy: -55 };
+    const f = F.M.fx[def.fx], adj = f ? (f.cy + 10) * (F.M.scale || 0.75) : 67;
+    const d = F.duration(def.fx);
+    F.draw(ctx, def.fx, d > 0 ? (this.time * (def.tocDo || 1)) % d : 0, p.x + c.dx, p.y - kcZ + c.dy + adj);
   }
   drawHeroLabel(ctx, p) {
     // F7 (client showplayername): tên; F8 (showplayerlife): thanh máu dưới tên như client. Người khác: không có thanh máu
@@ -2263,9 +2726,11 @@ export class World {
     const ten = String((other ? (p.name || (H && H.name)) : this.hero.name) || "Nhân vật");
     const tenVe = other ? ten + ((this.nguoiTT(p) || {}).chu || "") : ten + (this.tk && this.tk.xem ? " (Người xem)" : p.hideUntil > this.time ? " (Ẩn thân)" : "");
     // tên + cấp/phái gộp 1 ô atlas (1 quad); không gộp được (font/canvas lạ) thì vẽ 2 dòng như cũ
-    if (!nhanHaiDong(ctx, p.x, ny - 14, tenVe, mauTen, `Cấp ${cap} · ${phai}`, "#ffe680")) {
+    const rb = other ? (p.rb | 0) : (this.hero.reborn | 0); // chuyển sinh: số lần — hiện "×N" sau tên phái
+    const dongCap = `Cấp ${cap} · ${phai}${rb ? " · ×" + rb : ""}`;
+    if (!nhanHaiDong(ctx, p.x, ny - 14, tenVe, mauTen, dongCap, "#ffe680")) {
       this.label(ctx, p.x, ny - 14, tenVe, mauTen);
-      this.label(ctx, p.x, ny, `Cấp ${cap} · ${phai}`, "#ffe680");
+      this.label(ctx, p.x, ny, dongCap, "#ffe680");
     }
     // dòng bang (anh 14/11 — Bang hội đợt 1; vị trí như engine KNpc::PaintInfo :8897): ngay trên tên một dòng, viền đen. Kiểu chữ: mẫu 4 anh chọn 14/11 "Chức · Tên bang"
     // (veDongBang). Người khác: chuỗi máy chủ dựng "Tên bang(Chức)" + mã chức (setOthers e.bh / e.bhc); mình: main.js bhVeLai (World.bhMinh { nhan, cv }). Trong Tống
@@ -2533,6 +2998,7 @@ export class World {
     }
     // bùa hại của siêu boss sự kiện (anh 18/11 — bosstg.js buaSk p.skBua): toàn kháng −, thời gian trúng độc +
     { const p1 = this.player; if (p1 && p1.skBua && p1.skBua.until > this.time) { B.lifePct = B.lifePct || 0; B.resAll = B.resAll || 0; addAttrs(B, p1.skBua.attrs); } }
+    { const rb = Math.max(0, Math.min(10, this.hero.reborn | 0)); if (rb) { B.lifePct = (B.lifePct || 0) + rb * 5; B.manaPct = (B.manaPct || 0) + rb * 5; B.dmgPct = (B.dmgPct || 0) + rb * 5; } } // chuyển sinh: mỗi lần +5% sinh lực/nội lực/sát thương (tối đa 10 lần = +50% — Huy quyết Q3 13:49 ngày 27/11/2026)
     if (TD.toc) { B.moveSpeed = (B.moveSpeed || 0) + TD.toc; B.atkSpeed = (B.atkSpeed || 0) + TD.toc; B.castSpeed = (B.castSpeed || 0) + TD.toc; } // tăng ích tổ đội: tốc chạy + tốc đánh (ngoại / nội công)
     if (TD.hoi) { B.lifeRegen = (B.lifeRegen || 0) + TD.hoi / 2; B.manaRegen = (B.manaRegen || 0) + TD.hoi / 2; } // + hồi sinh lực / nội lực mỗi giây (lifeRegen tính mỗi nửa giây -> / 2)
     return B;

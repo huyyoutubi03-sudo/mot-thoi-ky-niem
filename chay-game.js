@@ -3,6 +3,7 @@
 // mạng LAN. Chạy: node chay-game.js [cổng] [--lan] [--no-open]   (mặc định 8101) — hoặc bấm Chay_Game.bat.
 // Tạo tài khoản: Tao_Tai_Khoan.bat hoặc node quan-tri.js (tài khoản đầu tiên là quản trị).
 "use strict";
+process.env.VL_BIEN_KINH_8_VANH = "0"; // Huy chốt 25/12/2026: bỏ map vành Biện Kinh, về map gốc Ba Lăng (zone 53)
 require("./may-chu/luoi-an-toan").cai(); // lỗi kết nối lọt ra ngoài không làm sập cả máy chủ (anh 12/11); lỗi khác vẫn thoát như cũ
 const http = require("http");
 const os = require("os");

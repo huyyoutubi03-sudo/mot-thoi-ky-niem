@@ -47,7 +47,7 @@ function noi() {
   const npcMaps = doc("assets/data/mapnpcs.json").maps || {};
   const thanh = [], bai = [];
   for (const z of zones) {
-    if (z.id === 37) { // chi Bien Kinh (bo Ba Lang 15/12/2026)
+    if (z.id === 53) { // Ba Lang goc (bo vanh 25/12/2026)
       const m = full.maps[z.map] || map.maps[z.map], reg = m && m.client && m.client.region;
       const talk = (npcMaps[z.id] && npcMaps[z.id].talk || []).filter((n) => reg && !/Bao cát|Cọc gỗ|Mộc nhân|Thuyền phu/.test(n.name));
       const neo = talk.map((n) => [(n.x - reg[0] * 512) * .75, ((n.y - reg[1] * 1024) / 2) * .75]);
@@ -429,8 +429,8 @@ function dungDan(so) {
     if (m && m.traitTroi) for (const [k, v] of Object.entries(m.traitTroi)) hs.trait[k] = Math.max(0, Math.min(1, hs.trait[k] + v));
     const r = rng(bam(h.name) ^ 0x9e3779b9);
     const maNgua = (h.looks && h.looks.horse) || ((h.lvl || 1) >= 20 ? [9, 5, 8, 4, 7][h.series | 0] || 9 : 0);
-    ds.push({ tk, h, hoSo: hs, rnd: r, cap: h.lvl || 1, hp: 100, viec: null, zone: 37, x: 15661, y: 9985, maNgua, ngua: false, ngoiDen: 0, nghiSau: 0,
-      dich: null, neo: [15661, 9985], diemDi: null, duong: null, huong: null, dir: 0, toc: 105 + r() * 30, tocMuc: 120, tocHien: 70, dungDen: 0, danhDen: 0, choDen: 0,
+    ds.push({ tk, h, hoSo: hs, rnd: r, cap: h.lvl || 1, hp: 100, viec: null, zone: 53, x: 7536, y: 3960, maNgua, ngua: false, ngoiDen: 0, nghiSau: 0,
+      dich: null, neo: [7536, 3960], diemDi: null, duong: null, huong: null, dir: 0, toc: 105 + r() * 30, tocMuc: 120, tocHien: 70, dungDen: 0, danhDen: 0, choDen: 0,
       tickCuoi: 0, doiViecLuc: 0, chatLuc: Date.now() + r() * 600000, atk: 0 });
   }
   return { ds, nho };

@@ -235,6 +235,7 @@ function chet(b, keKich) {
     const p = TG().dangChoi(ten); // vắng / đang chơi nhân vật khác: kinh nghiệm + rương + Xu ghi thẳng (r.ghi — nhanThuong không cộng lần 2, vẫn hiện khung)
     if ((!p || p.name !== x.ten) && ghiVang(ten, x.ten, r, b.ten)) r.ghi = 1;
     day(ten, r);
+    try { require("./chuyen-sinh").ghiDau(ten, x.ten); } catch {} // chuyển sinh bước 3: mỗi người có sát thương trong bảng xếp hạng được 1 dấu/ngày (khi boss bị hạ)
     const mL = r.monGhi || r.mon, kL = r.kich ? r.kich.monGhi || r.kich.mon : []; // người vắng: đồ đã ghi vào h.quaCho (ghiVang — monGhi)
     NK().ghi("hiem", ten, x.ten, `Boss thế giới ${b.ten}: hạng ${hang}, ${r.pct}% sát thương, ${r.kn} kinh nghiệm${mL.length ? " + " + tenMonL(mL) : ""}${tg ? ` + ${tg} ${tenRx} (tham gia)` : ""}${xu ? " + 1 Xu (may mắn)" : ""}${r.kich ? ` · kích sát ${r.kich.kn} kinh nghiệm${kL.length ? " + " + tenMonL(kL) : ""}` : ""}${r.ghi ? ` (vắng lúc boss chết — đã ghi vào nhân vật${r.monGhi ? ", đồ vào hàng chờ quà" : ""})` : ""}${soLieu(x)}`);
   });
@@ -299,6 +300,7 @@ function nhanThuong(h, ten) {
   for (const r of L) {
     if (r.tenNv && h.name && r.tenNv !== h.name) { con.push(r); continue; }
     let len = 0, day = false;
+    const mp = (!r.lai && !r.ghi) ? DO.myPhamBossHK(h) : null; // mỹ phẩm P4: nhận thưởng lần đầu thì 5% tặng 1 vòng/vũ khí sáng chưa có
     const kn = r.ghi ? 0 : (r.kn || 0) + ((r.kich && r.kich.kn) || 0), tatCa = [...r.mon, ...((r.kich && r.kich.mon) || [])];
     if (kn) { h.exp = (h.exp || 0) + kn; h.lvl = h.lvl || 1; len = N.lenCap(h); }
     // quà tham gia (anh 11/11): Bảo rương đồ xanh vào hàng chờ của nhân vật (do.js choRuongXanh — nhịp tự vào túi khi có chỗ, không hết hạn); 1 lần
