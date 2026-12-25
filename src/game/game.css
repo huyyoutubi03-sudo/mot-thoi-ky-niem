@@ -1785,7 +1785,7 @@ body.dt.dt-ngang:not(.dt-gon) #dt .dt-kat { display: none; }
 .ak-ky-cho { margin-top: 8px; text-align: center; font-size: 11px; color: rgba(233,220,192,.85); text-shadow: 0 1px 2px #000; }
 /* trong game: logo mờ góc phải trên thanh kỹ năng — dưới lớp giao diện (#jxhud z 3, khung cửa sổ đè lên), không chặn bấm; điện thoại không hiện */
 .ak-logo-sv { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); width: min(34vw, 380px); max-height: 26vh; object-fit: contain; z-index: 1; pointer-events: none; user-select: none; filter: drop-shadow(0 6px 18px rgba(0,0,0,.55)); }
-.ak-goc { display: none; position: fixed; right: 16px; bottom: 112px; width: 110px; opacity: .5; z-index: 2; pointer-events: none; user-select: none; }
+.ak-goc { display: none; position: fixed; right: 64px; bottom: 118px; width: 110px; opacity: .5; z-index: 4; pointer-events: none; user-select: none; } /* 25/12/2026: lùi trái khỏi thanh nút phải/Zalo, trên HUD dưới khung cửa sổ */
 #hud.on ~ .ak-goc { display: block; }
 body.dt .ak-goc { display: none !important; }
 /* màn chặn khi ấn ký bản gốc bị gỡ / sửa (an-ky.js voKy) */
